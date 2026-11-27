@@ -55,3 +55,38 @@ ações da linha, exportação, visualização do documento e o diálogo de canc
 O arquivo enviado em RV-D fica só no navegador (endereço local para "Abrir prévia"). A zona de envio
 diz "PDF, JPG ou PNG — até 10 MB": no quadro ela repete o texto padrão do componente (".csv ou .xlsx —
 até 5 MB"), que contradiz a nota logo abaixo. `?simular=falha-revisao` força a falha de RV-C5.
+
+## Associados — Pendências e histórico: overlays (`pendencias/PendenciasPage.vue`, `historico/HistoricoAlteracoesPage.vue`)
+
+| Quadro                                | nodeId             | Endpoint necessário                                                                                     | Campos                                                                                                                              |
+| ------------------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| OV-P01 · filtros de pendências        | 90:20402           | parâmetros `associado`, `categoria`, `responsavel`, `de` e `ate` (identificação) na lista de pendências | lista de associados com pendência e de responsáveis para os campos de escolha                                                       |
+| OV-P03 · ações da linha               | 90:20474           | nenhum novo: abre a revisão, o histórico filtrado pelo associado e a busca do cadastro                  | `associado.id` na pendência, para "Ver cadastro" abrir a ficha em vez da busca por nome                                             |
+| OV-P04 e OV-P05 · exportar pendências | 90:20496, 90:20566 | `POST /api/v1/pendencias/exportacao` (formato, situação, escopo, filtros) e o download do arquivo       | totais por situação com e sem os filtros atuais; nome do arquivo e quantidade de registros gerados                                  |
+| OV-H01 a OV-H03 · filtros e período   | 90:20589, 90:20663 | parâmetros `associado`, `autor`, `categoria`, `acao`, `origem`, `de` e `ate` no histórico geral         | listas de associados e de autores (usuários e sistemas) para os campos de escolha; o período usa o fuso de Campo Grande (UTC−04:00) |
+| OV-H04 e OV-H05 · exportar histórico  | 90:20716, 90:20767 | `POST /api/v1/historico/exportacao` (formato, escopo, filtros) e o download do arquivo                  | total com os filtros atuais e total autorizado ao perfil; o arquivo não leva conteúdo de documentos, CPF completo nem credenciais   |
+
+O protótipo não gera arquivo: "Exportar" leva à janela "Exportação pronta" com a mensagem de
+download demonstrativo. O "Período de identificação" de OV-P01 não tem valor padrão nesta tela
+("Todo o período"): o quadro mostra 01/10/2026 – 19/10/2026, mas aplicar esse período por padrão
+esconderia parte das 31 resolvidas que PC-02 mostra.
+
+## Associados — Histórico de alterações (`historico/historico.mock.ts`)
+
+O backend guarda o histórico de cada associado (`GET /api/v1/associados/{id}/historico`, categorias
+Cadastro, Contatos e Unidades consumidoras). A tela geral precisa de uma consulta entre associados e
+de campos que esse endpoint não tem.
+
+| Quadro                                      | nodeId              | Endpoint necessário                                                                                                    | Campos                                                                                                                                                                                                                                                                                                                                                                                        |
+| ------------------------------------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| HA-01 a HA-08 · lista, categorias e estados | 87:17722 a 87:21140 | `GET /api/v1/historico?busca=&categoria=&associado=&autor=&acao=&origem=&de=&ate=&ordem=&pagina=&tamanho=`             | itens: `id`, `evento` (código EVT-…), `em` (data e hora com fuso), associado (`id`, `nome`, `tipo`), `titulo` e `complemento` da alteração, `categoria` (CADASTRO, CONTATOS, UCS, CONTRATOS, DOCUMENTOS), `autor` e se é pessoa ou sistema, `origem` (MANUAL, AUTOMATICA, INTEGRACAO, IMPORTACAO), `acao` (CRIACAO, ALTERACAO, SUBSTITUICAO, RESOLUCAO, MUDANCA_SITUACAO), `pendencia` ligada |
+| HA-07 · após correção de pendência          | 87:20509            | resolver uma pendência grava dois registros: a alteração (DT-10) e a resolução (DT-09), ligados entre si e à pendência | `pendencia` nos dois registros; a lista aceita `?pendencia=` para destacar os registros dela                                                                                                                                                                                                                                                                                                  |
+| DT-01 a DT-11 · detalhes da alteração       | 90:20788 a 90:21544 | `GET /api/v1/historico/{id}`                                                                                           | `registroAfetado`, autor detalhado ("Sistema (regra de ativação)"), ação detalhada, `campos[]` (`campo`, `antes`, `depois`, `alterado`), `dadosIniciais[]` nas criações, `motivo`, `referencia` (tipo, texto e destino: documento, contrato, cadastro, outro evento, importação), `aviso` (tom e texto). Telefones e CPFs já mascarados                                                       |
+
+Os 20 registros que aparecem nos quadros estão no mock na mesma ordem; os demais completam os 146 do
+período com "Associado ilustrativo H…". Divergências do próprio protótipo: HA-02 (Contatos) mostra 4
+registros, mas a página 2 de HA-08 traz um quinto da categoria ("E-mail de contato alterado", Hospital
+Vida), que aparece no filtro; e o avatar de Carlos Eduardo Ramos usa "CR", não as iniciais das duas
+primeiras palavras, o que o mock mantém. O dia das pranchas (19/10/2026) é o "hoje" da demonstração
+(`HOJE_DEMO` em `simulacao.mock.ts`): o período padrão termina nele e os registros gravados na
+demonstração usam esse dia com a hora atual.

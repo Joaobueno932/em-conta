@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { apiFalsa, montarApp, usuarioAtual } from '@/test/api-falsa'
 import { jsonResponse } from '@/test/render-with-providers'
 
+import { reiniciarHistoricoDemo } from '../historico/historico.mock'
 import { reiniciarPendenciasDemo } from '../pendencias/pendencias.mock'
 import { reiniciarRevisoesDemo } from '../pendencias/revisao.mock'
 
@@ -15,6 +16,7 @@ const api = () =>
   })
 
 beforeEach(() => {
+  reiniciarHistoricoDemo()
   reiniciarPendenciasDemo()
   reiniciarRevisoesDemo()
 })
@@ -79,6 +81,55 @@ describe('Pendências cadastrais', () => {
     await waitFor(() => expect(router.currentRoute.value.query.aba).toBe('resolvidas'))
     const resolvida = (await screen.findByText('Maria Eduarda Lopes')).closest('tr')!
     expect(resolvida).toHaveClass('destacada')
+  })
+
+  it('o popover de filtros aplica o responsável e o período de identificação', async () => {
+    const { router } = await montarApp(api().fetchFn, '/associados/pendencias')
+    await screen.findByText('Mostrando 1–8 de 24 pendências')
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Filtros' }))
+    const popover = screen.getByRole('dialog', { name: 'Filtros de pendências' })
+    await fireEvent.update(within(popover).getByLabelText('Responsável'), 'Pedro Costa')
+    await fireEvent.update(
+      within(popover).getByLabelText('Período de identificação'),
+      '2026-10-19|2026-10-19',
+    )
+    await fireEvent.click(within(popover).getByRole('button', { name: 'Aplicar filtros' }))
+
+    await waitFor(() => expect(router.currentRoute.value.query.responsavel).toBe('Pedro Costa'))
+    expect(router.currentRoute.value.query.de).toBe('2026-10-19')
+    expect(await screen.findByText('Identificada: 19/10/2026')).toBeInTheDocument()
+    expect(await screen.findByText('Mostrando 1–1 de 1 pendência')).toBeInTheDocument()
+    expect(screen.getByText('João Pedro Almeida')).toBeInTheDocument()
+  })
+
+  it('o menu da linha leva ao histórico do associado', async () => {
+    const { router } = await montarApp(api().fetchFn, '/associados/pendencias')
+    await fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Mais ações para Telefone não informado — Maria Eduarda Lopes',
+      }),
+    )
+    await fireEvent.click(screen.getByRole('menuitem', { name: 'Ver histórico do associado' }))
+
+    await waitFor(() => expect(router.currentRoute.value.name).toBe('historico-alteracoes'))
+    expect(router.currentRoute.value.query.associado).toBe('Maria Eduarda Lopes')
+    expect(await screen.findByText('Associado: Maria Eduarda Lopes')).toBeInTheDocument()
+  })
+
+  it('exporta as duas situações com o total de registros', async () => {
+    await montarApp(api().fetchFn, '/associados/pendencias')
+    await screen.findByText('Mostrando 1–8 de 24 pendências')
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Exportar' }))
+    const janela = document.querySelector('dialog[open]') as HTMLElement
+    expect(await within(janela).findByText('55 registros')).toBeInTheDocument()
+    await fireEvent.click(within(janela).getByRole('radio', { name: /Ambas/ }))
+    await fireEvent.click(within(janela).getByRole('button', { name: 'Exportar' }))
+
+    expect(
+      await screen.findByText(/“pendencias-todas-19-10-2026\.xlsx” gerado com 55 registros/),
+    ).toBeInTheDocument()
   })
 
   it('documento: o arquivo recebido só resolve a pendência depois da conferência', async () => {

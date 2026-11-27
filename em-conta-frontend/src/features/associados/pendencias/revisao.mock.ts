@@ -4,8 +4,18 @@
  * arquivos e as conferências ficam só nesta página, e resolver a pendência a move para as
  * resolvidas em pendencias.mock.ts. `?simular=falha-revisao` faz a gravação falhar (RV-C5).
  */
-import { dataHora, modoSimulado, responder } from '../simulacao.mock'
-import { obterPendencia, resolverPendencia, type Pendencia } from './pendencias.mock'
+import {
+  registrarAlteracao,
+  type CampoAlterado,
+  type CategoriaHistorico,
+} from '../historico/historico.mock'
+import { agoraDemo, dataHora, modoSimulado, responder } from '../simulacao.mock'
+import {
+  obterPendencia,
+  resolverPendencia,
+  type CategoriaPendencia,
+  type Pendencia,
+} from './pendencias.mock'
 
 export type TipoTratamento =
   'IDENTIFICADA' | 'ATRIBUIDA' | 'ARQUIVO' | 'CONFERIDO' | 'COMPLEMENTO' | 'ATUALIZADO'
@@ -80,11 +90,7 @@ export function reiniciarRevisoesDemo() {
   estados.clear()
 }
 
-const agora = () => {
-  const d = new Date()
-  const doisDigitos = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${doisDigitos(d.getMonth() + 1)}-${doisDigitos(d.getDate())}T${doisDigitos(d.getHours())}:${doisDigitos(d.getMinutes())}`
-}
+const agora = agoraDemo
 
 function campoDa(p: Pendencia): CampoCorrecao {
   if (/e-?mail/i.test(p.descricao) && !/telefone/i.test(p.descricao))
@@ -249,11 +255,118 @@ function detalhe(id: number) {
   return d
 }
 
-/** Correção de contato ou cadastro (RV-C): grava o valor e resolve a pendência. */
+const CATEGORIA_NO_HISTORICO: Record<CategoriaPendencia, CategoriaHistorico> = {
+  DOCUMENTACAO: 'DOCUMENTOS',
+  CADASTRO: 'CADASTRO',
+  CONTATO: 'CONTATOS',
+  UC: 'UCS',
+  DUPLICIDADE: 'CADASTRO',
+}
+
+const PENDENCIA_RESOLVIDA: CampoAlterado = {
+  campo: 'Pendência',
+  antes: 'Em aberto',
+  depois: 'Resolvida',
+  alterado: true,
+}
+
+/** "(67) 99876-1820" → "(67) 9****-1820", como o histórico mostra telefones (DT-01, DT-10). */
+function mascararTelefone(valor: string): string {
+  const digitos = valor.replace(/\D/g, '')
+  const numero = digitos.slice(2)
+  if (numero.length < 8) return valor
+  return `(${digitos.slice(0, 2)}) ${numero[0]}${'*'.repeat(numero.length - 5)}-${numero.slice(-4)}`
+}
+
+/** "12345678901" → "***.456.789-**", como os CPFs aparecem nos painéis. */
+function mascararCpf(valor: string): string {
+  const d = valor.replace(/\D/g, '')
+  return d.length === 11 ? `***.${d.slice(3, 6)}.${d.slice(6, 9)}-**` : valor
+}
+
+/**
+ * Registra no histórico geral a pendência resolvida (DT-09). `alteracao` é o registro da mudança
+ * que a resolveu (DT-10), gravado antes, e fica como referência do evento de resolução.
+ */
+function registrarResolucao(
+  p: Pendencia,
+  quem: string,
+  em: string,
+  modo: 'por correção' | 'conferido',
+  campos: CampoAlterado[],
+  motivo: string,
+  alteracao?: { evento: string; titulo: string },
+) {
+  registrarAlteracao({
+    em,
+    associado: p.associado,
+    tipo: p.tipo,
+    titulo: 'Pendência resolvida',
+    complemento: `${p.descricao} · ${modo}`,
+    categoria: CATEGORIA_NO_HISTORICO[p.categoria],
+    autor: quem,
+    origem: 'MANUAL',
+    acao: 'RESOLUCAO',
+    pendencia: p.id,
+    detalhe: {
+      registroAfetado: `Pendência · ${p.descricao}`,
+      campos: [PENDENCIA_RESOLVIDA, ...campos],
+      motivo,
+      ...(alteracao
+        ? {
+            referencia: {
+              icone: 'HISTORICO' as const,
+              texto: `Evento relacionado ${alteracao.evento} · ${alteracao.titulo}`,
+              link: { rotulo: 'Ver evento', evento: alteracao.evento },
+            },
+          }
+        : {}),
+    },
+  })
+}
+
+/** Correção de contato ou cadastro (RV-C): grava o valor, resolve a pendência e a registra (HA-07). */
 export function salvarCorrecao(id: number, valor: string, quem: string) {
   return gravar(() => detalhe(id)).then(async (d) => {
     await resolverPendencia(id, quem)
-    d.campo!.valorAtual = valor
+    const p = d.pendencia
+    const campo = d.campo!
+    const em = agora()
+    const alterado: CampoAlterado = {
+      campo: campo.rotulo,
+      antes: campo.valorAtual ?? 'não informado',
+      depois: campo.chave === 'telefone' ? mascararTelefone(valor) : valor,
+      alterado: true,
+    }
+    const titulo = `${campo.rotulo} atualizado`
+    const evento = registrarAlteracao({
+      em,
+      associado: p.associado,
+      tipo: p.tipo,
+      titulo,
+      complemento: p.categoria === 'CONTATO' ? 'Contatos' : 'Cadastro',
+      categoria: CATEGORIA_NO_HISTORICO[p.categoria],
+      autor: quem,
+      origem: 'MANUAL',
+      acao: 'ALTERACAO',
+      pendencia: id,
+      detalhe: {
+        registroAfetado: d.registroAfetado,
+        campos: [alterado],
+        motivo: `Correção da pendência “${p.descricao}”.`,
+      },
+    })
+    const deContato = campo.chave === 'endereco' ? '' : ' de contato'
+    registrarResolucao(
+      p,
+      quem,
+      em,
+      'por correção',
+      [alterado],
+      `Resolvida por correção do ${campo.rotulo.toLowerCase()}${deContato}.`,
+      { evento, titulo },
+    )
+    campo.valorAtual = valor
     return d
   })
 }
@@ -310,6 +423,14 @@ export function aprovarDocumento(id: number, quem: string) {
   return gravar(() => detalhe(id)).then(async (d) => {
     await resolverPendencia(id, quem)
     const em = agora()
+    registrarResolucao(
+      d.pendencia,
+      quem,
+      em,
+      'conferido',
+      [],
+      'Resolvida por conferência do documento.',
+    )
     d.documento = {
       ...d.documento!,
       situacao: 'CONFERIDO',
@@ -357,6 +478,28 @@ export function salvarDadosUc(
 ) {
   return gravar(() => detalhe(id)).then(async (d) => {
     await resolverPendencia(id, quem)
+    const anteriores = d.dadosUc
+    registrarResolucao(
+      d.pendencia,
+      quem,
+      agora(),
+      'por correção',
+      [
+        {
+          campo: 'Endereço da instalação',
+          antes: anteriores?.endereco || 'não informado',
+          depois: dados.endereco,
+          alterado: true,
+        },
+        {
+          campo: 'CEP',
+          antes: anteriores?.cep || 'não informado',
+          depois: dados.cep,
+          alterado: true,
+        },
+      ],
+      'Resolvida por correção dos dados da UC.',
+    )
     d.dadosUc = { ...dados }
     const afetada = d.ucs?.find((u) => u.afetada)
     const outra = d.ucs?.find((u) => !u.afetada)
@@ -379,6 +522,14 @@ export function corrigirCpf(id: number, cpf: string, quem: string) {
   return gravar(() => detalhe(id)).then(async (d) => {
     await resolverPendencia(id, quem)
     const anterior = d.conflito![0]!.cpf
+    registrarResolucao(
+      d.pendencia,
+      quem,
+      agora(),
+      'por correção',
+      [{ campo: 'CPF', antes: anterior, depois: mascararCpf(cpf), alterado: true }],
+      'Resolvida por correção do CPF.',
+    )
     d.conflito = d.conflito!.map((c, i) => ({
       ...c,
       ...(i === 0 ? { cpf, conflito: false } : {}),

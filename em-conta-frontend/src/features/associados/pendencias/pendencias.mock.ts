@@ -5,7 +5,7 @@
  * mesma ordem; as demais completam os totais (24 em aberto de 18 associados, 12 de documentação,
  * 3 de UC e 31 resolvidas) com cadastros ilustrativos.
  */
-import { normalizar, paginar, responder, type Pagina } from '../simulacao.mock'
+import { HOJE_DEMO, normalizar, paginar, responder, type Pagina } from '../simulacao.mock'
 
 export type CategoriaPendencia = 'DOCUMENTACAO' | 'CADASTRO' | 'CONTATO' | 'UC' | 'DUPLICIDADE'
 export type AbaPendencias = 'abertas' | 'resolvidas'
@@ -28,6 +28,9 @@ export interface FiltroPendencias {
   categoria: CategoriaPendencia | ''
   responsavel: string
   associado: string
+  /** Período de identificação, datas ISO inclusivas; vazio não limita. */
+  de: string
+  ate: string
   /** Coluna da ordenação; com "-" na frente, decrescente. Vazio mantém a ordem dos quadros. */
   ordem: string
   pagina: number
@@ -371,23 +374,54 @@ function contar(): ContagensPendencias {
   }
 }
 
+function filtrar(lista: Pendencia[], filtro: FiltroPendencias) {
+  const termo = normalizar(filtro.busca.trim())
+  return lista.filter(
+    (x) =>
+      (!filtro.categoria || x.categoria === filtro.categoria) &&
+      (!filtro.responsavel || x.responsavel === filtro.responsavel) &&
+      (!filtro.associado || x.associado === filtro.associado) &&
+      (!filtro.de || x.identificadaEm >= filtro.de) &&
+      (!filtro.ate || x.identificadaEm <= filtro.ate) &&
+      (!termo || normalizar(`${x.associado} ${x.descricao}`).includes(termo)),
+  )
+}
+
 export function listarPendencias(
   filtro: FiltroPendencias,
 ): Promise<Pagina<Pendencia> & { contagens: ContagensPendencias }> {
   return responder(() => {
-    const termo = normalizar(filtro.busca.trim())
-    const lista = (filtro.aba === 'abertas' ? abertas : resolvidas).filter(
-      (x) =>
-        (!filtro.categoria || x.categoria === filtro.categoria) &&
-        (!filtro.responsavel || x.responsavel === filtro.responsavel) &&
-        (!filtro.associado || x.associado === filtro.associado) &&
-        (!termo || normalizar(`${x.associado} ${x.descricao}`).includes(termo)),
-    )
+    const lista = filtrar(filtro.aba === 'abertas' ? abertas : resolvidas, filtro)
     return {
       ...paginar(ordenar(lista, filtro.ordem), filtro.pagina, filtro.tamanho),
       contagens: contar(),
     }
   })
+}
+
+export interface TotaisExportacao {
+  abertas: number
+  resolvidas: number
+}
+
+/** Totais da exportação (OV-P04): com a busca e os filtros atuais e sem eles. */
+export function contarParaExportacao(
+  filtro: FiltroPendencias,
+): Promise<{ atuais: TotaisExportacao; todos: TotaisExportacao }> {
+  return responder(() => ({
+    atuais: {
+      abertas: filtrar(abertas, filtro).length,
+      resolvidas: filtrar(resolvidas, filtro).length,
+    },
+    todos: { abertas: abertas.length, resolvidas: resolvidas.length },
+  }))
+}
+
+/** Associados com pendência, para o campo "Associado" dos filtros. */
+export function associadosComPendencias(): string[] {
+  return [...new Set([...abertas, ...resolvidas].map((x) => x.associado))].sort((a, b) =>
+    a.localeCompare(b, 'pt-BR'),
+  )
 }
 
 const CHAVE_ORDEM: Record<string, (x: Pendencia) => string> = {
@@ -411,7 +445,10 @@ export function obterPendencia(id: number): Promise<Pendencia | null> {
   return responder(() => [...abertas, ...resolvidas].find((x) => x.id === id) ?? null)
 }
 
-/** Marca a pendência como resolvida hoje por `quem`: ela sai das abertas e vai para o topo das resolvidas. */
+/**
+ * Marca a pendência como resolvida por `quem` no dia da demonstração: ela sai das abertas e vai
+ * para o topo das resolvidas.
+ */
 export function resolverPendencia(id: number, quem: string): Promise<Pendencia> {
   return responder(() => {
     const pendencia = abertas.find((x) => x.id === id)
@@ -419,7 +456,7 @@ export function resolverPendencia(id: number, quem: string): Promise<Pendencia> 
     abertas = abertas.filter((x) => x.id !== id)
     const resolvida = {
       ...pendencia,
-      resolvidaEm: new Date().toISOString().slice(0, 10),
+      resolvidaEm: HOJE_DEMO,
       resolvidaPor: quem,
     }
     resolvidas = [resolvida, ...resolvidas]
@@ -439,5 +476,6 @@ export const RESPONSAVEIS = [
 export const chavesPendencias = {
   todas: ['pendencias-demo'] as const,
   lista: (filtro: FiltroPendencias) => ['pendencias-demo', 'lista', filtro] as const,
+  exportacao: (filtro: FiltroPendencias) => ['pendencias-demo', 'exportacao', filtro] as const,
   detalhe: (id: number) => ['pendencias-demo', 'detalhe', id] as const,
 }

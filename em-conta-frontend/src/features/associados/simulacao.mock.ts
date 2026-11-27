@@ -26,6 +26,20 @@ export function responder<T>(valor: () => T): Promise<T> {
   return Promise.resolve().then(valor)
 }
 
+/**
+ * Dia em que as pranchas de Associados estão congeladas. Os dados ilustrativos vão até ele e o
+ * período padrão do histórico termina nele; o que a demonstração registra (pendência resolvida,
+ * alteração de contato) usa esse dia com a hora real, para cair no mesmo período.
+ */
+export const HOJE_DEMO = '2026-10-19'
+
+/** "2026-10-19T14:32": o dia da demonstração com a hora atual. */
+export function agoraDemo(): string {
+  const d = new Date()
+  const doisDigitos = (n: number) => String(n).padStart(2, '0')
+  return `${HOJE_DEMO}T${doisDigitos(d.getHours())}:${doisDigitos(d.getMinutes())}`
+}
+
 /** Comparação de busca sem acento e sem caixa. */
 export function normalizar(texto: string): string {
   return texto
