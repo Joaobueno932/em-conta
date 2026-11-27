@@ -5,10 +5,24 @@ Frontend do **Em Conta**: Vue 3 + TypeScript estrito + Vite, gerado com o `creat
 > Estado: fundação técnica + **acesso de usuários internos** + **cadastro de associados PF/PJ,
 > contatos, unidades consumidoras e histórico**. As telas de associados seguem a estrutura, os textos
 > e as variáveis de cor (`cor/*`) do protótipo no Figma (*Em Conta — Protótipo*, frames AS-02,
-> NA-01/02/03, ED-01, AD-02/05/07 e HA-01), restritas ao que foi implementado; não são uma réplica
-> pixel a pixel. Usinas e vínculos seguem UL-01, UV-01, UU-01/03, UI-01/02 e OV-U06/U08/U09/U10/U11
-> (vínculo e encerramento em painel na página, não em modal). Fazendas não têm frame e seguem o
-> padrão das listagens. As telas de acesso continuam provisórias.
+> NA-01/02/03, ED-01, AD-02/05/07 e HA-01). Usinas e vínculos seguem UL-01, UV-01, UU-01/03,
+> UI-01/02 e OV-U06/U08/U09/U10/U11 (vínculo e encerramento hoje em painel na página, não em modal).
+> Fazendas não têm frame e seguem o padrão das listagens.
+
+## Fidelidade ao protótipo
+
+A meta é **réplica visual pixel a pixel** do protótipo *Em Conta — Protótipo* (arquivo do Figma
+`IlVXijVBwWrqfmjVX8QdDz`). A orientação anterior, de seguir só a estrutura e os textos sem ser réplica
+pixel a pixel, está revogada.
+
+- A fonte da verdade é o próprio arquivo, lido pelo MCP do Figma: variáveis (`get_variable_defs`),
+  componentes e telas (`get_design_context` e `get_screenshot`). Medidas estimadas a partir de imagens
+  exportadas não valem como referência.
+- As variáveis do Figma viram tokens CSS com o mesmo nome em kebab-case; os estilos usam os tokens, não
+  valores soltos.
+- O que não estiver no Figma não é inventado: a lacuna é registrada para decisão.
+- Cada tela e componente é conferido lado a lado com o quadro do Figma, no mesmo tamanho de viewport,
+  antes de ser dado como concluído.
 
 ## Requisitos
 
