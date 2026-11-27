@@ -48,3 +48,6 @@ playwright-report/
 
 # Exportação completa do protótipo (~900 MB): referência local, fora do Git
 /design/referencias/*.pdf
+
+# Retornos do MCP figma guardados por frame (docs/fidelidade-figma.md, "Cota do MCP")
+/design/figma-cache/
