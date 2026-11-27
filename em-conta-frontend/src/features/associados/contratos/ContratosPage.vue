@@ -315,6 +315,7 @@ function abrir(id: number) {
 }
 
 th {
+  color: var(--cor-texto);
   padding: 11px 0;
   border-bottom: none;
   background: var(--cor-superficie-2);

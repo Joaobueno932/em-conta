@@ -17,8 +17,10 @@ const props = withDefaults(
     subtitulo?: string
     lateral?: boolean
     largura?: number
+    /** Intervalo entre os blocos do corpo: 16 px nos painéis, 12 px nas janelas de exportação. */
+    espaco?: number
   }>(),
-  { largura: 460 },
+  { largura: 460, espaco: 16 },
 )
 const emit = defineEmits<{ fechar: [] }>()
 
@@ -65,7 +67,7 @@ watch(
         <img :src="fechar24" alt="" />
       </button>
     </header>
-    <div class="corpo"><slot /></div>
+    <div class="corpo" :style="{ gap: `${espaco}px` }"><slot /></div>
     <footer v-if="$slots.rodape" class="rodape"><slot name="rodape" /></footer>
   </dialog>
 </template>
@@ -80,7 +82,7 @@ watch(
   border: none;
   border-radius: 14px;
   background: var(--cor-superficie);
-  box-shadow: -8px 0 32px rgb(13 38 20 / 16%);
+  box-shadow: var(--sombra-overlay);
   color: var(--cor-texto);
   line-height: normal;
 }
@@ -95,6 +97,7 @@ watch(
   max-height: 100dvh;
   margin: 0 0 0 auto;
   border-radius: 0;
+  box-shadow: var(--sombra-painel-lateral);
 }
 
 .janela-figma::backdrop {
@@ -147,7 +150,6 @@ h2 {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
-  gap: 16px;
   min-height: 0;
   padding: 18px 24px;
   overflow-y: auto;

@@ -50,6 +50,11 @@
   --sombra-cartao: 0 4px 18px rgb(20 64 31 / 6%);
   --sombra-indicador: 0 3px 6px rgb(20 64 31 / 5%);
   --sombra-toast: 0 10px 14px rgb(13 38 20 / 12%);
+  --sombra-overlay: 0 12px 32px rgb(13 38 20 / 16%);
+  --sombra-painel-lateral: -8px 0 32px rgb(13 38 20 / 16%);
+  --cor-dica-fundo: #1b2a22;
+  --cor-faixa-informativa: #f1f5f1;
+  --cor-alteracao-fundo: #fafdf9;
   --largura-lateral: 294px;
   --largura-lateral-recolhida: 84px;
   --altura-topo: 73px;

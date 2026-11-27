@@ -1,0 +1,140 @@
+<script setup lang="ts">
+import { ref, useId, watch } from 'vue'
+
+import baixar19 from '@/shared/assets/figma/baixar-19-branco.svg'
+import check19 from '@/shared/assets/figma/check-19-branco.svg'
+
+import AvisoCaixa from './AvisoCaixa.vue'
+import BotaoAcao from './BotaoAcao.vue'
+import CartaoOpcao from './CartaoOpcao.vue'
+import JanelaFigma from './JanelaFigma.vue'
+
+/**
+ * Janela "Exportar …" e a "Exportação pronta" que a segue (OV-P04/OV-P05 e OV-H04/OV-H05, lidas
+ * pelo MCP figma): 540 px, 12 px entre os blocos; rótulos de 12 px Medium; formato em dois
+ * cartões lado a lado (.xlsx marcado), o slot `secoes` para escolhas próprias da tela e o escopo em
+ * cartões de largura total; o aviso sem borda e, no rodapé à direita, Cancelar e Exportar.
+ * Exportar troca para a janela de 480 px com a mensagem de `pronta`. O protótipo não gera arquivo:
+ * o download é demonstrativo.
+ */
+const props = defineProps<{
+  titulo: string
+  escopos: { valor: string; titulo: string; descricao: string }[]
+  aviso: string
+  pronta: (formato: 'csv' | 'xlsx') => string
+}>()
+const aberta = defineModel<boolean>('aberta', { required: true })
+const escopo = defineModel<string>('escopo', { required: true })
+
+const idFormato = useId()
+const idEscopo = useId()
+const formato = ref<'csv' | 'xlsx'>('xlsx')
+const mensagem = ref('')
+
+watch(aberta, (valor) => {
+  if (valor) {
+    formato.value = 'xlsx'
+    mensagem.value = ''
+  }
+})
+
+function exportar() {
+  mensagem.value = props.pronta(formato.value)
+}
+</script>
+
+<template>
+  <JanelaFigma
+    :aberta="aberta && !mensagem"
+    :titulo
+    :largura="540"
+    :espaco="12"
+    @fechar="aberta = false"
+  >
+    <div class="secao" role="radiogroup" :aria-labelledby="idFormato">
+      <span :id="idFormato" class="rotulo">Formato</span>
+      <div class="lado-a-lado">
+        <CartaoOpcao
+          v-model="formato"
+          valor="csv"
+          nome="formato-exportacao"
+          titulo=".csv"
+          descricao="Texto separado por vírgulas"
+        />
+        <CartaoOpcao
+          v-model="formato"
+          valor="xlsx"
+          nome="formato-exportacao"
+          titulo=".xlsx"
+          descricao="Planilha do Excel"
+        />
+      </div>
+    </div>
+    <slot name="secoes" />
+    <div class="secao" role="radiogroup" :aria-labelledby="idEscopo">
+      <span :id="idEscopo" class="rotulo">Escopo</span>
+      <div class="empilhado">
+        <CartaoOpcao
+          v-for="e in escopos"
+          :key="e.valor"
+          v-model="escopo"
+          :valor="e.valor"
+          nome="escopo-exportacao"
+          :titulo="e.titulo"
+          :descricao="e.descricao"
+        />
+      </div>
+    </div>
+    <AvisoCaixa tom="info" suave>{{ aviso }}</AvisoCaixa>
+    <template #rodape>
+      <span class="espaco" />
+      <BotaoAcao @click="aberta = false">Cancelar</BotaoAcao>
+      <BotaoAcao variante="primario" :icone="baixar19" @click="exportar">Exportar</BotaoAcao>
+    </template>
+  </JanelaFigma>
+
+  <JanelaFigma
+    :aberta="aberta && !!mensagem"
+    titulo="Exportação pronta"
+    :largura="480"
+    :espaco="12"
+    @fechar="aberta = false"
+  >
+    <AvisoCaixa tom="sucesso" suave>{{ mensagem }}</AvisoCaixa>
+    <template #rodape>
+      <span class="espaco" />
+      <BotaoAcao variante="primario" :icone="check19" @click="aberta = false">Concluir</BotaoAcao>
+    </template>
+  </JanelaFigma>
+</template>
+
+<style scoped>
+.secao {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.rotulo {
+  color: var(--cor-texto-2);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: normal;
+}
+
+.lado-a-lado {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.empilhado {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.espaco {
+  flex: 1 0 0;
+}
+</style>

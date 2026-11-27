@@ -14,12 +14,14 @@ import informacaoInfo from '@/shared/assets/figma/informacao-19-info.svg'
  * Aviso com borda dos assistentes e painéis ("Aviso — info/warn/ok/error", lido pelo MCP figma):
  * fundo suave, borda de 1 px no tom, raio de 8 px, ícone de 19,2 px e texto de 13 px. A ação
  * opcional ("Tentar novamente") fica à direita, sublinhada. `compacto` é a versão dos painéis de
- * revisão: 11 px de respiro vertical e ícone de 18 px.
+ * revisão: 11 px de respiro vertical e ícone de 18 px. `suave` é o aviso sem borda dos painéis de
+ * detalhe e das janelas de exportação (DT, OV-P04, OV-H04): o compacto sem borda, com texto de 12 px.
  */
 const props = defineProps<{
   tom: 'info' | 'alerta' | 'sucesso' | 'erro'
   acao?: string
   compacto?: boolean
+  suave?: boolean
 }>()
 const emit = defineEmits<{ acao: [] }>()
 
@@ -35,13 +37,13 @@ const ICONES_COMPACTOS = {
   sucesso: checkDestaque18,
   erro: alertaErro18,
 }
-const icone = computed(() => (props.compacto ? ICONES_COMPACTOS : ICONES)[props.tom])
+const icone = computed(() => (props.compacto || props.suave ? ICONES_COMPACTOS : ICONES)[props.tom])
 </script>
 
 <template>
   <div
     class="aviso-caixa"
-    :class="[`aviso-caixa--${tom}`, { compacto }]"
+    :class="[`aviso-caixa--${tom}`, { compacto, suave }]"
     :role="tom === 'erro' ? 'alert' : tom === 'sucesso' ? 'status' : undefined"
   >
     <img :src="icone" alt="" />
@@ -61,8 +63,17 @@ const icone = computed(() => (props.compacto ? ICONES_COMPACTOS : ICONES)[props.
   line-height: normal;
 }
 
-.aviso-caixa.compacto {
+.aviso-caixa.compacto,
+.aviso-caixa.suave {
   padding: 11px 14px;
+}
+
+.aviso-caixa.suave {
+  border: none;
+}
+
+.aviso-caixa.suave p {
+  font-size: 12px;
 }
 
 .aviso-caixa img {
