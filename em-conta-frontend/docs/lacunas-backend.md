@@ -20,8 +20,22 @@ carregamento, erro e falha de envio enquanto os dados forem simulados (`simulaca
 | CT-07 a CT-09 · detalhe             | 78:12855, 78:13307, 78:13769                    | `GET /api/v1/contratos/{id}`                                          | além da lista: `criadoPor`, `modelo` e `versao`, `link` de assinatura (nulo quando não há), `signatarios[]` (`nome`, `papel`, `assinadoEm`), `eventos[]` (`tipo`: GERADO, ENVIADO, VISUALIZADO, ASSINADO, CONCLUIDO; `titulo`, `detalhe`, `em`), `ucs[]` (`nome`, `numero` mascarado, `situacao`: EM_CONTRATACAO, CONTRATADA, FATURANDO) |
 | CT-08 · evidências                  | 78:13751                                        | `GET /api/v1/contratos/{id}/documento-assinado` e `/trilha-auditoria` | arquivos PDF retornados pelo sistema externo de assinatura                                                                                                                                                                                                                                                                               |
 
-Sem prancha nesta seção (estão em "🪟 Associados — Overlays", OV-C01 a OV-C13): filtros, menu de
-ações da linha, exportação, visualização do documento e o diálogo de cancelamento.
+### Overlays de contratos ("🪟 Associados — Overlays", OV-C01 a OV-C13)
+
+| Quadro                                  | nodeId                       | Endpoint necessário                                                                                      | Campos                                                                                                                                                 |
+| --------------------------------------- | ---------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| OV-C01 · filtros                        | 81:13922                     | parâmetros `situacao` (lista), `documento` (lista de tipos) e `de`/`ate` (criação) na lista de contratos | tipos de documento disponíveis (Termo de Adesão, Aditivo de UC, Termo de Cancelamento)                                                                 |
+| OV-C02 a OV-C04 · menu da linha         | 81:13976, 81:14016, 81:14047 | os do detalhe (abaixo) a partir da linha                                                                 | o link de assinatura precisa vir no detalhe; na lista só a situação decide quais ações aparecem                                                        |
+| OV-C05 · signatários                    | 81:14079                     | `GET /api/v1/contratos/{id}/signatarios` ou o detalhe                                                    | por signatário: nome, papel, e-mail mascarado, data e hora da assinatura conforme o último retorno do sistema de assinatura                            |
+| OV-C06 e OV-C06b · visualizar documento | 81:14137, 82:14143           | `GET /api/v1/contratos/{id}/documento` (PDF gerado ou assinado)                                          | páginas do documento; CPF ou CNPJ mascarado do associado; data de geração e de conclusão                                                               |
+| OV-C07 e OV-C08 · cancelar solicitação  | 81:14187, 81:14240           | `POST /api/v1/contratos/{id}/cancelamento` (`motivo`, `observacao`)                                      | lista de motivos (a tela usa uma provisória: só "Dados do documento incorretos" está no quadro); se o associado tem Termo de Adesão assinado e vigente |
+| OV-C09 e OV-C10 · exportar              | 81:14276, 81:14322           | `POST /api/v1/contratos/exportacao` (formato, escopo, filtros) e o download                              | total de contratos e total com a busca e os filtros atuais                                                                                             |
+| OV-C11 e OV-C12 · toasts                | 81:14345, 81:14357           | `GET /api/v1/contratos/{id}/documento-assinado` para o download real                                     | nenhum: hoje só avisam                                                                                                                                 |
+
+O cancelamento guarda motivo e observação só no mock (`contratos.mock.ts`). "Copiar link
+(indisponível)" também aparece nos contratos cancelados, que não têm quadro de menu. OV-C13 ("Associado
+Cadastrado") é o toast do cadastro de associado, que já tem endpoint: a ficha continua abrindo depois do
+cadastro e o texto do toast leva à listagem que ele cita.
 
 ## Associados — Novo contrato (`contratos/novo-contrato.mock.ts`)
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useQuery } from '@tanstack/vue-query'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import AlertaMensagem from '@/shared/components/AlertaMensagem.vue'
@@ -10,7 +10,6 @@ import CartaoSecao from '@/shared/components/CartaoSecao.vue'
 import SeloContorno from '@/shared/components/SeloContorno.vue'
 import SeloEstado from '@/shared/components/SeloEstado.vue'
 import TrilhaNavegacao from '@/shared/components/TrilhaNavegacao.vue'
-import { avisar } from '@/shared/components/use-avisos'
 import arquivo17 from '@/shared/assets/figma/arquivo-17-destaque.svg'
 import arquivo19 from '@/shared/assets/figma/arquivo-19-texto2.svg'
 import assinatura17 from '@/shared/assets/figma/assinatura-17-destaque.svg'
@@ -26,14 +25,18 @@ import olho19 from '@/shared/assets/figma/olho-19-texto.svg'
 import proibido19 from '@/shared/assets/figma/proibido-19-branco.svg'
 
 import { dataCurta, dataHora } from '../simulacao.mock'
+import { avisarDownload, copiarLinkDeAssinatura } from './acoes'
 import { chavesContratos, obterContrato, type Signatario, type TipoEvento } from './contratos.mock'
+import JanelaCancelamento from './JanelaCancelamento.vue'
+import JanelaDocumento from './JanelaDocumento.vue'
 import LinhaSignatario from './LinhaSignatario.vue'
 import { aguardaAssinatura, SELO_ASSINATURA, SELO_UC } from './situacao'
 
 /**
  * Detalhe do contrato (CT-07 a CT-09, lidos pelo MCP figma): signatários com o progresso, histórico
- * do documento e, na coluna lateral, dados do documento, UCs abrangidas e evidências. Dados de
- * contratos.mock.ts (sem endpoint no backend).
+ * do documento e, na coluna lateral, dados do documento, UCs abrangidas e evidências. "Visualizar
+ * documento" e "Cancelar solicitação" abrem as janelas de OV-C06 e OV-C07/OV-C08; os downloads só
+ * avisam (OV-C12). Dados de contratos.mock.ts (sem endpoint no backend).
  */
 const props = defineProps<{ id: string }>()
 const id = computed(() => Number(props.id))
@@ -66,16 +69,11 @@ function estadoDe(p: Signatario) {
 
 const linkCurto = (link: string) => `${link.replace(/^https?:\/\//, '').slice(0, 21)}…`
 
-async function copiarLink() {
-  if (!contrato.value?.link) return
-  try {
-    await navigator.clipboard.writeText(contrato.value.link)
-  } catch {
-    // Sem acesso à área de transferência (permissão negada): o link continua visível na página.
-    return
-  }
-  avisar('Link de assinatura copiado', 'Envie o link pelo canal combinado com o signatário.')
+function copiarLink() {
+  if (contrato.value?.link) void copiarLinkDeAssinatura(contrato.value.id, contrato.value.link)
 }
+
+const janela = ref<'documento' | 'cancelar' | null>(null)
 </script>
 
 <template>
@@ -103,17 +101,20 @@ async function copiarLink() {
           />
         </template>
         <template #acoes>
-          <BotaoAcao :icone="olho19">Visualizar documento</BotaoAcao>
+          <BotaoAcao :icone="olho19" @click="janela = 'documento'">Visualizar documento</BotaoAcao>
           <template v-if="aguardaAssinatura(contrato.situacao)">
             <BotaoAcao v-if="contrato.link" :icone="copiar19" @click="copiarLink">
               Copiar link de assinatura
             </BotaoAcao>
-            <BotaoAcao variante="perigo" :icone="proibido19">Cancelar solicitação</BotaoAcao>
+            <BotaoAcao variante="perigo" :icone="proibido19" @click="janela = 'cancelar'">
+              Cancelar solicitação
+            </BotaoAcao>
           </template>
           <BotaoAcao
             v-else-if="contrato.situacao === 'ASSINADO'"
             variante="primario"
             :icone="baixar19Branco"
+            @click="avisarDownload(contrato)"
           >
             Baixar documento assinado
           </BotaoAcao>
@@ -244,12 +245,16 @@ async function copiarLink() {
 
           <CartaoSecao titulo="Documento assinado e evidências" :espaco="8">
             <template v-if="contrato.situacao === 'ASSINADO'">
-              <button type="button" class="evidencia">
+              <button type="button" class="evidencia" @click="avisarDownload(contrato)">
                 <img :src="arquivo19" alt="" />
                 <span>Documento assinado (PDF)</span>
                 <img :src="baixar19Destaque" alt="" />
               </button>
-              <button type="button" class="evidencia">
+              <button
+                type="button"
+                class="evidencia"
+                @click="avisarDownload(contrato, 'Trilha de auditoria da assinatura')"
+              >
                 <img :src="arquivo19" alt="" />
                 <span>Trilha de auditoria da assinatura (PDF)</span>
                 <img :src="baixar19Destaque" alt="" />
@@ -264,6 +269,11 @@ async function copiarLink() {
           </CartaoSecao>
         </div>
       </div>
+      <JanelaDocumento :id="janela === 'documento' ? contrato.id : null" @fechar="janela = null" />
+      <JanelaCancelamento
+        :id="janela === 'cancelar' ? contrato.id : null"
+        @fechar="janela = null"
+      />
     </template>
   </main>
 </template>

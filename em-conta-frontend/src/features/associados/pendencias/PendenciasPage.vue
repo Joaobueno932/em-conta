@@ -13,6 +13,7 @@ import CartaoOpcao from '@/shared/components/CartaoOpcao.vue'
 import ChipsFiltro from '@/shared/components/ChipsFiltro.vue'
 import EstadoSemResultados from '@/shared/components/EstadoSemResultados.vue'
 import FiltrosAplicados from '@/shared/components/FiltrosAplicados.vue'
+import ItemMenu from '@/shared/components/ItemMenu.vue'
 import JanelaExportacao from '@/shared/components/JanelaExportacao.vue'
 import PaginacaoTabela from '@/shared/components/PaginacaoTabela.vue'
 import PainelFlutuante from '@/shared/components/PainelFlutuante.vue'
@@ -38,6 +39,7 @@ import reticencias20 from '@/shared/assets/figma/reticencias-20-texto2.svg'
 import revisar18 from '@/shared/assets/figma/revisar-18-texto.svg'
 import setaDireita20 from '@/shared/assets/figma/seta-direita-20-texto2.svg'
 
+import { opcoesDePeriodo, periodoDoValor, rotuloPeriodo } from '../periodos'
 import { dataCurta, HOJE_DEMO } from '../simulacao.mock'
 import { CATEGORIAS, categoriaDoSlug } from './categoria'
 import {
@@ -168,21 +170,6 @@ const limparFiltros = () =>
   aplicar({ categoria: '', responsavel: '', associado: '', de: '', ate: '' })
 
 // Popover de filtros (OV-P01). O período de identificação não tem padrão: sem escolha, vale tudo.
-function rotuloPeriodo(de: string, ate: string) {
-  if (de === ate) return dataCurta(de)
-  return `${de ? dataCurta(de) : '…'} – ${ate ? dataCurta(ate) : '…'}`
-}
-function diasAntes(dias: number) {
-  const d = new Date(`${HOJE_DEMO}T12:00:00Z`)
-  d.setUTCDate(d.getUTCDate() - dias)
-  return d.toISOString().slice(0, 10)
-}
-const PERIODOS = [
-  { de: '', ate: '' },
-  { de: HOJE_DEMO, ate: HOJE_DEMO },
-  { de: diasAntes(6), ate: HOJE_DEMO },
-  { de: `${HOJE_DEMO.slice(0, 8)}01`, ate: HOJE_DEMO },
-]
 const filtrosAbertos = ref(false)
 const rascunho = ref({
   associado: '',
@@ -191,11 +178,6 @@ const rascunho = ref({
   periodo: '',
 })
 const opcoesFiltro = computed(() => {
-  const periodoAtual = `${estado.value.de}|${estado.value.ate}`
-  const periodos = PERIODOS.map((p) => ({
-    valor: `${p.de}|${p.ate}`,
-    rotulo: p.de ? rotuloPeriodo(p.de, p.ate) : 'Todo o período',
-  }))
   return {
     associados: [
       { valor: '', rotulo: 'Todos os associados' },
@@ -209,12 +191,7 @@ const opcoesFiltro = computed(() => {
       { valor: '', rotulo: 'Todos' },
       ...RESPONSAVEIS.map((r) => ({ valor: r, rotulo: r })),
     ],
-    periodos: periodos.some((p) => p.valor === periodoAtual)
-      ? periodos
-      : [
-          ...periodos,
-          { valor: periodoAtual, rotulo: rotuloPeriodo(estado.value.de, estado.value.ate) },
-        ],
+    periodos: opcoesDePeriodo(estado.value.de, estado.value.ate),
   }
 })
 function abrirFiltros() {
@@ -228,8 +205,7 @@ function abrirFiltros() {
 }
 function aplicarFiltros() {
   const { periodo, ...resto } = rascunho.value
-  const [de = '', ate = ''] = periodo.split('|')
-  aplicar({ ...resto, de, ate })
+  aplicar({ ...resto, ...periodoDoValor(periodo) })
 }
 
 const abertas = computed(() => estado.value.aba === 'abertas')
@@ -550,31 +526,21 @@ function mensagemPronta(formato: 'csv' | 'xlsx') {
                           <img :src="reticencias20" alt="" />
                         </button>
                       </template>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        class="item-menu"
-                        @click="((menuAberto = null), revisar(p))"
-                      >
-                        <img :src="revisar18" alt="" />
+                      <ItemMenu :icone="revisar18" @click="((menuAberto = null), revisar(p))">
                         Revisar pendência
-                      </button>
-                      <RouterLink
-                        role="menuitem"
-                        class="item-menu"
-                        :to="{ name: 'historico-alteracoes', query: { associado: p.associado } }"
+                      </ItemMenu>
+                      <ItemMenu
+                        :icone="historico18"
+                        :para="{ name: 'historico-alteracoes', query: { associado: p.associado } }"
                       >
-                        <img :src="historico18" alt="" />
                         Ver histórico do associado
-                      </RouterLink>
-                      <RouterLink
-                        role="menuitem"
-                        class="item-menu"
-                        :to="{ name: 'associados', query: { busca: p.associado } }"
+                      </ItemMenu>
+                      <ItemMenu
+                        :icone="cadastro18"
+                        :para="{ name: 'associados', query: { busca: p.associado } }"
                       >
-                        <img :src="cadastro18" alt="" />
                         Ver cadastro
-                      </RouterLink>
+                      </ItemMenu>
                     </PainelFlutuante>
                   </span>
                 </td>
@@ -878,37 +844,6 @@ tr.destacada td {
   border: none;
   background: none;
   cursor: pointer;
-}
-
-.item-menu {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 9px 16px 9px 12px;
-  border: none;
-  border-radius: 6px;
-  background: none;
-  color: var(--cor-texto);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 400;
-  line-height: normal;
-  text-align: left;
-  text-decoration: none;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-/* O primeiro item recebe o foco ao abrir e aparece em cinza, como na prancha OV-P03. */
-.item-menu:hover,
-.item-menu:focus {
-  outline: none;
-  background: var(--cor-superficie-2);
-}
-
-.item-menu img {
-  display: block;
-  flex-shrink: 0;
 }
 
 .secao-exportacao {

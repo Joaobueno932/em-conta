@@ -9,6 +9,7 @@ import { codigoDoErro, describeApiError } from '@/shared/api/errors'
 import { ApiError } from '@/shared/api/http-client'
 import AlertaMensagem from '@/shared/components/AlertaMensagem.vue'
 import { useAlteracoesPendentes } from '@/shared/components/use-alteracoes-pendentes'
+import { avisar } from '@/shared/components/use-avisos'
 
 import { cadastrarAssociado, chaves, type TipoPessoa } from './associados-api'
 import CampoTexto from '@/shared/components/CampoTexto.vue'
@@ -78,6 +79,11 @@ const cadastro = useMutation({
     salvo.value = true
     await queryClient.invalidateQueries({ queryKey: chaves.listas })
     await router.push({ name: 'associado', params: { id: associado.id }, query: { criado: '1' } })
+    // Toast de OV-C13. A ficha continua aberta (o aviso da ficha explica o que o cadastro não
+    // significa); o texto do toast vira link para a listagem que ele cita.
+    avisar('Associado Cadastrado', 'Acesse os detalhes na listagem de associados', {
+      name: 'associados',
+    })
   },
 })
 

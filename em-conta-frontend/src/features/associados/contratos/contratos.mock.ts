@@ -25,6 +25,8 @@ export interface ContratoResumo {
 export interface Signatario {
   nome: string
   papel: string
+  /** E-mail mascarado, mostrado na janela "Signatários" (OV-C05) no lugar da empresa. */
+  contato?: string
   assinadoEm: string | null
 }
 
@@ -44,6 +46,8 @@ export interface UcContrato {
 }
 
 export interface ContratoDetalhe extends ContratoResumo {
+  /** CPF ou CNPJ mascarado do associado, impresso no documento (OV-C06). */
+  documentoAssociado?: string
   criadoPor: string
   modelo: string
   versao: number
@@ -55,6 +59,13 @@ export interface ContratoDetalhe extends ContratoResumo {
 
 export interface FiltroContratos {
   aba: AbaContratos
+  /** Situações escolhidas no popover (OV-C01); vazio segue a aba. */
+  situacoes: SituacaoAssinatura[]
+  /** Tipos de documento ("Aditivo de UC" inclui "Aditivo de UC — Ordenha"); vazio não limita. */
+  documentos: string[]
+  /** Período de criação, datas ISO inclusivas; vazio não limita. */
+  de: string
+  ate: string
   busca: string
   ordem: OrdemContratos
   pagina: number
@@ -146,6 +157,7 @@ let contratos = criarBase()
 /** Volta os dados ao estado inicial (testes). */
 export function reiniciarContratosDemo() {
   contratos = criarBase()
+  cancelamentos.clear()
 }
 
 const NA_ABA: Record<AbaContratos, (s: SituacaoAssinatura) => boolean> = {
@@ -165,16 +177,34 @@ function contar(): Contagens {
   }
 }
 
+export const SITUACOES_DA_ABA: Record<AbaContratos, SituacaoAssinatura[]> = {
+  todos: [],
+  assinados: ['ASSINADO'],
+  aguardando: ['AGUARDANDO', 'PARCIAL'],
+  recusados: ['RECUSADO'],
+}
+
+export const TIPOS_DOCUMENTO = ['Termo de Adesão', 'Aditivo de UC', 'Termo de Cancelamento']
+
+function filtrar(filtro: Omit<FiltroContratos, 'ordem' | 'pagina' | 'tamanho'>) {
+  const termo = normalizar(filtro.busca.trim())
+  return contratos.filter(
+    (c) =>
+      (filtro.situacoes.length
+        ? filtro.situacoes.includes(c.situacao)
+        : NA_ABA[filtro.aba](c.situacao)) &&
+      (!filtro.documentos.length || filtro.documentos.some((d) => c.documento.startsWith(d))) &&
+      (!filtro.de || c.criadoEm >= filtro.de) &&
+      (!filtro.ate || c.criadoEm <= filtro.ate) &&
+      (!termo || normalizar(`${c.documento} ${c.associado}`).includes(termo)),
+  )
+}
+
 export function listarContratos(
   filtro: FiltroContratos,
 ): Promise<Pagina<ContratoResumo> & { contagens: Contagens }> {
   return responder(() => {
-    const termo = normalizar(filtro.busca.trim())
-    let lista = contratos.filter(
-      (c) =>
-        NA_ABA[filtro.aba](c.situacao) &&
-        (!termo || normalizar(`${c.documento} ${c.associado}`).includes(termo)),
-    )
+    let lista = filtrar(filtro)
     if (filtro.ordem === 'criado') {
       lista = [...lista].sort((a, b) => b.criadoEm.localeCompare(a.criadoEm))
     } else if (filtro.ordem === 'concluido') {
@@ -187,6 +217,7 @@ export function listarContratos(
 // Detalhes dos dois contratos abertos nos quadros (CT-07 e CT-08); os demais seguem o mesmo molde.
 const DETALHES: Record<string, Omit<ContratoDetalhe, keyof ContratoResumo>> = {
   'Agropecuária Aurora|Aditivo de UC — Ordenha': {
+    documentoAssociado: 'CNPJ 22.333.***/0001-55',
     criadoPor: 'Pedro Costa',
     modelo: 'Aditivo de UC',
     versao: 3,
@@ -195,6 +226,7 @@ const DETALHES: Record<string, Omit<ContratoDetalhe, keyof ContratoResumo>> = {
       {
         nome: 'Ricardo Alves',
         papel: 'Representante legal · Agropecuária Aurora',
+        contato: 'ric***@aurora.com.br',
         assinadoEm: '2026-10-18T16:42',
       },
       { nome: 'Pedro Costa', papel: 'Responsável · Em Conta', assinadoEm: null },
@@ -228,6 +260,7 @@ const DETALHES: Record<string, Omit<ContratoDetalhe, keyof ContratoResumo>> = {
     ucs: [{ nome: 'Ordenha', numero: 'UC 6***4817', situacao: 'EM_CONTRATACAO' }],
   },
   'Prefeitura de Maracaju|Termo de Adesão': {
+    documentoAssociado: 'CNPJ 12.345.***/0001-90',
     criadoPor: 'João Silva',
     modelo: 'Termo de Adesão',
     versao: 5,
@@ -335,14 +368,40 @@ export function obterContrato(id: number): Promise<ContratoDetalhe | null> {
   })
 }
 
-/** Cancela a solicitação de assinatura (só enquanto aguarda assinatura). */
-export function cancelarSolicitacao(id: number): Promise<ContratoResumo> {
+/** Totais da exportação (OV-C09): todos os contratos e os da busca e dos filtros atuais. */
+export function contarParaExportacao(
+  filtro: FiltroContratos,
+): Promise<{ todos: number; atuais: number }> {
+  return responder(() => ({ todos: contratos.length, atuais: filtrar(filtro).length }))
+}
+
+/**
+ * Motivos do cancelamento (OV-C07). O quadro mostra só "Dados do documento incorretos"; os demais
+ * são a lista provisória até o backend definir a sua (docs/lacunas-backend.md).
+ */
+export const MOTIVOS_CANCELAMENTO = [
+  'Dados do documento incorretos',
+  'Signatário incorreto',
+  'Documento enviado em duplicidade',
+  'Associado desistiu da adesão',
+  'Outro motivo',
+]
+
+const cancelamentos = new Map<number, { motivo: string; observacao: string }>()
+
+/** Cancela a solicitação de assinatura (só enquanto aguarda assinatura), guardando o motivo. */
+export function cancelarSolicitacao(
+  id: number,
+  motivo: string,
+  observacao = '',
+): Promise<ContratoResumo> {
   return responder(() => {
     const c = contratos.find((x) => x.id === id)
     if (!c || (c.situacao !== 'AGUARDANDO' && c.situacao !== 'PARCIAL')) {
       throw new Error('Esta solicitação não está mais aguardando assinatura.')
     }
     c.situacao = 'CANCELADO'
+    cancelamentos.set(id, { motivo, observacao: observacao.trim() })
     return { ...c }
   })
 }
@@ -365,5 +424,6 @@ export function temAdesaoAssinada(associado: string): boolean {
 export const chavesContratos = {
   todos: ['contratos-demo'] as const,
   lista: (filtro: FiltroContratos) => ['contratos-demo', 'lista', filtro] as const,
+  exportacao: (filtro: FiltroContratos) => ['contratos-demo', 'exportacao', filtro] as const,
   detalhe: (id: number) => ['contratos-demo', 'detalhe', id] as const,
 }

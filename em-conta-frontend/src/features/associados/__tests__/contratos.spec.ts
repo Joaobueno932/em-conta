@@ -75,6 +75,128 @@ describe('Contratos', () => {
     expect(screen.getByRole('button', { name: /Baixar documento assinado/ })).toBeInTheDocument()
     expect(screen.getByText('Trilha de auditoria da assinatura (PDF)')).toBeInTheDocument()
     expect(screen.getByText('Indisponível')).toBeInTheDocument()
+
+    await fireEvent.click(screen.getByRole('button', { name: /Baixar documento assinado/ }))
+    expect(await screen.findByText('Download iniciado')).toBeInTheDocument()
+    expect(
+      screen.getByText('Termo de Adesão — Prefeitura de Maracaju (PDF). Demonstração.'),
+    ).toBeInTheDocument()
+  })
+})
+
+describe('Contratos — overlays', () => {
+  function janelaAberta(): HTMLElement {
+    const janela = document.querySelector<HTMLElement>('dialog[open]')
+    if (!janela) throw new Error('Nenhuma janela aberta.')
+    return janela
+  }
+  const menuDe = (nome: string) => screen.findByRole('button', { name: `Ações de ${nome}` })
+
+  it('o popover parte da aba escolhida e combina situação e documento', async () => {
+    const { router } = await montarApp(api().fetchFn, '/associados/contratos?situacao=aguardando')
+    await screen.findByText('Mostrando 1–8 de 28 contratos')
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Filtros' }))
+    const popover = screen.getByRole('dialog', { name: 'Filtros de contratos' })
+    expect(within(popover).getByRole('button', { name: /Aguardando assinatura/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(within(popover).getByRole('button', { name: /Assinatura parcial/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    await fireEvent.click(within(popover).getByRole('button', { name: 'Aditivo de UC' }))
+    await fireEvent.click(within(popover).getByRole('button', { name: 'Aplicar filtros' }))
+
+    await waitFor(() => expect(router.currentRoute.value.query.documento).toBe('aditivo'))
+    expect(router.currentRoute.value.query.situacao).toBe('aguardando')
+    expect(await screen.findByText('Documento: Aditivo de UC')).toBeInTheDocument()
+    expect(await screen.findByText('Agropecuária Aurora')).toBeInTheDocument()
+    expect(screen.queryByText('Comércio São Jorge')).not.toBeInTheDocument()
+  })
+
+  it('o menu muda com a situação e abre os signatários', async () => {
+    await montarApp(api().fetchFn, '/associados/contratos')
+
+    await fireEvent.click(await menuDe('Termo de Adesão — Posto Avenida'))
+    expect(screen.getByRole('menuitem', { name: 'Copiar link (indisponível)' })).toBeDisabled()
+    expect(screen.queryByRole('menuitem', { name: 'Cancelar solicitação' })).toBeNull()
+
+    await fireEvent.click(await menuDe('Aditivo de UC — Ordenha — Agropecuária Aurora'))
+    await fireEvent.click(screen.getByRole('menuitem', { name: 'Consultar signatários' }))
+    const janela = await waitFor(() => janelaAberta())
+    expect(within(janela).getByText('Assinou em 18/10/2026, 16:42')).toBeInTheDocument()
+    expect(
+      within(janela).getByText('Representante legal · ric***@aurora.com.br'),
+    ).toBeInTheDocument()
+  })
+
+  it('cancela a solicitação em duas etapas e a linha passa a Cancelada', async () => {
+    await montarApp(api().fetchFn, '/associados/contratos')
+
+    await fireEvent.click(await menuDe('Aditivo de UC — Ordenha — Agropecuária Aurora'))
+    await fireEvent.click(screen.getByRole('menuitem', { name: 'Cancelar solicitação' }))
+    const etapa1 = await waitFor(() => janelaAberta())
+    expect(within(etapa1).getByText('1 de 2 (parcial)')).toBeInTheDocument()
+    const continuar = within(etapa1).getByRole('button', { name: /Continuar/ })
+    expect(continuar).toBeDisabled()
+
+    await fireEvent.update(
+      within(etapa1).getByLabelText(/Motivo do cancelamento/),
+      'Dados do documento incorretos',
+    )
+    await fireEvent.click(continuar)
+    const etapa2 = await waitFor(() => {
+      const j = janelaAberta()
+      if (!within(j).queryByText('Confirmar cancelamento?')) throw new Error('Ainda na etapa 1.')
+      return j
+    })
+    expect(
+      within(etapa2).getByText(
+        'A solicitação de assinatura do Aditivo de UC — Ordenha (Agropecuária Aurora) será cancelada. A assinatura já registrada perde efeito para este documento. O Termo de Adesão já assinado continua vigente.',
+      ),
+    ).toBeInTheDocument()
+
+    await fireEvent.click(within(etapa2).getByRole('button', { name: /Cancelar solicitação/ }))
+    expect(await screen.findByText('Solicitação de assinatura cancelada')).toBeInTheDocument()
+    const linha = (await screen.findByText('Aditivo de UC — Ordenha')).closest('tr')!
+    expect(await within(linha).findByText('Cancelada')).toBeInTheDocument()
+    expect(
+      await screen.findByRole('link', { name: /Aguardando assinatura\s*27/ }),
+    ).toBeInTheDocument()
+  })
+
+  it('exporta todos os contratos; os resultados atuais só valem com busca ou filtro', async () => {
+    await montarApp(api().fetchFn, '/associados/contratos')
+    await screen.findByText('Mostrando 1–8 de 128 contratos')
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Exportar' }))
+    const janela = await waitFor(() => janelaAberta())
+    expect(await within(janela).findByText('128 registros')).toBeInTheDocument()
+    expect(within(janela).getByRole('radio', { name: /Resultados da busca/ })).toBeDisabled()
+
+    await fireEvent.click(within(janela).getByRole('button', { name: 'Exportar' }))
+    expect(
+      await screen.findByText(
+        'Arquivo “contratos-19-10-2026.xlsx” gerado com 128 registros. Download demonstrativo — nenhum arquivo real é baixado no protótipo.',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('o documento só pode ser baixado depois de assinado', async () => {
+    await montarApp(api().fetchFn, '/associados/contratos/4')
+    await fireEvent.click(await screen.findByRole('button', { name: /Visualizar documento/ }))
+
+    const janela = await waitFor(() => janelaAberta())
+    expect(within(janela).getByText('ADITIVO DE INCLUSÃO DE UC')).toBeInTheDocument()
+    expect(
+      within(janela).getByText('Associado: Agropecuária Aurora · CNPJ 22.333.***/0001-55'),
+    ).toBeInTheDocument()
+    expect(within(janela).getByRole('button', { name: /Baixar documento assinado/ })).toBeDisabled()
+
+    await fireEvent.click(within(janela).getByRole('button', { name: 'Próxima página' }))
+    expect(within(janela).getByText('Página 2 de 3')).toBeInTheDocument()
   })
 })
 
