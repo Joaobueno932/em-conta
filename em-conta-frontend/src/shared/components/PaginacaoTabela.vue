@@ -19,13 +19,16 @@ const props = defineProps<{
   tamanho: number
   tamanhos: readonly number[]
   rotulo: string
+  /** Texto depois do intervalo (" · 3 UCs" no filtro de UCs de Pendências). */
+  complemento?: string
 }>()
 const emit = defineEmits<{ ir: [pagina: number]; tamanho: [tamanho: number] }>()
 const idTamanho = useId()
 
 const intervalo = computed(() => {
   const inicio = props.pagina * props.tamanho + 1
-  return `Mostrando ${inicio}–${inicio + props.itensNaPagina - 1} de ${props.totalItens} ${props.rotulo}`
+  const fim = inicio + props.itensNaPagina - 1
+  return `Mostrando ${inicio}–${fim} de ${props.totalItens} ${props.rotulo}${props.complemento ?? ''}`
 })
 const ultima = computed(() => Math.max(props.totalPaginas, 1) - 1)
 

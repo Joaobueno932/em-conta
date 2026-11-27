@@ -92,6 +92,16 @@ const SUBITENS_ASSOCIADOS: { nome: string; rotulo: string; ativo: (caminho: stri
         !/^\/associados\/(contratos|pendencias|historico)(\/|$)/.test(c),
     },
     { nome: 'contratos', rotulo: 'Contratos', ativo: (c) => c.startsWith('/associados/contratos') },
+    {
+      nome: 'pendencias',
+      rotulo: 'Pendências cadastrais',
+      ativo: (c) => c.startsWith('/associados/pendencias'),
+    },
+    {
+      nome: 'historico-alteracoes',
+      rotulo: 'Histórico de alterações',
+      ativo: (c) => c.startsWith('/associados/historico'),
+    },
   ]
 const doGrupo = (grupo: string) =>
   computed(() => ITENS.filter((i) => i.grupo === grupo && (!i.permissao || pode(i.permissao))))

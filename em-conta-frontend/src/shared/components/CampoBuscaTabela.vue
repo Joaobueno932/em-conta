@@ -5,12 +5,14 @@ import busca from '@/shared/assets/figma/busca-19-texto2.svg'
 import fechar from '@/shared/assets/figma/fechar-17-texto2.svg'
 
 /**
- * Busca da barra das tabelas de Associados (lida pelo MCP figma): 470 px, lupa de 19,2 px, texto de
+ * Busca da barra das tabelas de Associados (lida pelo MCP figma): 470 px (600 em Pendências), lupa de 19,2 px, texto de
  * 14 px e raio de 10 px. Preenchida ou com foco, a borda fica verde e aparece "Limpar busca".
  * Envia ao pressionar Enter; limpar envia a busca vazia.
  */
 const modelo = defineModel<string>({ required: true })
-defineProps<{ rotulo: string; placeholder: string }>()
+withDefaults(defineProps<{ rotulo: string; placeholder: string; largura?: number }>(), {
+  largura: 470,
+})
 const emit = defineEmits<{ buscar: [termo: string] }>()
 const id = useId()
 
@@ -25,6 +27,7 @@ function limpar() {
     class="campo-busca-tabela"
     :class="{ preenchido: modelo }"
     role="search"
+    :style="{ flexBasis: `${largura}px` }"
     @submit.prevent="emit('buscar', modelo.trim())"
   >
     <label :for="id" class="visualmente-oculto">{{ rotulo }}</label>

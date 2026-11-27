@@ -5,6 +5,8 @@ import AssociadosPage from '@/features/associados/AssociadosPage.vue'
 import ContratoPage from '@/features/associados/contratos/ContratoPage.vue'
 import ContratosPage from '@/features/associados/contratos/ContratosPage.vue'
 import NovoContratoPage from '@/features/associados/contratos/NovoContratoPage.vue'
+import HistoricoAlteracoesPage from '@/features/associados/historico/HistoricoAlteracoesPage.vue'
+import PendenciasPage from '@/features/associados/pendencias/PendenciasPage.vue'
 import EditarAssociadoPage from '@/features/associados/EditarAssociadoPage.vue'
 import NovoAssociadoPage from '@/features/associados/NovoAssociadoPage.vue'
 import UcFormPage from '@/features/associados/UcFormPage.vue'
@@ -87,6 +89,18 @@ export const routes: RouteRecordRaw[] = [
         name: 'contrato',
         component: ContratoPage,
         props: true,
+        meta: { permissao: 'associados:consultar' },
+      },
+      {
+        path: 'associados/pendencias',
+        name: 'pendencias',
+        component: PendenciasPage,
+        meta: { permissao: 'associados:consultar' },
+      },
+      {
+        path: 'associados/historico',
+        name: 'historico-alteracoes',
+        component: HistoricoAlteracoesPage,
         meta: { permissao: 'associados:consultar' },
       },
       {

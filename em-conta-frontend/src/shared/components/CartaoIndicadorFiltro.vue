@@ -4,8 +4,9 @@ import { RouterLink, type RouteLocationRaw } from 'vue-router'
 /**
  * Cartão de indicador que também é filtro (componente "Indicator Card" do protótipo, lido pelo MCP
  * figma): caixa de ícone de 54 px, rótulo de 14 px e valor de 28 px em negrito. O selecionado tem
- * fundo verde-claro e borda de 1,5 px; os demais, borda de 1 px e sombra leve. Cada cartão é um link
- * para a lista filtrada; o ativo leva `aria-current`.
+ * fundo verde-claro e borda de 1,5 px; os demais, borda de 1 px e sombra leve. Com `para`, o cartão é
+ * um link para a lista filtrada (o ativo leva `aria-current`); sem ele, só informa. A variante de
+ * Pendências tem o ícone num círculo de 56 px (`circular`) e uma linha de detalhe de 12 px.
  */
 defineProps<{
   rotulo: string
@@ -13,25 +14,29 @@ defineProps<{
   icone: string
   tom: 'destaque' | 'info' | 'erro'
   selecionado: boolean
-  para: RouteLocationRaw
+  para?: RouteLocationRaw
+  detalhe?: string
+  circular?: boolean
 }>()
 </script>
 
 <template>
-  <RouterLink
+  <component
+    :is="para ? RouterLink : 'div'"
     :to="para"
     class="indicador-filtro"
     :class="{ selecionado }"
-    :aria-current="selecionado ? 'true' : undefined"
+    :aria-current="para && selecionado ? 'true' : undefined"
   >
-    <span class="caixa-icone" :class="`caixa-icone--${tom}`">
+    <span class="caixa-icone" :class="[`caixa-icone--${tom}`, { circular }]">
       <img :src="icone" alt="" />
     </span>
     <span class="textos">
       <span class="rotulo">{{ rotulo }}</span>
       <span class="valor">{{ valor }}</span>
+      <span v-if="detalhe" class="detalhe">{{ detalhe }}</span>
     </span>
-  </RouterLink>
+  </component>
 </template>
 
 <style scoped>
@@ -68,6 +73,12 @@ defineProps<{
   background: var(--cor-destaque-suave);
 }
 
+.caixa-icone.circular {
+  width: 56px;
+  height: 56px;
+  border-radius: 28px;
+}
+
 .caixa-icone--info {
   background: var(--cor-info-fundo);
 }
@@ -96,5 +107,11 @@ defineProps<{
 .valor {
   font-size: 28px;
   font-weight: 700;
+}
+
+.detalhe {
+  color: var(--cor-texto-2);
+  font-size: 12px;
+  white-space: normal;
 }
 </style>

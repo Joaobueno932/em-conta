@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { RouterLink } from 'vue-router'
+
 import IconeTraco from './IconeTraco.vue'
 import { avisosAtivos, fecharAviso } from './use-avisos'
 
@@ -9,10 +11,15 @@ import { avisosAtivos, fecharAviso } from './use-avisos'
   <div class="avisos" role="status" aria-live="polite">
     <div v-for="aviso in avisosAtivos" :key="aviso.id" class="aviso">
       <IconeTraco class="icone-ok" nome="check-circulo" :tamanho="20" />
-      <div class="textos">
+      <component
+        :is="aviso.para ? RouterLink : 'div'"
+        :to="aviso.para"
+        class="textos"
+        @click="aviso.para && fecharAviso(aviso.id)"
+      >
         <strong>{{ aviso.titulo }}</strong>
         <span v-if="aviso.texto">{{ aviso.texto }}</span>
-      </div>
+      </component>
       <button
         type="button"
         class="fechar"
@@ -74,6 +81,10 @@ import { avisosAtivos, fecharAviso } from './use-avisos'
   min-width: 0;
   font-size: 13px;
   color: var(--cor-texto-2);
+}
+
+a.textos {
+  text-decoration: none;
 }
 
 .textos strong {

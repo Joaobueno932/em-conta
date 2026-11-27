@@ -5,12 +5,13 @@ import { RouterLink, type RouteLocationRaw } from 'vue-router'
  * Botão do componente "Button" do protótipo (MCP figma, pranchas de Associados): 15 px Medium,
  * ícone de 19,2 px, respiro de 11 × 20 px, raio de 10 px. `primario` é o gradiente verde, `contorno`
  * o branco com borda, `perigo` o vermelho de "Cancelar solicitação" e `texto` o sem fundo nem borda
- * ("Cancelar" dos assistentes). Com `para`, vira link.
+ * ("Cancelar" dos assistentes). `contorno-destaque` é o contorno com borda verde ("Exportar" de
+ * Pendências). Com `para`, vira link.
  * O ícone é o SVG exportado do Figma (src/shared/assets/figma), no tamanho do próprio arquivo.
  */
 withDefaults(
   defineProps<{
-    variante?: 'primario' | 'contorno' | 'perigo' | 'texto'
+    variante?: 'primario' | 'contorno' | 'contorno-destaque' | 'perigo' | 'texto'
     icone?: string
     para?: RouteLocationRaw
     tipo?: 'button' | 'submit'
@@ -72,7 +73,14 @@ withDefaults(
   color: var(--cor-texto);
 }
 
-.botao-acao--contorno:hover {
+.botao-acao--contorno-destaque {
+  border: 1px solid var(--cor-destaque);
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
+}
+
+.botao-acao--contorno:hover,
+.botao-acao--contorno-destaque:hover {
   background: var(--cor-superficie-2);
 }
 

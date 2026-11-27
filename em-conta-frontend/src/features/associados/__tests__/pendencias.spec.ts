@@ -1,0 +1,104 @@
+import { fireEvent, screen, waitFor, within } from '@testing-library/vue'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+
+import { apiFalsa, montarApp, usuarioAtual } from '@/test/api-falsa'
+import { jsonResponse } from '@/test/render-with-providers'
+
+import { reiniciarPendenciasDemo } from '../pendencias/pendencias.mock'
+import { reiniciarRevisoesDemo } from '../pendencias/revisao.mock'
+
+// Pendências ainda não têm endpoint: a tela lê pendencias.mock.ts e só a sessão vem da API.
+const api = () =>
+  apiFalsa({
+    'GET /api/v1/auth/sessao': () =>
+      jsonResponse(usuarioAtual('adm@x.br', ['associados:consultar'])),
+  })
+
+beforeEach(() => {
+  reiniciarPendenciasDemo()
+  reiniciarRevisoesDemo()
+})
+afterEach(() => window.history.replaceState({}, '', '/'))
+
+describe('Pendências cadastrais', () => {
+  it('mostra os indicadores e as pendências em aberto; o indicador de documentos filtra a lista', async () => {
+    const { router } = await montarApp(api().fetchFn, '/associados/pendencias')
+
+    expect(await screen.findByText('João Pedro Almeida')).toBeInTheDocument()
+    expect(screen.getByText('Mostrando 1–8 de 24 pendências')).toBeInTheDocument()
+    expect(screen.getByText('pessoas distintas').previousElementSibling).toHaveTextContent('18')
+
+    await fireEvent.click(screen.getByRole('link', { name: /Documentos pendentes/ }))
+    await waitFor(() => expect(router.currentRoute.value.query.categoria).toBe('documentacao'))
+    expect(await screen.findByText('Cooperativa Rio Verde')).toBeInTheDocument()
+    expect(screen.getByText('Categoria: Documentação')).toBeInTheDocument()
+    expect(screen.queryByText('Lucas Henrique Santos')).not.toBeInTheDocument()
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Limpar filtros' }))
+    await waitFor(() => expect(router.currentRoute.value.query.categoria).toBeUndefined())
+  })
+
+  it('a aba Resolvidas mostra quem resolveu e quando', async () => {
+    await montarApp(api().fetchFn, '/associados/pendencias?aba=resolvidas')
+
+    const linha = (await screen.findByText('Juliana Martins Rocha')).closest('tr')!
+    expect(within(linha).getByText('14/10/2026')).toBeInTheDocument()
+    expect(within(linha).getByText('Pedro Costa')).toBeInTheDocument()
+    expect(screen.getByText('Mostrando 1–8 de 31 pendências resolvidas')).toBeInTheDocument()
+  })
+
+  it('busca sem resultados e erro ao carregar têm os próprios estados', async () => {
+    await montarApp(api().fetchFn, '/associados/pendencias?busca=Teixeira%20Lopes')
+    expect(await screen.findByText('Nenhuma pendência encontrada')).toBeInTheDocument()
+
+    window.history.replaceState({}, '', '/?simular=erro')
+    await montarApp(api().fetchFn, '/associados/pendencias')
+    expect(await screen.findByText('Não foi possível carregar as pendências')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Tentar novamente' })).toBeInTheDocument()
+  })
+
+  it('revisar o contato valida o telefone, resolve a pendência e a leva às resolvidas', async () => {
+    const { router } = await montarApp(api().fetchFn, '/associados/pendencias')
+    const linha = (await screen.findByText('Maria Eduarda Lopes')).closest('tr')!
+    await fireEvent.click(within(linha).getByRole('button', { name: 'Revisar' }))
+
+    const telefone = await screen.findByRole('textbox', { name: 'Telefone' })
+    await fireEvent.update(telefone, '(67) 9999-12')
+    await fireEvent.click(screen.getByRole('button', { name: /Salvar correção/ }))
+    expect(
+      await screen.findByText('Telefone incompleto. Informe DDD + 8 ou 9 dígitos.'),
+    ).toBeInTheDocument()
+
+    await fireEvent.update(telefone, '(67) 99876-1820')
+    await fireEvent.click(screen.getByRole('button', { name: /Salvar correção/ }))
+    expect(await screen.findByText('Pendência resolvida')).toBeInTheDocument()
+    await waitFor(() => expect(router.currentRoute.value.query.revisar).toBeUndefined())
+    expect(await screen.findByText('Mostrando 1–8 de 23 pendências')).toBeInTheDocument()
+
+    await fireEvent.click(screen.getByRole('link', { name: /telefone atualizado/ }))
+    await waitFor(() => expect(router.currentRoute.value.query.aba).toBe('resolvidas'))
+    const resolvida = (await screen.findByText('Maria Eduarda Lopes')).closest('tr')!
+    expect(resolvida).toHaveClass('destacada')
+  })
+
+  it('documento: o arquivo recebido só resolve a pendência depois da conferência', async () => {
+    await montarApp(api().fetchFn, '/associados/pendencias?revisar=1')
+    expect(await screen.findByText('Documento de identificação com foto')).toBeInTheDocument()
+    const enviar = screen.getByRole('button', { name: /Enviar arquivo/ })
+    expect(enviar).toBeDisabled()
+
+    const entrada = document.querySelector('input[type="file"]') as HTMLInputElement
+    const arquivo = new File(['%PDF'], 'rg-joao-pedro.pdf', { type: 'application/pdf' })
+    Object.defineProperty(entrada, 'files', { value: [arquivo] })
+    await fireEvent.update(entrada)
+    await waitFor(() => expect(enviar).toBeEnabled())
+    await fireEvent.click(enviar)
+    expect(
+      await screen.findByText(/A pendência só é resolvida após a conferência/),
+    ).toBeInTheDocument()
+
+    await fireEvent.click(screen.getByRole('button', { name: /Aprovar documento/ }))
+    expect(await screen.findByText(/Pendência resolvida por conferência/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Fechar$/ })).toBeInTheDocument()
+  })
+})
