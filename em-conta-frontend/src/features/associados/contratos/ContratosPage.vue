@@ -1,0 +1,426 @@
+<script setup lang="ts">
+import { keepPreviousData, useQuery } from '@tanstack/vue-query'
+import { computed, ref, watch } from 'vue'
+import { RouterLink, useRoute, useRouter, type LocationQuery } from 'vue-router'
+
+import AlertaMensagem from '@/shared/components/AlertaMensagem.vue'
+import BotaoAcao from '@/shared/components/BotaoAcao.vue'
+import CabecalhoPagina from '@/shared/components/CabecalhoPagina.vue'
+import CampoBuscaTabela from '@/shared/components/CampoBuscaTabela.vue'
+import CartaoIndicadorFiltro from '@/shared/components/CartaoIndicadorFiltro.vue'
+import EstadoSemResultados from '@/shared/components/EstadoSemResultados.vue'
+import PaginacaoTabela from '@/shared/components/PaginacaoTabela.vue'
+import SeloEstado from '@/shared/components/SeloEstado.vue'
+import arquivo20 from '@/shared/assets/figma/arquivo-20-texto2.svg'
+import arquivo27 from '@/shared/assets/figma/arquivo-27-destaque.svg'
+import arquivo33 from '@/shared/assets/figma/arquivo-33-destaque.svg'
+import baixar19 from '@/shared/assets/figma/baixar-19-texto.svg'
+import check27 from '@/shared/assets/figma/check-circulo-27-destaque.svg'
+import filtro20 from '@/shared/assets/figma/filtro-20-texto.svg'
+import mais19 from '@/shared/assets/figma/mais-circulo-19-branco.svg'
+import relogio27 from '@/shared/assets/figma/relogio-27-info.svg'
+import reticencias20 from '@/shared/assets/figma/reticencias-20-texto2.svg'
+import setaAbaixo14 from '@/shared/assets/figma/seta-abaixo-14-texto2.svg'
+import x27 from '@/shared/assets/figma/x-circulo-27-erro.svg'
+
+import { dataCurta } from '../simulacao.mock'
+import {
+  chavesContratos,
+  listarContratos,
+  TAMANHOS_PAGINA_CONTRATOS,
+  type AbaContratos,
+  type FiltroContratos,
+  type OrdemContratos,
+} from './contratos.mock'
+import { SELO_ASSINATURA } from './situacao'
+
+/**
+ * Contratos (prancha "📄 Associados — Contratos", CT-01 a CT-06, lidos pelo MCP figma). Os cartões
+ * de indicador são as abas da lista; aba, busca, ordem e página ficam na URL. Os dados vêm de
+ * contratos.mock.ts: o backend ainda não tem contratos (docs/lacunas-backend.md).
+ */
+const route = useRoute()
+const router = useRouter()
+
+const ABAS: {
+  aba: AbaContratos
+  rotulo: string
+  icone: string
+  tom: 'destaque' | 'info' | 'erro'
+}[] = [
+  { aba: 'todos', rotulo: 'Todos', icone: arquivo27, tom: 'destaque' },
+  { aba: 'assinados', rotulo: 'Assinados', icone: check27, tom: 'destaque' },
+  { aba: 'aguardando', rotulo: 'Aguardando assinatura', icone: relogio27, tom: 'info' },
+  { aba: 'recusados', rotulo: 'Recusados', icone: x27, tom: 'erro' },
+]
+const TAMANHO_PADRAO = 8
+
+function filtroDaUrl(query: LocationQuery): FiltroContratos {
+  const texto = (valor: unknown) => (typeof valor === 'string' ? valor : '')
+  const inteiro = (valor: unknown, padrao: number) => {
+    const n = Number(texto(valor))
+    return Number.isInteger(n) && n >= 0 ? n : padrao
+  }
+  const aba = texto(query.situacao)
+  const ordem = texto(query.ordem)
+  const tamanho = inteiro(query.tamanho, TAMANHO_PADRAO)
+  return {
+    aba: ABAS.some((a) => a.aba === aba) ? (aba as AbaContratos) : 'todos',
+    busca: texto(query.busca).slice(0, 100),
+    ordem: ordem === 'criado' || ordem === 'concluido' ? ordem : '',
+    pagina: inteiro(query.pagina, 0),
+    tamanho: (TAMANHOS_PAGINA_CONTRATOS as readonly number[]).includes(tamanho)
+      ? tamanho
+      : TAMANHO_PADRAO,
+  }
+}
+
+const filtro = computed(() => filtroDaUrl(route.query))
+const busca = ref(filtro.value.busca)
+watch(
+  () => filtro.value.busca,
+  (valor) => (busca.value = valor),
+)
+
+function consulta(f: FiltroContratos) {
+  return {
+    ...(f.aba !== 'todos' ? { situacao: f.aba } : {}),
+    ...(f.busca ? { busca: f.busca } : {}),
+    ...(f.ordem ? { ordem: f.ordem } : {}),
+    ...(f.pagina ? { pagina: String(f.pagina) } : {}),
+    ...(f.tamanho !== TAMANHO_PADRAO ? { tamanho: String(f.tamanho) } : {}),
+  }
+}
+
+function aplicar(mudancas: Partial<FiltroContratos>) {
+  void router.push({ query: consulta({ ...filtro.value, pagina: 0, ...mudancas }) })
+}
+
+const lista = useQuery({
+  queryKey: computed(() => chavesContratos.lista(filtro.value)),
+  queryFn: () => listarContratos(filtro.value),
+  placeholderData: keepPreviousData,
+})
+const contagens = computed(() => lista.data.value?.contagens)
+
+function alternarOrdem(coluna: Exclude<OrdemContratos, ''>) {
+  aplicar({ ordem: filtro.value.ordem === coluna ? '' : coluna })
+}
+
+function abrir(id: number) {
+  void router.push({ name: 'contrato', params: { id } })
+}
+</script>
+
+<template>
+  <main class="pagina-conteudo">
+    <CabecalhoPagina
+      variante="modulo"
+      titulo="Contratos"
+      subtitulo="Gerencie os contratos dos associados e acompanhe as assinaturas."
+    />
+
+    <nav class="indicadores" aria-label="Situação da assinatura">
+      <CartaoIndicadorFiltro
+        v-for="a in ABAS"
+        :key="a.aba"
+        :rotulo="a.rotulo"
+        :valor="contagens ? contagens[a.aba] : '—'"
+        :icone="a.icone"
+        :tom="a.tom"
+        :selecionado="filtro.aba === a.aba"
+        :para="{ query: consulta({ ...filtro, aba: a.aba, pagina: 0 }) }"
+      />
+    </nav>
+
+    <section class="cartao-lista" aria-label="Contratos">
+      <div class="barra">
+        <CampoBuscaTabela
+          v-model="busca"
+          rotulo="Buscar contratos"
+          placeholder="Buscar por documento ou associado…"
+          @buscar="aplicar({ busca: $event })"
+        />
+        <span class="espaco" />
+        <button type="button" class="botao-filtro" aria-label="Filtros" title="Filtros">
+          <img :src="filtro20" alt="" />
+        </button>
+        <BotaoAcao :icone="baixar19">Exportar</BotaoAcao>
+        <BotaoAcao variante="primario" :icone="mais19" :para="{ name: 'contrato-novo' }">
+          Novo contrato
+        </BotaoAcao>
+      </div>
+
+      <AlertaMensagem v-if="lista.isError.value" tipo="erro">
+        Não foi possível carregar os contratos.
+      </AlertaMensagem>
+      <p v-else-if="lista.isPending.value" class="carregando" role="status">
+        Carregando contratos…
+      </p>
+      <template v-else-if="lista.data.value">
+        <div class="tabela-rolavel">
+          <table class="tabela-contratos">
+            <colgroup>
+              <col style="width: 272px" />
+              <col style="width: 240px" />
+              <col style="width: 230px" />
+              <col style="width: 110px" />
+              <col style="width: 140px" />
+              <col style="width: 150px" />
+              <col />
+            </colgroup>
+            <thead>
+              <tr>
+                <th scope="col">Documento</th>
+                <th scope="col">Associado</th>
+                <th scope="col">Situação da assinatura</th>
+                <th scope="col">Signatários</th>
+                <th scope="col" :aria-sort="filtro.ordem === 'criado' ? 'descending' : undefined">
+                  <button type="button" class="ordenar" @click="alternarOrdem('criado')">
+                    Criado em <img :src="setaAbaixo14" alt="" />
+                  </button>
+                </th>
+                <th
+                  scope="col"
+                  :aria-sort="filtro.ordem === 'concluido' ? 'descending' : undefined"
+                >
+                  <button type="button" class="ordenar" @click="alternarOrdem('concluido')">
+                    Concluído em <img :src="setaAbaixo14" alt="" />
+                  </button>
+                </th>
+                <th scope="col" class="col-acoes">Ações</th>
+              </tr>
+            </thead>
+            <tbody v-if="lista.data.value.totalItens > 0" :aria-busy="lista.isFetching.value">
+              <tr v-for="c in lista.data.value.itens" :key="c.id" @click="abrir(c.id)">
+                <td>
+                  <span class="documento">
+                    <img :src="arquivo20" alt="" />
+                    <RouterLink :to="{ name: 'contrato', params: { id: c.id } }" @click.stop>
+                      {{ c.documento }}
+                    </RouterLink>
+                  </span>
+                </td>
+                <td class="cortado">{{ c.associado }}</td>
+                <td>
+                  <SeloEstado
+                    :rotulo="SELO_ASSINATURA[c.situacao].rotulo"
+                    :tom="SELO_ASSINATURA[c.situacao].tom"
+                    :icone="SELO_ASSINATURA[c.situacao].icone"
+                  />
+                </td>
+                <td>{{ c.assinaturas }} / {{ c.signatarios }}</td>
+                <td>{{ dataCurta(c.criadoEm) }}</td>
+                <td>{{ c.concluidoEm ? dataCurta(c.concluidoEm) : '—' }}</td>
+                <td class="col-acoes">
+                  <button
+                    type="button"
+                    class="menu-linha"
+                    :aria-label="`Ações de ${c.documento} — ${c.associado}`"
+                    @click.stop
+                  >
+                    <img :src="reticencias20" alt="" />
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div v-if="lista.data.value.totalItens === 0" class="vazio">
+          <EstadoSemResultados
+            titulo="Nenhum contrato encontrado"
+            :texto="
+              filtro.busca
+                ? `Não há documentos para “${filtro.busca}”. Confira o nome do documento ou do associado.`
+                : 'Não há contratos nesta situação.'
+            "
+            :icone="arquivo33"
+            :acao="filtro.busca ? 'Limpar busca' : undefined"
+            @acao="aplicar({ busca: '' })"
+          />
+        </div>
+        <PaginacaoTabela
+          v-else
+          :pagina="filtro.pagina"
+          :total-paginas="lista.data.value.totalPaginas"
+          :total-itens="lista.data.value.totalItens"
+          :itens-na-pagina="lista.data.value.itens.length"
+          :tamanho="filtro.tamanho"
+          :tamanhos="TAMANHOS_PAGINA_CONTRATOS"
+          rotulo="contratos"
+          @ir="aplicar({ pagina: $event })"
+          @tamanho="aplicar({ tamanho: $event })"
+        />
+      </template>
+    </section>
+
+    <p class="nota-dados">Dados ilustrativos</p>
+  </main>
+</template>
+
+<style scoped>
+.indicadores {
+  display: flex;
+  gap: 14px;
+}
+
+.cartao-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 20px 16px;
+  border: 1px solid var(--cor-borda);
+  border-radius: 14px;
+  background: var(--cor-superficie);
+  box-shadow: var(--sombra-cartao);
+}
+
+.barra {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.espaco {
+  flex: 1 0 0;
+}
+
+.botao-filtro {
+  display: inline-flex;
+  flex-shrink: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--cor-borda);
+  border-radius: 10px;
+  background: var(--cor-superficie);
+  cursor: pointer;
+}
+
+.botao-filtro img,
+.documento img,
+.menu-linha img,
+.ordenar img {
+  display: block;
+  flex-shrink: 0;
+}
+
+.tabela-contratos {
+  width: 100%;
+  min-width: 1240px;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  font-size: 14px;
+  line-height: normal;
+}
+
+th {
+  padding: 11px 0;
+  border-bottom: none;
+  background: var(--cor-superficie-2);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+}
+
+th:first-child {
+  padding-left: 12px;
+  border-radius: 6px 0 0 6px;
+}
+
+th:last-child {
+  padding-right: 12px;
+  border-radius: 0 6px 6px 0;
+}
+
+.ordenar {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+td {
+  padding: 12px 0;
+  border-bottom: none;
+  font-size: 14px;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+/* Entre o cabeçalho e a primeira linha há 12 px (gap do cartão na prancha). */
+tbody tr:first-child td {
+  padding-top: 24px;
+}
+
+tbody tr:not(:last-child) td {
+  border-bottom: 1px solid var(--cor-borda);
+}
+
+td:first-child {
+  padding-left: 12px;
+}
+
+td:last-child {
+  padding-right: 16px;
+}
+
+tbody tr {
+  cursor: pointer;
+}
+
+tbody tr:hover td {
+  background: var(--cor-fundo);
+}
+
+.documento {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.documento a {
+  color: inherit;
+  font-weight: 400;
+  text-decoration: none;
+}
+
+.cortado {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.col-acoes {
+  text-align: right;
+}
+
+td.col-acoes {
+  line-height: 0;
+}
+
+.menu-linha {
+  display: inline-flex;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+
+.vazio {
+  display: flex;
+  justify-content: center;
+  padding: 50px 0;
+}
+
+.carregando {
+  margin: 0;
+  padding: 24px 12px;
+  color: var(--cor-texto-2);
+}
+</style>

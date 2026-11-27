@@ -16,6 +16,7 @@ import simbolo from '@/shared/assets/logo-em-conta-simbolo.png'
 import AlertaMensagem from '@/shared/components/AlertaMensagem.vue'
 import AvisosFlutuantes from '@/shared/components/AvisosFlutuantes.vue'
 import IconeTraco, { type NomeIcone } from '@/shared/components/IconeTraco.vue'
+import setaAcima from '@/shared/assets/figma/seta-acima-19-destaque-forte.svg'
 
 import { descartarSessao } from './guards'
 import { useHttpClient } from './injection'
@@ -77,6 +78,21 @@ const ITENS: (Item & { grupo: 'principal' | 'plataforma' | 'rodape'; permissao?:
     ativo: (c) => /^\/(configuracoes|conta|admin)(\/|$)/.test(c),
   },
 ]
+/**
+ * Submenu de Associados (NavSubitem das pranchas, lido pelo MCP figma), aberto enquanto se está no
+ * módulo. "Visão geral" do protótipo ainda não tem página e fica de fora, como os demais itens futuros.
+ */
+const SUBITENS_ASSOCIADOS: { nome: string; rotulo: string; ativo: (caminho: string) => boolean }[] =
+  [
+    {
+      nome: 'associados',
+      rotulo: 'Todos os associados',
+      ativo: (c) =>
+        c.startsWith('/associados') &&
+        !/^\/associados\/(contratos|pendencias|historico)(\/|$)/.test(c),
+    },
+    { nome: 'contratos', rotulo: 'Contratos', ativo: (c) => c.startsWith('/associados/contratos') },
+  ]
 const doGrupo = (grupo: string) =>
   computed(() => ITENS.filter((i) => i.grupo === grupo && (!i.permissao || pode(i.permissao))))
 const principais = doGrupo('principal')
@@ -204,7 +220,30 @@ async function encerrar() {
               >
                 <IconeTraco :nome="i.icone" :tamanho="24" :espessura="1.7" />
                 <span class="rotulo">{{ i.rotulo }}</span>
+                <img
+                  v-if="i.nome === 'associados' && i.ativo(route.path)"
+                  class="chevron-grupo"
+                  :src="setaAcima"
+                  alt=""
+                />
               </RouterLink>
+              <ul
+                v-if="i.nome === 'associados' && i.ativo(route.path)"
+                class="submenu"
+                aria-label="Associados"
+              >
+                <li v-for="s in SUBITENS_ASSOCIADOS" :key="s.nome">
+                  <RouterLink
+                    :to="{ name: s.nome }"
+                    class="subitem"
+                    :class="{ ativo: s.ativo(route.path) }"
+                    :aria-current="s.ativo(route.path) ? 'page' : undefined"
+                  >
+                    <span class="indicador" aria-hidden="true" />
+                    {{ s.rotulo }}
+                  </RouterLink>
+                </li>
+              </ul>
             </li>
           </ul>
         </template>
@@ -462,6 +501,61 @@ async function encerrar() {
   background: var(--cor-superficie);
 }
 
+.chevron-grupo {
+  display: block;
+  margin-right: -2.8px;
+}
+
+/* Submenu de Associados: itens de 36 px com o traço de 2 × 20 px à esquerda (NavSubitem). */
+.submenu {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 4px 0 -4px;
+  padding: 2px 0 4px 22px;
+  list-style: none;
+}
+
+.subitem {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px 8px 22px;
+  border-radius: 8px;
+  color: var(--cor-texto-2);
+  font-size: 15px;
+  line-height: normal;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.subitem:hover {
+  background: var(--cor-superficie-2);
+}
+
+.subitem .indicador {
+  flex-shrink: 0;
+  width: 2px;
+  height: 20px;
+  border-radius: 1px;
+  background: var(--cor-borda);
+}
+
+.subitem.ativo {
+  background: var(--cor-destaque-suave);
+  color: var(--cor-destaque-forte);
+  font-weight: 500;
+}
+
+.subitem.ativo .indicador {
+  background: var(--cor-destaque);
+}
+
+.recolhido .submenu,
+.recolhido .chevron-grupo {
+  display: none;
+}
+
 .recolhido .item {
   justify-content: center;
   padding: 0;
@@ -710,6 +804,11 @@ button.botao-conta .icone {
     top: 4px;
     right: 6px;
     font-size: 12px;
+  }
+
+  .submenu,
+  .chevron-grupo {
+    display: none;
   }
 
   button.recolher {

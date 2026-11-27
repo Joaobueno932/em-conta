@@ -4,10 +4,15 @@
  * 16 px), com as ações principais à direita. A trilha (breadcrumb), quando há, vai no slot `trilha`.
  * As variantes seguem o "Page Header" lido pelo MCP figma nas pranchas de Associados: `modulo`
  * (Contratos, Pendências, Histórico: 40 px e 17 px) e `detalhe` (detalhe do contrato: 32 px e
- * 15 px), com 4 px entre as linhas e as ações centralizadas na altura do bloco.
+ * 15 px; `assistente` é o mesmo de Novo contrato, sem o espaçamento negativo do título), com 4 px
+ * entre as linhas e as ações centralizadas na altura do bloco.
  */
 withDefaults(
-  defineProps<{ titulo: string; subtitulo?: string; variante?: 'padrao' | 'modulo' | 'detalhe' }>(),
+  defineProps<{
+    titulo: string
+    subtitulo?: string
+    variante?: 'padrao' | 'modulo' | 'detalhe' | 'assistente'
+  }>(),
   { variante: 'padrao' },
 )
 </script>
@@ -62,14 +67,16 @@ p {
 }
 
 .cabecalho-pagina--modulo,
-.cabecalho-pagina--detalhe {
+.cabecalho-pagina--detalhe,
+.cabecalho-pagina--assistente {
   align-items: center;
   gap: 12px;
   margin-bottom: 0;
 }
 
 .cabecalho-pagina--modulo .textos,
-.cabecalho-pagina--detalhe .textos {
+.cabecalho-pagina--detalhe .textos,
+.cabecalho-pagina--assistente .textos {
   display: flex;
   flex: 1 0 0;
   flex-direction: column;
@@ -78,8 +85,10 @@ p {
 
 .cabecalho-pagina--modulo h1,
 .cabecalho-pagina--detalhe h1,
+.cabecalho-pagina--assistente h1,
 .cabecalho-pagina--modulo p,
-.cabecalho-pagina--detalhe p {
+.cabecalho-pagina--detalhe p,
+.cabecalho-pagina--assistente p {
   line-height: normal;
 }
 
@@ -97,12 +106,19 @@ p {
   letter-spacing: -0.64px;
 }
 
-.cabecalho-pagina--detalhe p {
+.cabecalho-pagina--detalhe p,
+.cabecalho-pagina--assistente p {
   font-size: 15px;
 }
 
+.cabecalho-pagina--assistente h1 {
+  font-size: 32px;
+  letter-spacing: 0;
+}
+
 .cabecalho-pagina--modulo .acoes-pagina,
-.cabecalho-pagina--detalhe .acoes-pagina {
+.cabecalho-pagina--detalhe .acoes-pagina,
+.cabecalho-pagina--assistente .acoes-pagina {
   margin-bottom: 0;
 }
 

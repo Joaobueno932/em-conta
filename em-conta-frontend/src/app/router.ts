@@ -2,6 +2,9 @@ import { createRouter, createWebHistory, type RouteRecordRaw, type RouterHistory
 
 import AssociadoPage from '@/features/associados/AssociadoPage.vue'
 import AssociadosPage from '@/features/associados/AssociadosPage.vue'
+import ContratoPage from '@/features/associados/contratos/ContratoPage.vue'
+import ContratosPage from '@/features/associados/contratos/ContratosPage.vue'
+import NovoContratoPage from '@/features/associados/contratos/NovoContratoPage.vue'
 import EditarAssociadoPage from '@/features/associados/EditarAssociadoPage.vue'
 import NovoAssociadoPage from '@/features/associados/NovoAssociadoPage.vue'
 import UcFormPage from '@/features/associados/UcFormPage.vue'
@@ -65,6 +68,25 @@ export const routes: RouteRecordRaw[] = [
         path: 'associados',
         name: 'associados',
         component: AssociadosPage,
+        meta: { permissao: 'associados:consultar' },
+      },
+      {
+        path: 'associados/contratos',
+        name: 'contratos',
+        component: ContratosPage,
+        meta: { permissao: 'associados:consultar' },
+      },
+      {
+        path: 'associados/contratos/novo',
+        name: 'contrato-novo',
+        component: NovoContratoPage,
+        meta: { permissao: 'associados:consultar' },
+      },
+      {
+        path: 'associados/contratos/:id(\\d+)',
+        name: 'contrato',
+        component: ContratoPage,
+        props: true,
         meta: { permissao: 'associados:consultar' },
       },
       {
