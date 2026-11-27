@@ -7,19 +7,26 @@ import seta19 from '@/shared/assets/figma/seta-abaixo-19-texto2.svg'
  * Campo de escolha dos popovers de filtro ("Form Field Box" de OV-P01 e OV-H01, lido pelo MCP
  * figma): rótulo de 12 px Medium; caixa com borda, raio de 8 px, 13 × 16 px de respiro, texto de
  * 15 px e a seta de 19,2 px à direita. `icone` vai à esquerda (calendário do período). É um
- * <select> nativo por baixo, para teclado e leitor de tela.
+ * <select> nativo por baixo, para teclado e leitor de tela. `formulario` é o "Form Field" das
+ * janelas (OV-C07): rótulo de 15 px Regular, 8 px acima da caixa.
  */
 const modelo = defineModel<string>({ required: true })
-defineProps<{ rotulo: string; opcoes: { valor: string; rotulo: string }[]; icone?: string }>()
+defineProps<{
+  rotulo: string
+  opcoes: { valor: string; rotulo: string }[]
+  icone?: string
+  formulario?: boolean
+  obrigatorio?: boolean
+}>()
 const id = useId()
 </script>
 
 <template>
-  <div class="campo-escolha-filtro">
-    <label :for="id">{{ rotulo }}</label>
+  <div class="campo-escolha-filtro" :class="{ formulario }">
+    <label :for="id">{{ rotulo }}<template v-if="obrigatorio"> *</template></label>
     <span class="caixa">
       <img v-if="icone" :src="icone" alt="" />
-      <select :id="id" v-model="modelo">
+      <select :id="id" v-model="modelo" :required="obrigatorio">
         <option v-for="o in opcoes" :key="o.valor" :value="o.valor">{{ o.rotulo }}</option>
       </select>
       <img :src="seta19" alt="" class="seta" />
@@ -39,6 +46,16 @@ label {
   font-size: 12px;
   font-weight: 500;
   line-height: normal;
+}
+
+.formulario {
+  gap: 8px;
+}
+
+.formulario label {
+  color: var(--cor-texto);
+  font-size: 15px;
+  font-weight: 400;
 }
 
 .caixa {

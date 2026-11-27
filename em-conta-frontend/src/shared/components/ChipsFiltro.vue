@@ -7,14 +7,22 @@ import check14 from '@/shared/assets/figma/check-14-destaque-forte.svg'
  * Grupo de chips dos popovers de filtro (OV-P01 e OV-H01, lidos pelo MCP figma): rótulo de 12 px
  * Medium, 12 px acima dos chips, como os demais blocos do popover; chips com raio de 6 px, 6 × 12
  * px de respiro e 13 px. O marcado ganha fundo verde-claro, borda verde e o check de 14,4 px.
- * Escolha única: clicar no marcado o desmarca.
+ * Com um valor, escolha única (clicar no marcado o desmarca); com uma lista, vários marcados, como a
+ * situação da assinatura em OV-C01.
  */
-const modelo = defineModel<T | ''>({ required: true })
+const modelo = defineModel<T | '' | T[]>({ required: true })
 defineProps<{ rotulo: string; opcoes: { valor: T; rotulo: string }[] }>()
 const idRotulo = useId()
 
+const marcado = (valor: T) =>
+  Array.isArray(modelo.value) ? modelo.value.includes(valor) : modelo.value === valor
+
 function alternar(valor: T) {
-  modelo.value = modelo.value === valor ? '' : valor
+  if (Array.isArray(modelo.value))
+    modelo.value = marcado(valor)
+      ? modelo.value.filter((v) => v !== valor)
+      : [...modelo.value, valor]
+  else modelo.value = modelo.value === valor ? '' : valor
 }
 </script>
 
@@ -27,11 +35,11 @@ function alternar(valor: T) {
         :key="o.valor"
         type="button"
         class="chip"
-        :class="{ marcado: modelo === o.valor }"
-        :aria-pressed="modelo === o.valor"
+        :class="{ marcado: marcado(o.valor) }"
+        :aria-pressed="marcado(o.valor)"
         @click="alternar(o.valor)"
       >
-        <img v-if="modelo === o.valor" :src="check14" alt="" />
+        <img v-if="marcado(o.valor)" :src="check14" alt="" />
         {{ o.rotulo }}
       </button>
     </div>

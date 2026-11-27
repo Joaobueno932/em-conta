@@ -10,19 +10,26 @@ import CartaoOpcao from './CartaoOpcao.vue'
 import JanelaFigma from './JanelaFigma.vue'
 
 /**
- * Janela "Exportar …" e a "Exportação pronta" que a segue (OV-P04/OV-P05 e OV-H04/OV-H05, lidas
- * pelo MCP figma): 540 px, 12 px entre os blocos; rótulos de 12 px Medium; formato em dois
- * cartões lado a lado (.xlsx marcado), o slot `secoes` para escolhas próprias da tela e o escopo em
- * cartões de largura total; o aviso sem borda e, no rodapé à direita, Cancelar e Exportar.
- * Exportar troca para a janela de 480 px com a mensagem de `pronta`. O protótipo não gera arquivo:
- * o download é demonstrativo.
+ * Janela "Exportar …" e a "Exportação pronta" que a segue (OV-P04/OV-P05, OV-H04/OV-H05 e
+ * OV-C09/OV-C10, lidas pelo MCP figma): 540 px e 12 px entre os blocos (Contratos: 520 px e 14 px);
+ * rótulos de 12 px Medium; formato em dois cartões lado a lado (.xlsx marcado), o slot `secoes` para
+ * escolhas próprias da tela e o escopo em cartões de largura total (um escopo pode vir desabilitado);
+ * o aviso sem borda, quando houver, e, no rodapé à direita, Cancelar e Exportar. Exportar troca para
+ * a janela de 480 px com a mensagem de `pronta`. O protótipo não gera arquivo: o download é
+ * demonstrativo.
  */
-const props = defineProps<{
-  titulo: string
-  escopos: { valor: string; titulo: string; descricao: string }[]
-  aviso: string
-  pronta: (formato: 'csv' | 'xlsx') => string
-}>()
+const props = withDefaults(
+  defineProps<{
+    titulo: string
+    escopos: { valor: string; titulo: string; descricao: string; desabilitado?: boolean }[]
+    aviso?: string
+    pronta: (formato: 'csv' | 'xlsx') => string
+    largura?: number
+    espaco?: number
+    rotuloEscopo?: string
+  }>(),
+  { largura: 540, espaco: 12, rotuloEscopo: 'Escopo' },
+)
 const aberta = defineModel<boolean>('aberta', { required: true })
 const escopo = defineModel<string>('escopo', { required: true })
 
@@ -44,13 +51,7 @@ function exportar() {
 </script>
 
 <template>
-  <JanelaFigma
-    :aberta="aberta && !mensagem"
-    :titulo
-    :largura="540"
-    :espaco="12"
-    @fechar="aberta = false"
-  >
+  <JanelaFigma :aberta="aberta && !mensagem" :titulo :largura :espaco @fechar="aberta = false">
     <div class="secao" role="radiogroup" :aria-labelledby="idFormato">
       <span :id="idFormato" class="rotulo">Formato</span>
       <div class="lado-a-lado">
@@ -72,7 +73,7 @@ function exportar() {
     </div>
     <slot name="secoes" />
     <div class="secao" role="radiogroup" :aria-labelledby="idEscopo">
-      <span :id="idEscopo" class="rotulo">Escopo</span>
+      <span :id="idEscopo" class="rotulo">{{ rotuloEscopo }}</span>
       <div class="empilhado">
         <CartaoOpcao
           v-for="e in escopos"
@@ -82,10 +83,11 @@ function exportar() {
           nome="escopo-exportacao"
           :titulo="e.titulo"
           :descricao="e.descricao"
+          :desabilitado="e.desabilitado"
         />
       </div>
     </div>
-    <AvisoCaixa tom="info" suave>{{ aviso }}</AvisoCaixa>
+    <AvisoCaixa v-if="aviso" tom="info" suave>{{ aviso }}</AvisoCaixa>
     <template #rodape>
       <span class="espaco" />
       <BotaoAcao @click="aberta = false">Cancelar</BotaoAcao>
@@ -112,7 +114,7 @@ function exportar() {
 .secao {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: inherit;
 }
 
 .rotulo {
@@ -131,7 +133,7 @@ function exportar() {
 .empilhado {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: inherit;
 }
 
 .espaco {

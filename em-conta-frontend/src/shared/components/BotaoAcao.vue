@@ -107,4 +107,11 @@ withDefaults(
   cursor: not-allowed;
   opacity: 0.6;
 }
+
+/* Contorno desabilitado de OV-C06 ("Baixar documento assinado" antes da conclusão). */
+.botao-acao--contorno:disabled {
+  background: var(--cor-superficie-2);
+  color: var(--cor-texto-3);
+  opacity: 0.85;
+}
 </style>

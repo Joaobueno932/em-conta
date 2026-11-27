@@ -6,14 +6,28 @@ import radioMarcado from '@/shared/assets/figma/radio-18-marcado.svg'
  * Opção de escolha única em cartão ("RadioCard" do protótipo, lido pelo MCP figma): linha inteira
  * clicável, rádio de 18 px, título de 15 px e descrição de 12 px. A selecionada ganha fundo verde-
  * claro e título verde. O <input type="radio"> fica por baixo, para teclado e leitor de tela.
+ * `desabilitado` é a opção a 55% de opacidade de OV-C09 ("Sem busca ou filtro aplicado").
  */
 const modelo = defineModel<string>({ required: true })
-defineProps<{ valor: string; nome: string; titulo: string; descricao?: string }>()
+defineProps<{
+  valor: string
+  nome: string
+  titulo: string
+  descricao?: string
+  desabilitado?: boolean
+}>()
 </script>
 
 <template>
-  <label class="cartao-opcao" :class="{ selecionado: modelo === valor }">
-    <input v-model="modelo" type="radio" :name="nome" :value="valor" class="visualmente-oculto" />
+  <label class="cartao-opcao" :class="{ selecionado: modelo === valor, desabilitado }">
+    <input
+      v-model="modelo"
+      type="radio"
+      :name="nome"
+      :value="valor"
+      :disabled="desabilitado"
+      class="visualmente-oculto"
+    />
     <img :src="modelo === valor ? radioMarcado : radio" alt="" />
     <span class="textos">
       <span class="titulo">{{ titulo }}</span>
@@ -35,6 +49,11 @@ defineProps<{ valor: string; nome: string; titulo: string; descricao?: string }>
   font-weight: inherit;
   line-height: normal;
   cursor: pointer;
+}
+
+.cartao-opcao.desabilitado {
+  opacity: 0.55;
+  cursor: default;
 }
 
 .cartao-opcao.selecionado {
