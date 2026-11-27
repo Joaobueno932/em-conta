@@ -41,6 +41,15 @@
   --cor-cabecalho-tabela: #f2f4f2;
   --cor-divisoria: #eef1ef;
   --sombra-flutuante: 0 8px 24px rgb(30 36 32 / 10%);
+  /* Valores lidos pelo MCP figma (get_design_context) nas pranchas de Associados — Contratos,
+     Pendências e Histórico. `cor/erro` do protótipo é --cor-erro-icone; `cor/erro-suave`,
+     --cor-erro-fundo; `cor/info-suave`, --cor-info-fundo. */
+  --cor-alerta-suave: #fff4dc;
+  --cor-indicador-ativo: #f4fbf5;
+  --gradiente-primario: linear-gradient(90deg, #2db04e, #1c8a3a);
+  --sombra-cartao: 0 4px 18px rgb(20 64 31 / 6%);
+  --sombra-indicador: 0 3px 6px rgb(20 64 31 / 5%);
+  --sombra-toast: 0 10px 14px rgb(13 38 20 / 12%);
   --largura-lateral: 294px;
   --largura-lateral-recolhida: 84px;
   --altura-topo: 73px;
@@ -92,6 +101,22 @@ a {
  */
 .pagina-modulo {
   padding: 22px 32px 32px 33px;
+}
+
+/* "Content" das pranchas de Associados lido pelo MCP figma: 22/32/20 px e 18 px entre os blocos. */
+.pagina-conteudo {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 22px 32px 20px;
+}
+
+/* "Dados ilustrativos" sob as telas que ainda leem dados de demonstração (*.mock.ts). */
+.nota-dados {
+  margin: 0;
+  color: var(--cor-texto-3);
+  font-size: 11px;
+  line-height: normal;
 }
 
 .painel {

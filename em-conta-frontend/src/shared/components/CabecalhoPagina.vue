@@ -2,12 +2,18 @@
 /**
  * Título e subtítulo das páginas de módulo (pranchas de 1672 × 1100: título de 38 px, subtítulo de
  * 16 px), com as ações principais à direita. A trilha (breadcrumb), quando há, vai no slot `trilha`.
+ * As variantes seguem o "Page Header" lido pelo MCP figma nas pranchas de Associados: `modulo`
+ * (Contratos, Pendências, Histórico: 40 px e 17 px) e `detalhe` (detalhe do contrato: 32 px e
+ * 15 px), com 4 px entre as linhas e as ações centralizadas na altura do bloco.
  */
-defineProps<{ titulo: string; subtitulo?: string }>()
+withDefaults(
+  defineProps<{ titulo: string; subtitulo?: string; variante?: 'padrao' | 'modulo' | 'detalhe' }>(),
+  { variante: 'padrao' },
+)
 </script>
 
 <template>
-  <header class="cabecalho-pagina">
+  <header class="cabecalho-pagina" :class="`cabecalho-pagina--${variante}`">
     <div class="textos">
       <slot name="trilha" />
       <h1>{{ titulo }}</h1>
@@ -55,8 +61,55 @@ p {
   margin-bottom: 16px;
 }
 
+.cabecalho-pagina--modulo,
+.cabecalho-pagina--detalhe {
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 0;
+}
+
+.cabecalho-pagina--modulo .textos,
+.cabecalho-pagina--detalhe .textos {
+  display: flex;
+  flex: 1 0 0;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cabecalho-pagina--modulo h1,
+.cabecalho-pagina--detalhe h1,
+.cabecalho-pagina--modulo p,
+.cabecalho-pagina--detalhe p {
+  line-height: normal;
+}
+
+.cabecalho-pagina--modulo h1 {
+  font-size: 40px;
+  letter-spacing: -0.8px;
+}
+
+.cabecalho-pagina--modulo p {
+  font-size: 17px;
+}
+
+.cabecalho-pagina--detalhe h1 {
+  font-size: 32px;
+  letter-spacing: -0.64px;
+}
+
+.cabecalho-pagina--detalhe p {
+  font-size: 15px;
+}
+
+.cabecalho-pagina--modulo .acoes-pagina,
+.cabecalho-pagina--detalhe .acoes-pagina {
+  margin-bottom: 0;
+}
+
 @media (max-width: 40rem) {
-  h1 {
+  h1,
+  .cabecalho-pagina--modulo h1,
+  .cabecalho-pagina--detalhe h1 {
     font-size: 28px;
     line-height: 34px;
   }

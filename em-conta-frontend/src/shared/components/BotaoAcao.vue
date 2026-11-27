@@ -1,0 +1,92 @@
+<script setup lang="ts">
+import { RouterLink, type RouteLocationRaw } from 'vue-router'
+
+/**
+ * Botão do componente "Button" do protótipo (MCP figma, pranchas de Associados): 15 px Medium,
+ * ícone de 19,2 px, respiro de 11 × 20 px, raio de 10 px. `primario` é o gradiente verde, `contorno`
+ * o branco com borda e `perigo` o vermelho de "Cancelar solicitação". Com `para`, vira link.
+ * O ícone é o SVG exportado do Figma (src/shared/assets/figma), no tamanho do próprio arquivo.
+ */
+withDefaults(
+  defineProps<{
+    variante?: 'primario' | 'contorno' | 'perigo'
+    icone?: string
+    para?: RouteLocationRaw
+    tipo?: 'button' | 'submit'
+    desabilitado?: boolean
+  }>(),
+  { variante: 'contorno', tipo: 'button' },
+)
+</script>
+
+<template>
+  <RouterLink v-if="para" :to="para" class="botao-acao" :class="`botao-acao--${variante}`">
+    <img v-if="icone" :src="icone" alt="" />
+    <slot />
+  </RouterLink>
+  <button
+    v-else
+    :type="tipo"
+    class="botao-acao"
+    :class="`botao-acao--${variante}`"
+    :disabled="desabilitado"
+  >
+    <img v-if="icone" :src="icone" alt="" />
+    <slot />
+  </button>
+</template>
+
+<style scoped>
+.botao-acao {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 11px 20px;
+  border: none;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: normal;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.botao-acao img {
+  display: block;
+  flex-shrink: 0;
+}
+
+.botao-acao--primario {
+  background: var(--gradiente-primario);
+  color: #fff;
+}
+
+.botao-acao--contorno {
+  border: 1px solid var(--cor-borda);
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
+}
+
+.botao-acao--contorno:hover {
+  background: var(--cor-superficie-2);
+}
+
+.botao-acao--perigo {
+  background: var(--cor-erro-icone);
+  color: #fff;
+}
+
+.botao-acao--primario:hover,
+.botao-acao--perigo:hover {
+  filter: brightness(0.95);
+}
+
+.botao-acao:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+</style>
