@@ -307,7 +307,7 @@ describe('detalhe da usina e vínculos', () => {
     expect(screen.queryByRole('tab', { name: /Unidades consumidoras/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Editar informações' })).not.toBeInTheDocument()
     expect(chamadas.some((c) => c.includes('/vinculos'))).toBe(false)
-    expect(screen.getByText(/não comprova rateio/)).toBeInTheDocument()
+    expect(screen.getByText(/Não indicam produção/)).toBeInTheDocument()
   })
 
   it('vincula UC existente, bloqueia UC de outra usina e atualiza os dados', async () => {
@@ -348,7 +348,12 @@ describe('detalhe da usina e vínculos', () => {
     expect(
       await screen.findByText('Nenhuma unidade consumidora vinculada a esta usina.'),
     ).toBeInTheDocument()
-    await fireEvent.click(screen.getByRole('button', { name: 'Vincular unidade consumidora' }))
+    // O da aba (o cabeçalho também tem um, que abre esta mesma aba com o vínculo).
+    await fireEvent.click(
+      within(screen.getByRole('tabpanel')).getByRole('button', {
+        name: 'Vincular unidade consumidora',
+      }),
+    )
     await fireEvent.update(screen.getByRole('searchbox', { name: 'Buscar UC' }), 'Titular')
     await fireEvent.click(screen.getByRole('button', { name: 'Buscar UC' }))
 

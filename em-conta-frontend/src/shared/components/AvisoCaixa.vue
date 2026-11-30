@@ -18,13 +18,15 @@ import informacaoInfo from '@/shared/assets/figma/informacao-19-info.svg'
  * revisão: 11 px de respiro vertical e ícone de 18 px. `suave` é o aviso sem borda dos painéis de
  * detalhe e das janelas de exportação (DT, OV-P04, OV-H04): o compacto sem borda, com texto de 12 px.
  * `neutro` é o aviso cinza das janelas de contrato (OV-C05, OV-C08), sempre `suave`. O slot `acao`
- * põe um link à direita do texto ("Ver usina existente" de OV-U08).
+ * põe um link à direita do texto ("Ver usina existente" de OV-U08); `icone` troca o ícone do tom
+ * (o de 16,8 px do aviso de números de UV-01).
  */
 const props = defineProps<{
   tom: 'info' | 'alerta' | 'sucesso' | 'erro' | 'neutro'
   acao?: string
   compacto?: boolean
   suave?: boolean
+  icone?: string
 }>()
 const emit = defineEmits<{ acao: [] }>()
 
@@ -42,7 +44,9 @@ const ICONES_COMPACTOS = {
   sucesso: checkDestaque18,
   erro: alertaErro18,
 }
-const icone = computed(() => (props.compacto || props.suave ? ICONES_COMPACTOS : ICONES)[props.tom])
+const imagem = computed(
+  () => props.icone ?? (props.compacto || props.suave ? ICONES_COMPACTOS : ICONES)[props.tom],
+)
 </script>
 
 <template>
@@ -51,7 +55,7 @@ const icone = computed(() => (props.compacto || props.suave ? ICONES_COMPACTOS :
     :class="[`aviso-caixa--${tom}`, { compacto, suave }]"
     :role="tom === 'erro' ? 'alert' : tom === 'sucesso' ? 'status' : undefined"
   >
-    <img :src="icone" alt="" />
+    <img :src="imagem" alt="" />
     <p><slot /></p>
     <slot name="acao" />
     <button v-if="acao" type="button" class="acao" @click="emit('acao')">{{ acao }}</button>

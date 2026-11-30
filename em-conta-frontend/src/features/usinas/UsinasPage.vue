@@ -346,6 +346,7 @@ const soltar = () => (arraste = null)
                 : 'Nenhuma usina corresponde aos filtros aplicados.'
             "
             :icone="busca31"
+            :escala="0.8"
             :acao="filtro.busca ? 'Limpar busca' : 'Limpar filtros'"
             @acao="filtro.busca ? aplicar({ busca: '' }) : limparFiltros()"
           />
@@ -354,6 +355,7 @@ const soltar = () => (arraste = null)
             titulo="Nenhuma usina cadastrada ainda"
             texto="As usinas aparecem aqui assim que forem cadastradas."
             :icone="busca31"
+            :escala="0.8"
           />
         </div>
         <PaginacaoTabela
