@@ -51,3 +51,7 @@ playwright-report/
 
 # Retornos do MCP figma guardados por frame (docs/fidelidade-figma.md, "Cota do MCP")
 /design/figma-cache/
+
+# Exports vetoriais do Figma (um PDF por seção) e os PNGs recortados deles por scripts/figma_render.py
+/design/figma-export/
+/design/figma-extraido/
