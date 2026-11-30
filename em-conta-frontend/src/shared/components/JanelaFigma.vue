@@ -19,6 +19,8 @@ const props = withDefaults(
     largura?: number
     /** Intervalo entre os blocos do corpo: 16 px nos painéis, 12 px nas janelas de exportação. */
     espaco?: number
+    /** Distância do topo da tela; sem ela, a janela fica centralizada (as de Usinas ficam a 110 px). */
+    topo?: number
   }>(),
   { largura: 460, espaco: 16 },
 )
@@ -54,7 +56,14 @@ watch(
     ref="dialogo"
     class="janela-figma"
     :class="{ lateral }"
-    :style="lateral ? undefined : { width: `min(${largura}px, calc(100vw - 32px))` }"
+    :style="
+      lateral
+        ? undefined
+        : {
+            width: `min(${largura}px, calc(100vw - 32px))`,
+            ...(topo === undefined ? {} : { marginTop: `${topo}px`, marginBottom: 'auto' }),
+          }
+    "
     :aria-labelledby="idTitulo"
     @cancel.prevent="emit('fechar')"
   >

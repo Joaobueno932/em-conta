@@ -15,21 +15,25 @@ import JanelaFigma from './JanelaFigma.vue'
  * rótulos de 12 px Medium; formato em dois cartões lado a lado (.xlsx marcado), o slot `secoes` para
  * escolhas próprias da tela e o escopo em cartões de largura total (um escopo pode vir desabilitado);
  * o aviso sem borda, quando houver, e, no rodapé à direita, Cancelar e Exportar. Exportar troca para
- * a janela de 480 px com a mensagem de `pronta`. O protótipo não gera arquivo: o download é
- * demonstrativo.
+ * a janela de 480 px com a mensagem de `pronta`. Sem `pronta`, Exportar fecha a janela e emite
+ * `exportar` (Usinas avisa por toast, OV-U14); lá os cartões de formato ficam a 14 px. O protótipo não
+ * gera arquivo: o download é demonstrativo.
  */
 const props = withDefaults(
   defineProps<{
     titulo: string
     escopos: { valor: string; titulo: string; descricao: string; desabilitado?: boolean }[]
     aviso?: string
-    pronta: (formato: 'csv' | 'xlsx') => string
+    pronta?: (formato: 'csv' | 'xlsx') => string
     largura?: number
     espaco?: number
+    espacoFormato?: number
     rotuloEscopo?: string
+    topo?: number
   }>(),
-  { largura: 540, espaco: 12, rotuloEscopo: 'Escopo' },
+  { largura: 540, espaco: 12, espacoFormato: 10, rotuloEscopo: 'Escopo' },
 )
+const emit = defineEmits<{ exportar: [formato: 'csv' | 'xlsx'] }>()
 const aberta = defineModel<boolean>('aberta', { required: true })
 const escopo = defineModel<string>('escopo', { required: true })
 
@@ -46,15 +50,27 @@ watch(aberta, (valor) => {
 })
 
 function exportar() {
-  mensagem.value = props.pronta(formato.value)
+  if (props.pronta) {
+    mensagem.value = props.pronta(formato.value)
+    return
+  }
+  aberta.value = false
+  emit('exportar', formato.value)
 }
 </script>
 
 <template>
-  <JanelaFigma :aberta="aberta && !mensagem" :titulo :largura :espaco @fechar="aberta = false">
+  <JanelaFigma
+    :aberta="aberta && !mensagem"
+    :titulo
+    :largura
+    :espaco
+    :topo
+    @fechar="aberta = false"
+  >
     <div class="secao" role="radiogroup" :aria-labelledby="idFormato">
       <span :id="idFormato" class="rotulo">Formato</span>
-      <div class="lado-a-lado">
+      <div class="lado-a-lado" :style="{ gap: `${espacoFormato}px` }">
         <CartaoOpcao
           v-model="formato"
           valor="csv"
@@ -127,7 +143,6 @@ function exportar() {
 .lado-a-lado {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
 }
 
 .empilhado {

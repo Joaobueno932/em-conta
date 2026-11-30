@@ -7,7 +7,7 @@ import alerta18 from '@/shared/assets/figma/alerta-18-erro-campo.svg'
  * Campo de texto no visual do componente "Input" do protótipo (lido pelo MCP figma nos painéis de
  * revisão): rótulo de 14 px Medium com o asterisco vermelho, caixa de 15 px com raio de 8 px e ajuda
  * de 12 px. Com foco, borda verde de 1,5 px e o halo de 3 px; com erro, borda vermelha de 1,5 px, o
- * ícone de alerta na caixa e a mensagem no lugar da ajuda.
+ * ícone de alerta na caixa e a mensagem no lugar da ajuda. `desabilitado` apaga o campo.
  */
 const modelo = defineModel<string>({ required: true })
 const props = defineProps<{
@@ -17,6 +17,9 @@ const props = defineProps<{
   erro?: string | null
   tipo?: 'text' | 'tel' | 'email'
   autofoco?: boolean
+  maximo?: number
+  placeholder?: string
+  desabilitado?: boolean
 }>()
 const emit = defineEmits<{ blur: [] }>()
 const id = useId()
@@ -24,7 +27,7 @@ const mensagem = computed(() => props.erro || props.ajuda)
 </script>
 
 <template>
-  <div class="campo-entrada" :class="{ 'com-erro': erro }">
+  <div class="campo-entrada" :class="{ 'com-erro': erro, desabilitado }">
     <label :for="id" class="rotulo">
       {{ rotulo }}
       <span v-if="obrigatorio" class="obrigatorio" aria-hidden="true">*</span>
@@ -38,6 +41,9 @@ const mensagem = computed(() => props.erro || props.ajuda)
         :aria-invalid="erro ? 'true' : undefined"
         :aria-describedby="mensagem ? `${id}-ajuda` : undefined"
         :autofocus="autofoco"
+        :maxlength="maximo"
+        :placeholder
+        :disabled="desabilitado"
         autocomplete="off"
         @blur="emit('blur')"
       />
@@ -102,6 +108,19 @@ input {
   font: inherit;
   font-size: 15px;
   line-height: normal;
+}
+
+input::placeholder {
+  color: var(--cor-texto-3);
+}
+
+.desabilitado .caixa {
+  background: var(--cor-superficie-2);
+}
+
+.desabilitado input {
+  color: var(--cor-texto-2);
+  cursor: not-allowed;
 }
 
 .caixa img {

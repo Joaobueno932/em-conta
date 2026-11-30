@@ -17,7 +17,8 @@ import informacaoInfo from '@/shared/assets/figma/informacao-19-info.svg'
  * opcional ("Tentar novamente") fica à direita, sublinhada. `compacto` é a versão dos painéis de
  * revisão: 11 px de respiro vertical e ícone de 18 px. `suave` é o aviso sem borda dos painéis de
  * detalhe e das janelas de exportação (DT, OV-P04, OV-H04): o compacto sem borda, com texto de 12 px.
- * `neutro` é o aviso cinza das janelas de contrato (OV-C05, OV-C08), sempre `suave`.
+ * `neutro` é o aviso cinza das janelas de contrato (OV-C05, OV-C08), sempre `suave`. O slot `acao`
+ * põe um link à direita do texto ("Ver usina existente" de OV-U08).
  */
 const props = defineProps<{
   tom: 'info' | 'alerta' | 'sucesso' | 'erro' | 'neutro'
@@ -52,6 +53,7 @@ const icone = computed(() => (props.compacto || props.suave ? ICONES_COMPACTOS :
   >
     <img :src="icone" alt="" />
     <p><slot /></p>
+    <slot name="acao" />
     <button v-if="acao" type="button" class="acao" @click="emit('acao')">{{ acao }}</button>
   </div>
 </template>
