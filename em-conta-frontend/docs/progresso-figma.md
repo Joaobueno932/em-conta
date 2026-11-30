@@ -41,6 +41,31 @@ componentes já lidos: OV-A02 (dica do botão de filtros), OV-A09/OV-A10 (mesma 
 OV-C09/OV-C10), UL-02 a UL-05, UV-02, UV-03, UU-02 a UU-04, UI-03 a UI-05, OV-U02, OV-U04, OV-U11,
 OV-U13 e OV-U14. Capturas em `design/evidencias/associados-overlays/` e `design/evidencias/usinas/`.
 
-Pendente para a próxima rodada: a listagem de associados (AS-01 a AS-12) ainda é a da rodada de 25/11
-— só a barra e o menu da linha seguem AS-02; as colunas de usina, situação, pendências e responsável
-dependem do backend. A tela de Fazendas não tem prancha e segue com o visual anterior.
+## 30/11/2026 (segunda rodada) — listagem de associados, fundação, Sessão, Painel e Faturas
+
+Cerca de 33 chamadas nesta rodada (58 no dia): `create_session`, um `get_variable_defs` e 31
+`get_design_context`. Nenhum `get_screenshot` nem `get_metadata` (a árvore está em `0-1.md`). As
+leituras ficaram em `design/figma-cache/<nodeId>.md`; textos completos e cores que o MCP não devolve
+(linha destacada, rodapé esmaecido, toasts cortados) saíram do PDF da seção.
+
+| Seção do protótipo                           | Quadros                                     | Onde está                                                                                                         |
+| -------------------------------------------- | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| 👥 Associados — Visão geral e listagem       | AS-01 a AS-12                               | `associados/VisaoGeralAssociadosPage.vue`, `associados/AssociadosPage.vue`                                        |
+| Fundação (tokens, lateral, barra, arabesco)  | 2:282 (variáveis), 2:283, 2:440, 2:435      | `app/tokens.css`, `app/AreaAutenticadaLayout.vue`, `shared/components/MarcaEmConta.vue`, `inicio/EmBrevePage.vue` |
+| 🔐 Sessão — Entrar e sessão expirada         | LG-01 a LG-06                               | `auth/LayoutSessao.vue`, `auth/LoginPage.vue`                                                                     |
+| 🔐 Sessão — Esqueceu a senha                 | ES-01 a ES-06                               | `auth/RecuperarSenhaPage.vue`                                                                                     |
+| 🔐 Sessão — Nova Senha                       | NS-01 a NS-07                               | `auth/DefinicaoSenhaPage.vue`                                                                                     |
+| 🏠 Painel                                    | Dashboard — Visão geral (2:282)             | `inicio/InicioPage.vue`, `inicio/painel.mock.ts`                                                                  |
+| 🧾 Financeiro — Faturas                      | FA-01 a FA-08                               | `financeiro/faturas/FaturasPage.vue`, `faturas.mock.ts`, `shared/components/AbasSegmento.vue`                     |
+| 🧾 Financeiro — Detalhe da fatura            | FE-01 a FE-04                               | `financeiro/faturas/FaturaPage.vue`                                                                               |
+| 🪟 Financeiro — Faturas: importação e modais | IM-01 a IM-07, MN-01 a MN-03, OF-01 a OF-04 | `JanelaImportacaoFaturas.vue`, `LinhaArquivo.vue`, `JanelaInsercaoManual.vue`, `MenuFatura.vue`                   |
+| 📝 Financeiro — Faturas: notas               | 4 notas (texto do PDF)                      | regras aplicadas em `faturas.mock.ts` e registradas em `docs/lacunas-backend.md`                                  |
+
+Quadros lidos só pelo PNG e pelo texto do PDF, por repetirem componentes já lidos: AS-03 a AS-08,
+LG-03, ES-02, ES-03, ES-05, NS-02, NS-04, NS-07, FA-02 a FA-04, FA-06 a FA-08, IM-02, IM-04 a IM-07,
+MN-02, MN-03, OF-01, OF-02 e OF-04. Capturas em `design/evidencias/associados-listagem/`,
+`design/evidencias/sessao-figma/`, `design/evidencias/painel/` e `design/evidencias/financeiro-faturas/`.
+
+Pendente: os demais módulos da lateral (Funil, Cobranças, Links de renegociação, O&M, Créditos,
+Documentos, Automações, Integrações, Ajuda e notificações) levam à página "Em breve". A tela de
+Fazendas não tem prancha e segue com o visual anterior.

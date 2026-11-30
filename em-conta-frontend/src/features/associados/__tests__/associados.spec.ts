@@ -68,7 +68,7 @@ describe('visão geral de associados (AS-01)', () => {
     const { fetchFn, chamadas } = apiFalsa({
       'GET /api/v1/auth/sessao': sessao(['associados:consultar']),
       'GET /api/v1/associados': (_init, url) => {
-        const tipo = new URL(url, 'http://x').searchParams.get('tipo')
+        const tipo = new URL(url ?? '', 'http://x').searchParams.get('tipo')
         const recente = {
           id: 3,
           tipo: 'PF',
