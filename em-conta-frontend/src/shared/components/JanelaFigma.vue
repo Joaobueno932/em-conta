@@ -21,8 +21,12 @@ const props = withDefaults(
     espaco?: number
     /** Distância do topo da tela; sem ela, a janela fica centralizada (as de Usinas ficam a 110 px). */
     topo?: number
+    /** Largura do painel lateral: 580 px nos de Associados, 560 px no detalhe de UC (OV-U12). */
+    larguraLateral?: number
+    /** Cabeçalho de painel de detalhe: título de 22 px Bold e 22 px de respiro no topo (OV-U12). */
+    tituloDetalhe?: boolean
   }>(),
-  { largura: 460, espaco: 16 },
+  { largura: 460, espaco: 16, larguraLateral: 580 },
 )
 const emit = defineEmits<{ fechar: [] }>()
 
@@ -55,10 +59,10 @@ watch(
   <dialog
     ref="dialogo"
     class="janela-figma"
-    :class="{ lateral }"
+    :class="{ lateral, 'titulo-detalhe': tituloDetalhe }"
     :style="
       lateral
-        ? undefined
+        ? { width: `min(${larguraLateral}px, 100vw)` }
         : {
             width: `min(${largura}px, calc(100vw - 32px))`,
             ...(topo === undefined ? {} : { marginTop: `${topo}px`, marginBottom: 'auto' }),
@@ -101,7 +105,6 @@ watch(
 }
 
 .janela-figma.lateral {
-  width: min(580px, 100vw);
   height: 100dvh;
   max-height: 100dvh;
   margin: 0 0 0 auto;
@@ -135,6 +138,15 @@ h2 {
   font-size: 20px;
   font-weight: 600;
   line-height: normal;
+}
+
+.titulo-detalhe .cabecalho {
+  padding-top: 22px;
+}
+
+.titulo-detalhe h2 {
+  font-size: 22px;
+  font-weight: 700;
 }
 
 .textos p {

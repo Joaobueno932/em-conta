@@ -345,34 +345,37 @@ describe('detalhe da usina e vínculos', () => {
     })
     await montarApp(fetchFn, '/usinas/5?aba=ucs')
 
-    expect(
-      await screen.findByText('Nenhuma unidade consumidora vinculada a esta usina.'),
-    ).toBeInTheDocument()
-    // O da aba (o cabeçalho também tem um, que abre esta mesma aba com o vínculo).
+    expect(await screen.findByText('Nenhuma UC vinculada a esta usina')).toBeInTheDocument()
     await fireEvent.click(
       within(screen.getByRole('tabpanel')).getByRole('button', {
         name: 'Vincular unidade consumidora',
       }),
     )
-    await fireEvent.update(screen.getByRole('searchbox', { name: 'Buscar UC' }), 'Titular')
-    await fireEvent.click(screen.getByRole('button', { name: 'Buscar UC' }))
+    const janela = await screen.findByRole('dialog', { name: 'Vincular unidade consumidora' })
+    expect(within(janela).getByRole('button', { name: 'Continuar' })).toBeDisabled()
+    await fireEvent.update(within(janela).getByRole('searchbox', { name: 'Buscar UC' }), 'Titular')
 
-    const outra = await screen.findByRole('radio', { name: /0009999/ })
-    expect(outra).toBeDisabled()
-    expect(screen.getByText(/Vinculada a outra usina/)).toBeInTheDocument()
-
-    await fireEvent.click(screen.getByRole('radio', { name: /0001234/ }))
-    expect(screen.getByLabelText(/Início do vínculo/)).toHaveValue(
-      new Date().toLocaleDateString('sv-SE'),
+    // A UC de outra usina leva ao aviso de conflito, sem alterar nada.
+    await fireEvent.click(
+      await within(janela).findByRole('button', { name: /UC 0009999/ }, { timeout: 2000 }),
     )
-    await fireEvent.update(screen.getByLabelText(/Início do vínculo/), '2026-10-01')
-    await fireEvent.click(screen.getByRole('button', { name: 'Vincular UC' }))
+    expect(
+      await screen.findByRole('dialog', { name: 'Esta UC já tem vínculo com outra usina' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Outra Usina (USN-0008)')).toBeInTheDocument()
+    await fireEvent.click(screen.getByRole('button', { name: 'Voltar à busca' }))
 
-    expect(await screen.findByText('UC vinculada à usina.')).toBeInTheDocument()
-    expect(corpos[0]).toEqual({ ucId: 9, inicio: '2026-10-01' })
+    await fireEvent.click(await screen.findByRole('button', { name: /UC 0001234/ }))
+    await fireEvent.click(screen.getByRole('button', { name: 'Continuar' }))
+    expect(screen.getByText('Nenhuma usina')).toBeInTheDocument()
+    expect(screen.getByText('Usina Teste (USN-0005)')).toBeInTheDocument()
+    await fireEvent.click(screen.getByRole('button', { name: 'Confirmar vínculo' }))
+
+    expect(await screen.findByText('UC vinculada')).toBeInTheDocument()
+    expect(corpos[0]).toEqual({ ucId: 9, inicio: new Date().toLocaleDateString('sv-SE') })
     const tabela = await screen.findByRole('table')
     expect(within(tabela).getByText('0001234')).toBeInTheDocument()
-    expect(within(tabela).getByRole('link', { name: 'Titular Teste' })).toBeInTheDocument()
+    expect(within(tabela).getByText('Titular Teste')).toBeInTheDocument()
     await waitFor(() =>
       expect(screen.getByRole('tab', { name: 'Unidades consumidoras (1)' })).toBeInTheDocument(),
     )
@@ -404,7 +407,11 @@ describe('detalhe da usina e vínculos', () => {
     })
     await montarApp(fetchFn, '/usinas/5?aba=ucs')
 
-    await fireEvent.click(await screen.findByRole('button', { name: /^Encerrar/ }))
+    // A linha abre o detalhe da UC; o encerramento fica no fim do painel.
+    await fireEvent.click(await screen.findByRole('row', { name: /UC 0001234/ }))
+    const painel = await screen.findByRole('dialog', { name: 'UC 0001234' })
+    expect(within(painel).getByText('Usina Teste (USN-0005)')).toBeInTheDocument()
+    await fireEvent.click(within(painel).getByRole('button', { name: 'Encerrar vínculo da UC' }))
     await fireEvent.update(screen.getByLabelText(/Motivo/), 'abc')
     await fireEvent.click(screen.getByRole('button', { name: 'Encerrar vínculo' }))
 

@@ -151,9 +151,11 @@ const subtitulo = computed(() => {
           @vincular="vincular"
         />
 
-        <div v-else-if="aba === 'ucs'" class="painel conteudo">
-          <UsinaUcsAba :usina-id="id" :vincular-ao-abrir="route.query.vincular === '1'" />
-        </div>
+        <UsinaUcsAba
+          v-else-if="aba === 'ucs'"
+          :usina="usina.data.value"
+          :vincular-ao-abrir="route.query.vincular === '1'"
+        />
 
         <template v-else>
           <div class="painel conteudo">
