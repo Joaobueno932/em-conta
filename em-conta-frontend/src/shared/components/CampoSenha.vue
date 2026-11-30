@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 
+import olho18 from '@/shared/assets/figma/olho-18-texto.svg'
+
 import IconeTraco from './IconeTraco.vue'
 
 /**
@@ -57,7 +59,9 @@ const descritoPor = computed(
         :aria-controls="id"
         @click="visivel = !visivel"
       >
-        <IconeTraco :nome="visivel ? 'olho-cortado' : 'olho'" :tamanho="18" />
+        <!-- Olho do Input do protótipo; o protótipo não tem o "olho cortado" da senha visível. -->
+        <IconeTraco v-if="visivel" nome="olho-cortado" :tamanho="18" />
+        <img v-else :src="olho18" alt="" width="18" height="18" />
       </button>
     </div>
     <p v-if="descricao || erro" :id="`${id}-ajuda`" class="ajuda" :class="{ 'ajuda--erro': erro }">

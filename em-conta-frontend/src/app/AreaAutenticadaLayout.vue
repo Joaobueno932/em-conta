@@ -22,7 +22,6 @@ import creditos24 from '@/shared/assets/figma/creditos-24-texto.svg'
 import documento24 from '@/shared/assets/figma/documento-24-texto.svg'
 import fone24 from '@/shared/assets/figma/fone-24-texto.svg'
 import link24 from '@/shared/assets/figma/link-24-texto.svg'
-import logoMarca from '@/shared/assets/figma/logo-marca-87.png'
 import maleta24 from '@/shared/assets/figma/maleta-24-texto.svg'
 import om26 from '@/shared/assets/figma/om-26.png'
 import painelLateral24 from '@/shared/assets/figma/painel-lateral-24-texto.svg'
@@ -34,6 +33,7 @@ import solar24 from '@/shared/assets/figma/solar-24-texto.svg'
 import AlertaMensagem from '@/shared/components/AlertaMensagem.vue'
 import AvisosFlutuantes from '@/shared/components/AvisosFlutuantes.vue'
 import IconeTraco from '@/shared/components/IconeTraco.vue'
+import MarcaEmConta from '@/shared/components/MarcaEmConta.vue'
 
 import { descartarSessao } from './guards'
 import { useHttpClient } from './injection'
@@ -295,11 +295,7 @@ async function encerrar() {
   <div v-if="usuario" class="estrutura" :class="{ recolhido }">
     <aside id="menu-lateral" class="lateral">
       <RouterLink :to="{ name: 'inicio' }" class="marca" aria-label="Em Conta — Painel">
-        <span class="marca-simbolo"><img :src="logoMarca" alt="" width="87" height="87" /></span>
-        <span class="marca-textos">
-          <strong>Em Conta</strong>
-          <span>Gestão de energia</span>
-        </span>
+        <MarcaEmConta />
       </RouterLink>
       <nav class="navegacao" aria-label="Principal">
         <template v-for="g in GRUPOS" :key="g.grupo">
@@ -441,13 +437,7 @@ async function encerrar() {
             <span class="avatar" aria-hidden="true">{{ iniciais(usuario.nome) }}</span>
             <span class="nome">{{ usuario.nome }}</span>
             <span class="visualmente-oculto">: menu da conta</span>
-            <img
-              :src="setaAbaixo24"
-              alt=""
-              width="24"
-              height="24"
-              :class="{ virada: menuConta }"
-            />
+            <img :src="setaAbaixo24" alt="" width="24" height="24" :class="{ virada: menuConta }" />
           </button>
           <ul v-if="menuConta" id="menu-conta" class="menu-conta">
             <li>
@@ -510,54 +500,18 @@ async function encerrar() {
   padding: 40px 12px 26px;
 }
 
-/* Logo/Lockup: símbolo de 72 × 50 (recorte da imagem do protótipo) e os dois textos. */
+/* Logo/Lockup, com 26 px (mais os dois gaps de 4 px) até o primeiro item. */
 .marca {
   display: flex;
-  align-items: center;
-  gap: 10px;
   margin-bottom: 30px;
-  color: inherit;
-  line-height: normal;
   text-decoration: none;
-}
-
-.marca-simbolo {
-  position: relative;
-  flex-shrink: 0;
-  width: 72px;
-  height: 50px;
-  overflow: hidden;
-}
-
-.marca-simbolo img {
-  position: absolute;
-  top: -22px;
-  left: -5px;
-  display: block;
-}
-
-.marca-textos {
-  display: flex;
-  flex-direction: column;
-  white-space: nowrap;
-}
-
-.marca-textos strong {
-  color: var(--cor-destaque-forte);
-  font-size: 30px;
-  font-weight: 700;
-}
-
-.marca-textos span {
-  color: var(--cor-texto-3);
-  font-size: 14px;
 }
 
 .recolhido .marca {
   justify-content: center;
 }
 
-.recolhido .marca-textos {
+.recolhido .marca :deep(.textos) {
   display: none;
 }
 
@@ -982,7 +936,7 @@ button.botao-conta img.virada {
     justify-content: center;
   }
 
-  .marca-textos {
+  .marca :deep(.textos) {
     display: none;
   }
 

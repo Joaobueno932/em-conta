@@ -5,7 +5,7 @@ import { RouterLink } from 'vue-router'
 import { useHttpClient } from '@/app/injection'
 import { codigoDoErro, describeApiError } from '@/shared/api/errors'
 import CampoSenha from '@/shared/components/CampoSenha.vue'
-import IconeTraco from '@/shared/components/IconeTraco.vue'
+import setaDireita19 from '@/shared/assets/figma/seta-direita-19-branco.svg'
 
 import { aceitarConvite, redefinirSenha, validarToken, type FinalidadeToken } from './auth-api'
 import LayoutSessao from './LayoutSessao.vue'
@@ -107,17 +107,14 @@ async function enviar() {
     <p v-if="estado === 'verificando'" class="descricao" role="status">Verificando o link…</p>
 
     <template v-else-if="estado === 'invalido'">
-      <p class="descricao" role="alert">Este link é inválido, expirou ou já foi utilizado.</p>
+      <p class="descricao" role="alert">Este link expirou ou já foi utilizado.</p>
       <p v-if="convite" class="descricao">
         Peça ao administrador do sistema que reenvie o convite.
       </p>
       <RouterLink :to="{ name: 'entrar' }" class="principal">
         Voltar ao login
-        <IconeTraco nome="seta-direita" :tamanho="16" />
+        <img :src="setaDireita19" alt="" width="19.2" height="19.2" />
       </RouterLink>
-      <p v-if="!convite" class="link-voltar">
-        <RouterLink :to="{ name: 'recuperar-senha' }">Solicitar um novo link</RouterLink>
-      </p>
     </template>
 
     <p v-else-if="estado === 'indisponivel'" class="resumo-erro" role="alert">{{ erro }}</p>
@@ -132,7 +129,7 @@ async function enviar() {
       </p>
       <RouterLink :to="{ name: 'entrar' }" class="principal">
         {{ convite ? 'Ir para o login' : 'Voltar ao login' }}
-        <IconeTraco nome="seta-direita" :tamanho="16" />
+        <img :src="setaDireita19" alt="" width="19.2" height="19.2" />
       </RouterLink>
     </template>
 
@@ -171,32 +168,36 @@ async function enviar() {
         </ul>
       </div>
       <p v-if="resumo" id="definicao-erro" class="resumo-erro" role="alert">{{ resumo }}</p>
-      <button type="submit" class="principal" :disabled="enviando">
-        <template v-if="enviando">{{ convite ? 'Ativando…' : 'Redefinindo…' }}</template>
-        <template v-else>
-          {{ convite ? 'Ativar acesso' : 'Redefinir senha' }}
-          <IconeTraco nome="seta-direita" :tamanho="16" />
-        </template>
+      <!-- NS-04: durante o envio o botão mantém o texto; o andamento vai para o leitor de tela. -->
+      <button type="submit" class="principal" :disabled="enviando" :aria-busy="enviando">
+        {{ convite ? 'Ativar acesso' : 'Redefinir senha' }}
+        <img v-if="!enviando" :src="setaDireita19" alt="" width="19.2" height="19.2" />
       </button>
+      <span class="visualmente-oculto" aria-live="polite">
+        {{ enviando ? (convite ? 'Ativando…' : 'Redefinindo…') : '' }}
+      </span>
     </form>
   </LayoutSessao>
 </template>
 
 <style scoped>
+/* Requisitos (NS-01): 12 px Medium em texto-2, 8 px entre o título e a lista. */
 .requisitos {
-  margin: -3px 0 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   color: var(--cor-texto-2);
   font-size: 12px;
-  line-height: 1.4;
+  font-weight: 500;
+  line-height: normal;
 }
 
 .requisitos p {
-  margin: 0 0 6px;
+  margin: 0;
 }
 
 .requisitos ul {
   margin: 0;
   padding-left: 18px;
-  line-height: 1.5;
 }
 </style>

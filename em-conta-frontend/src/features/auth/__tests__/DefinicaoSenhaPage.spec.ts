@@ -26,7 +26,7 @@ async function abrirRedefinicao(rotas: Parameters<typeof apiFalsa>[0] = {}) {
 }
 
 describe('DefinicaoSenhaPage', () => {
-  it('remove o token da barra de endereço e mostra caminho para novo link quando inválido', async () => {
+  it('remove o token da barra de endereço e mostra o link expirado do quadro NS-05', async () => {
     window.history.replaceState(null, '', `/redefinir-senha#token=${TOKEN}`)
     const { fetchFn } = apiFalsa({
       ...csrf(),
@@ -38,10 +38,11 @@ describe('DefinicaoSenhaPage', () => {
 
     expect(window.location.hash).toBe('')
     expect(window.location.href).not.toContain(TOKEN)
-    expect(await screen.findByRole('alert')).toHaveTextContent('expirou ou já foi utilizado')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Este link expirou ou já foi utilizado.',
+    )
     expect(screen.getByRole('heading', { name: 'Link expirado' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Voltar ao login/ })).toHaveAttribute('href', '/entrar')
-    expect(screen.getByRole('link', { name: 'Solicitar um novo link' })).toBeInTheDocument()
     const validacao = fetchFn.mock.calls.find(([url]) => String(url).endsWith('/tokens/validacao'))
     expect(String(validacao?.[0])).not.toContain(TOKEN) // o token vai só no corpo
   })

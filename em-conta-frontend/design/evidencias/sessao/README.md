@@ -1,5 +1,9 @@
 # Evidências — telas de sessão
 
+> **30/11/2026:** as três telas foram refeitas pelos retornos do MCP figma (cartão, campos, botão,
+> logo e os vetores do fundo exportados do quadro). As capturas novas estão em
+> `design/evidencias/sessao-figma/`; as desta pasta são da rodada de 24/11, medida pelos PNGs.
+
 Comparação das telas Entrar, Esqueceu sua senha? e Criar nova senha com as pranchas de estados
 "🔐 Sessão — Entrar e sessão expirada", "🔐 Sessão — Esqueceu a senha" e "🔐 Sessão — Nova Senha"
 (PNGs fornecidos em 24/11/2026, fora do Git). Cada quadro das pranchas tem 1672 × 1100 px, a mesma

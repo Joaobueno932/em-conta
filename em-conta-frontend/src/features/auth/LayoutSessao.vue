@@ -1,13 +1,19 @@
 <script setup lang="ts">
 import { nextTick, ref, watch } from 'vue'
 
-import logo from '@/shared/assets/logo-em-conta.png'
+import alertaCampo from '@/shared/assets/figma/alerta-18-erro-campo.svg'
+import curvaBase from '@/shared/assets/figma/sessao-curva-base.svg'
+import curvaTopo from '@/shared/assets/figma/sessao-curva-topo.svg'
+import faixaBase from '@/shared/assets/figma/sessao-faixa-base.svg'
+import faixaTopo from '@/shared/assets/figma/sessao-faixa-topo.svg'
+import MarcaEmConta from '@/shared/components/MarcaEmConta.vue'
 
 /**
- * Estrutura das telas de sessão (Entrar, Esqueceu sua senha?, Criar nova senha), conforme as pranchas
- * "Sessão" do protótipo (quadros de 1672 × 1100): fundo com curvas verdes nos cantos e cartão branco
- * centralizado com a logo, divisória e título. O conteúdo de cada tela vai no slot padrão; avisos de
- * sessão (ex.: sessão expirada) vão no slot `aviso`, entre a divisória e o título.
+ * Estrutura das telas de sessão (Entrar, Esqueceu sua senha?, Criar nova senha) pelas pranchas
+ * "🔐 Sessão", lidas pelo MCP figma (LG-01 a NS-07): fundo com os oito vetores do quadro e cartão de
+ * 440 px centralizado, com a logo, a divisória e o título, 16 px entre os blocos. O conteúdo de cada
+ * tela vai no slot padrão; avisos de sessão (sessão expirada) vão no slot `aviso`, entre a divisória
+ * e o título.
  */
 const props = defineProps<{ titulo: string }>()
 
@@ -18,67 +24,82 @@ watch(
   () => props.titulo,
   () => nextTick(() => tituloEl.value?.focus()),
 )
+
+/**
+ * Vetores do fundo com as posições do quadro (LG-01, nó 525:61438): a caixa, o giro e a margem da
+ * imagem dentro do giro são os do Figma. Os de cima ficam presos ao canto superior direito; os de
+ * baixo, ao inferior esquerdo.
+ */
+interface Camada {
+  imagem: string
+  caixa: Record<string, number>
+  giro?: { graus: number; largura: number; altura: number }
+  margem: string
+}
+const curvasTopo = [
+  [-80.63, -339],
+  [-104.42, -396],
+  [-150.42, -413],
+].map(([right, top]): Camada => ({
+  imagem: curvaTopo,
+  caixa: { right: right!, top: top!, width: 633.423, height: 904.884 },
+  giro: { graus: -112.58, largura: 840, altura: 336.678 },
+  margem: '-0.3% 0 -0.21% 0',
+}))
+const curvasBase = [
+  [-619, -430.55],
+  [-663, -452.55],
+  [-757, -474.55],
+].map(([left, bottom]): Camada => ({
+  imagem: curvaBase,
+  caixa: { left: left!, bottom: bottom!, width: 1732.546, height: 1168.547 },
+  giro: { graus: 27.08, largura: 1726, altura: 430 },
+  margem: '-0.23% 0 -0.2% 0',
+}))
+const CAMADAS: Camada[] = [
+  ...curvasTopo,
+  {
+    imagem: faixaTopo,
+    caixa: { right: -42, top: -14.5, width: 625.5, height: 334.5 },
+    margem: '-0.7% -3.13% -1.26% -3.18%',
+  },
+  {
+    imagem: faixaBase,
+    caixa: { left: -200, bottom: -162.7, width: 1174.236, height: 539.697 },
+    giro: { graus: 8.48, largura: 1131, altura: 377 },
+    margem: '-4.42% -1.22% -3.83% -0.98%',
+  },
+  ...curvasBase,
+]
+const px = (medidas: Record<string, number>) =>
+  Object.fromEntries(Object.entries(medidas).map(([k, v]) => [k, `${v}px`]))
+const alertaCampoUrl = `url("${alertaCampo}")`
 </script>
 
 <template>
   <div class="sessao">
-    <!-- Curvas decorativas redesenhadas em SVG a partir dos pixels das pranchas (coordenadas do
-         quadro 1672 × 1100): o asset vetorial não veio com as referências. -->
-    <svg
-      class="curvas curvas--topo"
-      viewBox="1040 0 632 420"
-      width="632"
-      height="420"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <path
-        class="linha"
-        d="M1360 -8C1366 -4 1384 6 1396 13C1408 20 1420 27 1432 36C1444 45 1456 55 1468 69C1480 83 1492 98 1504 120C1516 142 1530 179 1540 202C1550 226 1556 244 1564 261C1572 279 1580 294 1588 307C1596 320 1604 330 1612 340C1620 350 1626 357 1636 366C1646 375 1662 388 1672 395C1682 402 1692 408 1696 410"
-      />
-      <path
-        class="linha"
-        d="M1478 -8C1482 -2 1496 14 1504 26C1512 38 1520 49 1528 64C1536 79 1544 95 1552 114C1560 133 1568 157 1576 176C1584 195 1592 214 1600 229C1608 244 1616 257 1624 268C1632 279 1640 288 1648 297C1656 306 1664 313 1672 320C1680 327 1692 335 1696 338"
-      />
-      <path
-        class="linha"
-        d="M1538 -8C1542 -2 1556 16 1564 30C1572 44 1580 58 1588 75C1596 92 1604 115 1612 134C1620 154 1628 175 1636 192C1644 209 1652 224 1660 237C1668 250 1680 266 1684 272"
-      />
-      <path
-        class="faixa"
-        d="M1040 -40C1048 -31 1075 1 1088 15C1101 30 1109 37 1120 47C1131 57 1136 64 1152 73C1168 82 1195 93 1216 100C1237 107 1259 112 1280 116C1301 121 1323 123 1344 127C1365 131 1387 134 1408 138C1429 142 1451 145 1472 150C1493 155 1515 159 1536 166C1557 173 1579 179 1600 190C1621 201 1647 220 1664 233C1681 246 1694 261 1700 266"
-      />
-    </svg>
-    <svg
-      class="curvas curvas--base"
-      viewBox="0 800 1040 300"
-      width="1040"
-      height="300"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <path
-        class="linha"
-        d="M-30 892C-25 895 -16 900 0 908C16 917 43 932 64 943C85 954 107 964 128 973C149 983 171 992 192 1000C213 1008 235 1015 256 1021C277 1027 299 1033 320 1037C341 1041 363 1044 384 1046C405 1048 421 1049 448 1049C475 1049 512 1047 544 1046C576 1045 608 1044 640 1044C672 1044 709 1045 736 1045C763 1046 779 1046 800 1047C821 1048 843 1050 864 1053C885 1056 907 1059 928 1064C949 1069 975 1077 992 1085C1009 1093 1024 1106 1030 1110"
-      />
-      <path
-        class="linha"
-        d="M-30 939C-25 942 -16 946 0 954C16 962 43 976 64 986C85 996 107 1006 128 1014C149 1023 171 1030 192 1037C213 1044 235 1049 256 1054C277 1059 299 1063 320 1066C341 1069 363 1070 384 1070C405 1071 421 1070 448 1069C475 1069 507 1068 544 1067C581 1067 635 1066 672 1066C709 1067 741 1068 768 1070C795 1072 811 1074 832 1077C853 1080 878 1084 896 1089C914 1095 933 1107 940 1110"
-      />
-      <path
-        class="linha"
-        d="M-30 1006C-25 1009 -16 1015 0 1022C16 1029 43 1040 64 1048C85 1056 107 1062 128 1068C149 1074 171 1078 192 1082C213 1086 235 1089 256 1091C277 1093 293 1093 320 1093C347 1093 384 1091 416 1090C448 1089 485 1088 512 1088C539 1088 555 1088 576 1088C597 1088 619 1089 640 1090C661 1091 686 1092 704 1095C722 1098 742 1108 750 1110"
-      />
-      <path
-        class="faixa"
-        d="M-40 812C-33 816 -17 823 0 833C17 843 43 859 64 870C85 881 107 890 128 898C149 906 171 913 192 919C213 925 235 930 256 934C277 938 299 941 320 944C341 947 363 949 384 951C405 954 427 956 448 959C469 962 491 965 512 970C533 975 555 980 576 987C597 994 619 1003 640 1014C661 1025 683 1037 704 1051C725 1065 752 1084 768 1097C784 1110 795 1125 800 1130"
-      />
-    </svg>
+    <div class="fundo" aria-hidden="true">
+      <div v-for="(c, i) in CAMADAS" :key="i" class="camada" :style="px(c.caixa)">
+        <div
+          v-if="c.giro"
+          class="giro"
+          :style="{
+            width: `${c.giro.largura}px`,
+            height: `${c.giro.altura}px`,
+            transform: `rotate(${c.giro.graus}deg)`,
+          }"
+        >
+          <span class="imagem" :style="{ inset: c.margem }"><img :src="c.imagem" alt="" /></span>
+        </div>
+        <span v-else class="imagem" :style="{ inset: c.margem }"
+          ><img :src="c.imagem" alt=""
+        /></span>
+      </div>
+    </div>
 
     <main class="cartao-sessao">
-      <div class="marca">
-        <img :src="logo" alt="Em Conta — Gestão de energia" width="220" height="55" />
-      </div>
+      <MarcaEmConta />
+      <div class="divisoria" />
       <slot name="aviso" />
       <h1 ref="tituloEl" tabindex="-1">{{ titulo }}</h1>
       <slot />
@@ -87,8 +108,6 @@ watch(
 </template>
 
 <style scoped>
-/* Medidas dos quadros (1672 × 1100): cartão de 440 px com 36 px nas laterais, campos de 42 px e
-   botão de 41 px. */
 .sessao {
   position: relative;
   display: grid;
@@ -101,63 +120,66 @@ watch(
   background: var(--cor-fundo);
 }
 
-.curvas {
+.fundo {
   position: absolute;
+  inset: 0;
   pointer-events: none;
 }
 
-.curvas--topo {
-  top: 0;
-  right: 0;
-  transform-origin: top right;
+.camada {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.curvas--base {
-  bottom: 0;
-  left: 0;
-  transform-origin: bottom left;
+.giro {
+  position: relative;
+  flex: none;
 }
 
-.curvas path {
-  fill: none;
+.camada > .imagem,
+.giro > .imagem {
+  position: absolute;
 }
 
-.curvas .faixa {
-  stroke: #ebf5ed;
-  stroke-width: 41;
+.imagem img {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
-.curvas .linha {
-  stroke: var(--cor-destaque-suave);
-  stroke-width: 2;
-}
-
+/* Card — Entrar: 440 px, 32 × 36 px de respiro, raio de 18 px e 16 px entre os blocos. */
 .cartao-sessao {
   position: relative;
   box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
   width: 100%;
   max-width: 440px;
-  padding: 33px 36px 32px;
-  background: var(--cor-superficie);
+  padding: 32px 36px;
   border: 1px solid var(--cor-borda);
-  border-radius: 16px;
-  box-shadow: 0 1px 2px rgb(30 36 32 / 4%);
+  border-radius: 18px;
+  background: var(--cor-superficie);
+  line-height: normal;
 }
 
-.marca {
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--cor-borda);
+.cartao-sessao > :deep(.marca-em-conta) {
+  align-self: center;
 }
 
-.marca img {
-  display: block;
-  margin: 0 auto;
+.divisoria {
+  height: 1px;
+  background: var(--cor-borda);
 }
 
 h1 {
-  margin: 17px 0 14px;
+  margin: 0;
+  color: var(--cor-texto);
   font-size: 22px;
-  line-height: 1.2;
+  font-weight: 700;
+  line-height: normal;
   text-align: center;
 }
 
@@ -165,51 +187,84 @@ h1:focus {
   outline: none;
 }
 
-/* Conteúdo das telas (vem dos slots). */
-.cartao-sessao :deep(label) {
-  font-size: 14px;
-  font-weight: 500;
+/* Conteúdo das telas (vem dos slots): formulários com 16 px entre os campos. */
+.cartao-sessao :deep(form),
+.cartao-sessao :deep(.bloco) {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
+/* Input do protótipo: rótulo de 14 px Medium com "*" vermelho, caixa de 42 px (11 × 14 px de
+   respiro, raio de 8 px, texto de 15 px) a 6 px do rótulo. */
 .cartao-sessao :deep(.campo) {
-  margin-bottom: 14px;
+  gap: 6px;
+  margin: 0;
+}
+
+.cartao-sessao :deep(label) {
+  color: var(--cor-texto);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: normal;
+}
+
+.cartao-sessao :deep(.obrigatorio) {
+  color: var(--cor-erro-icone);
 }
 
 .cartao-sessao :deep(input) {
   box-sizing: border-box;
+  width: 100%;
   height: 42px;
-  padding: 0 12px;
-  font-size: 14px;
+  padding: 0 14px;
+  border: 1px solid var(--cor-borda);
+  border-radius: 8px;
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
+  font: inherit;
+  font-size: 15px;
 }
 
-/* Campo inválido: borda e ícone de alerta (a mensagem em texto continua sendo a informação). */
+/* Input em erro: borda de 1,5 px e o alerta de 18 px no fim da caixa (depois do olho, na senha). */
 .cartao-sessao :deep(input[aria-invalid='true']) {
-  padding-right: 40px;
-  background: var(--cor-superficie)
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b42318' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3.5L2.5 20h19z'/%3E%3Cpath d='M12 10v4.5'/%3E%3Cpath d='M12 17.3h.01'/%3E%3C/svg%3E")
-    no-repeat right 12px center / 18px;
+  padding: 0 41.5px 0 13.5px;
+  border: 1.5px solid var(--cor-erro-icone);
+  background: var(--cor-superficie) v-bind(alertaCampoUrl) no-repeat right 13.5px center / 18px 18px;
 }
 
 .cartao-sessao :deep(.campo-senha input) {
-  padding-right: 44px;
+  padding-right: 42px;
 }
 
 .cartao-sessao :deep(.campo-senha input[aria-invalid='true']) {
-  padding-right: 72px;
+  padding-right: 69.5px;
 }
 
-.cartao-sessao :deep(.campo-senha:has(input[aria-invalid='true']) .alternar) {
-  right: 36px;
+.cartao-sessao :deep(.campo-senha button.alternar) {
+  right: 7px;
+}
+
+.cartao-sessao :deep(.campo-senha:has(input[aria-invalid='true']) button.alternar) {
+  right: 34.5px;
 }
 
 .cartao-sessao :deep(.ajuda) {
+  margin: 0;
+  color: var(--cor-texto-2);
   font-size: 12px;
+  line-height: normal;
+}
+
+.cartao-sessao :deep(.ajuda--erro) {
+  color: var(--cor-erro-icone);
 }
 
 .cartao-sessao :deep(.descricao) {
-  margin: 0 0 14px;
+  margin: 0;
+  color: var(--cor-texto);
   font-size: 14px;
-  line-height: 1.35;
+  line-height: normal;
 }
 
 .cartao-sessao :deep(.descricao--suave) {
@@ -217,87 +272,118 @@ h1:focus {
   font-size: 13px;
 }
 
+/* Mensagem de erro do formulário: 14 px vermelho, centralizada em 276 px. */
 .cartao-sessao :deep(.resumo-erro) {
-  max-width: 285px;
-  margin: 0 auto 12px;
-  color: var(--cor-erro);
-  font-size: 15px;
-  line-height: 1.2;
+  align-self: center;
+  max-width: 276px;
+  margin: 0;
+  color: var(--cor-erro-icone);
+  font-size: 14px;
+  line-height: normal;
   text-align: center;
 }
 
-/* Botão principal (e link com a mesma aparência): largura total, gradiente verde e seta. */
+/* Botão principal (Button do protótipo): gradiente, 11 × 20 px, raio de 10 px, seta de 19,2 px. */
 .cartao-sessao :deep(.principal) {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 10px;
   box-sizing: border-box;
   width: 100%;
-  height: 41px;
-  padding: 0 16px;
+  min-height: 41.2px;
+  padding: 11px 20px;
   border: none;
-  border-radius: var(--raio);
-  background: linear-gradient(90deg, var(--cor-destaque), var(--cor-destaque-forte));
-  color: #fff;
+  border-radius: 10px;
+  background: var(--gradiente-primario);
+  color: var(--cor-texto-sobre-destaque);
+  font: inherit;
   font-size: 15px;
   font-weight: 500;
+  line-height: normal;
   text-decoration: none;
+  cursor: pointer;
+}
+
+.cartao-sessao :deep(.principal img) {
+  display: block;
 }
 
 .cartao-sessao :deep(.principal:hover:not(:disabled)) {
   background: var(--cor-destaque-forte);
 }
 
-/* Só fica desabilitado durante o envio, e o texto já diz isso ("Entrando…"): sem esmaecer. */
+/* Durante o envio o botão mantém o texto (o spinner do protótipo é exportado vazio). */
 .cartao-sessao :deep(.principal:disabled) {
   opacity: 1;
   cursor: progress;
 }
 
-/* Links secundários: "Esqueci minha senha" (à direita) e "Voltar ao login" (centralizado). */
+/* "Esqueci minha senha": 13 px Medium sublinhado, à direita, 8 px abaixo da senha. */
 .cartao-sessao :deep(.link-lateral) {
-  margin: -8px 0 14px;
+  align-self: flex-end;
+  margin: -8px 0 0;
   font-size: 13px;
   font-weight: 500;
-  text-align: right;
+  line-height: normal;
 }
 
+.cartao-sessao :deep(.link-lateral a),
+.cartao-sessao :deep(.link-voltar a),
+.cartao-sessao :deep(.link-voltar button) {
+  color: var(--cor-destaque-forte);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-position: from-font;
+}
+
+/* "Voltar ao Login" e "Tentar outro e-mail": seta de 16 px a 4 px do texto, centralizados. */
 .cartao-sessao :deep(.link-voltar) {
   display: flex;
   justify-content: center;
-  margin: 12px 0 0;
+  margin: 0;
   font-size: 13px;
-  font-weight: 500;
+  line-height: normal;
 }
 
 .cartao-sessao :deep(.link-voltar > a),
 .cartao-sessao :deep(.link-voltar > button) {
   display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
   font-weight: 500;
+  cursor: pointer;
 }
 
+.cartao-sessao :deep(.link-voltar img) {
+  display: block;
+}
+
+/* Aviso de sessão expirada: alerta-suave, 12 × 14 px, relógio de 18 px a 10 px do texto de 13 px. */
 .cartao-sessao :deep(.alerta) {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 10px;
-  margin: 16px 0 0;
-  padding: 12px 16px;
+  margin: 0;
+  padding: 12px 14px;
   border: none;
-  border-radius: var(--raio);
+  border-radius: 8px;
   color: var(--cor-texto);
   font-size: 13px;
-  line-height: 1.35;
+  line-height: normal;
+}
+
+.cartao-sessao :deep(.alerta img) {
+  display: block;
+  flex-shrink: 0;
 }
 
 .cartao-sessao :deep(.alerta--aviso) {
-  background: #fff4dc;
-}
-
-.cartao-sessao :deep(.alerta--aviso .icone) {
-  color: var(--cor-alerta);
+  background: var(--cor-alerta-suave);
 }
 
 .cartao-sessao :deep(.alerta--sucesso) {
@@ -308,14 +394,15 @@ h1:focus {
   background: var(--cor-superficie-2);
 }
 
-/* Celular: cartão na largura disponível e curvas pela metade. */
+/* Celular: cartão na largura disponível e vetores do fundo pela metade. */
 @media (max-width: 30rem) {
   .cartao-sessao {
-    padding: 24px 20px 24px;
+    padding: 24px 20px;
   }
 
-  .curvas {
+  .fundo {
     transform: scale(0.5);
+    transform-origin: center;
   }
 }
 </style>

@@ -5,7 +5,8 @@ import { RouterLink } from 'vue-router'
 import { useHttpClient } from '@/app/injection'
 import { describeApiError } from '@/shared/api/errors'
 import CampoTexto from '@/shared/components/CampoTexto.vue'
-import IconeTraco from '@/shared/components/IconeTraco.vue'
+import setaDireita19 from '@/shared/assets/figma/seta-direita-19-branco.svg'
+import setaEsquerda16 from '@/shared/assets/figma/seta-esquerda-16-destaque-forte.svg'
 
 import { solicitarRecuperacao } from './auth-api'
 import LayoutSessao from './LayoutSessao.vue'
@@ -59,7 +60,7 @@ async function tentarOutroEmail() {
 <template>
   <LayoutSessao :titulo="enviadoPara ? 'Verifique seu e-mail' : 'Esqueceu sua senha?'">
     <template v-if="enviadoPara">
-      <div role="status">
+      <div role="status" class="confirmacao">
         <p class="descricao">
           Se houver uma conta vinculada ao e-mail {{ enviadoPara }}, você receberá um link para
           redefinir sua senha.
@@ -68,11 +69,11 @@ async function tentarOutroEmail() {
       </div>
       <RouterLink :to="{ name: 'entrar' }" class="principal">
         Voltar ao login
-        <IconeTraco nome="seta-direita" :tamanho="16" />
+        <img :src="setaDireita19" alt="" width="19.2" height="19.2" />
       </RouterLink>
       <p class="link-voltar">
         <button type="button" class="link" @click="tentarOutroEmail">
-          <IconeTraco nome="seta-esquerda" :tamanho="14" />
+          <img :src="setaEsquerda16" alt="" width="16" height="16" />
           Tentar outro e-mail
         </button>
       </p>
@@ -93,16 +94,27 @@ async function tentarOutroEmail() {
         :descrito-por="resumo ? 'recuperacao-erro' : undefined"
       />
       <p v-if="resumo" id="recuperacao-erro" class="resumo-erro" role="alert">{{ resumo }}</p>
-      <button type="submit" class="principal" :disabled="enviando">
-        {{ enviando ? 'Enviando…' : 'Enviar' }}
-        <IconeTraco v-if="!enviando" nome="seta-direita" :tamanho="16" />
+      <!-- ES-03: durante o envio o botão mantém "Enviar"; o andamento vai para o leitor de tela. -->
+      <button type="submit" class="principal" :disabled="enviando" :aria-busy="enviando">
+        Enviar
+        <img v-if="!enviando" :src="setaDireita19" alt="" width="19.2" height="19.2" />
       </button>
+      <span class="visualmente-oculto" aria-live="polite">{{ enviando ? 'Enviando…' : '' }}</span>
       <p class="link-voltar">
         <RouterLink :to="{ name: 'entrar' }">
-          <IconeTraco nome="seta-esquerda" :tamanho="14" />
-          Voltar ao login
+          <img :src="setaEsquerda16" alt="" width="16" height="16" />
+          Voltar ao Login
         </RouterLink>
       </p>
     </form>
   </LayoutSessao>
 </template>
+
+<style scoped>
+/* ES-04: os dois parágrafos separados por uma linha em branco (17 px no texto de 14 px). */
+.confirmacao {
+  display: flex;
+  flex-direction: column;
+  gap: 17px;
+}
+</style>
