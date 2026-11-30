@@ -8,7 +8,8 @@ import seta19 from '@/shared/assets/figma/seta-abaixo-19-texto2.svg'
  * figma): rótulo de 12 px Medium; caixa com borda, raio de 8 px, 13 × 16 px de respiro, texto de
  * 15 px e a seta de 19,2 px à direita. `icone` vai à esquerda (calendário do período). É um
  * <select> nativo por baixo, para teclado e leitor de tela. `formulario` é o "Form Field" das
- * janelas (OV-C07): rótulo de 15 px Regular, 8 px acima da caixa.
+ * janelas (OV-C07): rótulo de 15 px Regular, 8 px acima da caixa. `desabilitado` apaga o campo
+ * (o responsável de OV-A01, que o backend ainda não tem).
  */
 const modelo = defineModel<string>({ required: true })
 defineProps<{
@@ -17,16 +18,17 @@ defineProps<{
   icone?: string
   formulario?: boolean
   obrigatorio?: boolean
+  desabilitado?: boolean
 }>()
 const id = useId()
 </script>
 
 <template>
-  <div class="campo-escolha-filtro" :class="{ formulario }">
+  <div class="campo-escolha-filtro" :class="{ formulario, desabilitado }">
     <label :for="id">{{ rotulo }}<template v-if="obrigatorio"> *</template></label>
     <span class="caixa">
       <img v-if="icone" :src="icone" alt="" />
-      <select :id="id" v-model="modelo" :required="obrigatorio">
+      <select :id="id" v-model="modelo" :required="obrigatorio" :disabled="desabilitado">
         <option v-for="o in opcoes" :key="o.valor" :value="o.valor">{{ o.rotulo }}</option>
       </select>
       <img :src="seta19" alt="" class="seta" />
@@ -94,6 +96,14 @@ select {
   line-height: normal;
   appearance: none;
   cursor: pointer;
+}
+
+.desabilitado .caixa {
+  opacity: 0.55;
+}
+
+.desabilitado select {
+  cursor: not-allowed;
 }
 
 select:focus {

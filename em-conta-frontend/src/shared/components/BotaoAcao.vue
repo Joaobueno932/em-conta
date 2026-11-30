@@ -108,6 +108,12 @@ withDefaults(
   opacity: 0.6;
 }
 
+/* Primário desabilitado de OV-A04 ("Validar arquivo" sem arquivo escolhido). */
+.botao-acao--primario:disabled {
+  background: var(--cor-botao-desabilitado);
+  opacity: 0.85;
+}
+
 /* Contorno desabilitado de OV-C06 ("Baixar documento assinado" antes da conclusão). */
 .botao-acao--contorno:disabled {
   background: var(--cor-superficie-2);

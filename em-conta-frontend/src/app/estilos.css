@@ -56,6 +56,11 @@
   --cor-faixa-informativa: #f1f5f1;
   --cor-alteracao-fundo: #fafdf9;
   --cor-linha-documento: #e3e6e3;
+  /* Importação de associados (OV-A04 a OV-A08): área de envio, botão primário desabilitado e o
+     âmbar das possíveis duplicidades. */
+  --cor-area-envio: #f6fbf7;
+  --cor-botao-desabilitado: #c9d3cc;
+  --cor-duplicidade: #c98a12;
   --largura-lateral: 294px;
   --largura-lateral-recolhida: 84px;
   --altura-topo: 73px;
