@@ -33,11 +33,18 @@ export function responder<T>(valor: () => T): Promise<T> {
  */
 export const HOJE_DEMO = '2026-10-19'
 
-/** "2026-10-19T14:32": o dia da demonstração com a hora atual. */
+/** Último registro ilustrativo do dia da demonstração (histórico, 08:42). */
+const ULTIMO_REGISTRO_DEMO = '08:42'
+
+/**
+ * "2026-10-19T14:32": o dia da demonstração com a hora atual. Antes das 08:43 a hora fica em 08:43,
+ * para o que a demonstração registra continuar depois dos dados ilustrativos do mesmo dia.
+ */
 export function agoraDemo(): string {
   const d = new Date()
   const doisDigitos = (n: number) => String(n).padStart(2, '0')
-  return `${HOJE_DEMO}T${doisDigitos(d.getHours())}:${doisDigitos(d.getMinutes())}`
+  const hora = `${doisDigitos(d.getHours())}:${doisDigitos(d.getMinutes())}`
+  return `${HOJE_DEMO}T${hora > ULTIMO_REGISTRO_DEMO ? hora : '08:43'}`
 }
 
 /** Comparação de busca sem acento e sem caixa. */
