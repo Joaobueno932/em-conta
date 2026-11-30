@@ -9,16 +9,17 @@ import { UFS } from './usinas-api'
  * "Cidade / UF" do cadastro de usina (OV-U06 e UI-02, lidos pelo MCP figma): o "Form Field" de
  * escolha — rótulo de 15 px, caixa com 13 × 16 px de respiro e a seta de 19,2 px. O protótipo mostra
  * "Rio Brilhante / MS" num campo só; a API guarda cidade (texto livre) e UF, então a caixa tem a
- * cidade digitável seguida da UF escolhida.
+ * cidade digitável seguida da UF escolhida. `entrada` usa o visual do "Input" (rótulo de 14 px
+ * Medium, caixa de 11 × 14 px), como na edição das informações (UI-02).
  */
 const cidade = defineModel<string>('cidade', { required: true })
 const uf = defineModel<string>('uf', { required: true })
-defineProps<{ erroCidade?: string; erroUf?: string }>()
+defineProps<{ erroCidade?: string; erroUf?: string; entrada?: boolean }>()
 const id = useId()
 </script>
 
 <template>
-  <div class="campo-cidade-uf">
+  <div class="campo-cidade-uf" :class="{ entrada }">
     <label :for="`${id}-cidade`">Cidade / UF</label>
     <span class="caixa" :class="{ 'com-erro': erroCidade || erroUf }">
       <input
@@ -65,6 +66,24 @@ label {
   border: 1px solid var(--cor-borda);
   border-radius: 8px;
   background: var(--cor-superficie);
+}
+
+.entrada {
+  gap: 6px;
+}
+
+.entrada label {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.entrada .caixa {
+  padding: 0 14px;
+}
+
+.entrada input,
+.entrada select {
+  padding: 11px 0;
 }
 
 .caixa:focus-within {

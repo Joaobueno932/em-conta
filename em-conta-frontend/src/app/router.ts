@@ -21,7 +21,6 @@ import MinhaContaPage from '@/features/configuracoes/MinhaContaPage.vue'
 import AcessoNegadoPage from '@/features/auth/AcessoNegadoPage.vue'
 import FazendaFormPage from '@/features/usinas/FazendaFormPage.vue'
 import FazendasPage from '@/features/usinas/FazendasPage.vue'
-import UsinaFormPage from '@/features/usinas/UsinaFormPage.vue'
 import UsinaPage from '@/features/usinas/UsinaPage.vue'
 import UsinasPage from '@/features/usinas/UsinasPage.vue'
 import AlterarSenhaPage from '@/features/auth/AlterarSenhaPage.vue'
@@ -157,11 +156,14 @@ export const routes: RouteRecordRaw[] = [
         meta: { permissao: 'usinas:consultar' },
       },
       {
+        // A edição acontece na aba Informações do detalhe (UI-02).
         path: 'usinas/:id(\\d+)/editar',
         name: 'usina-editar',
-        component: UsinaFormPage,
-        props: true,
-        meta: { permissao: 'usinas:editar' },
+        redirect: (to) => ({
+          name: 'usina',
+          params: { id: to.params.id },
+          query: { aba: 'informacoes', editar: '1' },
+        }),
       },
       {
         path: 'fazendas',

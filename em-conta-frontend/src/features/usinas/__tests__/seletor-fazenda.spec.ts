@@ -88,11 +88,6 @@ async function digitarFazenda(termo: string) {
   await new Promise((r) => setTimeout(r, 300))
 }
 
-async function buscar(termo: string) {
-  await fireEvent.update(screen.getByRole('searchbox', { name: 'Buscar fazenda' }), termo)
-  await fireEvent.click(screen.getByRole('button', { name: 'Buscar fazenda' }))
-}
-
 afterEach(() => {
   document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/'
 })
@@ -117,39 +112,34 @@ describe('seletor de fazendas', () => {
     await waitFor(() => expect(corpos[0]).toMatchObject({ nome: 'Nova usina', fazendaId: 103 }))
   })
 
-  it('na edição mantém visível a fazenda vinculada que não está nos resultados e permite limpar', async () => {
+  it('na edição (aba Informações) mostra a fazenda vinculada e permite limpar', async () => {
     const { fetchFn, corpos } = api()
     const { router } = await montarApp(fetchFn, '/usinas/5/editar')
+    await waitFor(() => expect(router.currentRoute.value.query).toMatchObject({ editar: '1' }))
 
-    await waitFor(() =>
-      expect(screen.getByText(/Selecionada:/).textContent).toContain('FZD-0150 · Fazenda Distante'),
-    )
-    expect(screen.queryByRole('button', { name: /FZD-0150/ })).not.toBeInTheDocument()
-
+    const campo = await screen.findByRole('combobox', { name: 'Fazenda (opcional)' })
+    await waitFor(() => expect(campo).toHaveValue('FZD-0150 · Fazenda Distante'))
     await fireEvent.click(screen.getByRole('button', { name: /Remover fazenda/ }))
-    expect(screen.getByText('Nenhuma fazenda selecionada.')).toBeInTheDocument()
-    await fireEvent.click(screen.getByRole('button', { name: 'Salvar usina' }))
-    await waitFor(() => expect(router.currentRoute.value.name).toBe('usina'))
+    expect(campo).toHaveValue('')
+    await fireEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }))
+    await waitFor(() => expect(corpos).toHaveLength(1))
     expect(corpos[0]).not.toHaveProperty('fazendaId')
   })
 
-  it('busca sem resultados e falha de carregamento mantêm a seleção', async () => {
+  it('busca sem resultados e falha de carregamento são avisadas na lista', async () => {
     let falhar = false
     const { fetchFn } = api((url) => (falhar ? problema(503, 'X', 'x') : paginaFazendas(url)))
     await montarApp(fetchFn, '/usinas/5/editar')
-    await waitFor(() => expect(screen.getByText(/Selecionada:/).textContent).toContain('FZD-0150'))
+    await screen.findByRole('combobox', { name: 'Fazenda (opcional)' })
 
-    await buscar('inexistente')
+    await digitarFazenda('inexistente')
     expect(
       await screen.findByText('Nenhuma fazenda encontrada para “inexistente”.'),
     ).toBeInTheDocument()
 
     falhar = true
-    await buscar('outra')
-    const alerta = await screen.findByRole('alert')
-    expect(within(alerta).getByText(/A API está indisponível/)).toBeInTheDocument()
-    expect(alerta.textContent).toContain('A seleção atual foi mantida.')
-    expect(screen.getByText(/Selecionada:/).textContent).toContain('FZD-0150 · Fazenda Distante')
+    await digitarFazenda('outra')
+    expect(await screen.findByText('Não foi possível buscar as fazendas.')).toBeInTheDocument()
   })
 
   it('resposta antiga que chega depois não substitui a busca atual', async () => {

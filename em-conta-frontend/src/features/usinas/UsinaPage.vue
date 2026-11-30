@@ -15,7 +15,7 @@ import link19 from '@/shared/assets/figma/link-19-branco.svg'
 import seta24 from '@/shared/assets/figma/seta-esquerda-24-texto.svg'
 import solar24 from '@/shared/assets/figma/solar-24-branco.svg'
 
-import HistoricoUsina from './HistoricoUsina.vue'
+import InformacoesUsina from './InformacoesUsina.vue'
 import UsinaUcsAba from './UsinaUcsAba.vue'
 import { complementoDa } from './usinas-complemento.mock'
 import { chavesUsinas, localizacao, obterUsina } from './usinas-api'
@@ -157,50 +157,12 @@ const subtitulo = computed(() => {
           :vincular-ao-abrir="route.query.vincular === '1'"
         />
 
-        <template v-else>
-          <div class="painel conteudo">
-            <h2 class="painel__titulo">Informações</h2>
-            <dl class="ficha">
-              <div class="ficha__linha">
-                <dt>Nome da usina</dt>
-                <dd>{{ usina.data.value.nome }}</dd>
-              </div>
-              <div class="ficha__linha">
-                <dt>Identificador (gerado pelo sistema)</dt>
-                <dd>{{ usina.data.value.codigo }}</dd>
-              </div>
-              <div class="ficha__linha">
-                <dt>Fazenda</dt>
-                <dd>
-                  {{
-                    usina.data.value.fazenda
-                      ? `${usina.data.value.fazenda.codigo} · ${usina.data.value.fazenda.nome}`
-                      : '—'
-                  }}
-                </dd>
-              </div>
-              <div class="ficha__linha">
-                <dt>CEP</dt>
-                <dd>{{ usina.data.value.cep || '—' }}</dd>
-              </div>
-              <div class="ficha__linha">
-                <dt>Endereço</dt>
-                <dd>{{ usina.data.value.endereco || '—' }}</dd>
-              </div>
-              <div class="ficha__linha">
-                <dt>Cidade / UF</dt>
-                <dd>{{ localizacao(usina.data.value.cidade, usina.data.value.uf) }}</dd>
-              </div>
-              <div class="ficha__linha">
-                <dt>Observações</dt>
-                <dd>{{ usina.data.value.observacoes || '—' }}</dd>
-              </div>
-            </dl>
-          </div>
-          <div v-if="podeHistorico" class="painel conteudo">
-            <HistoricoUsina :usina-id="id" />
-          </div>
-        </template>
+        <InformacoesUsina
+          v-else
+          :usina="usina.data.value"
+          :pode-editar="podeEditar"
+          :pode-historico="podeHistorico"
+        />
       </section>
     </template>
   </main>
@@ -300,13 +262,5 @@ h1 {
 
 .aba[aria-selected='true']::after {
   background: var(--cor-destaque);
-}
-
-.conteudo {
-  padding: 20px;
-}
-
-.conteudo + .conteudo {
-  margin-top: 18px;
 }
 </style>

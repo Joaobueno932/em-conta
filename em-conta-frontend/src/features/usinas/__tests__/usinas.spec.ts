@@ -281,7 +281,7 @@ describe('cadastro de usina', () => {
     const nome = await screen.findByLabelText(/Nome da usina/)
     await waitFor(() => expect(nome).toHaveValue('Usina Teste'))
     await fireEvent.update(nome, 'Minha edição')
-    await fireEvent.click(screen.getByRole('button', { name: 'Salvar usina' }))
+    await fireEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }))
 
     expect(await screen.findByText(/alterada por outra pessoa/)).toBeInTheDocument()
     expect(screen.getByLabelText(/Nome da usina/)).toHaveValue('Minha edição')

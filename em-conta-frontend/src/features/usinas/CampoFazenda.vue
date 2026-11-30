@@ -32,7 +32,16 @@ const ativa = ref(-1)
 let espera: ReturnType<typeof setTimeout> | undefined
 
 const rotuloDe = (f: FazendaSelecionada) => `${f.codigo} · ${f.nome}`
-watch(selecionada, (f) => (texto.value = f ? rotuloDe(f) : ''), { immediate: true })
+// Digitar desfaz a escolha sem apagar o que foi digitado; as outras trocas reescrevem o texto.
+let digitando = false
+watch(
+  selecionada,
+  (f) => {
+    if (!digitando) texto.value = f ? rotuloDe(f) : ''
+    digitando = false
+  },
+  { immediate: true },
+)
 
 const resultados = useQuery({
   queryKey: computed(() => [...chavesUsinas.fazendas, 'campo', busca.value]),
@@ -46,7 +55,10 @@ const semPermissao = computed(
 )
 
 function aoDigitar() {
-  if (selecionada.value) selecionada.value = null
+  if (selecionada.value) {
+    digitando = true
+    selecionada.value = null
+  }
   aberta.value = true
   ativa.value = -1
   clearTimeout(espera)

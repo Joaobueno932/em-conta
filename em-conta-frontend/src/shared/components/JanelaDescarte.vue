@@ -7,17 +7,24 @@ import JanelaFigma from './JanelaFigma.vue'
 /**
  * "Descartar alterações?" (OV-A11, lido pelo MCP figma): janela de 460 px que pergunta antes de
  * sair de um formulário preenchido. Fechar ou "Continuar editando" mantêm o formulário; "Descartar"
- * (vermelho) segue a navegação. Usada com `useAlteracoesPendentes`, que espera a resposta.
+ * (vermelho) segue a navegação. Usada com `useAlteracoesPendentes`, que espera a resposta. A edição
+ * de usina (OV-U13) troca o texto.
  */
-defineProps<{ aberta: boolean }>()
+withDefaults(defineProps<{ aberta: boolean; texto?: string; topo?: number }>(), {
+  texto: 'As informações preenchidas serão perdidas. Nenhum cadastro foi criado ou alterado.',
+})
 const emit = defineEmits<{ continuar: []; descartar: [] }>()
 </script>
 
 <template>
-  <JanelaFigma :aberta titulo="Descartar alterações?" :largura="460" @fechar="emit('continuar')">
-    <p class="texto">
-      As informações preenchidas serão perdidas. Nenhum cadastro foi criado ou alterado.
-    </p>
+  <JanelaFigma
+    :aberta
+    titulo="Descartar alterações?"
+    :largura="460"
+    :topo
+    @fechar="emit('continuar')"
+  >
+    <p class="texto">{{ texto }}</p>
     <template #rodape>
       <span class="espaco" />
       <BotaoAcao @click="emit('continuar')">Continuar editando</BotaoAcao>
