@@ -144,10 +144,10 @@ export const routes: RouteRecordRaw[] = [
         meta: { permissao: 'usinas:consultar' },
       },
       {
+        // "Nova usina" é uma janela sobre a listagem (OV-U06).
         path: 'usinas/nova',
         name: 'usina-nova',
-        component: UsinaFormPage,
-        meta: { permissao: 'usinas:cadastrar' },
+        redirect: { name: 'usinas', query: { nova: '1' } },
       },
       {
         path: 'usinas/:id(\\d+)',

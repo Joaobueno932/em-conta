@@ -140,6 +140,80 @@ describe('listagem de usinas', () => {
   })
 })
 
+describe('listagem de usinas — overlays', () => {
+  const resumo = (id: number, nome: string, cidade: string, uf: string) => ({
+    id,
+    codigo: `USN-000${id}`,
+    nome,
+    cidade,
+    uf,
+    ucsVinculadas: 1,
+    associadosDistintos: 1,
+    criadoEm: '2026-10-29T12:00:00Z',
+  })
+  const pagina = (itens: unknown[]) =>
+    jsonResponse({ itens, pagina: 0, tamanho: 10, totalItens: itens.length, totalPaginas: 1 })
+  const api = () =>
+    apiFalsa({
+      'GET /api/v1/auth/sessao': sessao(),
+      'GET /api/v1/usinas': () =>
+        pagina([
+          resumo(1, 'Fazenda Araras', 'Sidrolândia', 'MS'),
+          resumo(2, 'Trevo', 'Rio Verde', 'GO'),
+        ]),
+    })
+
+  it('o popover filtra pela UF cadastrada e deixa desabilitado o que a API não filtra', async () => {
+    const { fetchFn, chamadas } = api()
+    const { router } = await montarApp(fetchFn, '/usinas')
+    await screen.findByRole('link', { name: 'Fazenda Araras' })
+    expect(screen.getAllByText('—').length).toBeGreaterThan(0)
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Filtros' }))
+    const popover = screen.getByRole('dialog', { name: 'Filtros de usinas' })
+    await fireEvent.click(await within(popover).findByRole('button', { name: 'GO' }))
+    expect(within(popover).getByRole('button', { name: 'Sidrolândia' })).toBeDisabled()
+    expect(within(popover).getByRole('button', { name: 'Sem UCs vinculadas' })).toBeDisabled()
+    await fireEvent.click(within(popover).getByRole('button', { name: 'Aplicar filtros' }))
+
+    await waitFor(() => expect(router.currentRoute.value.query.uf).toBe('GO'))
+    expect(await screen.findByText('UF: GO')).toBeInTheDocument()
+    await waitFor(() => expect(chamadas.some((c) => c.includes('uf=GO'))).toBe(true))
+  })
+
+  it('o menu da linha leva à edição e ao vínculo; exportar avisa por toast', async () => {
+    await montarApp(api().fetchFn, '/usinas')
+    await fireEvent.click(await screen.findByRole('button', { name: 'Ações de Trevo' }))
+    expect(screen.getByRole('menuitem', { name: 'Editar informações' })).toHaveAttribute(
+      'href',
+      '/usinas/2?aba=informacoes&editar=1',
+    )
+    expect(screen.getByRole('menuitem', { name: 'Vincular unidade consumidora' })).toHaveAttribute(
+      'href',
+      '/usinas/2?aba=ucs&vincular=1',
+    )
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Exportar' }))
+    const janela = screen.getByRole('dialog', { name: 'Exportar' })
+    expect(within(janela).getByRole('radio', { name: /Resultados atuais/ })).toBeChecked()
+    await fireEvent.click(within(janela).getByRole('button', { name: 'Exportar' }))
+    expect(await screen.findByText('Exportação gerada')).toBeInTheDocument()
+  })
+
+  it('"Nova usina" sem nome mostra o erro sem enviar', async () => {
+    const { fetchFn, chamadas } = api()
+    await montarApp(fetchFn, '/usinas')
+    await fireEvent.click(await screen.findByRole('button', { name: 'Nova usina' }))
+    const janela = await screen.findByRole('dialog', { name: 'Nova usina' })
+    await fireEvent.click(within(janela).getByRole('button', { name: 'Salvar usina' }))
+
+    expect(within(janela).getByText('Corrija 1 campo obrigatório para salvar.')).toBeInTheDocument()
+    expect(within(janela).getByText('Informe o nome da usina.')).toBeInTheDocument()
+    expect(within(janela).getByLabelText(/Nome da usina/)).toHaveAttribute('aria-invalid', 'true')
+    expect(chamadas.some((c) => c.startsWith('POST'))).toBe(false)
+  })
+})
+
 describe('cadastro de usina', () => {
   it('aviso de nome parecido permite confirmar e mantém o preenchimento', async () => {
     const corpos: unknown[] = []
@@ -147,6 +221,7 @@ describe('cadastro de usina', () => {
       ...csrf(),
       'GET /api/v1/auth/sessao': sessao(),
       'GET /api/v1/fazendas': paginaVazia,
+      'GET /api/v1/usinas': paginaVazia,
       'POST /api/v1/usinas': (init) => {
         const corpo = JSON.parse(String(init?.body))
         corpos.push(corpo)
@@ -163,17 +238,29 @@ describe('cadastro de usina', () => {
       'GET /api/v1/usinas/5': () => jsonResponse(usina({ nome: 'Sao Miguel' })),
     })
     const { router } = await montarApp(fetchFn, '/usinas/nova')
+    const janela = await screen.findByRole('dialog', { name: 'Nova usina' })
+    expect(router.currentRoute.value.name).toBe('usinas')
 
-    await fireEvent.update(await screen.findByLabelText(/Nome da usina/), 'Sao Miguel')
-    await fireEvent.update(screen.getByLabelText('Cidade'), 'Maracaju')
-    await fireEvent.click(screen.getByRole('button', { name: 'Salvar usina' }))
+    await fireEvent.update(within(janela).getByLabelText(/Nome da usina/), 'Sao Miguel')
+    await fireEvent.update(within(janela).getByLabelText('Cidade'), 'Maracaju')
+    await fireEvent.click(within(janela).getByRole('button', { name: 'Salvar usina' }))
 
-    expect(await screen.findByRole('link', { name: 'USN-0002 · São Miguel' })).toBeInTheDocument()
-    expect(screen.getByLabelText(/Nome da usina/)).toHaveValue('Sao Miguel')
-    expect(screen.getByLabelText('Cidade')).toHaveValue('Maracaju')
+    expect(
+      await within(janela).findByText(
+        /Já existe uma usina com nome semelhante: São Miguel \(USN-0002\)/,
+      ),
+    ).toBeInTheDocument()
+    expect(within(janela).getByRole('link', { name: 'Ver usina existente' })).toHaveAttribute(
+      'href',
+      '/usinas/2',
+    )
+    expect(within(janela).getByLabelText(/Nome da usina/)).toHaveValue('Sao Miguel')
+    expect(within(janela).getByLabelText('Cidade')).toHaveValue('Maracaju')
 
-    await fireEvent.click(screen.getByRole('button', { name: /salvar mesmo assim/ }))
-    await waitFor(() => expect(router.currentRoute.value.name).toBe('usina'))
+    await fireEvent.click(within(janela).getByRole('button', { name: 'Salvar mesmo assim' }))
+    expect(await screen.findByText('Usina cadastrada')).toBeInTheDocument()
+    expect(screen.getByText(/Sao Miguel \(USN-0005\) foi criada/)).toBeInTheDocument()
+    await waitFor(() => expect(router.currentRoute.value.query.nova).toBeUndefined())
     expect(corpos).toHaveLength(2)
     expect(corpos[1]).toMatchObject({
       nome: 'Sao Miguel',

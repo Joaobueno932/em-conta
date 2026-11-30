@@ -56,6 +56,8 @@ function api(responderFazendas: (url: string) => Response | Promise<Response> = 
   const base = apiFalsa({
     ...csrf(),
     'GET /api/v1/auth/sessao': () => jsonResponse(usuarioAtual('adm@x.br', PERMISSOES)),
+    'GET /api/v1/usinas': () =>
+      jsonResponse({ itens: [], pagina: 0, tamanho: 10, totalItens: 0, totalPaginas: 0 }),
     'GET /api/v1/usinas/5': () =>
       jsonResponse(usina({ id: 150, codigo: 'FZD-0150', nome: 'Fazenda Distante' })),
     'POST /api/v1/usinas': (init) => {
@@ -78,6 +80,14 @@ function api(responderFazendas: (url: string) => Response | Promise<Response> = 
   return { fetchFn, corpos, urls }
 }
 
+/** Digita no campo de fazenda da janela e espera a busca (que aguarda 250 ms sem digitação). */
+async function digitarFazenda(termo: string) {
+  const campo = screen.getByRole('combobox', { name: 'Fazenda (opcional)' })
+  await fireEvent.focus(campo)
+  await fireEvent.update(campo, termo)
+  await new Promise((r) => setTimeout(r, 300))
+}
+
 async function buscar(termo: string) {
   await fireEvent.update(screen.getByRole('searchbox', { name: 'Buscar fazenda' }), termo)
   await fireEvent.click(screen.getByRole('button', { name: 'Buscar fazenda' }))
@@ -88,32 +98,23 @@ afterEach(() => {
 })
 
 describe('seletor de fazendas', () => {
-  it('pagina no servidor e seleciona fazenda fora da primeira página', async () => {
+  it('na janela "Nova usina", busca enquanto se digita e envia a fazenda escolhida', async () => {
     const { fetchFn, corpos, urls } = api()
-    const { router } = await montarApp(fetchFn, '/usinas/nova')
+    await montarApp(fetchFn, '/usinas/nova')
+    const janela = await screen.findByRole('dialog', { name: 'Nova usina' })
 
-    expect(
-      await screen.findByRole('button', { name: /FZD-0001 · Fazenda 001/ }),
-    ).toBeInTheDocument()
-    expect(screen.getByText('Página 1 de 6')).toBeInTheDocument()
-    expect(urls[0]).toContain('tamanho=20')
+    await digitarFazenda('Fazenda 103')
+    await fireEvent.mouseDown(
+      await within(janela).findByRole('option', { name: /FZD-0103 · Fazenda 103/ }),
+    )
+    expect(within(janela).getByRole('combobox', { name: 'Fazenda (opcional)' })).toHaveValue(
+      'FZD-0103 · Fazenda 103',
+    )
+    expect(urls[urls.length - 1]).toContain('busca=Fazenda+103')
 
-    // Navega até a última página (fazendas 101–105).
-    for (let i = 0; i < 5; i++) {
-      await fireEvent.click(screen.getByRole('button', { name: 'Próxima' }))
-    }
-    await fireEvent.click(await screen.findByRole('button', { name: /FZD-0103 · Fazenda 103/ }))
-    expect(screen.getByText(/Selecionada:/).textContent).toContain('FZD-0103 · Fazenda 103')
-
-    // Mudar a busca não perde a seleção.
-    await buscar('Fazenda 00')
-    expect(await screen.findByRole('button', { name: /FZD-0001/ })).toBeInTheDocument()
-    expect(screen.getByText(/Selecionada:/).textContent).toContain('FZD-0103')
-
-    await fireEvent.update(screen.getByLabelText(/Nome da usina/), 'Nova usina')
-    await fireEvent.click(screen.getByRole('button', { name: 'Salvar usina' }))
-    await waitFor(() => expect(router.currentRoute.value.name).toBe('usina'))
-    expect(corpos[0]).toMatchObject({ nome: 'Nova usina', fazendaId: 103 })
+    await fireEvent.update(within(janela).getByLabelText(/Nome da usina/), 'Nova usina')
+    await fireEvent.click(within(janela).getByRole('button', { name: 'Salvar usina' }))
+    await waitFor(() => expect(corpos[0]).toMatchObject({ nome: 'Nova usina', fazendaId: 103 }))
   })
 
   it('na edição mantém visível a fazenda vinculada que não está nos resultados e permite limpar', async () => {
@@ -161,7 +162,7 @@ describe('seletor de fazendas', () => {
               jsonResponse({
                 itens: [{ id: 999, codigo: 'FZD-0999', nome: 'Resultado antigo', usinas: 0 }],
                 pagina: 0,
-                tamanho: 20,
+                tamanho: 8,
                 totalItens: 1,
                 totalPaginas: 1,
               }),
@@ -171,17 +172,17 @@ describe('seletor de fazendas', () => {
       return paginaFazendas(url)
     })
     await montarApp(fetchFn, '/usinas/nova')
-    await screen.findByRole('button', { name: /FZD-0001/ })
+    await screen.findByRole('dialog', { name: 'Nova usina' })
 
-    await buscar('lenta')
-    await buscar('Fazenda 104')
+    await digitarFazenda('lenta')
+    await digitarFazenda('Fazenda 104')
     expect(
-      await screen.findByRole('button', { name: /FZD-0104 · Fazenda 104/ }),
+      await screen.findByRole('option', { name: /FZD-0104 · Fazenda 104/ }),
     ).toBeInTheDocument()
     liberarAntiga()
     await new Promise((r) => setTimeout(r, 20))
     expect(screen.queryByText(/Resultado antigo/)).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /FZD-0104/ })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: /FZD-0104/ })).toBeInTheDocument()
   })
 
   it('sem permissão de consulta informa e não impede salvar sem fazenda', async () => {
@@ -189,10 +190,11 @@ describe('seletor de fazendas', () => {
       problema(403, 'ACESSO_NEGADO', 'Você não tem permissão para esta ação.'),
     )
     await montarApp(fetchFn, '/usinas/nova')
+    await screen.findByRole('dialog', { name: 'Nova usina' })
+    await digitarFazenda('qualquer')
     expect(
       await screen.findByText(/Você não tem permissão para consultar fazendas/),
     ).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Tentar novamente' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Salvar usina' })).toBeEnabled()
   })
 })
