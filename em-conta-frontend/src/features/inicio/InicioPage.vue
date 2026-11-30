@@ -107,7 +107,7 @@ const ATENCAO = computed(() => [
     titulo: `${painel.faturasVencidas} faturas vencidas`,
     texto: `Total de ${moeda(painel.emAtraso)}`,
     icone: arquivo24,
-    para: { name: 'em-breve', params: { modulo: 'cobrancas' } },
+    para: { name: 'cobrancas', query: { situacao: 'VENCIDA,PARCIAL' } },
   },
   {
     titulo: `${numero(paraAssinatura.value)} contratos para assinatura`,
@@ -264,9 +264,7 @@ const POSICOES_MESES = [56, 208, 362, 510.5, 664.5, 816]
       <section class="cartao cobrancas" aria-labelledby="titulo-cobrancas">
         <div class="topo-cartao">
           <h2 id="titulo-cobrancas">Últimas faturas</h2>
-          <RouterLink :to="{ name: 'em-breve', params: { modulo: 'cobrancas' } }" class="ver">
-            Ver todas
-          </RouterLink>
+          <RouterLink :to="{ name: 'cobrancas' }" class="ver"> Ver todas </RouterLink>
         </div>
         <table>
           <thead>

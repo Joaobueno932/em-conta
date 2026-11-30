@@ -17,6 +17,7 @@ import relogio22 from '@/shared/assets/figma/relogio-22-texto3.svg'
 import x22 from '@/shared/assets/figma/x-circulo-22-erro.svg'
 import AvisoCaixa from '@/shared/components/AvisoCaixa.vue'
 import BotaoAcao from '@/shared/components/BotaoAcao.vue'
+import { buscarPorCodigo } from '@/features/financeiro/cobrancas/cobrancas.mock'
 import TrilhaNavegacao from '@/shared/components/TrilhaNavegacao.vue'
 import { avisar } from '@/shared/components/use-avisos'
 
@@ -238,7 +239,11 @@ function corrigir() {
             <BotaoAcao
               v-if="fatura.cobranca"
               :icone="fatura19"
-              :para="{ name: 'em-breve', params: { modulo: 'cobrancas' } }"
+              :para="
+                buscarPorCodigo(fatura.cobranca)
+                  ? { name: 'cobranca', params: { id: buscarPorCodigo(fatura.cobranca)!.id } }
+                  : { name: 'cobrancas', query: { busca: fatura.cobranca } }
+              "
             >
               Ver cobrança {{ fatura.cobranca }}
             </BotaoAcao>

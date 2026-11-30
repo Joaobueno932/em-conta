@@ -29,6 +29,13 @@ import DefinicaoSenhaPage from '@/features/auth/DefinicaoSenhaPage.vue'
 import LoginPage from '@/features/auth/LoginPage.vue'
 import RecuperarSenhaPage from '@/features/auth/RecuperarSenhaPage.vue'
 import FaturaPage from '@/features/financeiro/faturas/FaturaPage.vue'
+import CobrancaPage from '@/features/financeiro/cobrancas/CobrancaPage.vue'
+import CobrancasPage from '@/features/financeiro/cobrancas/CobrancasPage.vue'
+import GerarCobrancaPage from '@/features/financeiro/cobrancas/GerarCobrancaPage.vue'
+import GerarLotePage from '@/features/financeiro/cobrancas/GerarLotePage.vue'
+import LinkPage from '@/features/financeiro/cobrancas/LinkPage.vue'
+import LinksPage from '@/features/financeiro/cobrancas/LinksPage.vue'
+import RenegociacaoPage from '@/features/financeiro/cobrancas/RenegociacaoPage.vue'
 import FaturasPage from '@/features/financeiro/faturas/FaturasPage.vue'
 import EmBrevePage from '@/features/inicio/EmBrevePage.vue'
 import InicioPage from '@/features/inicio/InicioPage.vue'
@@ -236,6 +243,14 @@ export const routes: RouteRecordRaw[] = [
       { path: 'financeiro', redirect: { name: 'faturas' } },
       { path: 'financeiro/faturas', name: 'faturas', component: FaturasPage },
       { path: 'financeiro/faturas/:id(\\d+)', name: 'fatura', component: FaturaPage },
+      // Cobranças, links e renegociação: demonstração (cobrancas.mock.ts, links.mock.ts, lote.mock.ts).
+      { path: 'financeiro/cobrancas', name: 'cobrancas', component: CobrancasPage },
+      { path: 'financeiro/cobrancas/nova', name: 'cobranca-nova', component: GerarCobrancaPage },
+      { path: 'financeiro/cobrancas/lote', name: 'cobrancas-lote', component: GerarLotePage },
+      { path: 'financeiro/cobrancas/:id(\\d+)', name: 'cobranca', component: CobrancaPage },
+      { path: 'financeiro/links', name: 'links', component: LinksPage },
+      { path: 'financeiro/links/renegociar', name: 'renegociacao', component: RenegociacaoPage },
+      { path: 'financeiro/links/:id(\\d+)', name: 'link', component: LinkPage },
       // Itens da lateral cujos módulos ainda não têm telas (ver EmBrevePage.vue).
       { path: 'em-breve/:modulo', name: 'em-breve', component: EmBrevePage },
     ],

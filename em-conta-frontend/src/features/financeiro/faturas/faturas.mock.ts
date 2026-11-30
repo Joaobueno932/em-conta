@@ -382,7 +382,6 @@ const IMPORTADAS: Semente[] = [
 
 let faturas: Fatura[] = []
 let proximoId = 1
-let proximaCobranca = 10522
 
 function criar(s: Semente): Fatura {
   const sufixo = s.uc.replace('***', 'xxx')
@@ -396,7 +395,6 @@ function criar(s: Semente): Fatura {
 
 export function reiniciarFaturasDemo() {
   proximoId = 1
-  proximaCobranca = 10522
   faturas = SEMENTES.map(criar)
 }
 reiniciarFaturasDemo()
@@ -470,17 +468,16 @@ export function ucsCadastradas(): { uc: string; associado: string }[] {
   return [...vistas].map(([uc, associado]) => ({ uc, associado }))
 }
 
-/** FA-05/FA-07: gera a cobrança das faturas conferidas e aptas; devolve os códigos criados. */
-export function gerarCobrancas(ids: number[]): { fatura: string; cobranca: string }[] {
-  const geradas: { fatura: string; cobranca: string }[] = []
-  faturas = faturas.map((x) => {
-    if (!ids.includes(x.id) || x.cobranca || x.semCobranca !== 'APTA') return x
-    const cobranca = `COB-${proximaCobranca++}`
-    geradas.push({ fatura: x.codigo, cobranca })
-    return { ...x, cobranca, semCobranca: 'SEM' }
-  })
-  return geradas
+/**
+ * Gerar cobrança (GC-05) e o lote (GL-03), em Financeiro — Cobranças: vincula à fatura conferida e
+ * apta a cobrança que o fluxo criou (FA-07 mostra o código na coluna "Cobrança Em Conta").
+ */
+export function vincularCobranca(id: number, cobranca: string) {
+  faturas = faturas.map((x) => (x.id === id ? { ...x, cobranca, semCobranca: 'SEM' } : x))
 }
+
+/** Leitura síncrona para os fluxos de cobrança, que cruzam associado, UC e competência. */
+export const faturasDemo = (): readonly Fatura[] => faturas
 
 /** IM-03 "Ver faturas importadas": acrescenta as faturas do lote demonstrativo (FA-06). */
 export function concluirImportacaoDemo(): Fatura[] {

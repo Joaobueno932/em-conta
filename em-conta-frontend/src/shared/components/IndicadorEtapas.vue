@@ -1,16 +1,19 @@
 <script setup lang="ts">
 import checkEtapa from '@/shared/assets/figma/check-etapa-17-branco.svg'
+import checkEtapaGrande from '@/shared/assets/figma/check-etapa-19-branco.svg'
 
 /**
  * Indicador de etapas dos assistentes ("Etapas" de Novo contrato, lido pelo MCP figma): círculos de
  * 27,36 px ligados por conectores de 2 px. Concluída: verde com o check; atual: verde com o número;
- * futura: cinza com o número. O conector que sai de uma etapa concluída fica verde.
+ * futura: cinza com o número. O conector que sai de uma etapa concluída fica verde. `grande` é a
+ * versão de Gerar cobrança (GC-01): círculos de 30,4 px, check de 19,2 px, 12,8 px e 12 px entre
+ * as etapas.
  */
-defineProps<{ etapas: string[]; atual: number }>()
+defineProps<{ etapas: string[]; atual: number; grande?: boolean }>()
 </script>
 
 <template>
-  <nav class="indicador-etapas" aria-label="Etapas">
+  <nav class="indicador-etapas" :class="{ grande }" aria-label="Etapas">
     <ol>
       <template v-for="(rotulo, i) in etapas" :key="rotulo">
         <li
@@ -19,7 +22,7 @@ defineProps<{ etapas: string[]; atual: number }>()
           :aria-current="i + 1 === atual ? 'step' : undefined"
         >
           <span class="circulo">
-            <img v-if="i + 1 < atual" :src="checkEtapa" alt="" />
+            <img v-if="i + 1 < atual" :src="grande ? checkEtapaGrande : checkEtapa" alt="" />
             <template v-else>{{ i + 1 }}</template>
           </span>
           {{ rotulo }}
@@ -94,5 +97,20 @@ ol {
 
 .conector.feito {
   background: var(--cor-destaque);
+}
+
+.grande ol {
+  gap: 12px;
+}
+
+.grande .etapa {
+  gap: 11.2px;
+  font-size: 12.8px;
+}
+
+.grande .circulo {
+  width: 30.4px;
+  height: 30.4px;
+  border-radius: 15.2px;
 }
 </style>

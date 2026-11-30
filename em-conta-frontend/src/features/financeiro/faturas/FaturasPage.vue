@@ -25,11 +25,13 @@ import PaginacaoTabela from '@/shared/components/PaginacaoTabela.vue'
 import PopoverFiltros from '@/shared/components/PopoverFiltros.vue'
 import { avisar } from '@/shared/components/use-avisos'
 
+import { buscarPorCodigo, totalCobrancas } from '@/features/financeiro/cobrancas/cobrancas.mock'
+import { totalLinksDemo } from '@/features/financeiro/cobrancas/links.mock'
+
 import {
   associadosComFatura,
   chavesFaturas,
   COMPETENCIAS,
-  gerarCobrancas,
   listarFaturas,
   TAMANHOS_FATURAS,
   USINAS_FATURAS,
@@ -45,8 +47,9 @@ import SelosFatura from './SelosFatura.vue'
 
 /**
  * Financeiro — Faturas (FA-01 a FA-08, lidos pelo MCP figma), com o popover de filtros (OF-01),
- * a dica (OF-02), o menu da linha (OF-03), a seleção em lote (FA-05) e os avisos de importação e de
- * cobrança (FA-06, FA-07). Os dados são de demonstração (faturas.mock.ts): o backend de faturas ainda
+ * a dica (OF-02), o menu da linha (OF-03), a seleção em lote (FA-05) e o aviso de importação
+ * (FA-06). "Gerar cobrança" abre o assistente de Cobranças com a fatura escolhida e "Gerar
+ * cobranças (n)", o lote com as UCs das faturas aptas; a cobrança gerada volta vinculada (FA-07). Os dados são de demonstração (faturas.mock.ts): o backend de faturas ainda
  * não existe. Busca, competência, filtros e página vivem na URL.
  */
 const route = useRoute()
@@ -259,27 +262,12 @@ function alternarTodas() {
 }
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
 
-async function gerar(ids: number[]) {
-  const geradas = gerarCobrancas(ids)
-  if (!geradas.length) return
-  selecionadas.value = []
-  await queryClient.invalidateQueries({ queryKey: chavesFaturas.todas })
-  const destacadas = itens.value.filter((f) => geradas.some((g) => g.fatura === f.codigo))
-  void router.replace({
-    query: { ...route.query, destaque: destacadas.map((f) => f.id).join(',') },
-  })
-  const [primeira] = geradas
-  if (geradas.length === 1 && primeira)
-    avisar(`Cobrança ${primeira.cobranca} vinculada`, `Gerada a partir da ${primeira.fatura} (v1).`)
-  else
-    avisar(
-      `${geradas.length} cobranças vinculadas`,
-      `Geradas a partir das faturas conferidas (v1).`,
-    )
+function gerarEmLote(ids: number[]) {
+  void router.push({ name: 'cobrancas-lote', query: { faturas: ids.join(',') } })
 }
 
 function acaoDoMenu(f: Fatura, acao: 'gerar' | 'reprocessar' | 'baixar') {
-  if (acao === 'gerar') void gerar([f.id])
+  if (acao === 'gerar') void router.push({ name: 'cobranca-nova', query: { fatura: f.id } })
   else if (acao === 'reprocessar') void router.push({ name: 'fatura', params: { id: f.id } })
   else
     avisar(
@@ -374,12 +362,14 @@ const LARGURAS_ESQUELETO = [180, 40, 130, 60, 110, 150, 120, 110]
         },
         {
           rotulo: 'Cobranças',
-          para: { name: 'em-breve', params: { modulo: 'cobrancas' } },
+          contagem: totalCobrancas(),
+          para: { name: 'cobrancas' },
           ativa: false,
         },
         {
           rotulo: 'Links de renegociação',
-          para: { name: 'em-breve', params: { modulo: 'renegociacao' } },
+          contagem: totalLinksDemo(),
+          para: { name: 'links' },
           ativa: false,
         },
       ]"
@@ -397,7 +387,7 @@ const LARGURAS_ESQUELETO = [180, 40, 130, 60, 110, 150, 120, 110]
           variante="primario"
           :icone="fatura19"
           :desabilitado="!aptasSelecionadas.length"
-          @click="gerar(aptasSelecionadas.map((f) => f.id))"
+          @click="gerarEmLote(aptasSelecionadas.map((f) => f.id))"
         >
           Gerar cobranças ({{ aptasSelecionadas.length }})
         </BotaoAcao>
@@ -551,7 +541,11 @@ const LARGURAS_ESQUELETO = [180, 40, 130, 60, 110, 150, 120, 110]
               <td @click.stop>
                 <RouterLink
                   v-if="f.cobranca"
-                  :to="{ name: 'em-breve', params: { modulo: 'cobrancas' } }"
+                  :to="
+                    buscarPorCodigo(f.cobranca)
+                      ? { name: 'cobranca', params: { id: buscarPorCodigo(f.cobranca)!.id } }
+                      : { name: 'cobrancas', query: { busca: f.cobranca } }
+                  "
                   class="cobranca"
                 >
                   {{ f.cobranca }}

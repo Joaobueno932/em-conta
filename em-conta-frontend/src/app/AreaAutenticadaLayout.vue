@@ -108,7 +108,7 @@ const ITENS: Item[] = [
     rotulo: 'Financeiro',
     icone: documento24,
     para: { name: 'faturas' },
-    ativo: naRota(/^\/(financeiro|em-breve\/(cobrancas|renegociacao))/),
+    ativo: naRota(/^\/financeiro/),
     grupo: 'plataforma',
   },
   {
@@ -220,13 +220,13 @@ const SUBMENUS: Record<string, Subitem[]> = {
     },
     {
       rotulo: 'Cobranças',
-      para: { name: 'em-breve', params: { modulo: 'cobrancas' } },
-      ativo: (c) => c.startsWith('/em-breve/cobrancas'),
+      para: { name: 'cobrancas' },
+      ativo: (c) => c.startsWith('/financeiro/cobrancas'),
     },
     {
       rotulo: 'Links de renegociação',
-      para: { name: 'em-breve', params: { modulo: 'renegociacao' } },
-      ativo: (c) => c.startsWith('/em-breve/renegociacao'),
+      para: { name: 'links' },
+      ativo: (c) => c.startsWith('/financeiro/links'),
     },
   ],
 }

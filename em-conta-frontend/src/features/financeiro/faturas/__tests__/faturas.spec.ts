@@ -61,8 +61,8 @@ describe('Financeiro — Faturas (FA-01 a FA-08)', () => {
     ).toBeInTheDocument()
   })
 
-  it('seleção em lote gera só as cobranças das aptas e vincula (FA-05, FA-07)', async () => {
-    await montarApp(api().fetchFn, '/financeiro/faturas')
+  it('seleção em lote abre o lote de Cobranças só com as aptas (FA-05, GL-01)', async () => {
+    const { router } = await montarApp(api().fetchFn, '/financeiro/faturas')
     await screen.findByText('Patrícia Gomes Lima')
 
     await fireEvent.click(screen.getByRole('checkbox', { name: 'Selecionar FAT-2609-0771' }))
@@ -70,11 +70,21 @@ describe('Financeiro — Faturas (FA-01 a FA-08)', () => {
     expect(screen.getByText(/2 faturas selecionadas · 1 apta a gerar cobrança/)).toBeInTheDocument()
     await fireEvent.click(screen.getByRole('button', { name: 'Gerar cobranças (1)' }))
 
-    expect(await screen.findByText('Cobrança COB-10522 vinculada')).toBeInTheDocument()
-    expect(screen.getByText('Gerada a partir da FAT-2609-0771 (v1).')).toBeInTheDocument()
-    await waitFor(() =>
-      expect(within(linhaDe('Patrícia Gomes Lima')).getByText('COB-10522')).toBeInTheDocument(),
+    await waitFor(() => expect(router.currentRoute.value.name).toBe('cobrancas-lote'))
+    expect(await screen.findByRole('button', { name: 'Conferir aptidão (1)' })).toBeEnabled()
+  })
+
+  it('"Gerar cobrança Em Conta" do menu abre o assistente com a fatura (OF-03, GC-01)', async () => {
+    const { router } = await montarApp(api().fetchFn, '/financeiro/faturas')
+    await fireEvent.click(
+      await screen.findByRole('button', { name: 'Ações da fatura FAT-2609-0771' }),
     )
+    await fireEvent.click(screen.getByRole('menuitem', { name: 'Gerar cobrança Em Conta' }))
+
+    await waitFor(() => expect(router.currentRoute.value.name).toBe('cobranca-nova'))
+    expect(
+      await screen.findByText('FAT-2609-0771 · UC 6***7710 · 09/2026 · v1 · conferida'),
+    ).toBeInTheDocument()
   })
 
   it('importação: arquivos, processamento e resultado acrescentam as faturas de 10/2026 (IM-01 a IM-03, FA-06)', async () => {
