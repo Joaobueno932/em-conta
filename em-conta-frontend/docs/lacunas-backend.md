@@ -34,8 +34,26 @@ carregamento, erro e falha de envio enquanto os dados forem simulados (`simulaca
 
 O cancelamento guarda motivo e observação só no mock (`contratos.mock.ts`). "Copiar link
 (indisponível)" também aparece nos contratos cancelados, que não têm quadro de menu. OV-C13 ("Associado
-Cadastrado") é o toast do cadastro de associado, que já tem endpoint: a ficha continua abrindo depois do
-cadastro e o texto do toast leva à listagem que ele cita.
+Cadastrado") é o toast do cadastro de associado, que já tem endpoint: como no quadro, o cadastro
+volta para a listagem e mostra o toast.
+
+### Overlays de associados ("🪟 Associados — Overlays", OV-A01 a OV-A11)
+
+A listagem continua na API (`GET /api/v1/associados`); só o que a API não tem ficou demonstrativo
+(`importacao/importacao.mock.ts`) ou desabilitado.
+
+| Quadro                           | nodeId                                           | Endpoint necessário                                                                                                                                                                                                                      | Campos                                                                                                                                                                                                                                                     |
+| -------------------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| OV-A01 e OV-A02 · filtros e dica | 80:13750, 80:13812                               | parâmetros `situacao` (lista), `responsavelId` e `pendencias` (com, sem) em `GET /api/v1/associados`; `GET /api/v1/responsaveis` para o campo                                                                                            | no resumo do associado: `situacaoCliente` (ATIVO, AGUARDANDO_ATIVACAO, EM_CONTRATACAO, INATIVO), `responsavel`, `pendencias`. Hoje os três grupos ficam desabilitados                                                                                      |
+| OV-A03 · menu da linha           | 80:13818                                         | `GET /api/v1/contratos?associadoId=` e o assistente de contrato aberto com o associado escolhido                                                                                                                                         | hoje "Novo contrato" abre o assistente demonstrativo e "Ver contratos" busca o nome na lista demonstrativa                                                                                                                                                 |
+| OV-A04 a OV-A08 · importar       | 80:13849, 80:13886, 80:13924, 80:13960, 80:14042 | `POST /api/v1/associados/importacoes` (arquivo .csv ou .xlsx até 5 MB), `GET /api/v1/associados/importacoes/{id}` (progresso e prévia), `POST /api/v1/associados/importacoes/{id}/confirmacao` e os downloads do modelo e dos relatórios | progresso (`linhasVerificadas`, `registros`); prévia (`validos`, `erros`, `duplicidades`, `ocorrencias[]`: `linha`, `descricao`, `tipo` ERRO ou DUPLICIDADE); resultado (`importados`, `naoImportados`, `duplicidades`); situação inicial "Em contratação" |
+| OV-A09 e OV-A10 · exportar       | 80:14083, 80:14129                               | `POST /api/v1/associados/exportacao` (formato, escopo, busca e filtros) e o download                                                                                                                                                     | os totais já vêm da listagem (`totalItens` sem e com filtros)                                                                                                                                                                                              |
+| OV-A11 · descartar cadastro      | 80:14152                                         | nenhum                                                                                                                                                                                                                                   | —                                                                                                                                                                                                                                                          |
+
+No navegador, a importação confere só a extensão e o tamanho do arquivo; contagem, ocorrências e
+resultado são os do protótipo, e nenhum cadastro é criado. O spinner branco do botão "Validando…" é
+exportado pelo Figma como um gradiente vazio (também invisível no PDF da seção), então o botão sai
+só com o texto.
 
 ## Associados — Novo contrato (`contratos/novo-contrato.mock.ts`)
 

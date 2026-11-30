@@ -100,10 +100,6 @@ const podeEditar = computed(() => temPermissao(sessao.value, 'associados:editar'
         </RouterLink>
       </div>
 
-      <AlertaMensagem v-if="route.query.criado === '1'" tipo="sucesso">
-        Associado cadastrado. Cadastro concluído não significa contrato assinado nem cliente ativo.
-      </AlertaMensagem>
-
       <ul class="resumo">
         <li class="painel">
           <span class="rotulo">Tipo de pessoa</span>

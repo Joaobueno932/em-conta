@@ -8,6 +8,7 @@ import { camposDoErro } from '@/shared/api/campos'
 import { codigoDoErro, describeApiError } from '@/shared/api/errors'
 import { ApiError } from '@/shared/api/http-client'
 import AlertaMensagem from '@/shared/components/AlertaMensagem.vue'
+import JanelaDescarte from '@/shared/components/JanelaDescarte.vue'
 import { useAlteracoesPendentes } from '@/shared/components/use-alteracoes-pendentes'
 import { avisar } from '@/shared/components/use-avisos'
 
@@ -38,7 +39,16 @@ const alterado = computed(
     contatos.value.length > 0,
 )
 const salvo = ref(false)
-useAlteracoesPendentes(computed(() => alterado.value && !salvo.value))
+// Sair com o formulário preenchido pergunta antes na janela de OV-A11.
+const respostaDescarte = ref<((sair: boolean) => void) | null>(null)
+useAlteracoesPendentes(
+  computed(() => alterado.value && !salvo.value),
+  () => new Promise<boolean>((responder) => (respostaDescarte.value = responder)),
+)
+function responderDescarte(sair: boolean) {
+  respostaDescarte.value?.(sair)
+  respostaDescarte.value = null
+}
 
 function adicionarContato() {
   contatos.value.push({ chave: ++sequencia, nome: '', email: '', telefone: '' })
@@ -75,15 +85,12 @@ const cadastro = useMutation({
         ...(telefone.trim() ? { telefone } : {}),
       })),
     }),
-  onSuccess: async (associado) => {
+  onSuccess: async () => {
     salvo.value = true
     await queryClient.invalidateQueries({ queryKey: chaves.listas })
-    await router.push({ name: 'associado', params: { id: associado.id }, query: { criado: '1' } })
-    // Toast de OV-C13. A ficha continua aberta (o aviso da ficha explica o que o cadastro não
-    // significa); o texto do toast vira link para a listagem que ele cita.
-    avisar('Associado Cadastrado', 'Acesse os detalhes na listagem de associados', {
-      name: 'associados',
-    })
+    // OV-C13: volta para a listagem com o aviso do cadastro.
+    await router.push({ name: 'associados' })
+    avisar('Associado Cadastrado', 'Acesse os detalhes na listagem de associados')
   },
 })
 
@@ -238,6 +245,12 @@ function salvar() {
         </button>
       </div>
     </form>
+
+    <JanelaDescarte
+      :aberta="!!respostaDescarte"
+      @continuar="responderDescarte(false)"
+      @descartar="responderDescarte(true)"
+    />
   </main>
 </template>
 

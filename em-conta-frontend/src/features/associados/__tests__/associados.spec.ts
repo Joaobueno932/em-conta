@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/vue'
+import { fireEvent, screen, waitFor, within } from '@testing-library/vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { apiFalsa, csrf, montarApp, problema, usuarioAtual } from '@/test/api-falsa'
@@ -193,8 +193,7 @@ describe('cadastro de associado', () => {
     expect(screen.getByLabelText(/Razão social/)).toHaveValue('Aurora')
   })
 
-  it('pede confirmação antes de descartar o formulário alterado', async () => {
-    const confirmar = vi.spyOn(window, 'confirm').mockReturnValue(false)
+  it('pede confirmação na janela de descarte antes de sair do formulário alterado', async () => {
     const { fetchFn } = apiFalsa({
       'GET /api/v1/auth/sessao': sessao(),
       'GET /api/v1/associados': () => pagina([]),
@@ -202,10 +201,144 @@ describe('cadastro de associado', () => {
     const { router } = await montarApp(fetchFn, '/associados/novo')
     await fireEvent.update(await screen.findByLabelText(/Nome completo/), 'Rascunho')
 
-    await router.push('/associados')
-    expect(confirmar).toHaveBeenCalled()
+    const ficar = router.push('/associados')
+    const janela = await screen.findByRole('dialog', { name: 'Descartar alterações?' })
+    expect(within(janela).getByText(/Nenhum cadastro foi criado ou alterado/)).toBeInTheDocument()
+    await fireEvent.click(within(janela).getByRole('button', { name: 'Continuar editando' }))
+    await ficar
     expect(router.currentRoute.value.name).toBe('associado-novo')
     expect(screen.getByLabelText(/Nome completo/)).toHaveValue('Rascunho')
+
+    const sair = router.push('/associados')
+    await fireEvent.click(await screen.findByRole('button', { name: 'Descartar' }))
+    await sair
+    expect(router.currentRoute.value.name).toBe('associados')
+  })
+
+  it('cadastro concluído volta para a listagem com o aviso de OV-C13', async () => {
+    const { fetchFn } = apiFalsa({
+      ...csrf(),
+      'GET /api/v1/auth/sessao': sessao(),
+      'POST /api/v1/associados': () => jsonResponse(associado(), 201),
+      'GET /api/v1/associados': () => pagina([]),
+    })
+    const { router } = await montarApp(fetchFn, '/associados/novo')
+    await fireEvent.click(await screen.findByLabelText(/Pessoa jurídica/))
+    await fireEvent.update(screen.getByLabelText(/Razão social/), 'Aurora')
+    await fireEvent.update(screen.getByLabelText(/^CNPJ/), '12ABC34501DE35')
+    await fireEvent.click(screen.getByRole('button', { name: 'Salvar associado' }))
+
+    await waitFor(() => expect(router.currentRoute.value.name).toBe('associados'))
+    expect(await screen.findByText('Associado Cadastrado')).toBeInTheDocument()
+    expect(screen.getByText('Acesse os detalhes na listagem de associados')).toBeInTheDocument()
+  })
+})
+
+describe('listagem de associados — overlays', () => {
+  const resumo = {
+    id: 7,
+    tipo: 'PJ',
+    documentoMascarado: '12.ABC.***/01DE-35',
+    nome: 'Agropecuária Aurora Ltda.',
+    quantidadeUcs: 2,
+    criadoEm: '2026-10-28T12:00:00Z',
+  }
+  const api = () =>
+    apiFalsa({
+      'GET /api/v1/auth/sessao': sessao(),
+      'GET /api/v1/associados': () => pagina([resumo], 1),
+    })
+
+  it('o popover filtra pelo tipo e mostra desabilitados os filtros sem backend', async () => {
+    const { router } = await montarApp(api().fetchFn, '/associados')
+    await screen.findByRole('link', { name: 'Agropecuária Aurora Ltda.' })
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Filtros' }))
+    const popover = screen.getByRole('dialog', { name: 'Filtros de associados' })
+    expect(within(popover).getByRole('button', { name: 'Todos' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(within(popover).getByRole('button', { name: 'Aguardando ativação' })).toBeDisabled()
+    expect(within(popover).getByRole('button', { name: 'Com pendências' })).toBeDisabled()
+    expect(within(popover).getByLabelText('Responsável')).toBeDisabled()
+
+    await fireEvent.click(within(popover).getByRole('button', { name: 'PJ' }))
+    await fireEvent.click(within(popover).getByRole('button', { name: 'Aplicar filtros' }))
+    await waitFor(() => expect(router.currentRoute.value.query.tipo).toBe('PJ'))
+    expect(await screen.findByText('Tipo: PJ')).toBeInTheDocument()
+  })
+
+  it('o menu da linha leva à ficha, à edição e aos contratos', async () => {
+    await montarApp(api().fetchFn, '/associados')
+    await fireEvent.click(
+      await screen.findByRole('button', { name: 'Ações de Agropecuária Aurora Ltda.' }),
+    )
+    expect(screen.getByRole('menuitem', { name: 'Ver detalhes' })).toHaveAttribute(
+      'href',
+      '/associados/7',
+    )
+    expect(screen.getByRole('menuitem', { name: 'Editar cadastro' })).toHaveAttribute(
+      'href',
+      '/associados/7/editar',
+    )
+    expect(screen.getByRole('menuitem', { name: 'Novo contrato' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Ver contratos' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/associados/contratos?busca=Agropecu'),
+    )
+  })
+
+  it('importa em três etapas: recusa o formato, valida, mostra a prévia e o resultado', async () => {
+    await montarApp(api().fetchFn, '/associados')
+    await fireEvent.click(await screen.findByRole('button', { name: 'Importar associados' }))
+    const janela = screen.getByRole('dialog', { name: 'Importar associados' })
+    expect(within(janela).getByRole('button', { name: 'Validar arquivo' })).toBeDisabled()
+
+    const enviar = (nome: string) =>
+      fireEvent.change(within(janela).getByLabelText(/Arraste o arquivo|Formato não suportado/), {
+        target: { files: [new File(['tipo;nome'], nome)] },
+      })
+    await enviar('associados.pdf')
+    expect(within(janela).getByText(/Não foi possível ler “associados.pdf”/)).toBeInTheDocument()
+
+    await enviar('associados-outubro.csv')
+    expect(within(janela).getByText('associados-outubro.csv')).toBeInTheDocument()
+    await fireEvent.click(within(janela).getByRole('button', { name: 'Validar arquivo' }))
+    expect(
+      within(janela).getByText('Validando campos e possíveis duplicidades…'),
+    ).toBeInTheDocument()
+
+    expect(
+      await within(janela).findByText('Registros válidos', {}, { timeout: 3000 }),
+    ).toBeVisible()
+    expect(
+      within(janela).getByText('— Responsável “Joana Reis” não encontrado'),
+    ).toBeInTheDocument()
+    expect(within(janela).getByText('Serão importados 118 registros.')).toBeInTheDocument()
+    await fireEvent.click(within(janela).getByRole('button', { name: 'Confirmar importação' }))
+
+    const resultado = await screen.findByRole('dialog', { name: 'Importação concluída' })
+    expect(within(resultado).getByText(/118 associados importados/)).toBeInTheDocument()
+    expect(within(resultado).getByRole('link', { name: 'Revisar duplicidades' })).toHaveAttribute(
+      'href',
+      '/associados/pendencias?categoria=duplicidade',
+    )
+  })
+
+  it('exporta todos os associados com o total da API', async () => {
+    await montarApp(api().fetchFn, '/associados')
+    await screen.findByRole('link', { name: 'Agropecuária Aurora Ltda.' })
+    await fireEvent.click(screen.getByRole('button', { name: 'Exportar associados' }))
+    const janela = screen.getByRole('dialog', { name: 'Exportar associados' })
+    expect(await within(janela).findByText('1 registro')).toBeInTheDocument()
+    expect(within(janela).getByRole('radio', { name: /Resultados da busca/ })).toBeDisabled()
+
+    await fireEvent.click(within(janela).getByRole('button', { name: 'Exportar' }))
+    const pronta = await screen.findByRole('dialog', { name: 'Exportação pronta' })
+    expect(
+      within(pronta).getByText(/associados-\d\d-\d\d-\d{4}\.xlsx” gerado com 1 registro/),
+    ).toBeInTheDocument()
   })
 })
 

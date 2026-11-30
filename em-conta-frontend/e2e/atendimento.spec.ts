@@ -63,6 +63,12 @@ async function cadastrarPjComTelefone(page: Page, razao: string, telefone: strin
   await contato.getByLabel(/^Nome/).fill('Contato WhatsApp')
   await contato.getByLabel('Telefone').fill(telefone)
   await page.getByRole('button', { name: 'Salvar associado' }).click()
+  // OV-C13: o cadastro volta para a listagem com o aviso; a ficha abre pela busca.
+  await expect(page.getByText('Associado Cadastrado')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Todos os associados' })).toBeVisible()
+  await page.getByRole('searchbox', { name: 'Buscar associados' }).fill(razao)
+  await page.getByRole('searchbox', { name: 'Buscar associados' }).press('Enter')
+  await page.getByRole('link', { name: razao, exact: true }).click()
   await expect(page.getByRole('heading', { name: razao, level: 1 })).toBeVisible()
 }
 

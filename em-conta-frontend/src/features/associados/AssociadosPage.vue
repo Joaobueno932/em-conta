@@ -7,10 +7,18 @@ import { useHttpClient } from '@/app/injection'
 import { temPermissao, useSessao } from '@/features/auth/auth-api'
 import { describeApiError } from '@/shared/api/errors'
 import AlertaMensagem from '@/shared/components/AlertaMensagem.vue'
-import BotaoFiltros from '@/shared/components/BotaoFiltros.vue'
+import BotaoIconeTabela from '@/shared/components/BotaoIconeTabela.vue'
 import CabecalhoPagina from '@/shared/components/CabecalhoPagina.vue'
+import CampoBuscaTabela from '@/shared/components/CampoBuscaTabela.vue'
+import CampoEscolhaFiltro from '@/shared/components/CampoEscolhaFiltro.vue'
+import ChipsFiltro from '@/shared/components/ChipsFiltro.vue'
+import FiltrosAplicados from '@/shared/components/FiltrosAplicados.vue'
 import IconeTraco from '@/shared/components/IconeTraco.vue'
+import JanelaExportacao from '@/shared/components/JanelaExportacao.vue'
 import PaginacaoLista from '@/shared/components/PaginacaoLista.vue'
+import PopoverFiltros from '@/shared/components/PopoverFiltros.vue'
+import baixar24 from '@/shared/assets/figma/baixar-24-texto.svg'
+import upload20 from '@/shared/assets/figma/upload-20-texto.svg'
 
 import {
   chaves,
@@ -19,9 +27,10 @@ import {
   ROTULO_TIPO,
   TAMANHOS_PAGINA,
   type FiltroAssociados,
-  type Ordenacao,
   type TipoPessoa,
 } from './associados-api'
+import JanelaImportacao from './importacao/JanelaImportacao.vue'
+import MenuAssociado from './MenuAssociado.vue'
 
 const http = useHttpClient()
 const route = useRoute()
@@ -29,10 +38,12 @@ const router = useRouter()
 const { data: sessao } = useSessao()
 
 /**
- * Listagem (prancha "👥 Associados — Visão geral e listagem", quadros 2 a 12). O filtro vive na URL
- * (`?busca=&tipo=&pagina=`): ao abrir um associado e voltar, a listagem reaparece na mesma página e
- * com os mesmos filtros. Usina, situação do cliente, pendências e responsável do protótipo não
- * existem no cadastro e não ganham colunas; importar e exportar também não existem.
+ * Listagem (prancha "👥 Associados — Visão geral e listagem", quadros 2 a 12) com os overlays
+ * OV-A01 a OV-A10 lidos pelo MCP figma: popover de filtros com a dica, menu da linha, importação e
+ * exportação. O filtro vive na URL (`?busca=&tipo=&pagina=`): ao abrir um associado e voltar, a
+ * listagem reaparece na mesma página e com os mesmos filtros. Usina, situação do cliente,
+ * pendências e responsável não existem no cadastro: não ganham colunas, e os grupos do popover
+ * aparecem desabilitados. Importar e exportar são demonstrativos (docs/lacunas-backend.md).
  */
 function filtroDaUrl(query: LocationQuery): FiltroAssociados {
   const texto = (valor: unknown) => (typeof valor === 'string' ? valor : '')
@@ -78,9 +89,81 @@ const lista = useQuery({
 })
 
 const podeCadastrar = computed(() => temPermissao(sessao.value, 'associados:cadastrar'))
-const criado = computed(() => route.query.criado === '1')
-const filtrosAtivos = computed(() => (filtro.value.tipo ? 1 : 0))
+const podeEditar = computed(() => temPermissao(sessao.value, 'associados:editar'))
 const temFiltro = computed(() => !!(filtro.value.busca || filtro.value.tipo))
+
+// Popover de filtros (OV-A01). Só o tipo de pessoa existe no backend; os demais grupos ficam
+// desabilitados, em "Todas"/"Todos", até a API ter situação, responsável e pendências.
+const TIPOS = [
+  { valor: 'TODOS', rotulo: 'Todos' },
+  { valor: 'PF', rotulo: 'PF' },
+  { valor: 'PJ', rotulo: 'PJ' },
+]
+const SITUACOES = ['Todas', 'Ativo', 'Aguardando ativação', 'Em contratação', 'Inativo'].map(
+  (rotulo) => ({ valor: rotulo, rotulo }),
+)
+const PENDENCIAS = ['Todas', 'Com pendências', 'Sem pendências'].map((rotulo) => ({
+  valor: rotulo,
+  rotulo,
+}))
+const RESPONSAVEIS = [{ valor: '', rotulo: 'Todos' }]
+
+const filtrosAbertos = ref(false)
+const tipoRascunho = ref<TipoPessoa | ''>('')
+const tipoMarcado = computed({
+  get: () => tipoRascunho.value || 'TODOS',
+  set: (valor: string) => (tipoRascunho.value = valor === 'PF' || valor === 'PJ' ? valor : ''),
+})
+const abrirFiltros = () => (tipoRascunho.value = filtro.value.tipo)
+const aplicarFiltros = () => aplicar({ tipo: tipoRascunho.value })
+const limparFiltros = () => aplicar({ busca: '', tipo: '' })
+const filtrosAtivos = computed(() =>
+  filtro.value.tipo ? [{ chave: 'tipo', rotulo: `Tipo: ${filtro.value.tipo}` }] : [],
+)
+
+// Menu da linha (OV-A03), importação (OV-A04 a OV-A08) e exportação (OV-A09, OV-A10).
+const menuAberto = ref<number | null>(null)
+const importarAberta = ref(false)
+const exportarAberta = ref(false)
+const escopo = ref('todos')
+const todos = useQuery({
+  queryKey: computed(() =>
+    chaves.lista({ busca: '', tipo: '', ordenacao: 'NOME', pagina: 0, tamanho: 20 }),
+  ),
+  queryFn: () =>
+    listarAssociados(http, { busca: '', tipo: '', ordenacao: 'NOME', pagina: 0, tamanho: 20 }),
+  enabled: exportarAberta,
+})
+const registros = (n: number | undefined) =>
+  n === undefined ? '… registros' : `${n} ${n === 1 ? 'registro' : 'registros'}`
+const escoposExportacao = computed(() => [
+  {
+    valor: 'todos',
+    titulo: 'Todos os associados',
+    descricao: registros(todos.data.value?.totalItens),
+  },
+  {
+    valor: 'atuais',
+    titulo: 'Resultados da busca e dos filtros atuais',
+    descricao: temFiltro.value
+      ? registros(lista.data.value?.totalItens)
+      : 'Sem busca ou filtro aplicado',
+    desabilitado: !temFiltro.value,
+  },
+])
+function abrirExportacao() {
+  escopo.value = 'todos'
+  exportarAberta.value = true
+}
+function mensagemPronta(formato: 'csv' | 'xlsx') {
+  const n = escopo.value === 'atuais' ? lista.data.value?.totalItens : todos.data.value?.totalItens
+  const hoje = new Date()
+  const dia = [hoje.getDate(), hoje.getMonth() + 1]
+    .map((v) => String(v).padStart(2, '0'))
+    .concat(String(hoje.getFullYear()))
+    .join('-')
+  return `Arquivo “associados-${dia}.${formato}” gerado com ${registros(n ?? 0)}. Download demonstrativo — nenhum arquivo real é baixado no protótipo.`
+}
 
 // "Associado" no cabeçalho alterna entre nome (A–Z) e cadastro mais recente.
 function alternarOrdenacao() {
@@ -102,8 +185,6 @@ function alternarOrdenacao() {
       </template>
     </CabecalhoPagina>
 
-    <AlertaMensagem v-if="criado" tipo="sucesso">Associado cadastrado.</AlertaMensagem>
-
     <section class="painel lista" aria-labelledby="titulo-lista">
       <h2 id="titulo-lista" class="titulo-lista">
         Associados cadastrados
@@ -116,67 +197,65 @@ function alternarOrdenacao() {
       </h2>
 
       <div class="barra-lista">
-        <form class="busca-lista" role="search" @submit.prevent="aplicar({ busca: busca.trim() })">
-          <label for="busca-associados" class="visualmente-oculto">Buscar associados</label>
-          <IconeTraco nome="busca" :tamanho="18" />
-          <input
-            id="busca-associados"
-            v-model="busca"
-            type="search"
-            maxlength="100"
-            placeholder="Buscar por nome, razão social ou CPF/CNPJ…"
+        <CampoBuscaTabela
+          v-model="busca"
+          rotulo="Buscar associados"
+          placeholder="Buscar por nome, razão social ou CPF/CNPJ…"
+          :largura="1110"
+          @buscar="aplicar({ busca: $event })"
+        />
+        <PopoverFiltros
+          v-model:aberto="filtrosAbertos"
+          rotulo="Filtros de associados"
+          :largura="320"
+          :contagem="filtrosAtivos.length"
+          dica="Filtrar por tipo, situação, responsável e pendências"
+          @abrir="abrirFiltros"
+          @aplicar="aplicarFiltros"
+          @limpar="limparFiltros"
+        >
+          <ChipsFiltro v-model="tipoMarcado" rotulo="Tipo de pessoa" :opcoes="TIPOS" />
+          <ChipsFiltro
+            model-value="Todas"
+            rotulo="Situação do cliente"
+            :opcoes="SITUACOES"
+            desabilitado
           />
-        </form>
-        <BotaoFiltros :ativos="filtrosAtivos">
-          <div class="campo">
-            <label for="filtro-tipo">Tipo de pessoa</label>
-            <select
-              id="filtro-tipo"
-              :value="filtro.tipo"
-              @change="
-                aplicar({ tipo: ($event.target as HTMLSelectElement).value as TipoPessoa | '' })
-              "
-            >
-              <option value="">PF e PJ</option>
-              <option value="PF">Pessoa física</option>
-              <option value="PJ">Pessoa jurídica</option>
-            </select>
-          </div>
-          <div class="campo">
-            <label for="ordenacao">Ordenar por</label>
-            <select
-              id="ordenacao"
-              :value="filtro.ordenacao"
-              @change="
-                aplicar({ ordenacao: ($event.target as HTMLSelectElement).value as Ordenacao })
-              "
-            >
-              <option value="NOME">Nome (A–Z)</option>
-              <option value="CADASTRO_RECENTE">Cadastro mais recente</option>
-            </select>
-          </div>
-        </BotaoFiltros>
+          <CampoEscolhaFiltro
+            model-value=""
+            rotulo="Responsável"
+            :opcoes="RESPONSAVEIS"
+            desabilitado
+          />
+          <ChipsFiltro
+            model-value="Todas"
+            rotulo="Pendências cadastrais"
+            :opcoes="PENDENCIAS"
+            desabilitado
+          />
+        </PopoverFiltros>
+        <BotaoIconeTabela
+          v-if="podeCadastrar"
+          :icone="upload20"
+          rotulo="Importar associados"
+          @click="importarAberta = true"
+        />
+        <BotaoIconeTabela :icone="baixar24" rotulo="Exportar associados" @click="abrirExportacao" />
       </div>
 
-      <div v-if="filtro.tipo" class="filtros-aplicados">
-        Filtros aplicados:
-        <span class="chip-filtro">
-          Tipo: {{ filtro.tipo }}
-          <button type="button" aria-label="Remover filtro de tipo" @click="aplicar({ tipo: '' })">
-            <IconeTraco nome="fechar" :tamanho="12" />
-          </button>
-        </span>
-        <button type="button" class="link" @click="aplicar({ busca: '', tipo: '' })">
-          Limpar filtros
-        </button>
-      </div>
+      <FiltrosAplicados
+        v-if="filtrosAtivos.length"
+        :filtros="filtrosAtivos"
+        @remover="aplicar({ tipo: '' })"
+        @limpar="limparFiltros"
+      />
 
       <div v-if="lista.isPending.value" role="status">
         <span class="visualmente-oculto">Carregando associados…</span>
         <table class="tabela-dados" aria-hidden="true">
           <tbody>
             <tr v-for="n in 8" :key="n">
-              <td v-for="m in 5" :key="m"><span class="esqueleto" /></td>
+              <td v-for="m in 6" :key="m"><span class="esqueleto" /></td>
             </tr>
           </tbody>
         </table>
@@ -195,7 +274,7 @@ function alternarOrdenacao() {
           <template v-if="temFiltro">
             <strong>Nenhum associado encontrado</strong>
             <p>Nenhum associado corresponde à busca ou aos filtros informados.</p>
-            <button type="button" class="botao-contorno" @click="aplicar({ busca: '', tipo: '' })">
+            <button type="button" class="botao-contorno" @click="limparFiltros">
               Limpar filtros
             </button>
           </template>
@@ -233,6 +312,7 @@ function alternarOrdenacao() {
                 >
                   Cadastrado em
                 </th>
+                <th scope="col" class="col-acoes"><span class="visualmente-oculto">Ações</span></th>
               </tr>
             </thead>
             <tbody :aria-busy="lista.isFetching.value">
@@ -251,6 +331,14 @@ function alternarOrdenacao() {
                 <td class="texto-secundario">{{ associado.documentoMascarado }}</td>
                 <td>{{ associado.quantidadeUcs }}</td>
                 <td class="texto-secundario">{{ formatarData(associado.criadoEm) }}</td>
+                <td class="col-acoes">
+                  <MenuAssociado
+                    :associado
+                    :pode-editar="podeEditar"
+                    :aberto="menuAberto === associado.id"
+                    @update:aberto="menuAberto = $event ? associado.id : null"
+                  />
+                </td>
               </tr>
             </tbody>
           </table>
@@ -270,6 +358,18 @@ function alternarOrdenacao() {
         />
       </template>
     </section>
+
+    <JanelaImportacao v-model:aberta="importarAberta" />
+    <JanelaExportacao
+      v-model:aberta="exportarAberta"
+      v-model:escopo="escopo"
+      titulo="Exportar associados"
+      :escopos="escoposExportacao"
+      rotulo-escopo="Registros"
+      :largura="520"
+      :espaco="14"
+      :pronta="mensagemPronta"
+    />
   </main>
 </template>
 
@@ -293,8 +393,16 @@ function alternarOrdenacao() {
   font-weight: 400;
 }
 
-.campo {
-  margin: 0;
+.barra-lista {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.col-acoes {
+  width: 40px;
+  text-align: right;
 }
 
 .tabela-dados tbody td {

@@ -42,6 +42,12 @@ async function cadastrarPj(page: Page, razao: string, cnpj: string) {
     .getByLabel('Telefone')
     .fill('(67) 99812-3344')
   await page.getByRole('button', { name: 'Salvar associado' }).click()
+  // OV-C13: o cadastro volta para a listagem com o aviso; a ficha abre pela busca.
+  await expect(page.getByText('Associado Cadastrado')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Todos os associados' })).toBeVisible()
+  await page.getByRole('searchbox', { name: 'Buscar associados' }).fill(razao)
+  await page.getByRole('searchbox', { name: 'Buscar associados' }).press('Enter')
+  await page.getByRole('link', { name: razao, exact: true }).click()
   await expect(page.getByRole('heading', { name: razao, level: 1 })).toBeVisible()
 }
 
@@ -59,7 +65,6 @@ test('cadastra PJ com CNPJ alfanumérico, UCs, edita e consulta o histórico', a
   await expect(page.getByRole('heading', { name: 'Todos os associados' })).toBeVisible()
 
   await cadastrarPj(page, razao, cnpj.toLowerCase())
-  await expect(page.getByText(/Associado cadastrado/)).toBeVisible()
   const formatado = `${cnpj.slice(0, 2)}.${cnpj.slice(2, 5)}.${cnpj.slice(5, 8)}/${cnpj.slice(8, 12)}-${cnpj.slice(12)}`
   await expect(page.getByText(formatado, { exact: true })).toBeVisible()
   await expect(page.getByText('Contato E2E', { exact: true })).toBeVisible()
