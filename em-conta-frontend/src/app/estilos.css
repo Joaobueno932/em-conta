@@ -1,70 +1,8 @@
 /*
- * Estilos globais. Cores, raios e tipografia seguem as variáveis `cor/*` do protótipo no Figma
- * ("Em Conta — Protótipo"; medidas da estrutura global e do Atendimento tiradas dos exports AT-01 a
- * AT-06 em design/referencias). A fonte Inter vem empacotada (@fontsource-variable/inter), sem CDN.
+ * Estilos globais. Os tokens (cores, raios, sombras e medidas da estrutura) ficam em tokens.css, com
+ * os nomes das variáveis do Figma. A fonte Inter vem empacotada (@fontsource-variable/inter), sem CDN.
  */
 :root {
-  --cor-texto: #1e2420;
-  --cor-texto-2: #7a817c;
-  --cor-texto-3: #9aa19c;
-  --cor-borda: #e8ece9;
-  --cor-superficie: #fff;
-  --cor-superficie-2: #f2f4f2;
-  --cor-fundo: #f4f6f4;
-  --cor-destaque: #1f9d45;
-  --cor-destaque-forte: #1b7f3a;
-  --cor-destaque-suave: #e3f5e7;
-  --cor-destaque-borda: #c9e7cf;
-  --cor-alerta: #a86a12;
-  --cor-erro: #b42318;
-  --cor-foco: #1b7f3a;
-  /* Dois tiques de "lida" (como no WhatsApp). O azul do WhatsApp não chega a 3:1 no balão verde de
-     saída; este chega a 4,3:1 (4,9:1 no branco). */
-  --cor-lida: #1a73c4;
-  --raio: 8px;
-  --raio-controle: 10px;
-  --raio-cartao: 12px;
-  --cor-avatar: #2f7d4c;
-  --cor-pdf: #e0312f;
-  /* Nota interna: fundo creme e borda âmbar; o texto principal fica a 15:1. */
-  --cor-nota: #fdf6e3;
-  --cor-nota-borda: #e2c46f;
-  /* Selo de planilha XLSX (texto branco a 6,2:1). */
-  --cor-planilha: #1d6f42;
-  --sombra-menu: 0 12px 32px rgb(30 36 32 / 12%);
-  /* Banners e selos do protótipo (pranchas de 2026-11): informação azul, erro e aviso. */
-  --cor-info-fundo: #eaf1fd;
-  --cor-info: #2f6fd6;
-  --cor-erro-fundo: #fdeceb;
-  --cor-erro-icone: #d93a32;
-  --cor-aviso-fundo: #fdf3e1;
-  --cor-cabecalho-tabela: #f2f4f2;
-  --cor-divisoria: #eef1ef;
-  --sombra-flutuante: 0 8px 24px rgb(30 36 32 / 10%);
-  /* Valores lidos pelo MCP figma (get_design_context) nas pranchas de Associados — Contratos,
-     Pendências e Histórico. `cor/erro` do protótipo é --cor-erro-icone; `cor/erro-suave`,
-     --cor-erro-fundo; `cor/info-suave`, --cor-info-fundo. */
-  --cor-alerta-suave: #fff4dc;
-  --cor-indicador-ativo: #f4fbf5;
-  --gradiente-primario: linear-gradient(90deg, #2db04e, #1c8a3a);
-  --sombra-cartao: 0 4px 18px rgb(20 64 31 / 6%);
-  --sombra-indicador: 0 3px 6px rgb(20 64 31 / 5%);
-  --sombra-toast: 0 10px 14px rgb(13 38 20 / 12%);
-  --sombra-overlay: 0 12px 32px rgb(13 38 20 / 16%);
-  --sombra-painel-lateral: -8px 0 32px rgb(13 38 20 / 16%);
-  --cor-dica-fundo: #1b2a22;
-  --cor-faixa-informativa: #f1f5f1;
-  --cor-alteracao-fundo: #fafdf9;
-  --cor-linha-documento: #e3e6e3;
-  /* Importação de associados (OV-A04 a OV-A08): área de envio, botão primário desabilitado e o
-     âmbar das possíveis duplicidades. */
-  --cor-area-envio: #f6fbf7;
-  --cor-botao-desabilitado: #c9d3cc;
-  --cor-duplicidade: #c98a12;
-  --largura-lateral: 294px;
-  --largura-lateral-recolhida: 84px;
-  --altura-topo: 73px;
-
   accent-color: var(--cor-destaque);
   font-family: 'Inter Variable', Inter, system-ui, sans-serif;
   color: var(--cor-texto);

@@ -28,6 +28,7 @@ import AlterarSenhaPage from '@/features/auth/AlterarSenhaPage.vue'
 import DefinicaoSenhaPage from '@/features/auth/DefinicaoSenhaPage.vue'
 import LoginPage from '@/features/auth/LoginPage.vue'
 import RecuperarSenhaPage from '@/features/auth/RecuperarSenhaPage.vue'
+import EmBrevePage from '@/features/inicio/EmBrevePage.vue'
 import InicioPage from '@/features/inicio/InicioPage.vue'
 import SystemStatusPage from '@/features/system-status/SystemStatusPage.vue'
 import UsuarioPage from '@/features/usuarios/UsuarioPage.vue'
@@ -229,6 +230,8 @@ export const routes: RouteRecordRaw[] = [
         meta: { permissao: 'atendimento:consultar' },
       },
       { path: 'acesso-negado', name: 'acesso-negado', component: AcessoNegadoPage },
+      // Itens da lateral cujos módulos ainda não têm telas (ver EmBrevePage.vue).
+      { path: 'em-breve/:modulo', name: 'em-breve', component: EmBrevePage },
     ],
   },
   { path: '/entrar', name: 'entrar', component: LoginPage, meta: { acesso: 'visitante' } },

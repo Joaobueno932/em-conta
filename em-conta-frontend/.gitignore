@@ -55,3 +55,6 @@ playwright-report/
 # Exports vetoriais do Figma (um PDF por seção) e os PNGs recortados deles por scripts/figma_render.py
 /design/figma-export/
 /design/figma-extraido/
+
+# Cache do Python dos scripts de apoio
+__pycache__/

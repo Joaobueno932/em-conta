@@ -1,6 +1,7 @@
 import { createApp } from 'vue'
 
 import '@fontsource-variable/inter'
+import './app/tokens.css'
 import './app/estilos.css'
 import App from './app/App.vue'
 import { aoInvalidarSessao, instalarGuardas } from './app/guards'

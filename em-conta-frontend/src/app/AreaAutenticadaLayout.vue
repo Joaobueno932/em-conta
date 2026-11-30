@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
+import { RouterLink, RouterView, useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 
 import {
   chavesAtendimento,
@@ -11,21 +11,40 @@ import {
 } from '@/features/atendimento/atendimento-api'
 import { sair, temPermissao, useSessao } from '@/features/auth/auth-api'
 import { describeApiError } from '@/shared/api/errors'
-import logo from '@/shared/assets/logo-em-conta.png'
-import simbolo from '@/shared/assets/logo-em-conta-simbolo.png'
+import ajuda24 from '@/shared/assets/figma/ajuda-24-texto.svg'
+import arabesco from '@/shared/assets/figma/arabesco-900.svg'
+import automacao24 from '@/shared/assets/figma/automacao-24-texto.svg'
+import busca24 from '@/shared/assets/figma/busca-24-texto2.svg'
+import casa24 from '@/shared/assets/figma/casa-24-destaque.svg'
+import configuracoesFundo24 from '@/shared/assets/figma/configuracoes-fundo-24.png'
+import configuracoes24 from '@/shared/assets/figma/configuracoes-24.png'
+import creditos24 from '@/shared/assets/figma/creditos-24-texto.svg'
+import documento24 from '@/shared/assets/figma/documento-24-texto.svg'
+import fone24 from '@/shared/assets/figma/fone-24-texto.svg'
+import link24 from '@/shared/assets/figma/link-24-texto.svg'
+import logoMarca from '@/shared/assets/figma/logo-marca-87.png'
+import maleta24 from '@/shared/assets/figma/maleta-24-texto.svg'
+import om26 from '@/shared/assets/figma/om-26.png'
+import painelLateral24 from '@/shared/assets/figma/painel-lateral-24-texto.svg'
+import pessoas24 from '@/shared/assets/figma/pessoas-24-texto.svg'
+import setaAbaixo24 from '@/shared/assets/figma/seta-abaixo-24-texto2.svg'
+import setaAcima from '@/shared/assets/figma/seta-acima-19-destaque-forte.svg'
+import sino30 from '@/shared/assets/figma/sino-30-texto2.svg'
+import solar24 from '@/shared/assets/figma/solar-24-texto.svg'
 import AlertaMensagem from '@/shared/components/AlertaMensagem.vue'
 import AvisosFlutuantes from '@/shared/components/AvisosFlutuantes.vue'
-import IconeTraco, { type NomeIcone } from '@/shared/components/IconeTraco.vue'
-import setaAcima from '@/shared/assets/figma/seta-acima-19-destaque-forte.svg'
+import IconeTraco from '@/shared/components/IconeTraco.vue'
 
 import { descartarSessao } from './guards'
 import { useHttpClient } from './injection'
 
 /**
- * Estrutura da área autenticada (pranchas de 1672 × 1100): menu lateral com grupos, recolhível, e
- * cabeçalho com a busca e a conta. Só aparecem módulos já implementados e permitidos; os itens
- * futuros do protótipo (Funil, Financeiro, O&M, Ajuda, notificações…) não ganham links nem páginas.
- * A busca do cabeçalho procura associados, a única entidade da busca do protótipo que existe hoje.
+ * Estrutura da área autenticada pelo quadro do Painel (2:282, lido pelo MCP figma): lateral de
+ * 295 px com todos os itens do protótipo e barra superior de 73 px com o arabesco do Figma ao fundo.
+ * Módulos que ainda não têm telas (Funil, O&M, Créditos, Documentos, Automações, Integrações, Ajuda,
+ * notificações) levam à página "Em breve". Os ícones SVG entram como máscara pintada com a cor do
+ * texto, para seguirem o estado ativo sem redesenhar o arquivo; O&M e Configurações são as imagens
+ * do protótipo. A busca do cabeçalho procura associados, a única entidade da busca que existe hoje.
  */
 const http = useHttpClient()
 const router = useRouter()
@@ -35,47 +54,130 @@ const { data: usuario } = useSessao()
 const pode = (p: string) => !!usuario.value && temPermissao(usuario.value, p)
 
 interface Item {
-  nome: string
+  chave: string
   rotulo: string
-  icone: NomeIcone
+  /** Linha menor sob o rótulo ("APIs e Webhooks"). */
+  descricao?: string
+  /** SVG pintado pela cor do item, ou as imagens do protótipo (O&M, Configurações). */
+  icone: string | 'om' | 'configuracoes'
+  para: RouteLocationRaw
   ativo: (caminho: string) => boolean
+  grupo: 'principal' | 'plataforma' | 'conectividade' | 'rodape'
+  permissao?: string
 }
-/** Itens do menu com a permissão exigida (sem permissão, o item não aparece). */
-const ITENS: (Item & { grupo: 'principal' | 'plataforma' | 'rodape'; permissao?: string })[] = [
-  { grupo: 'principal', nome: 'inicio', rotulo: 'Painel', icone: 'casa', ativo: (c) => c === '/' },
+const emBreve = (modulo: string): RouteLocationRaw => ({ name: 'em-breve', params: { modulo } })
+const naRota = (prefixo: RegExp) => (c: string) => prefixo.test(c)
+const ITENS: Item[] = [
   {
+    chave: 'inicio',
+    rotulo: 'Painel',
+    icone: casa24,
+    para: { name: 'inicio' },
+    ativo: (c) => c === '/',
     grupo: 'principal',
-    nome: 'atendimento',
+  },
+  {
+    chave: 'atendimento',
     rotulo: 'Atendimento',
-    icone: 'fone',
+    icone: fone24,
+    para: { name: 'atendimento' },
+    ativo: naRota(/^\/atendimento/),
+    grupo: 'principal',
     permissao: 'atendimento:consultar',
-    ativo: (c) => c.startsWith('/atendimento'),
   },
   {
+    chave: 'funil',
+    rotulo: 'Funil de vendas',
+    icone: maleta24,
+    para: emBreve('funil'),
+    ativo: naRota(/^\/em-breve\/funil/),
     grupo: 'plataforma',
-    nome: 'associados',
+  },
+  {
+    chave: 'associados',
     rotulo: 'Associados',
-    icone: 'pessoas',
-    permissao: 'associados:consultar',
+    icone: pessoas24,
+    para: { name: 'associados' },
     // Ativo também na ficha, no cadastro e nas UCs (rotas irmãs, não filhas).
-    ativo: (c) => c.startsWith('/associados'),
-  },
-  {
+    ativo: naRota(/^\/associados/),
     grupo: 'plataforma',
-    nome: 'usinas',
-    // O protótipo chama o módulo de "Geradoras" no menu; as páginas continuam tratando de usinas.
-    rotulo: 'Geradoras',
-    icone: 'usina',
-    permissao: 'usinas:consultar',
-    ativo: (c) => /^\/(usinas|fazendas)/.test(c),
+    permissao: 'associados:consultar',
   },
   {
-    grupo: 'rodape',
-    nome: 'configuracoes',
+    chave: 'financeiro',
+    rotulo: 'Financeiro',
+    icone: documento24,
+    para: emBreve('financeiro'),
+    ativo: naRota(/^\/(financeiro|em-breve\/financeiro)/),
+    grupo: 'plataforma',
+  },
+  {
+    // O protótipo chama o módulo de "Geradoras" no menu; as páginas continuam tratando de usinas.
+    chave: 'usinas',
+    rotulo: 'Geradoras',
+    icone: solar24,
+    para: { name: 'usinas' },
+    ativo: naRota(/^\/(usinas|fazendas)/),
+    grupo: 'plataforma',
+    permissao: 'usinas:consultar',
+  },
+  {
+    chave: 'om',
+    rotulo: 'O&M',
+    icone: 'om',
+    para: emBreve('om'),
+    ativo: naRota(/^\/em-breve\/om/),
+    grupo: 'plataforma',
+  },
+  {
+    chave: 'creditos',
+    rotulo: 'Gestão de Créditos',
+    icone: creditos24,
+    para: emBreve('creditos'),
+    ativo: naRota(/^\/em-breve\/creditos/),
+    grupo: 'plataforma',
+  },
+  {
+    chave: 'documentos',
+    rotulo: 'Documentos',
+    icone: documento24,
+    para: emBreve('documentos'),
+    ativo: naRota(/^\/em-breve\/documentos/),
+    grupo: 'plataforma',
+  },
+  {
+    chave: 'automacoes',
+    rotulo: 'Automações',
+    icone: automacao24,
+    para: emBreve('automacoes'),
+    ativo: naRota(/^\/em-breve\/automacoes/),
+    grupo: 'conectividade',
+  },
+  {
+    chave: 'integracoes',
+    rotulo: 'Integrações',
+    descricao: 'APIs e Webhooks',
+    icone: link24,
+    para: emBreve('integracoes'),
+    ativo: naRota(/^\/em-breve\/integracoes/),
+    grupo: 'conectividade',
+  },
+  {
+    chave: 'configuracoes',
     rotulo: 'Configurações',
-    icone: 'engrenagem',
+    icone: 'configuracoes',
+    para: { name: 'configuracoes' },
     // Minha conta, senha e usuários ficam dentro de Configurações (URLs antigas preservadas).
-    ativo: (c) => /^\/(configuracoes|conta|admin)(\/|$)/.test(c),
+    ativo: naRota(/^\/(configuracoes|conta|admin)(\/|$)/),
+    grupo: 'rodape',
+  },
+  {
+    chave: 'ajuda',
+    rotulo: 'Ajuda',
+    icone: ajuda24,
+    para: emBreve('ajuda'),
+    ativo: naRota(/^\/em-breve\/ajuda/),
+    grupo: 'rodape',
   },
 ]
 /** Submenu de Associados (NavSubitem das pranchas, lido pelo MCP figma), aberto no módulo. */
@@ -105,11 +207,15 @@ const SUBITENS_ASSOCIADOS: { nome: string; rotulo: string; ativo: (caminho: stri
       ativo: (c) => c.startsWith('/associados/historico'),
     },
   ]
-const doGrupo = (grupo: string) =>
-  computed(() => ITENS.filter((i) => i.grupo === grupo && (!i.permissao || pode(i.permissao))))
-const principais = doGrupo('principal')
-const plataforma = doGrupo('plataforma')
-const rodape = doGrupo('rodape')
+const GRUPOS = [
+  { grupo: 'principal' },
+  { grupo: 'plataforma', titulo: 'Plataforma' },
+  { grupo: 'conectividade', titulo: 'Conectividade' },
+] as const
+const doGrupo = (grupo: Item['grupo']) =>
+  ITENS.filter((i) => i.grupo === grupo && (!i.permissao || pode(i.permissao)))
+const rodape = computed(() => doGrupo('rodape'))
+const mascara = (icone: string) => ({ '--icone': `url("${icone}")` })
 
 // Contador do Atendimento: conversas aguardando (o mesmo dado e a mesma consulta da fila).
 const fila = useQuery({
@@ -189,58 +295,60 @@ async function encerrar() {
   <div v-if="usuario" class="estrutura" :class="{ recolhido }">
     <aside id="menu-lateral" class="lateral">
       <RouterLink :to="{ name: 'inicio' }" class="marca" aria-label="Em Conta — Painel">
-        <img class="logo-completo" :src="logo" alt="" width="220" height="55" />
-        <img class="logo-simbolo" :src="simbolo" alt="" width="70" height="48" />
+        <span class="marca-simbolo"><img :src="logoMarca" alt="" width="87" height="87" /></span>
+        <span class="marca-textos">
+          <strong>Em Conta</strong>
+          <span>Gestão de energia</span>
+        </span>
       </RouterLink>
       <nav class="navegacao" aria-label="Principal">
-        <ul class="grupo">
-          <li v-for="i in principais" :key="i.nome">
-            <RouterLink
-              :to="{ name: i.nome }"
-              class="item"
-              :class="{ ativo: i.ativo(route.path) }"
-              :aria-current="i.ativo(route.path) ? 'page' : undefined"
-              :aria-describedby="
-                i.nome === 'atendimento' && aguardando ? 'contagem-aguardando' : undefined
-              "
-              :title="recolhido ? i.rotulo : undefined"
-            >
-              <IconeTraco :nome="i.icone" :tamanho="24" :espessura="1.7" />
-              <span class="rotulo">{{ i.rotulo }}</span>
-              <span
-                v-if="i.nome === 'atendimento' && aguardando"
-                class="contador"
-                aria-hidden="true"
-                >{{ aguardando }}</span
-              >
-            </RouterLink>
-          </li>
-        </ul>
-        <span v-if="aguardando" id="contagem-aguardando" class="visualmente-oculto"
-          >Conversas na fila: {{ aguardando }}</span
-        >
-        <template v-if="plataforma.length">
-          <p id="grupo-plataforma" class="titulo-grupo">Plataforma</p>
-          <ul class="grupo" aria-labelledby="grupo-plataforma">
-            <li v-for="i in plataforma" :key="i.nome">
+        <template v-for="g in GRUPOS" :key="g.grupo">
+          <p
+            v-if="'titulo' in g && doGrupo(g.grupo).length"
+            :id="`grupo-${g.grupo}`"
+            class="titulo-grupo"
+          >
+            {{ g.titulo }}
+          </p>
+          <ul
+            v-if="doGrupo(g.grupo).length"
+            class="grupo"
+            :aria-labelledby="'titulo' in g ? `grupo-${g.grupo}` : undefined"
+          >
+            <li v-for="i in doGrupo(g.grupo)" :key="i.chave">
               <RouterLink
-                :to="{ name: i.nome }"
+                :to="i.para"
                 class="item"
-                :class="{ ativo: i.ativo(route.path) }"
+                :class="{ ativo: i.ativo(route.path), 'item--duplo': i.descricao }"
                 :aria-current="i.ativo(route.path) ? 'page' : undefined"
+                :aria-describedby="
+                  i.chave === 'atendimento' && aguardando ? 'contagem-aguardando' : undefined
+                "
                 :title="recolhido ? i.rotulo : undefined"
               >
-                <IconeTraco :nome="i.icone" :tamanho="24" :espessura="1.7" />
-                <span class="rotulo">{{ i.rotulo }}</span>
+                <span v-if="i.icone === 'om'" class="icone-imagem">
+                  <img class="om" :src="om26" alt="" width="26" height="26" />
+                </span>
+                <span v-else class="icone-nav" :style="mascara(i.icone)" aria-hidden="true" />
+                <span class="textos-item">
+                  <span class="rotulo">{{ i.rotulo }}</span>
+                  <span v-if="i.descricao" class="descricao">{{ i.descricao }}</span>
+                </span>
+                <span
+                  v-if="i.chave === 'atendimento' && aguardando"
+                  class="contador"
+                  aria-hidden="true"
+                  >{{ aguardando }}</span
+                >
                 <img
-                  v-if="i.nome === 'associados' && i.ativo(route.path)"
+                  v-if="i.chave === 'associados' && i.ativo(route.path)"
                   class="chevron-grupo"
                   :src="setaAcima"
                   alt=""
                 />
               </RouterLink>
               <ul
-                v-if="i.nome === 'associados' && i.ativo(route.path)"
+                v-if="i.chave === 'associados' && i.ativo(route.path)"
                 class="submenu"
                 aria-label="Associados"
               >
@@ -259,17 +367,26 @@ async function encerrar() {
             </li>
           </ul>
         </template>
-        <ul v-if="rodape.length" class="grupo grupo--rodape">
-          <li v-for="i in rodape" :key="i.nome">
+        <span v-if="aguardando" id="contagem-aguardando" class="visualmente-oculto"
+          >Conversas na fila: {{ aguardando }}</span
+        >
+        <ul class="grupo grupo--rodape">
+          <li v-for="i in rodape" :key="i.chave">
             <RouterLink
-              :to="{ name: i.nome }"
+              :to="i.para"
               class="item"
               :class="{ ativo: i.ativo(route.path) }"
               :aria-current="i.ativo(route.path) ? 'page' : undefined"
               :title="recolhido ? i.rotulo : undefined"
             >
-              <IconeTraco :nome="i.icone" :tamanho="24" :espessura="1.7" />
-              <span class="rotulo">{{ i.rotulo }}</span>
+              <span v-if="i.icone === 'configuracoes'" class="icone-imagem">
+                <img :src="configuracoesFundo24" alt="" width="24" height="24" />
+                <img :src="configuracoes24" alt="" width="24" height="24" />
+              </span>
+              <span v-else class="icone-nav" :style="mascara(i.icone)" aria-hidden="true" />
+              <span class="textos-item"
+                ><span class="rotulo">{{ i.rotulo }}</span></span
+              >
             </RouterLink>
           </li>
         </ul>
@@ -277,51 +394,40 @@ async function encerrar() {
     </aside>
 
     <div class="principal">
-      <!-- Curvas decorativas do cabeçalho (AT-01..AT-06), redesenhadas a partir dos exports: o asset
-           vetorial não veio nos arquivos. Coordenadas do frame (x 1060–1672, y 0–178). -->
-      <svg
-        class="curvas"
-        viewBox="1060 0 612 178"
-        width="612"
-        height="178"
-        aria-hidden="true"
-        focusable="false"
-      >
-        <path
-          class="faixa"
-          d="M1062 0C1100 0 1130 22 1160 34C1230 58 1330 72 1420 92C1500 110 1580 135 1672 178H1588C1500 152 1420 132 1330 113C1240 95 1170 78 1130 62C1105 52 1088 40 1072 20Z"
-        />
-        <path class="linha" d="M1452 28C1490 46 1520 56 1545 49C1590 36 1630 38 1672 58" />
-        <path class="linha" d="M1458 76C1500 60 1520 104 1560 98C1600 90 1640 90 1672 104" />
-        <path class="linha" d="M1265 178C1300 165 1340 140 1385 122" />
-        <path class="linha" d="M1410 168C1450 148 1590 128 1672 146" />
-      </svg>
+      <img class="arabesco" :src="arabesco" alt="" width="900" height="320" />
       <header class="topo">
-        <div class="inicio-topo">
-          <button
-            type="button"
-            class="recolher"
-            aria-controls="menu-lateral"
-            :aria-expanded="!recolhido"
-            :aria-label="recolhido ? 'Expandir menu' : 'Recolher menu'"
-            :title="recolhido ? 'Expandir menu' : 'Recolher menu'"
-            @click="recolhido = !recolhido"
-          >
-            <IconeTraco :nome="recolhido ? 'expandir' : 'recolher'" :tamanho="20" />
-          </button>
-          <form v-if="podeBuscar" class="busca-global" role="search" @submit.prevent="buscar">
-            <label for="busca-global" class="visualmente-oculto">Busca rápida de associados</label>
-            <IconeTraco nome="busca" :tamanho="20" />
-            <input
-              id="busca-global"
-              v-model="termoBusca"
-              type="search"
-              maxlength="100"
-              autocomplete="off"
-              placeholder="Buscar associados por nome ou CPF/CNPJ…"
-            />
-          </form>
-        </div>
+        <button
+          type="button"
+          class="recolher"
+          aria-controls="menu-lateral"
+          :aria-expanded="!recolhido"
+          :aria-label="recolhido ? 'Expandir menu' : 'Recolher menu'"
+          :title="recolhido ? 'Expandir menu' : 'Recolher menu'"
+          @click="recolhido = !recolhido"
+        >
+          <img :src="painelLateral24" alt="" width="24" height="24" />
+        </button>
+        <form v-if="podeBuscar" class="busca-global" role="search" @submit.prevent="buscar">
+          <label for="busca-global" class="visualmente-oculto">Busca rápida de associados</label>
+          <img :src="busca24" alt="" width="24" height="24" />
+          <input
+            id="busca-global"
+            v-model="termoBusca"
+            type="search"
+            maxlength="100"
+            autocomplete="off"
+            placeholder="Buscar associados por nome ou CPF/CNPJ…"
+          />
+        </form>
+        <span class="espaco" />
+        <RouterLink
+          :to="emBreve('notificacoes')"
+          class="notificacoes"
+          aria-label="Notificações"
+          title="Notificações"
+        >
+          <img :src="sino30" alt="" width="30" height="30" />
+        </RouterLink>
         <div ref="areaConta" class="conta" @keydown.esc="fecharConta(true)">
           <button
             ref="botaoConta"
@@ -335,7 +441,13 @@ async function encerrar() {
             <span class="avatar" aria-hidden="true">{{ iniciais(usuario.nome) }}</span>
             <span class="nome">{{ usuario.nome }}</span>
             <span class="visualmente-oculto">: menu da conta</span>
-            <IconeTraco :nome="menuConta ? 'seta-acima' : 'seta-abaixo'" :tamanho="18" />
+            <img
+              :src="setaAbaixo24"
+              alt=""
+              width="24"
+              height="24"
+              :class="{ virada: menuConta }"
+            />
           </button>
           <ul v-if="menuConta" id="menu-conta" class="menu-conta">
             <li>
@@ -369,7 +481,6 @@ async function encerrar() {
 </template>
 
 <style scoped>
-/* Medidas do frame (1672 × 941): menu de 294 px, cabeçalho de 72 px + borda, conteúdo com 15 px. */
 .estrutura {
   display: grid;
   grid-template-columns: var(--largura-lateral) minmax(0, 1fr);
@@ -381,93 +492,133 @@ async function encerrar() {
   grid-template-columns: var(--largura-lateral-recolhida) minmax(0, 1fr);
 }
 
+/* Sidebar (2:283): 40 px no topo, 28 px à esquerda, 14 px à direita, 26 px embaixo e 4 px entre os
+   itens. */
 .lateral {
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
+  gap: 4px;
   min-height: 0;
   overflow-y: auto;
-  background: var(--cor-superficie);
+  padding: 40px 14px 26px 28px;
   border-right: 1px solid var(--cor-borda);
-  padding: 0 14px 8px 28px;
+  background: var(--cor-superficie);
 }
 
 .recolhido .lateral {
-  padding: 0 12px 8px;
+  padding: 40px 12px 26px;
 }
 
+/* Logo/Lockup: símbolo de 72 × 50 (recorte da imagem do protótipo) e os dois textos. */
 .marca {
   display: flex;
   align-items: center;
-  height: 55px;
-  margin: 39px 0 35px 6px;
+  gap: 10px;
+  margin-bottom: 30px;
+  color: inherit;
+  line-height: normal;
+  text-decoration: none;
+}
+
+.marca-simbolo {
+  position: relative;
+  flex-shrink: 0;
+  width: 72px;
+  height: 50px;
+  overflow: hidden;
+}
+
+.marca-simbolo img {
+  position: absolute;
+  top: -22px;
+  left: -5px;
+  display: block;
+}
+
+.marca-textos {
+  display: flex;
+  flex-direction: column;
+  white-space: nowrap;
+}
+
+.marca-textos strong {
+  color: var(--cor-destaque-forte);
+  font-size: 30px;
+  font-weight: 700;
+}
+
+.marca-textos span {
+  color: var(--cor-texto-3);
+  font-size: 14px;
 }
 
 .recolhido .marca {
   justify-content: center;
-  margin-left: 0;
 }
 
-.marca img {
-  display: block;
-}
-
-.logo-simbolo,
-.recolhido .logo-completo {
-  display: none !important;
-}
-
-.recolhido .logo-simbolo {
-  display: block !important;
+.recolhido .marca-textos {
+  display: none;
 }
 
 .navegacao {
   display: flex;
   flex: 1;
   flex-direction: column;
+  gap: 4px;
 }
 
 .grupo {
-  list-style: none;
-  margin: 0;
-  padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
+/* Flex, divisória e 8 px antes de Configurações e Ajuda. */
 .grupo--rodape {
   margin-top: auto;
-  padding: 18px 0 20px;
+  padding-top: 16px;
   border-top: 1px solid var(--cor-borda);
 }
 
+/* Section: 22 px acima, 8 px abaixo, 12 px à esquerda; 14 px Semi Bold com 0,84 px de espaço. */
 .titulo-grupo {
-  margin: 28px 0 13px 13px;
+  margin: 0;
+  padding: 22px 0 8px 12px;
   color: var(--cor-texto-3);
   font-size: 14px;
-  font-weight: 500;
-  letter-spacing: 0.08em;
+  font-weight: 600;
+  letter-spacing: 0.84px;
+  line-height: normal;
   text-transform: uppercase;
-  line-height: 1.2;
 }
 
 .recolhido .titulo-grupo {
-  margin: 20px 0 8px;
-  text-align: center;
-  font-size: 0;
+  height: 0;
+  margin: 10px 0;
+  padding: 0;
+  overflow: hidden;
   border-top: 1px solid var(--cor-borda);
 }
 
+/* Nav Item: 42 px (9 px acima e abaixo, 16/12 nas laterais), raio de 12 px, ícone de 24 px a 14 px
+   do texto. A borda do item ativo fica dentro da medida. */
 .item {
+  position: relative;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
-  gap: 12px;
-  height: 38px;
-  padding: 0 18px;
+  gap: 14px;
+  min-height: 42px;
+  padding: 8px 11px 8px 15px;
   border: 1px solid transparent;
-  border-radius: var(--raio-controle);
+  border-radius: 12px;
   color: var(--cor-texto);
   font-size: 18px;
+  line-height: normal;
   text-decoration: none;
 }
 
@@ -476,37 +627,82 @@ async function encerrar() {
 }
 
 .item.ativo {
-  background: var(--cor-destaque-suave);
   border-color: var(--cor-destaque-borda);
+  background: var(--cor-destaque-suave);
   color: var(--cor-destaque-forte);
   font-weight: 600;
 }
 
-.item.ativo .icone {
-  color: var(--cor-destaque);
+.icone-nav {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  background: currentColor;
+  mask: var(--icone) center / 24px 24px no-repeat;
 }
 
-.item .rotulo {
+.item.ativo .icone-nav {
+  background: var(--cor-destaque);
+}
+
+/* O&M (26 px a 1 px à esquerda, cortado em 24) e Configurações (duas imagens sobrepostas). */
+.icone-imagem {
+  position: relative;
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  overflow: hidden;
+}
+
+.icone-imagem img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+}
+
+.icone-imagem img.om {
+  left: -1px;
+}
+
+.textos-item {
+  display: flex;
   flex: 1;
+  flex-direction: column;
+  gap: 2px;
   min-width: 0;
-  white-space: nowrap;
+}
+
+.rotulo {
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
+.descricao {
+  color: var(--cor-texto-3);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+/* Badge do Atendimento: 32 px, a 12 px da direita. */
 .contador {
-  display: inline-flex;
+  position: absolute;
+  top: calc(50% + 2px);
+  right: 12px;
+  display: flex;
   align-items: center;
   justify-content: center;
   min-width: 32px;
   height: 32px;
-  margin-right: -6px;
-  padding: 0 6px;
-  border-radius: 999px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border-radius: 16px;
   background: var(--cor-destaque-suave);
   color: var(--cor-destaque-forte);
   font-size: 15px;
   font-weight: 500;
+  transform: translateY(-50%);
 }
 
 .item.ativo .contador {
@@ -523,8 +719,8 @@ async function encerrar() {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  margin: 4px 0 -4px;
-  padding: 2px 0 4px 22px;
+  margin: 4px 0 0;
+  padding: 2px 0 0 22px;
   list-style: none;
 }
 
@@ -570,12 +766,11 @@ async function encerrar() {
 
 .recolhido .item {
   justify-content: center;
-  padding: 0;
-  position: relative;
+  padding: 8px 0;
 }
 
 /* Rótulo oculto só visualmente: o link mantém o nome acessível. */
-.recolhido .item .rotulo {
+.recolhido .textos-item {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -584,14 +779,12 @@ async function encerrar() {
 }
 
 .recolhido .contador {
-  position: absolute;
   top: -6px;
   right: -4px;
   min-width: 22px;
   height: 22px;
-  margin: 0;
-  padding: 0 4px;
   font-size: 12px;
+  transform: none;
 }
 
 .principal {
@@ -603,67 +796,80 @@ async function encerrar() {
   min-height: 0;
 }
 
-/* Fica atrás do cabeçalho e do título; os cartões brancos cobrem o restante. */
-.curvas {
+/* Decor/Swirl (2:435): 900 × 320 no canto superior direito, atrás do cabeçalho e do título. */
+.arabesco {
   position: absolute;
   top: 0;
   right: 0;
   z-index: -1;
+  display: block;
   pointer-events: none;
 }
 
-.curvas .faixa {
-  fill: #ebf5ed;
-}
-
-.curvas .linha {
-  fill: none;
-  stroke: var(--cor-destaque-suave);
-  stroke-width: 2;
-}
-
+/* Topbar (2:440): 12 px acima e abaixo, 26/32 nas laterais, 22 px entre os blocos. */
 .topo {
+  box-sizing: border-box;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
   flex-shrink: 0;
-  gap: 16px;
-  height: 72px;
-  padding: 0 32px 0 26px;
+  align-items: center;
+  gap: 22px;
+  height: var(--altura-topo);
+  padding: 12px 32px 12px 26px;
   border-bottom: 1px solid var(--cor-borda);
 }
 
-.inicio-topo {
-  display: flex;
-  flex: 1;
+button.recolher {
+  display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
-  gap: 22px;
-  min-width: 0;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--cor-borda);
+  border-radius: 22px;
+  background: var(--cor-superficie);
+  cursor: pointer;
 }
 
-/* Busca do cabeçalho: pílula de 406 × 48 px, lupa de 20 px. */
+button.recolher:hover {
+  background: var(--cor-superficie-2);
+}
+
+button.recolher img {
+  display: block;
+}
+
+.recolhido button.recolher img {
+  transform: scaleX(-1);
+}
+
+/* Search Field: 405 px, 22 px nas laterais, lupa de 24 px a 14 px do texto de 15 px. */
 .busca-global {
   position: relative;
   display: flex;
+  flex: 0 1 405px;
   align-items: center;
-  flex: 0 1 406px;
   min-width: 0;
 }
 
-.busca-global .icone {
+.busca-global img {
   position: absolute;
-  left: 26px;
-  color: var(--cor-texto-2);
+  left: 23px;
+  display: block;
   pointer-events: none;
 }
 
 .busca-global input {
+  box-sizing: border-box;
   width: 100%;
   height: 48px;
-  padding: 0 20px 0 62px;
+  padding: 0 22px 0 61px;
   border: 1px solid var(--cor-borda);
-  border-radius: 999px;
+  border-radius: 22px;
   background: var(--cor-superficie);
+  color: var(--cor-texto);
+  font: inherit;
   font-size: 15px;
 }
 
@@ -671,22 +877,14 @@ async function encerrar() {
   color: var(--cor-texto-3);
 }
 
-button.recolher {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 1px solid var(--cor-borda);
-  border-radius: 999px;
-  background: var(--cor-superficie);
-  color: var(--cor-texto);
+.espaco {
+  flex: 1 0 0;
 }
 
-button.recolher:hover {
-  background: var(--cor-superficie-2);
+.notificacoes {
+  display: block;
+  flex-shrink: 0;
+  line-height: 0;
 }
 
 .conta {
@@ -697,21 +895,23 @@ button.botao-conta {
   display: inline-flex;
   align-items: center;
   gap: 12px;
-  padding: 4px 6px 4px 4px;
+  padding: 0;
   border: none;
-  border-radius: 999px;
   background: transparent;
   color: var(--cor-texto);
+  font: inherit;
   font-size: 18px;
   font-weight: 600;
+  line-height: normal;
+  cursor: pointer;
 }
 
-button.botao-conta:hover {
-  background: var(--cor-superficie-2);
+button.botao-conta img {
+  display: block;
 }
 
-button.botao-conta .icone {
-  color: var(--cor-texto-2);
+button.botao-conta img.virada {
+  transform: scaleY(-1);
 }
 
 .avatar {
@@ -720,26 +920,26 @@ button.botao-conta .icone {
   justify-content: center;
   width: 44px;
   height: 44px;
-  border-radius: 999px;
+  border-radius: 22px;
   background: var(--cor-avatar);
-  color: #fff;
+  color: var(--cor-texto-sobre-destaque);
   font-size: 17px;
   font-weight: 500;
 }
 
 .menu-conta {
   position: absolute;
-  right: 0;
   top: calc(100% + 6px);
+  right: 0;
   z-index: 10;
   min-width: 13rem;
-  list-style: none;
   margin: 0;
   padding: 6px;
-  background: var(--cor-superficie);
   border: 1px solid var(--cor-borda);
   border-radius: var(--raio-cartao);
+  background: var(--cor-superficie);
   box-shadow: var(--sombra-menu);
+  list-style: none;
 }
 
 .opcao {
@@ -775,35 +975,31 @@ button.botao-conta .icone {
   }
 
   .lateral {
-    padding: 0 12px 8px;
+    padding: 24px 12px 16px;
   }
 
   .marca {
     justify-content: center;
-    margin-left: 0;
   }
 
-  .logo-completo {
-    display: none !important;
-  }
-
-  .logo-simbolo {
-    display: block !important;
+  .marca-textos {
+    display: none;
   }
 
   .titulo-grupo {
-    margin: 20px 0 8px;
-    font-size: 0;
+    height: 0;
+    margin: 10px 0;
+    padding: 0;
+    overflow: hidden;
     border-top: 1px solid var(--cor-borda);
   }
 
   .item {
     justify-content: center;
-    padding: 0;
-    position: relative;
+    padding: 8px 0;
   }
 
-  .item .rotulo {
+  .textos-item {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -812,17 +1008,16 @@ button.botao-conta .icone {
   }
 
   .contador {
-    position: absolute;
-    top: 4px;
-    right: 6px;
+    top: -6px;
+    right: -4px;
+    min-width: 22px;
+    height: 22px;
     font-size: 12px;
+    transform: none;
   }
 
   .submenu,
-  .chevron-grupo {
-    display: none;
-  }
-
+  .chevron-grupo,
   button.recolher {
     display: none;
   }
@@ -849,19 +1044,13 @@ button.botao-conta .icone {
     flex-direction: row;
     align-items: center;
     padding: 4px 8px;
+    overflow: auto hidden;
     border-right: none;
     border-bottom: 1px solid var(--cor-borda);
-    overflow: auto hidden;
   }
 
   .marca {
-    height: 48px;
     margin: 0 8px 0 0;
-  }
-
-  .logo-simbolo {
-    width: 52px;
-    height: auto;
   }
 
   .navegacao,
@@ -896,15 +1085,16 @@ button.botao-conta .icone {
 
   .busca-global input {
     height: 40px;
-    padding-left: 44px;
+    padding-left: 48px;
     font-size: 14px;
   }
 
-  .busca-global .icone {
+  .busca-global img {
     left: 14px;
   }
 
-  .curvas {
+  .notificacoes,
+  .arabesco {
     display: none;
   }
 }
