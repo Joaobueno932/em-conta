@@ -63,6 +63,34 @@ describe('documentos no navegador', () => {
   })
 })
 
+describe('visão geral de associados (AS-01)', () => {
+  it('soma total, PF e PJ pela API e deixa a situação do cliente em "—"', async () => {
+    const { fetchFn, chamadas } = apiFalsa({
+      'GET /api/v1/auth/sessao': sessao(['associados:consultar']),
+      'GET /api/v1/associados': (_init, url) => {
+        const tipo = new URL(url, 'http://x').searchParams.get('tipo')
+        const recente = {
+          id: 3,
+          tipo: 'PF',
+          documentoMascarado: '654.***.987-00',
+          nome: 'Juliana Martins Rocha',
+          quantidadeUcs: 1,
+          criadoEm: '2026-10-17T12:00:00Z',
+        }
+        return pagina([recente], tipo === 'PF' ? 214 : tipo === 'PJ' ? 426 : 640)
+      },
+    })
+    await montarApp(fetchFn, '/associados/visao-geral')
+
+    const total = await screen.findByRole('link', { name: /Total de associados/ })
+    await waitFor(() => expect(total).toHaveTextContent('640'))
+    await waitFor(() => expect(total).toHaveTextContent('214 PF · 426 PJ'))
+    expect(screen.getByRole('link', { name: /^Ativos/ })).toHaveTextContent('—')
+    expect(screen.getByRole('link', { name: 'Juliana Martins Rocha' })).toBeInTheDocument()
+    expect(chamadas.some((c) => c.includes('ordenacao=CADASTRO_RECENTE'))).toBe(true)
+  })
+})
+
 describe('listagem de associados', () => {
   it('lê filtros e página da URL e mantém-nos na consulta', async () => {
     const { fetchFn, chamadas } = apiFalsa({
@@ -99,6 +127,13 @@ describe('listagem de associados', () => {
     })
     await montarApp(fetchFn, '/associados?busca=ninguem')
     expect(await screen.findByText('Nenhum associado encontrado')).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'Não há resultados para “ninguem”. Confira a grafia ou busque pelo CPF/CNPJ.',
+      ),
+    ).toBeInTheDocument()
+    // O "×" do campo e o botão do estado vazio limpam a mesma busca.
+    expect(screen.getAllByRole('button', { name: 'Limpar busca' })).toHaveLength(2)
     expect(screen.queryByRole('link', { name: 'Novo associado' })).not.toBeInTheDocument()
 
     const falha = apiFalsa({
@@ -106,8 +141,50 @@ describe('listagem de associados', () => {
       'GET /api/v1/associados': () => problema(503, 'INDISPONIVEL', 'x'),
     })
     await montarApp(falha.fetchFn, '/associados')
-    expect(await screen.findByText(/A API está indisponível no momento/)).toBeInTheDocument()
+    expect(await screen.findByText('Não foi possível carregar os associados')).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'Houve uma falha na comunicação com o servidor. Seus dados não foram alterados.',
+      ),
+    ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Tentar novamente' })).toBeInTheDocument()
+  })
+
+  it('mostra as colunas das pranchas com "—" onde a API não tem o dado e destaca o recém-criado', async () => {
+    const { fetchFn } = apiFalsa({
+      'GET /api/v1/auth/sessao': sessao(['associados:consultar']),
+      'GET /api/v1/associados': () =>
+        pagina([
+          {
+            id: 9,
+            tipo: 'PF',
+            documentoMascarado: '741.***.258-00',
+            nome: 'Lúcia Prado Nogueira',
+            quantidadeUcs: 0,
+            criadoEm: '2026-10-28T12:00:00Z',
+          },
+        ]),
+    })
+    await montarApp(fetchFn, '/associados?ordenacao=CADASTRO_RECENTE&destaque=9')
+
+    const link = await screen.findByRole('link', { name: 'Lúcia Prado Nogueira' })
+    const colunas = screen.getAllByRole('columnheader').map((c) => c.textContent?.trim())
+    expect(colunas.slice(0, 8)).toEqual([
+      expect.stringContaining('Associado'),
+      'Tipo',
+      'CPF/CNPJ',
+      'UCs',
+      'Usina (vínculo)',
+      'Situação do cliente',
+      'Pendências',
+      'Responsável',
+    ])
+    const linha = link.closest('tr')!
+    expect(linha).toHaveClass('destacada')
+    const celulas = within(linha)
+      .getAllByRole('cell')
+      .map((c) => c.textContent?.trim())
+    expect(celulas.slice(4, 8)).toEqual(['—', '—', '—', '—'])
   })
 
   it('sessão expirada durante o uso leva ao login e descarta os dados', async () => {
@@ -229,6 +306,11 @@ describe('cadastro de associado', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Salvar associado' }))
 
     await waitFor(() => expect(router.currentRoute.value.name).toBe('associados'))
+    // AS-12: a listagem abre pelo cadastro mais recente, com o novo associado destacado.
+    expect(router.currentRoute.value.query).toEqual({
+      ordenacao: 'CADASTRO_RECENTE',
+      destaque: String(associado().id),
+    })
     expect(await screen.findByText('Associado Cadastrado')).toBeInTheDocument()
     expect(screen.getByText('Acesse os detalhes na listagem de associados')).toBeInTheDocument()
   })

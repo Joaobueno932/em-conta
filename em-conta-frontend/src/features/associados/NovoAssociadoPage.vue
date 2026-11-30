@@ -85,11 +85,14 @@ const cadastro = useMutation({
         ...(telefone.trim() ? { telefone } : {}),
       })),
     }),
-  onSuccess: async () => {
+  onSuccess: async (criado) => {
     salvo.value = true
     await queryClient.invalidateQueries({ queryKey: chaves.listas })
-    // OV-C13: volta para a listagem com o aviso do cadastro.
-    await router.push({ name: 'associados' })
+    // OV-C13 e AS-12: volta para a listagem, com o novo cadastro destacado no topo, e mostra o aviso.
+    await router.push({
+      name: 'associados',
+      query: { ordenacao: 'CADASTRO_RECENTE', destaque: String(criado.id) },
+    })
     avisar('Associado Cadastrado', 'Acesse os detalhes na listagem de associados')
   },
 })

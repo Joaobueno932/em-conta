@@ -78,18 +78,20 @@ const ITENS: (Item & { grupo: 'principal' | 'plataforma' | 'rodape'; permissao?:
     ativo: (c) => /^\/(configuracoes|conta|admin)(\/|$)/.test(c),
   },
 ]
-/**
- * Submenu de Associados (NavSubitem das pranchas, lido pelo MCP figma), aberto enquanto se está no
- * módulo. "Visão geral" do protótipo ainda não tem página e fica de fora, como os demais itens futuros.
- */
+/** Submenu de Associados (NavSubitem das pranchas, lido pelo MCP figma), aberto no módulo. */
 const SUBITENS_ASSOCIADOS: { nome: string; rotulo: string; ativo: (caminho: string) => boolean }[] =
   [
+    {
+      nome: 'associados-visao-geral',
+      rotulo: 'Visão geral',
+      ativo: (c) => c.startsWith('/associados/visao-geral'),
+    },
     {
       nome: 'associados',
       rotulo: 'Todos os associados',
       ativo: (c) =>
         c.startsWith('/associados') &&
-        !/^\/associados\/(contratos|pendencias|historico)(\/|$)/.test(c),
+        !/^\/associados\/(visao-geral|contratos|pendencias|historico)(\/|$)/.test(c),
     },
     { nome: 'contratos', rotulo: 'Contratos', ativo: (c) => c.startsWith('/associados/contratos') },
     {

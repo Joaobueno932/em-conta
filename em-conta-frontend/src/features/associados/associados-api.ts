@@ -37,7 +37,7 @@ export interface FiltroAssociados {
   tamanho: number
 }
 
-export const TAMANHOS_PAGINA = [20, 50, 100] as const
+export const TAMANHOS_PAGINA = [18, 50, 100] as const
 
 export const ROTULO_TIPO: Record<TipoPessoa, string> = {
   PF: 'Pessoa física',

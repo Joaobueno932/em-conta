@@ -11,6 +11,23 @@ contrato fechado: servem de ponto de partida para o desenho da API.
 `?simular=carregando`, `?simular=erro` e `?simular=falha-envio` na URL forçam os estados de
 carregamento, erro e falha de envio enquanto os dados forem simulados (`simulacao.mock.ts`).
 
+## Associados — Visão geral e listagem (`AssociadosPage.vue`, `VisaoGeralAssociadosPage.vue`)
+
+A listagem e a visão geral leem a API (`GET /api/v1/associados`). As colunas e os indicadores que o
+resumo do associado ainda não traz aparecem com "—", sem dado inventado.
+
+| Quadro                                                      | nodeId                             | Endpoint necessário                                               | Campos                                                                                                                                                                                                                    |
+| ----------------------------------------------------------- | ---------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AS-02 a AS-12 · colunas da listagem                         | 74:4453, 74:7611, 74:7961, 74:8439 | os campos ao lado no item de `GET /api/v1/associados`             | `usinaVinculo` (nome da usina do vínculo vigente; "—" sem vínculo), `situacaoCliente` (ATIVO, AGUARDANDO_ATIVACAO, EM_CONTRATACAO, INATIVO), `pendencias` (rótulo: "2 documentos", "Cadastro incompleto"…), `responsavel` |
+| AS-04 a AS-07 · filtros aplicados                           | 74:5580, 866:66693, 866:67716      | parâmetros `situacao` e `pendencias` na listagem                  | os mesmos de OV-A01                                                                                                                                                                                                       |
+| AS-01 · indicadores                                         | 75:7499                            | `GET /api/v1/associados/indicadores`                              | `total`, `pf`, `pj`, `inativos`, `ativos`, `aguardandoAtivacao`, `emContratacao`, `comPendencias`. Hoje total, PF e PJ saem de três consultas da listagem (`tamanho=1`) e os da situação ficam em "—"                     |
+| AS-01 · associados recentes                                 | 75:7551                            | a listagem com `ordenacao=CADASTRO_RECENTE&tamanho=5` (já existe) | falta só `situacaoCliente`                                                                                                                                                                                                |
+| AS-01 · precisa de atenção, pendências e histórico recentes | 75:7645, 75:7685, 75:7734          | os mesmos de Pendências, Contratos e Histórico (abaixo)           | "aguardando ativação" depende de `situacaoCliente`; o rótulo da pendência ("2 documentos") precisa de um resumo por pendência, hoje é a categoria                                                                         |
+
+AS-12 ("Associado criado"): depois do cadastro a listagem abre pela ordem de cadastro, com o novo
+associado destacado no topo (`?ordenacao=CADASTRO_RECENTE&destaque=<id>`). O texto do toast segue
+OV-C13; o de AS-12 ("… foi incluída em “Em contratação”") depende da situação do cliente.
+
 ## Associados — Contratos (`contratos/contratos.mock.ts`)
 
 | Quadro                              | nodeId                                          | Endpoint necessário                                                   | Campos                                                                                                                                                                                                                                                                                                                                   |

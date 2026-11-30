@@ -10,6 +10,7 @@ import PendenciasPage from '@/features/associados/pendencias/PendenciasPage.vue'
 import EditarAssociadoPage from '@/features/associados/EditarAssociadoPage.vue'
 import NovoAssociadoPage from '@/features/associados/NovoAssociadoPage.vue'
 import UcFormPage from '@/features/associados/UcFormPage.vue'
+import VisaoGeralAssociadosPage from '@/features/associados/VisaoGeralAssociadosPage.vue'
 import AtendimentoDetalhePage from '@/features/atendimento/AtendimentoDetalhePage.vue'
 import AtendimentoPage from '@/features/atendimento/AtendimentoPage.vue'
 import HistoricoGeralPage from '@/features/atendimento/HistoricoGeralPage.vue'
@@ -69,6 +70,12 @@ export const routes: RouteRecordRaw[] = [
         path: 'associados',
         name: 'associados',
         component: AssociadosPage,
+        meta: { permissao: 'associados:consultar' },
+      },
+      {
+        path: 'associados/visao-geral',
+        name: 'associados-visao-geral',
+        component: VisaoGeralAssociadosPage,
         meta: { permissao: 'associados:consultar' },
       },
       {
