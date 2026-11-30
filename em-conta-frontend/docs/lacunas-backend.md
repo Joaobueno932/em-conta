@@ -122,3 +122,22 @@ Vida), que aparece no filtro; e o avatar de Carlos Eduardo Ramos usa "CR", não 
 primeiras palavras, o que o mock mantém. O dia das pranchas (19/10/2026) é o "hoje" da demonstração
 (`HOJE_DEMO` em `simulacao.mock.ts`): o período padrão termina nele e os registros gravados na
 demonstração usam esse dia com a hora atual.
+
+## Usinas (`usinas/usinas-complemento.mock.ts`)
+
+A listagem, o detalhe, os vínculos e o histórico já vêm da API. O que as pranchas mostram e a API não
+guarda fica no complemento demonstrativo, em memória e por usina: começa vazio (as telas mostram "—")
+e é preenchido no cadastro ou na aba Informações. Nenhum valor é inventado para usinas reais.
+
+| Quadro                               | nodeId                                     | Endpoint necessário                                                                                         | Campos                                                                                                                                                                                 |
+| ------------------------------------ | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| UL-01, UV-01, UI-01 · dados da usina | 199:41695, 199:43851, 199:46990            | campos novos em `Usina`/`UsinaResumo` e em `UsinaRequest`                                                   | `responsavel` (usuário interno), `tags`, `coordenadas`, `instituicao`, `potenciaKwp`, `marcaInversores`, `quantidadeInversores`, `recebeNovosClientes`, `estimativasMensais[12]` (kWh) |
+| OV-U01, OV-U02 · filtros             | 200:45557, 200:45611                       | parâmetros `cidade`, `responsavelId` e `comUcs` (com, sem) em `GET /api/v1/usinas`; UFs e cidades distintas | hoje só UF filtra; cidade, responsável e UCs vinculadas ficam desabilitados                                                                                                            |
+| OV-U04, OV-U14 · exportar            | 200:45653, 200:46273                       | `POST /api/v1/usinas/exportacao` e `POST /api/v1/usinas/{id}/vinculos/exportacao` (formato, escopo)         | o toast avisa que o arquivo é demonstrativo                                                                                                                                            |
+| OV-U08 · possível duplicidade        | 200:45925                                  | `existentes[]` do erro `NOME_POSSIVEL_DUPLICIDADE` com `cidade` e `uf`                                      | hoje o aviso mostra nome e identificador                                                                                                                                               |
+| UU-01 a UU-04 · UCs da usina         | 199:45232, 199:45756, 199:46107, 199:46641 | `GET /api/v1/usinas/{id}/vinculos` com `busca`, `concessionaria`, `inicioDesde` e os dados da UC            | situação da UC (faturando, contratada, vínculo cadastral), novo nº, endereço, tipo, modalidade, conexão, média de consumo, desconto, início do contrato, economia, vencimento, saldo   |
+| OV-U03 · filtros de UCs              | 200:45617                                  | os parâmetros acima                                                                                         | cidade da UC fica desabilitada; busca, concessionária e período filtram no navegador sobre até 100 vínculos                                                                            |
+| OV-U09 a OV-U11 · vincular UC        | 200:46027, 200:46095, 200:46149            | `UcCandidata` com cidade da UC, autor do vínculo vigente e a situação do associado                          | a conferência mostra o associado sem "aguardando 1ª fatura"; o conflito mostra a data sem o autor                                                                                      |
+
+O encerramento de vínculo existe na API e não tem quadro: fica no fim do painel da UC (OV-U12). Os
+números de UC aparecem como a API devolve (o protótipo os mascara).

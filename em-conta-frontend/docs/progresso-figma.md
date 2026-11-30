@@ -21,24 +21,26 @@ Feito, com as lacunas de backend em `docs/lacunas-backend.md`:
 | 🕘 Associados — Histórico de alterações          | HA-01 a HA-08, DT-01 a DT-11  | `historico/HistoricoAlteracoesPage.vue`, `historico/PainelDetalheAlteracao.vue`                 |
 | 🪟 Associados — Overlays (contratos)             | OV-C01 a OV-C13               | `contratos/MenuContrato.vue`, `contratos/Janela*.vue`, `shared/components/AvisosFlutuantes.vue` |
 
-Os quadros OV-A01 a OV-A11 da mesma seção (filtros, importação e exportação de associados) não
-fizeram parte desta rodada.
+## 30/11/2026 — overlays de associados e módulo Usinas
 
-## Próxima rodada — Usinas (não iniciada)
+Cerca de 25 das 200 chamadas do dia: `create_session`, 23 `get_design_context` e um
+`download_assets` (o spinner branco, que o Figma exporta vazio). Nenhum `get_screenshot` nem
+`get_metadata`: as referências visuais são os PNGs recortados de `design/figma-export/` por
+`scripts/figma_render.py`, e os textos completos (toasts cortados no quadro) saem do próprio PDF. As
+leituras estão em `design/figma-cache/<nodeId>.md` (resumos; os retornos grandes, inteiros).
 
-Pedida em 27/11, mas a cota do dia acabou antes. `src/features/usinas` continua como estava. Há
-quadros renderizados do PDF de 25/11 no scratchpad da sessão 08cda18d (`figma/quadros/⚡ Usinas — …`
-e `🪟 Usinas — Overlays e painéis`), úteis como referência visual sem gastar cota; as medidas vêm do
-MCP.
+| Seção do protótipo             | Quadros                                     | Onde está                                                                                                                 |
+| ------------------------------ | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| 🪟 Associados — Overlays       | OV-A01 a OV-A11, OV-C13                     | `AssociadosPage.vue`, `MenuAssociado.vue`, `importacao/`, `NovoAssociadoPage.vue`, `shared/components/JanelaDescarte.vue` |
+| ⚡ Usinas — Listagem           | UL-01 a UL-05                               | `usinas/UsinasPage.vue`, `JanelaNovaUsina.vue`, `MenuUsina.vue`                                                           |
+| ⚡ Usinas — Detalhe da usina   | UV-01 a UV-03, UU-01 a UU-04, UI-01 a UI-05 | `usinas/UsinaPage.vue`, `VisaoGeralUsina.vue`, `UsinaUcsAba.vue`, `InformacoesUsina.vue`                                  |
+| 🪟 Usinas — Overlays e painéis | OV-U01 a OV-U14                             | os mesmos arquivos, `JanelaVincularUc.vue`, `PainelUc.vue`, `CampoFazenda.vue`, `CampoCidadeUf.vue`                       |
 
-| Seção                            | Quadros (nodeId)                                                                                                                                                                                                                                                        |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ⚡ Usinas — Listagem (199:41694) | UL-01 199:41695 · UL-02 199:42200 · UL-03 199:42578 · UL-04 199:42909 · UL-05 199:43314                                                                                                                                                                                 |
-| ⚡ Usinas — Detalhe (199:43850)  | UV-01 199:43851 · UV-02 199:44343 · UV-03 199:44835 · UU-01 199:45232 · UU-02 199:45756 · UU-03 199:46107 · UU-04 199:46641 · UI-01 199:46990 · UI-02 199:47359 · UI-03 199:47784 · UI-04 199:48215 · UI-05 199:48644                                                   |
-| 🪟 Usinas — Overlays (200:45556) | OV-U01 200:45557 · OV-U02 200:45611 · OV-U03 200:45617 · OV-U04 200:45653 · OV-U05 200:45699 · OV-U06 200:45723 · OV-U07 200:45822 · OV-U08 200:45925 · OV-U09 200:46027 · OV-U10 200:46095 · OV-U11 200:46149 · OV-U12 200:46197 · OV-U13 200:46249 · OV-U14 200:46273 |
+Quadros lidos só pelo PNG e pelo texto do PDF, sem `get_design_context` próprio, por repetirem
+componentes já lidos: OV-A02 (dica do botão de filtros), OV-A09/OV-A10 (mesma janela de exportação de
+OV-C09/OV-C10), UL-02 a UL-05, UV-02, UV-03, UU-02 a UU-04, UI-03 a UI-05, OV-U02, OV-U04, OV-U11,
+OV-U13 e OV-U14. Capturas em `design/evidencias/associados-overlays/` e `design/evidencias/usinas/`.
 
-Plano de chamadas (cerca de 25): `get_design_context` no conteúdo de UL-01, UV-01, UU-01, UI-01 e
-UI-02 (os demais quadros de cada tela são estados: busca vazia, carregando, validação, falha, salvo,
-lidos só nos nós que mudam); nos overlays, no nó do popover ou da janela (o mesmo componente de
-OV-P01, OV-H04 e RV já está em `shared/components`), sem `get_metadata`, porque `0-1.md` já tem a
-árvore.
+Pendente para a próxima rodada: a listagem de associados (AS-01 a AS-12) ainda é a da rodada de 25/11
+— só a barra e o menu da linha seguem AS-02; as colunas de usina, situação, pendências e responsável
+dependem do backend. A tela de Fazendas não tem prancha e segue com o visual anterior.
