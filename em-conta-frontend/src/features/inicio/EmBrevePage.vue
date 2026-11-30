@@ -14,6 +14,8 @@ import EstadoSemResultados from '@/shared/components/EstadoSemResultados.vue'
 const MODULOS: Record<string, string> = {
   funil: 'Funil de vendas',
   financeiro: 'Financeiro',
+  cobrancas: 'Cobranças',
+  renegociacao: 'Links de renegociação',
   om: 'O&M',
   creditos: 'Gestão de Créditos',
   documentos: 'Documentos',

@@ -140,6 +140,20 @@ primeiras palavras, o que o mock mantém. O dia das pranchas (19/10/2026) é o "
 (`HOJE_DEMO` em `simulacao.mock.ts`): o período padrão termina nele e os registros gravados na
 demonstração usam esse dia com a hora atual.
 
+## Painel (`inicio/painel.mock.ts`)
+
+O quadro "Dashboard — Visão geral" (2:282) já marca os números como "Dados ilustrativos"; a tela usa
+os mesmos, num mock isolado. As conversas e a contagem "sem resposta" vêm da fila real do
+Atendimento; "contratos para assinatura" vem do mock de Contratos.
+
+| Bloco                                     | nodeId | Endpoint necessário                                  | Campos                                                                                                                                            |
+| ----------------------------------------- | ------ | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| KPIs (faturado, recebido, ativos, atraso) | 2:477  | `GET /api/v1/painel/indicadores?competencia=AAAA-MM` | `faturado`, `recebido`, `clientesAtivos`, `emAtraso` e a variação de cada um sobre o mês anterior; competências disponíveis para o seletor        |
+| Faturamento e recebimentos                | 2:504  | `GET /api/v1/painel/serie?meses=6`                   | por mês: `faturado`, `recebido`. Hoje o gráfico é o vetor exportado do quadro                                                                     |
+| Precisa de atenção · faturas vencidas     | 2:577  | o mesmo dos KPIs                                     | `faturasVencidas` (quantidade e total)                                                                                                            |
+| Últimas faturas                           | 2:613  | `GET /api/v1/cobrancas?ordem=-vencimento&tamanho=4`  | `cliente`, `referencia`, `vencimento`, `valor`, `situacao` (PAGO, PENDENTE, VENCIDA); "Ver todas" e o menu levam à página "Em breve" de Cobranças |
+| Atendimento · prévia                      | 2:673  | `ultimaMensagem` (texto curto) no resumo da fila     | hoje a segunda linha mostra a situação da conversa                                                                                                |
+
 ## Usinas (`usinas/usinas-complemento.mock.ts`)
 
 A listagem, o detalhe, os vínculos e o histórico já vêm da API. O que as pranchas mostram e a API não
