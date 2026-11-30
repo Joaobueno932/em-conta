@@ -107,8 +107,8 @@ const ITENS: Item[] = [
     chave: 'financeiro',
     rotulo: 'Financeiro',
     icone: documento24,
-    para: emBreve('financeiro'),
-    ativo: naRota(/^\/(financeiro|em-breve\/financeiro)/),
+    para: { name: 'faturas' },
+    ativo: naRota(/^\/(financeiro|em-breve\/(cobrancas|renegociacao))/),
     grupo: 'plataforma',
   },
   {
@@ -180,33 +180,56 @@ const ITENS: Item[] = [
     grupo: 'rodape',
   },
 ]
-/** Submenu de Associados (NavSubitem das pranchas, lido pelo MCP figma), aberto no módulo. */
-const SUBITENS_ASSOCIADOS: { nome: string; rotulo: string; ativo: (caminho: string) => boolean }[] =
-  [
+/** Submenus de Associados e Financeiro (NavSubitem das pranchas, lido pelo MCP figma), abertos no módulo. */
+type Subitem = { rotulo: string; para: RouteLocationRaw; ativo: (caminho: string) => boolean }
+const SUBMENUS: Record<string, Subitem[]> = {
+  associados: [
     {
-      nome: 'associados-visao-geral',
       rotulo: 'Visão geral',
+      para: { name: 'associados-visao-geral' },
       ativo: (c) => c.startsWith('/associados/visao-geral'),
     },
     {
-      nome: 'associados',
       rotulo: 'Todos os associados',
+      para: { name: 'associados' },
       ativo: (c) =>
         c.startsWith('/associados') &&
         !/^\/associados\/(visao-geral|contratos|pendencias|historico)(\/|$)/.test(c),
     },
-    { nome: 'contratos', rotulo: 'Contratos', ativo: (c) => c.startsWith('/associados/contratos') },
     {
-      nome: 'pendencias',
+      rotulo: 'Contratos',
+      para: { name: 'contratos' },
+      ativo: (c) => c.startsWith('/associados/contratos'),
+    },
+    {
       rotulo: 'Pendências cadastrais',
+      para: { name: 'pendencias' },
       ativo: (c) => c.startsWith('/associados/pendencias'),
     },
     {
-      nome: 'historico-alteracoes',
       rotulo: 'Histórico de alterações',
+      para: { name: 'historico-alteracoes' },
       ativo: (c) => c.startsWith('/associados/historico'),
     },
-  ]
+  ],
+  financeiro: [
+    {
+      rotulo: 'Faturas',
+      para: { name: 'faturas' },
+      ativo: (c) => c.startsWith('/financeiro/faturas'),
+    },
+    {
+      rotulo: 'Cobranças',
+      para: { name: 'em-breve', params: { modulo: 'cobrancas' } },
+      ativo: (c) => c.startsWith('/em-breve/cobrancas'),
+    },
+    {
+      rotulo: 'Links de renegociação',
+      para: { name: 'em-breve', params: { modulo: 'renegociacao' } },
+      ativo: (c) => c.startsWith('/em-breve/renegociacao'),
+    },
+  ],
+}
 const GRUPOS = [
   { grupo: 'principal' },
   { grupo: 'plataforma', titulo: 'Plataforma' },
@@ -337,20 +360,20 @@ async function encerrar() {
                   >{{ aguardando }}</span
                 >
                 <img
-                  v-if="i.chave === 'associados' && i.ativo(route.path)"
+                  v-if="SUBMENUS[i.chave] && i.ativo(route.path)"
                   class="chevron-grupo"
                   :src="setaAcima"
                   alt=""
                 />
               </RouterLink>
               <ul
-                v-if="i.chave === 'associados' && i.ativo(route.path)"
+                v-if="SUBMENUS[i.chave] && i.ativo(route.path)"
                 class="submenu"
-                aria-label="Associados"
+                :aria-label="i.rotulo"
               >
-                <li v-for="s in SUBITENS_ASSOCIADOS" :key="s.nome">
+                <li v-for="s in SUBMENUS[i.chave]" :key="s.rotulo">
                   <RouterLink
-                    :to="{ name: s.nome }"
+                    :to="s.para"
                     class="subitem"
                     :class="{ ativo: s.ativo(route.path) }"
                     :aria-current="s.ativo(route.path) ? 'page' : undefined"

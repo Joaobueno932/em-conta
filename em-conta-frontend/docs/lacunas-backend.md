@@ -140,6 +140,30 @@ primeiras palavras, o que o mock mantém. O dia das pranchas (19/10/2026) é o "
 (`HOJE_DEMO` em `simulacao.mock.ts`): o período padrão termina nele e os registros gravados na
 demonstração usam esse dia com a hora atual.
 
+## Financeiro — Faturas (`financeiro/faturas/faturas.mock.ts`)
+
+Nenhum endpoint de faturas existe no contrato da `main` (a importação por UC da Energisa está só na
+branch `feat/faturas-energisa-uc`, sem commit). As telas seguem as regras das notas do protótipo
+("📝 Financeiro — Faturas: notas"): fatura é a conta da concessionária e não copia valor para a
+cobrança; processamento e conferência são situações separadas; dado ausente é "Não identificado",
+nunca zero; sem cadastro automático de associado/UC; duplicata não sobrescreve e a segunda via vira
+nova versão; cobrança só com fatura conferida, guardando a versão usada.
+
+| Quadro                                 | nodeId                                     | Endpoint necessário                                                                                                                                                                         | Campos                                                                                                                                                                                                                                                                                   |
+| -------------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| FA-01 a FA-08 · lista, busca e filtros | 285:57430, 285:59666                       | `GET /api/v1/faturas?competencia=&busca=&processamento=&conferencia=&cobranca=&usina=&associado=&pagina=&tamanho=`                                                                          | `id`, `codigo`, `associado` (nulo = não identificado), `uc` mascarada, `competencia`, `valor`, `energiaCompensada` (nula = não identificada), `processamento` (ARQUIVO, MANUAL, FALHA), `conferencia`, `cobranca` (código) ou `semCobranca` (APTA, SEM, A_DEFINIR), `usina`; total geral |
+| FA-05, FA-07 · gerar cobranças         | 285:59666                                  | `POST /api/v1/faturas/cobrancas` (ids)                                                                                                                                                      | por fatura: o código da cobrança criada e a versão dos dados usada                                                                                                                                                                                                                       |
+| FE-01 a FE-04 · detalhe                | 285:61415, 285:61850, 285:62951, 285:62641 | `GET /api/v1/faturas/{id}`, `POST …/reprocessamento`, `POST …/conferencia`, `GET …/versoes/{n}`, `GET …/original`                                                                           | vencimento, leitura, consumo, energia compensada, usina do vínculo, endereços do arquivo e do cadastro, cobrança e valor calculado, origem e autoria, versões (v1 preservada, v2), histórico com estado de cada passo                                                                    |
+| IM-01 a IM-07 · importar               | 286:60631, 286:60860                       | `POST /api/v1/faturas/importacoes` (arquivos), `GET …/importacoes/{id}` (progresso e resultado por arquivo), ações por item (vincular UC, descartar, registrar segunda via, nova tentativa) | por arquivo: `estado` (PROCESSADO, PENDENTE, DUPLICIDADE, FALHA), mensagem, UC, concessionária, competência e fatura criada                                                                                                                                                              |
+| MN-01 a MN-03 · inserção manual        | 286:61192                                  | `POST /api/v1/faturas` com origem MANUAL e documento opcional                                                                                                                               | UC já cadastrada, competência, valor, vencimento, consumo, energia compensada (opcional), autor e data                                                                                                                                                                                   |
+| OF-03 · menu da linha                  | 286:61480                                  | os mesmos de gerar cobrança, reprocessar e baixar o original                                                                                                                                | —                                                                                                                                                                                                                                                                                        |
+
+Na demonstração, o navegador só confere o tipo do arquivo (PDF ou XML; os demais viram "Arquivo
+ilegível ou formato inválido"). O resultado dos aceitos segue o lote do protótipo, na ordem dos
+arquivos, e "Ver faturas importadas" acrescenta as três faturas de 10/2026 do quadro FA-06. Só a
+fatura da Fernanda (FE-01) vira a segunda via de FE-04 ao reprocessar; "Corrigir dados" avisa que
+depende do backend. Cobranças e Links de renegociação levam à página "Em breve".
+
 ## Painel (`inicio/painel.mock.ts`)
 
 O quadro "Dashboard — Visão geral" (2:282) já marca os números como "Dados ilustrativos"; a tela usa
