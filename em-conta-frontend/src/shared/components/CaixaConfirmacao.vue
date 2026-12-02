@@ -4,9 +4,11 @@ import check18 from '@/shared/assets/figma/check-18-branco.svg'
 /**
  * Caixa de marcação com rótulo ("Checkbox" do protótipo, lido pelo MCP figma): caixa de 26 px com
  * raio de 5 px, verde com o check quando marcada, e rótulo de 17 px. O <input> nativo fica por baixo.
+ * `rotuloOculto` deixa só a caixa à vista (lista de usuários de "Selecionar Responsáveis"); o rótulo
+ * continua para o leitor de tela.
  */
 const marcado = defineModel<boolean>({ required: true })
-defineProps<{ rotulo: string }>()
+defineProps<{ rotulo: string; rotuloOculto?: boolean }>()
 </script>
 
 <template>
@@ -15,7 +17,7 @@ defineProps<{ rotulo: string }>()
     <span class="caixa" :class="{ marcada: marcado }" aria-hidden="true">
       <img v-if="marcado" :src="check18" alt="" />
     </span>
-    {{ rotulo }}
+    <span :class="{ 'visualmente-oculto': rotuloOculto }">{{ rotulo }}</span>
   </label>
 </template>
 

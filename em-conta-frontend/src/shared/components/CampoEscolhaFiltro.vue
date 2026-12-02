@@ -11,6 +11,8 @@ import seta19 from '@/shared/assets/figma/seta-abaixo-19-texto2.svg'
  * janelas (OV-C07): rótulo de 15 px Regular, 8 px acima da caixa. `desabilitado` apaga o campo
  * (o responsável de OV-A01, que o backend ainda não tem). `data` troca a escolha por um campo de
  * data no mesmo visual, com o calendário à esquerda e sem a seta ("Data prevista" de OV-D06).
+ * `entrada` é a "Origem do contato" de NA-01: rótulo de 14 px Medium do Input, 6 px acima da caixa.
+ * `placeholder` é a primeira opção, vazia, em cinza ("Selecione uma opção").
  */
 const modelo = defineModel<string>({ required: true })
 withDefaults(
@@ -19,6 +21,8 @@ withDefaults(
     opcoes?: { valor: string; rotulo: string }[]
     icone?: string
     formulario?: boolean
+    entrada?: boolean
+    placeholder?: string
     obrigatorio?: boolean
     desabilitado?: boolean
     data?: boolean
@@ -29,7 +33,7 @@ const id = useId()
 </script>
 
 <template>
-  <div class="campo-escolha-filtro" :class="{ formulario, desabilitado }">
+  <div class="campo-escolha-filtro" :class="{ formulario, entrada, desabilitado }">
     <label :for="id">{{ rotulo }}<template v-if="obrigatorio"> *</template></label>
     <span class="caixa">
       <img v-if="icone" :src="icone" alt="" />
@@ -41,7 +45,15 @@ const id = useId()
         :required="obrigatorio"
         :disabled="desabilitado"
       />
-      <select v-else :id="id" v-model="modelo" :required="obrigatorio" :disabled="desabilitado">
+      <select
+        v-else
+        :id="id"
+        v-model="modelo"
+        :required="obrigatorio"
+        :disabled="desabilitado"
+        :class="{ 'sem-escolha': placeholder && !modelo }"
+      >
+        <option v-if="placeholder" value="">{{ placeholder }}</option>
         <option v-for="o in opcoes" :key="o.valor" :value="o.valor">{{ o.rotulo }}</option>
       </select>
       <img v-if="!data" :src="seta19" alt="" class="seta" />
@@ -71,6 +83,16 @@ label {
   color: var(--cor-texto);
   font-size: 15px;
   font-weight: 400;
+}
+
+.entrada {
+  gap: 6px;
+}
+
+.entrada label {
+  color: var(--cor-texto);
+  font-size: 14px;
+  font-weight: 500;
 }
 
 .caixa {
@@ -119,6 +141,14 @@ input {
 
 .desabilitado select {
   cursor: not-allowed;
+}
+
+select.sem-escolha {
+  color: var(--cor-texto-3);
+}
+
+select option {
+  color: var(--cor-texto);
 }
 
 select:focus,

@@ -5,13 +5,14 @@
  * As variantes seguem o "Page Header" lido pelo MCP figma nas pranchas de Associados: `modulo`
  * (Contratos, Pendências, Histórico: 40 px e 17 px) e `detalhe` (detalhe do contrato: 32 px e
  * 15 px; `assistente` é o mesmo de Novo contrato, sem o espaçamento negativo do título), com 4 px
- * entre as linhas e as ações centralizadas na altura do bloco.
+ * entre as linhas e as ações centralizadas na altura do bloco. `cadastro` é o de Novo associado e
+ * Editar cadastro (NA-01, ED-01): 34 px com −0,68 px e subtítulo de 15 px.
  */
 withDefaults(
   defineProps<{
     titulo: string
     subtitulo?: string
-    variante?: 'padrao' | 'modulo' | 'detalhe' | 'assistente'
+    variante?: 'padrao' | 'modulo' | 'detalhe' | 'assistente' | 'cadastro'
   }>(),
   { variante: 'padrao' },
 )
@@ -68,7 +69,8 @@ p {
 
 .cabecalho-pagina--modulo,
 .cabecalho-pagina--detalhe,
-.cabecalho-pagina--assistente {
+.cabecalho-pagina--assistente,
+.cabecalho-pagina--cadastro {
   align-items: center;
   gap: 12px;
   margin-bottom: 0;
@@ -76,7 +78,8 @@ p {
 
 .cabecalho-pagina--modulo .textos,
 .cabecalho-pagina--detalhe .textos,
-.cabecalho-pagina--assistente .textos {
+.cabecalho-pagina--assistente .textos,
+.cabecalho-pagina--cadastro .textos {
   display: flex;
   flex: 1 0 0;
   flex-direction: column;
@@ -86,10 +89,21 @@ p {
 .cabecalho-pagina--modulo h1,
 .cabecalho-pagina--detalhe h1,
 .cabecalho-pagina--assistente h1,
+.cabecalho-pagina--cadastro h1,
 .cabecalho-pagina--modulo p,
 .cabecalho-pagina--detalhe p,
-.cabecalho-pagina--assistente p {
+.cabecalho-pagina--assistente p,
+.cabecalho-pagina--cadastro p {
   line-height: normal;
+}
+
+.cabecalho-pagina--cadastro h1 {
+  font-size: 34px;
+  letter-spacing: -0.68px;
+}
+
+.cabecalho-pagina--cadastro p {
+  font-size: 15px;
 }
 
 .cabecalho-pagina--modulo h1 {

@@ -10,6 +10,7 @@ import alerta18 from '@/shared/assets/figma/alerta-18-erro-campo.svg'
  * ícone de alerta na caixa e a mensagem no lugar da ajuda. `desabilitado` apaga o campo.
  * `linhas` troca o input por um <textarea> ("Descrição" de OV-D07); `icone` vai à esquerda da caixa
  * (o cadeado dos campos preenchidos pelo sistema em NA-01, a lupa e o "+" das tags).
+ * `somenteLeitura` é o documento em ED-01: cinza como o desabilitado, mas legível e focável.
  */
 const modelo = defineModel<string>({ required: true })
 const props = defineProps<{
@@ -24,6 +25,7 @@ const props = defineProps<{
   desabilitado?: boolean
   linhas?: number
   icone?: string
+  somenteLeitura?: boolean
 }>()
 const emit = defineEmits<{ blur: [] }>()
 const id = useId()
@@ -31,7 +33,10 @@ const mensagem = computed(() => props.erro || props.ajuda)
 </script>
 
 <template>
-  <div class="campo-entrada" :class="{ 'com-erro': erro, desabilitado }">
+  <div
+    class="campo-entrada"
+    :class="{ 'com-erro': erro, desabilitado: desabilitado || somenteLeitura }"
+  >
     <label :for="id" class="rotulo">
       {{ rotulo }}
       <span v-if="obrigatorio" class="obrigatorio" aria-hidden="true">*</span>
@@ -63,6 +68,7 @@ const mensagem = computed(() => props.erro || props.ajuda)
         :maxlength="maximo"
         :placeholder
         :disabled="desabilitado"
+        :readonly="somenteLeitura"
         autocomplete="off"
         @blur="emit('blur')"
       />

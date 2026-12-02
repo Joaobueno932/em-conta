@@ -7,9 +7,18 @@ import PainelFlutuante from './PainelFlutuante.vue'
  * Botão de filtros com o popover "Filtros" (OV-P01, OV-H01, lidos pelo MCP figma): seções no
  * corpo e, no rodapé com borda acima, "Limpar filtros" (13 px Medium sublinhado) e "Aplicar
  * filtros". Quem usa guarda o rascunho: `abrir` avisa para copiar os filtros atuais, `aplicar` e
- * `limpar` os gravam.
+ * `limpar` os gravam. `titulo` troca o "Filtros" do cabeçalho ("Filtros de UCs" de OV-D13).
  */
-defineProps<{ rotulo: string; largura: number; contagem: number; dica?: string }>()
+withDefaults(
+  defineProps<{
+    rotulo: string
+    largura: number
+    contagem: number
+    dica?: string
+    titulo?: string
+  }>(),
+  { titulo: 'Filtros' },
+)
 const aberto = defineModel<boolean>('aberto', { required: true })
 const emit = defineEmits<{ abrir: []; aplicar: []; limpar: [] }>()
 
@@ -26,7 +35,7 @@ function concluir(evento: 'aplicar' | 'limpar', fechar: () => void) {
 </script>
 
 <template>
-  <PainelFlutuante v-model:aberto="aberto" :rotulo="rotulo" titulo="Filtros" fechavel :largura>
+  <PainelFlutuante v-model:aberto="aberto" :rotulo="rotulo" :titulo fechavel :largura>
     <template #gatilho>
       <BotaoFiltroTabela :contagem :aberto :dica @click="alternar" />
     </template>
