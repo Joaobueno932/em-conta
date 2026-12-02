@@ -1,5 +1,7 @@
 import { reactive } from 'vue'
 
+import type { VinculoUsina } from '@/features/usinas/usinas-api'
+
 import type { RegistroHistorico } from '../associados-api'
 import { normalizar } from '../simulacao.mock'
 
@@ -254,6 +256,30 @@ export function eventoDaApi(
     quando,
     filtros: ['alteracoes'],
   }
+}
+
+/** Vínculo cadastral da API (GET /associados/{id}/vinculos-usina): início e, se houver, o fim. */
+export function eventosDoVinculo(v: VinculoUsina): EventoLinha[] {
+  const autor = v.criadoPor.nome
+  const eventos: EventoLinha[] = [
+    {
+      id: `vinculo-${v.id}`,
+      tipo: 'ALTERACAO',
+      texto: `${autor} vinculou a UC ${v.uc.numero} à usina ${v.usina.nome} (vínculo cadastral)`,
+      quando: `${v.inicio}T00:00`,
+      filtros: ['alteracoes'],
+    },
+  ]
+  if (v.fim) {
+    eventos.unshift({
+      id: `vinculo-${v.id}-fim`,
+      tipo: 'ALTERACAO',
+      texto: `${v.encerradoPor?.nome ?? autor} encerrou o vínculo da UC ${v.uc.numero} com a usina ${v.usina.nome}${v.motivoEncerramento ? ` · Motivo: ${v.motivoEncerramento}` : ''}`,
+      quando: `${v.fim}T00:00`,
+      filtros: ['alteracoes'],
+    })
+  }
+  return eventos
 }
 
 /** "2026-10-19T08:50" → "19/10/2026 08:50". */

@@ -44,6 +44,7 @@ import {
   atendimentosDoAssociado,
   eventoDaApi,
   eventosDemo,
+  eventosDoVinculo,
   FILTROS_LINHA,
   quandoLegivel,
   registrarEvento,
@@ -51,6 +52,7 @@ import {
   type TipoEvento,
 } from './detalhe/linha-do-tempo.mock'
 import { agoraDemo } from './simulacao.mock'
+import { useVinculosUsina } from './vinculos-usina'
 
 /**
  * Aba Histórico do associado (AD-05 e AD-10 a AD-19, lidos pelo MCP figma): as visões "Linha do
@@ -75,12 +77,17 @@ const alteracoes = useQuery({
   enabled: computed(() => props.podeHistorico),
 })
 
+// Vínculos cadastrais das UCs com usinas (API, com `vinculos-usina:consultar`), inclusive os
+// encerrados e o motivo: entram como alterações na linha do tempo.
+const { vinculos } = useVinculosUsina(computed(() => props.associado.id))
+
 const eventos = computed(() =>
   [
     ...eventosDemo(props.associado.id, props.associado.nome),
     ...(alteracoes.data.value?.itens ?? []).map((r) =>
       eventoDaApi(r, (campo) => ROTULO_CAMPO[campo] ?? campo),
     ),
+    ...(vinculos.data.value ?? []).flatMap(eventosDoVinculo),
   ].sort((a, b) => b.quando.localeCompare(a.quando)),
 )
 const atendimentos = computed(() => atendimentosDoAssociado(props.associado.nome))

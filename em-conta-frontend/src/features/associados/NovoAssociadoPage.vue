@@ -1,44 +1,48 @@
 <script setup lang="ts">
-import { useMutation, useQueryClient } from '@tanstack/vue-query'
-import { computed, reactive, ref } from 'vue'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
+import { computed, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 
 import { useHttpClient } from '@/app/injection'
 import { camposDoErro } from '@/shared/api/campos'
 import { codigoDoErro, describeApiError } from '@/shared/api/errors'
 import { ApiError } from '@/shared/api/http-client'
-import AlertaMensagem from '@/shared/components/AlertaMensagem.vue'
+import CabecalhoPagina from '@/shared/components/CabecalhoPagina.vue'
 import JanelaDescarte from '@/shared/components/JanelaDescarte.vue'
+import TrilhaNavegacao from '@/shared/components/TrilhaNavegacao.vue'
 import { useAlteracoesPendentes } from '@/shared/components/use-alteracoes-pendentes'
 import { avisar } from '@/shared/components/use-avisos'
 
-import { cadastrarAssociado, chaves, type TipoPessoa } from './associados-api'
-import CampoTexto from '@/shared/components/CampoTexto.vue'
-import { cnpjValido, cpfValido, formatarDocumento } from './documento'
+import { cadastrarAssociado, chaves, obterAssociado } from './associados-api'
+import {
+  contatosDoCadastroNovo,
+  dadosVazios,
+  errosNosCampos,
+  salvarComplementoDoCadastro,
+  validar,
+  type DadosCadastro,
+} from './cadastro/dados-cadastro'
+import FormularioAssociado from './cadastro/FormularioAssociado.vue'
+import { formatarDocumento } from './documento'
 
+/**
+ * Novo associado (NA-01 a NA-05, lidos pelo MCP figma). Tipo, documento, nome e os contatos
+ * (principal e financeiro) vão para POST /associados; o restante do formulário fica no complemento
+ * demonstrativo do associado criado (dados-cadastro.ts). A conferência no navegador marca os campos
+ * antes do envio (NA-03); o documento já cadastrado mostra o nome do cadastro existente, buscado na
+ * API; a falha sem erro de campo mantém o preenchimento e oferece "Tentar novamente" (NA-05).
+ */
 const http = useHttpClient()
 const router = useRouter()
 const queryClient = useQueryClient()
 
-interface ContatoDigitado {
-  chave: number
-  nome: string
-  email: string
-  telefone: string
-}
+const dados = ref<DadosCadastro>(dadosVazios('PF'))
+const inicial = JSON.stringify(dados.value)
+const errosLocais = ref<Record<string, string>>({})
+let enviados: ReturnType<typeof contatosDoCadastroNovo> = []
 
-let sequencia = 0
-const tipo = ref<TipoPessoa>('PF')
-const formulario = reactive({ documento: '', nome: '', nomeFantasia: '' })
-const contatos = ref<ContatoDigitado[]>([])
-const avisoDocumento = ref('')
-
-const alterado = computed(
-  () =>
-    Boolean(formulario.documento || formulario.nome || formulario.nomeFantasia) ||
-    contatos.value.length > 0,
-)
 const salvo = ref(false)
+const alterado = computed(() => JSON.stringify(dados.value) !== inicial)
 // Sair com o formulário preenchido pergunta antes na janela de OV-A11.
 const respostaDescarte = ref<((sair: boolean) => void) | null>(null)
 useAlteracoesPendentes(
@@ -50,43 +54,20 @@ function responderDescarte(sair: boolean) {
   respostaDescarte.value = null
 }
 
-function adicionarContato() {
-  contatos.value.push({ chave: ++sequencia, nome: '', email: '', telefone: '' })
-}
-
-function removerContato(chave: number) {
-  contatos.value = contatos.value.filter((contato) => contato.chave !== chave)
-}
-
-/** Aviso imediato; o servidor revalida com as mesmas regras. */
-function conferirDocumento() {
-  const valor = formulario.documento.trim()
-  if (!valor) {
-    avisoDocumento.value = ''
-    return
-  }
-  const valido = tipo.value === 'PF' ? cpfValido(valor) : cnpjValido(valor)
-  avisoDocumento.value = valido ? '' : tipo.value === 'PF' ? 'CPF inválido.' : 'CNPJ inválido.'
-  if (valido) formulario.documento = formatarDocumento(tipo.value, valor)
-}
-
 const cadastro = useMutation({
-  mutationFn: () =>
-    cadastrarAssociado(http, {
-      tipo: tipo.value,
-      documento: formulario.documento,
-      nome: formulario.nome,
-      ...(tipo.value === 'PJ' && formulario.nomeFantasia
-        ? { nomeFantasia: formulario.nomeFantasia }
-        : {}),
-      contatos: contatos.value.map(({ nome, email, telefone }) => ({
-        nome,
-        ...(email.trim() ? { email } : {}),
-        ...(telefone.trim() ? { telefone } : {}),
-      })),
-    }),
+  mutationFn: () => {
+    const d = dados.value
+    enviados = contatosDoCadastroNovo(d)
+    return cadastrarAssociado(http, {
+      tipo: d.tipo,
+      documento: formatarDocumento(d.tipo, d.documento.trim()),
+      nome: d.nome.trim(),
+      contatos: enviados.map((c) => c.contato),
+    })
+  },
   onSuccess: async (criado) => {
     salvo.value = true
+    salvarComplementoDoCadastro(criado.id, criado.nome, dados.value)
     await queryClient.invalidateQueries({ queryKey: chaves.listas })
     // OV-C13 e AS-12: volta para a listagem, com o novo cadastro destacado no topo, e mostra o aviso.
     await router.push({
@@ -97,157 +78,92 @@ const cadastro = useMutation({
   },
 })
 
-const erros = computed(() => camposDoErro(cadastro.error.value))
+const duplicado = computed(() => codigoDoErro(cadastro.error.value) === 'DOCUMENTO_JA_CADASTRADO')
 const existenteId = computed(() => {
   const erro = cadastro.error.value
   const id = erro instanceof ApiError ? erro.problem?.associadoExistenteId : undefined
   return typeof id === 'number' ? id : null
 })
-const erroGeral = computed(() => {
-  if (!cadastro.isError.value) return ''
-  if (codigoDoErro(cadastro.error.value) === 'DOCUMENTO_JA_CADASTRADO') {
-    return 'Já existe um associado com este documento. Nenhum dado foi alterado.'
+const existente = useQuery({
+  queryKey: computed(() => chaves.ficha(existenteId.value ?? 0)),
+  queryFn: () => obterAssociado(http, existenteId.value as number),
+  enabled: computed(() => existenteId.value !== null),
+})
+
+const erros = computed(() => {
+  const doServidor = errosNosCampos(camposDoErro(cadastro.error.value), enviados)
+  if (duplicado.value) {
+    const documento = dados.value.tipo === 'PF' ? 'CPF' : 'CNPJ'
+    const nome = existente.data.value?.nome
+    doServidor.documento = `${documento} já cadastrado${nome ? ` (${nome})` : ''}. O cadastro existente não será sobrescrito.`
   }
-  return Object.keys(erros.value).length
-    ? 'Revise os campos destacados. Os dados digitados foram mantidos.'
+  return { ...doServidor, ...errosLocais.value }
+})
+const falhaEnvio = computed(
+  () => cadastro.isError.value && !duplicado.value && !Object.keys(erros.value).length,
+)
+// NA-05: falha do servidor ou da rede; recusas com motivo (permissão, regra) mostram o motivo.
+const falhaTemporaria = computed(() => {
+  const erro = cadastro.error.value
+  return falhaEnvio.value && !(erro instanceof ApiError && (erro.status ?? 500) < 500)
+})
+const erroGeral = computed(() => {
+  if (!falhaEnvio.value) return ''
+  return falhaTemporaria.value
+    ? 'Não foi possível salvar o cadastro. Os dados preenchidos foram mantidos — tente novamente.'
     : describeApiError(cadastro.error.value)
 })
 
-function erroContato(indice: number, campo: string) {
-  return erros.value[`contatos[${indice}].${campo}`]
-}
-
 function salvar() {
   if (cadastro.isPending.value) return
+  errosLocais.value = validar(dados.value, false)
+  if (Object.keys(errosLocais.value).length) {
+    cadastro.reset()
+    return
+  }
   cadastro.mutate()
 }
 </script>
 
 <template>
-  <main class="pagina-modulo pagina-formulario">
-    <nav aria-label="Trilha" class="trilha">
-      <RouterLink :to="{ name: 'associados' }">Todos os associados</RouterLink> / Novo associado
-    </nav>
-    <h1>Novo associado</h1>
-    <p class="subtitulo">
-      Cadastre um cliente PF ou PJ. Campos com <span class="obrigatorio">*</span> são obrigatórios.
-    </p>
-
-    <form
-      class="painel formulario-modulo"
-      novalidate
-      :aria-busy="cadastro.isPending.value"
-      @submit.prevent="salvar"
+  <main class="pagina-conteudo pagina-cadastro">
+    <CabecalhoPagina
+      titulo="Novo associado"
+      subtitulo="Cadastre um cliente PF ou PJ. Campos com * são obrigatórios."
+      variante="cadastro"
     >
-      <AlertaMensagem v-if="erroGeral" tipo="erro">
-        {{ erroGeral }}
-        <RouterLink v-if="existenteId" :to="{ name: 'associado', params: { id: existenteId } }">
+      <template #trilha>
+        <TrilhaNavegacao
+          :itens="[
+            { rotulo: 'Associados', para: { name: 'associados-visao-geral' } },
+            { rotulo: 'Todos os associados', para: { name: 'associados' } },
+            { rotulo: 'Novo associado' },
+          ]"
+        />
+      </template>
+    </CabecalhoPagina>
+
+    <FormularioAssociado
+      v-model="dados"
+      :erros
+      :erro-geral="erroGeral"
+      :falha-envio="falhaTemporaria"
+      :salvando="cadastro.isPending.value"
+      :cancelar-para="{ name: 'associados' }"
+      :situacao="{
+        cliente: 'Em contratação',
+        ativacao: '—',
+        captacao: 'Definida ao salvar',
+        assinatura: '—',
+      }"
+      @salvar="salvar"
+    >
+      <template v-if="existenteId" #aviso>
+        <RouterLink :to="{ name: 'associado', params: { id: existenteId } }" class="existente">
           Abrir o cadastro existente
         </RouterLink>
-      </AlertaMensagem>
-
-      <fieldset class="tipo">
-        <legend>Tipo de pessoa</legend>
-        <label class="opcao" :class="{ 'opcao--marcada': tipo === 'PF' }">
-          <input v-model="tipo" type="radio" name="tipo" value="PF" @change="conferirDocumento" />
-          <span>
-            Pessoa física (PF)
-            <span class="ajuda">Cliente identificado por CPF</span>
-          </span>
-        </label>
-        <label class="opcao" :class="{ 'opcao--marcada': tipo === 'PJ' }">
-          <input v-model="tipo" type="radio" name="tipo" value="PJ" @change="conferirDocumento" />
-          <span>
-            Pessoa jurídica (PJ)
-            <span class="ajuda">Cliente identificado por CNPJ</span>
-          </span>
-        </label>
-      </fieldset>
-
-      <h2>Identificação</h2>
-      <div class="grade">
-        <CampoTexto
-          id="associado-nome"
-          v-model="formulario.nome"
-          :rotulo="tipo === 'PF' ? 'Nome completo' : 'Razão social'"
-          obrigatorio
-          :maximo="200"
-          :erro="erros.nome"
-        />
-        <CampoTexto
-          id="associado-documento"
-          v-model="formulario.documento"
-          :rotulo="tipo === 'PF' ? 'CPF' : 'CNPJ'"
-          obrigatorio
-          :maximo="40"
-          :erro="erros.documento ?? avisoDocumento"
-          :ajuda="tipo === 'PJ' ? 'Aceita CNPJ numérico ou alfanumérico.' : undefined"
-          autocomplete="off"
-          @blur="conferirDocumento"
-        />
-        <CampoTexto
-          v-if="tipo === 'PJ'"
-          id="associado-fantasia"
-          v-model="formulario.nomeFantasia"
-          rotulo="Nome fantasia"
-          :maximo="200"
-          :erro="erros.nomeFantasia"
-        />
-      </div>
-
-      <h2>Contatos</h2>
-      <p class="ajuda">Informe nome e ao menos um meio de contato (e-mail ou telefone).</p>
-      <p v-if="erros.contatos" class="ajuda ajuda--erro">{{ erros.contatos }}</p>
-      <fieldset v-for="(contato, indice) in contatos" :key="contato.chave" class="contato">
-        <legend>Contato {{ indice + 1 }}</legend>
-        <div class="grade">
-          <CampoTexto
-            :id="`contato-${contato.chave}-nome`"
-            v-model="contato.nome"
-            rotulo="Nome"
-            obrigatorio
-            :maximo="150"
-            :erro="erroContato(indice, 'nome')"
-          />
-          <CampoTexto
-            :id="`contato-${contato.chave}-telefone`"
-            v-model="contato.telefone"
-            rotulo="Telefone"
-            tipo="tel"
-            :maximo="30"
-            ajuda="Com DDD, ex.: (67) 99812-3344"
-            :erro="erroContato(indice, 'telefone')"
-          />
-          <CampoTexto
-            :id="`contato-${contato.chave}-email`"
-            v-model="contato.email"
-            rotulo="E-mail"
-            tipo="email"
-            :maximo="254"
-            :erro="erroContato(indice, 'email')"
-          />
-        </div>
-        <button type="button" class="botao-contorno" @click="removerContato(contato.chave)">
-          Remover contato {{ indice + 1 }}
-        </button>
-      </fieldset>
-      <button type="button" class="botao-contorno" @click="adicionarContato">
-        Adicionar contato
-      </button>
-
-      <AlertaMensagem tipo="info">
-        Endereço, dados pessoais, equipe responsável, usina, situação e datas do cliente ainda não
-        fazem parte deste cadastro (campos aguardando definição, DP-01 e DP-08). Unidades
-        consumidoras são cadastradas na página do associado.
-      </AlertaMensagem>
-
-      <div class="acoes acoes--fim">
-        <RouterLink class="botao-contorno" :to="{ name: 'associados' }">Cancelar</RouterLink>
-        <button type="submit" class="botao-primario" :disabled="cadastro.isPending.value">
-          {{ cadastro.isPending.value ? 'Salvando…' : 'Salvar associado' }}
-        </button>
-      </div>
-    </form>
+      </template>
+    </FormularioAssociado>
 
     <JanelaDescarte
       :aberta="!!respostaDescarte"
@@ -258,52 +174,16 @@ function salvar() {
 </template>
 
 <style scoped>
-.trilha {
-  margin-bottom: 0.5rem;
+/* Content de NA-01: 22 / 32 / 20 px e 16 px entre o cabeçalho e o cartão. */
+.pagina-cadastro {
+  gap: 16px;
+  padding-bottom: 20px;
 }
 
-.tipo {
-  border: none;
-  padding: 0;
-  margin: 0 0 1.5rem;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-  gap: 1rem;
-}
-
-.tipo legend {
-  margin-bottom: 0.5rem;
-}
-
-.opcao {
-  display: flex;
-  gap: 0.75rem;
-  align-items: flex-start;
-  padding: 0.75rem 1rem;
-  border: 1px solid var(--cor-borda);
-  border-radius: var(--raio);
+.existente {
+  color: var(--cor-erro);
+  font-size: 13px;
   font-weight: 500;
-  cursor: pointer;
-}
-
-.opcao .ajuda {
-  display: block;
-  font-weight: 400;
-}
-
-.opcao--marcada {
-  background: var(--cor-destaque-suave);
-  border-color: var(--cor-destaque-borda);
-}
-
-.contato {
-  border: 1px solid var(--cor-borda);
-  border-radius: var(--raio);
-  padding: 1rem;
-  margin: 0 0 1rem;
-}
-
-.cancelar {
-  padding: 0.5rem 1rem;
+  white-space: nowrap;
 }
 </style>

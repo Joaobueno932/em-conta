@@ -258,6 +258,7 @@ const traco = (valor: string | undefined) => valor || '—'
       <PopoverFiltros
         v-model:aberto="filtrosAbertos"
         rotulo="Filtros de UCs"
+        titulo="Filtros de UCs"
         :largura="360"
         :contagem="filtrosAtivos.length"
         @abrir="abrirFiltros"

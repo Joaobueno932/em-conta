@@ -40,8 +40,18 @@ export interface Contratado {
   vencimentos: { uc: string; dia: number }[]
 }
 
+export interface DadosPessoais {
+  nascimento: string
+  genero: string
+  estadoCivil: string
+  nacionalidade: string
+  naturalidade: string
+}
+
 export interface ComplementoAssociado {
   numeroCliente: string
+  /** Só PF (NA-02): dados sensíveis, fora da listagem e da exportação padrão. */
+  pessoais: DadosPessoais
   /** "OP-0412": o cadastro nasceu da conversão de uma oportunidade (AD-20). */
   oportunidade: string
   conversaoEm: string
@@ -84,6 +94,7 @@ export interface ComplementoAssociado {
 export function complementoVazio(): ComplementoAssociado {
   return {
     numeroCliente: '',
+    pessoais: { nascimento: '', genero: '', estadoCivil: '', nacionalidade: '', naturalidade: '' },
     oportunidade: '',
     conversaoEm: '',
     situacao: null,

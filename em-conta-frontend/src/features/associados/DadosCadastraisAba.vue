@@ -145,6 +145,19 @@ const grupos = computed(() => {
   }
 })
 
+// Só PF: os dados pessoais do formulário (NA-02), quando preenchidos.
+const pessoais = computed<Linha[]>(() => {
+  const p = c.value.pessoais
+  return [
+    { rotulo: 'Data de nascimento', valor: p.nascimento },
+    { rotulo: 'Gênero', valor: p.genero },
+    { rotulo: 'Estado civil', valor: p.estadoCivil },
+    { rotulo: 'Nacionalidade', valor: p.nacionalidade },
+    { rotulo: 'Naturalidade', valor: p.naturalidade },
+  ].map((l) => ({ ...l, valor: l.valor || '—' }))
+})
+const temPessoais = computed(() => !pj.value && Object.values(c.value.pessoais).some(Boolean))
+
 // AD-20: identificação e contato num grupo só, e o "Contratado" da proposta aceita.
 const identificacaoContato = computed<Linha[]>(() => [
   { rotulo: 'Tipo de pessoa', valor: tipo.value },
@@ -323,6 +336,15 @@ const contratadoConvertido = computed<Linha[]>(() => {
             <div v-for="l in grupos.situacao" :key="l.rotulo" class="linha">
               <dt>{{ l.rotulo }}</dt>
               <img :src="cadeado13" alt="Preenchido pelo sistema" class="cadeado" />
+              <dd>{{ l.valor }}</dd>
+            </div>
+          </dl>
+        </section>
+        <section v-if="temPessoais" class="grupo" aria-labelledby="grupo-pessoais">
+          <h2 id="grupo-pessoais">Dados pessoais</h2>
+          <dl>
+            <div v-for="l in pessoais" :key="l.rotulo" class="linha">
+              <dt>{{ l.rotulo }}</dt>
               <dd>{{ l.valor }}</dd>
             </div>
           </dl>

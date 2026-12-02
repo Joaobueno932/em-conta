@@ -213,8 +213,7 @@ describe('cadastro de associado', () => {
 
     await fireEvent.update(await screen.findByLabelText(/Nome completo/), 'Lúcia Prado')
     await fireEvent.update(screen.getByLabelText(/^CPF/), '529.982.247-25')
-    await fireEvent.click(screen.getByRole('button', { name: 'Adicionar contato' }))
-    await fireEvent.update(screen.getByLabelText(/^Nome/, { selector: '#contato-1-nome' }), 'Lúcia')
+    await fireEvent.update(screen.getByLabelText('Telefone (WhatsApp)'), '(67) 99812-3344')
 
     const salvar = screen.getByRole('button', { name: 'Salvar associado' })
     await fireEvent.click(salvar)
@@ -238,7 +237,7 @@ describe('cadastro de associado', () => {
     const email = await screen.findByLabelText('E-mail')
     await waitFor(() => expect(email).toHaveAttribute('aria-invalid', 'true'))
     expect(email).toHaveAccessibleDescription('Informe um e-mail ou um telefone.')
-    expect(screen.getByText(/Os dados digitados foram mantidos/)).toBeInTheDocument()
+    expect(screen.getByText('Corrija 1 campo para salvar o cadastro.')).toBeInTheDocument()
     expect(screen.getByLabelText(/Nome completo/)).toHaveValue('Lúcia Prado')
     expect(screen.getByLabelText(/^CPF/)).toHaveValue('529.982.247-25')
   })
@@ -247,6 +246,7 @@ describe('cadastro de associado', () => {
     const { fetchFn } = apiFalsa({
       ...csrf(),
       'GET /api/v1/auth/sessao': sessao(),
+      'GET /api/v1/associados/7': () => jsonResponse(associado()),
       'POST /api/v1/associados': () =>
         new Response(
           JSON.stringify({
@@ -268,6 +268,12 @@ describe('cadastro de associado', () => {
     const link = await screen.findByRole('link', { name: 'Abrir o cadastro existente' })
     expect(link).toHaveAttribute('href', '/associados/7')
     expect(screen.getByLabelText(/Razão social/)).toHaveValue('Aurora')
+    // NA-03: o nome do cadastro existente vem da API, no erro do próprio campo.
+    expect(
+      await screen.findByText(
+        'CNPJ já cadastrado (Agropecuária Aurora Ltda.). O cadastro existente não será sobrescrito.',
+      ),
+    ).toBeInTheDocument()
   })
 
   it('pede confirmação na janela de descarte antes de sair do formulário alterado', async () => {
@@ -446,7 +452,7 @@ describe('edição de associado', () => {
 
     expect(await screen.findByText(/alterado por outra pessoa/)).toBeInTheDocument()
     expect(screen.getByLabelText(/Razão social/)).toHaveValue('Minha edição')
-    expect(screen.getByLabelText('CNPJ')).toHaveAttribute('readonly')
+    expect(screen.getByLabelText(/^CNPJ/)).toHaveAttribute('readonly')
 
     await fireEvent.click(screen.getByRole('button', { name: /Recarregar a versão atual/ }))
     await waitFor(() => expect(screen.getByLabelText(/Razão social/)).toHaveValue('Nome v1'))

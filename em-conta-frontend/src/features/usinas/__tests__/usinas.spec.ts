@@ -475,12 +475,14 @@ describe('ficha do associado', () => {
     })
     await montarApp(fetchFn, '/associados/7?aba=ucs')
 
-    expect(
-      await screen.findByRole('columnheader', { name: 'Usina (vínculo cadastral)' }),
-    ).toBeInTheDocument()
+    // AD-02: a geradora da UC é a do vínculo vigente.
+    expect(await screen.findByRole('columnheader', { name: 'Geradora' })).toBeInTheDocument()
     expect((await screen.findAllByText('Usina Teste')).length).toBeGreaterThan(0)
     expect(screen.queryByRole('link', { name: 'Usina Teste' })).not.toBeInTheDocument()
-    expect(screen.getByText('Motivo: Troca de usina')).toBeInTheDocument()
+
+    // O vínculo encerrado, com o motivo, fica na linha do tempo do Histórico.
+    await fireEvent.click(screen.getByRole('tab', { name: 'Histórico' }))
+    expect(await screen.findByText(/Usina Antiga · Motivo: Troca de usina/)).toBeInTheDocument()
   })
 
   it('sem permissão de vínculos não consulta nem mostra usinas', async () => {
