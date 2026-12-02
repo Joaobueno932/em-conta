@@ -52,6 +52,8 @@ async function montar(rotas: Rotas, idInicial = 1) {
   await renderWithProviders(Hospede, fetchFn)
   await flushPromises()
   const ciclo = async () => {
+    // O composable reage a `dataUpdatedAt`: duas consultas no mesmo milissegundo não disparam o ciclo.
+    await new Promise((resolve) => setTimeout(resolve, 2))
     await linha.recente.refetch()
     await flushPromises()
     await flushPromises()
