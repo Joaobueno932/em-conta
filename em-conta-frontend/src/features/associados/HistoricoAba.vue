@@ -7,6 +7,7 @@ import { useHttpClient } from '@/app/injection'
 import { describeApiError } from '@/shared/api/errors'
 import AbasSegmento from '@/shared/components/AbasSegmento.vue'
 import AlertaMensagem from '@/shared/components/AlertaMensagem.vue'
+import AvisoCaixa from '@/shared/components/AvisoCaixa.vue'
 import BotaoAcao from '@/shared/components/BotaoAcao.vue'
 import { avisar } from '@/shared/components/use-avisos'
 import clipe14 from '@/shared/assets/figma/clipe-14-texto2.svg'
@@ -135,6 +136,7 @@ const modo = ref<Modo>('nota')
 const texto = ref('')
 const anexo = ref<string>('')
 const entradaArquivo = ref<HTMLInputElement | null>(null)
+const campoTexto = ref<HTMLTextAreaElement | null>(null)
 const contatos = computed(() => contatosDoCadastro(props.associado))
 const telefone = computed(
   () => props.complemento.telefone || formatarTelefone(contatos.value.principal?.telefone),
@@ -175,7 +177,10 @@ function inserirEmoji() {
 
 function enviar() {
   const conteudo = texto.value.trim()
-  if (!conteudo) return
+  if (!conteudo) {
+    campoTexto.value?.focus()
+    return
+  }
   const autor = 'João Lucas'
   if (modo.value === 'nota') {
     registrarEvento(props.associado.id, {
@@ -225,7 +230,13 @@ function enviar() {
           <span>{{ modo === 'whatsapp' ? 'WhatsApp:' : 'E-mail:' }}</span>
           {{ modo === 'whatsapp' ? telefone : email }}
         </p>
-        <textarea v-model="texto" :placeholder="placeholder" :aria-label="placeholder" rows="1" />
+        <textarea
+          ref="campoTexto"
+          v-model="texto"
+          :placeholder="placeholder"
+          :aria-label="placeholder"
+          rows="1"
+        />
         <p v-if="anexo" class="anexo-escolhido">
           <img :src="clipe14" alt="" /> {{ anexo }}
           <button type="button" @click="anexo = ''">Remover</button>
@@ -267,17 +278,13 @@ function enviar() {
           <button type="button" class="icone" aria-label="Inserir emoji" @click="inserirEmoji">
             <img :src="sorriso22" alt="" />
           </button>
-          <BotaoAcao
-            variante="primario"
-            :desabilitado="!texto.trim() || !destinoPossivel"
-            @click="enviar"
-          >
+          <BotaoAcao variante="primario" :desabilitado="!destinoPossivel" @click="enviar">
             {{ botao }}
           </BotaoAcao>
         </div>
       </div>
 
-      <section class="cartao linha-do-tempo" aria-labelledby="titulo-linha">
+      <section class="cartao-aba linha-do-tempo" aria-labelledby="titulo-linha">
         <div class="titulo">
           <h2 id="titulo-linha">Linha do tempo</h2>
         </div>
@@ -332,7 +339,7 @@ function enviar() {
       </section>
     </template>
 
-    <section v-else class="cartao" aria-labelledby="titulo-atendimentos">
+    <section v-else class="cartao-aba" aria-labelledby="titulo-atendimentos">
       <div class="titulo atendimentos-titulo">
         <h2 id="titulo-atendimentos">Histórico de atendimentos</h2>
         <span class="espaco" />
@@ -391,6 +398,10 @@ function enviar() {
       </table>
       <p v-else class="vazio">Nenhum atendimento registrado para este associado.</p>
     </section>
+    <AvisoCaixa v-if="visao === 'atendimentos'" tom="info" suave class="aviso">
+      Conversas encerradas abrem em modo somente leitura; a conversa em andamento abre no módulo
+      Atendimento.
+    </AvisoCaixa>
   </div>
 </template>
 
@@ -526,7 +537,7 @@ textarea::placeholder {
   cursor: not-allowed;
 }
 
-.cartao {
+.cartao-aba {
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -826,5 +837,10 @@ tbody tr:not(:last-child) td {
   color: var(--cor-destaque);
   font-weight: 600;
   text-decoration: none;
+}
+
+/* Aviso de AD-12: o informativo sem borda com texto de 13 px. */
+.aviso :deep(p) {
+  font-size: 13px;
 }
 </style>

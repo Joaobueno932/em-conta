@@ -26,7 +26,7 @@ function abrir(id: number) {
 </script>
 
 <template>
-  <section class="cartao" aria-labelledby="titulo-contratos">
+  <section class="cartao-aba" aria-labelledby="titulo-contratos">
     <div class="titulo">
       <h2 id="titulo-contratos">Contratos do associado</h2>
       <span class="complemento">
@@ -103,7 +103,7 @@ function abrir(id: number) {
 
 <style scoped>
 /* Card — Contratos do associado (AD-03): 18 / 16 / 20 px de respiro, 16 px entre os blocos. */
-.cartao {
+.cartao-aba {
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -221,6 +221,7 @@ tbody tr:hover td {
 
 .documento a {
   color: inherit;
+  font-weight: 400;
   text-decoration: none;
 }
 

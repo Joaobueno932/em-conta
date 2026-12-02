@@ -41,7 +41,7 @@ function baixarPdf(codigo?: string) {
 
 <template>
   <div class="aba-cobrancas">
-    <section class="cartao" aria-labelledby="titulo-cobrancas">
+    <section class="cartao-aba" aria-labelledby="titulo-cobrancas">
       <div class="titulo">
         <h2 id="titulo-cobrancas">Cobranças Em Conta</h2>
         <span class="complemento">Situação financeira independe da situação do cliente</span>
@@ -116,7 +116,7 @@ function baixarPdf(codigo?: string) {
   gap: 16px;
 }
 
-.cartao {
+.cartao-aba {
   display: flex;
   flex-direction: column;
   gap: 16px;

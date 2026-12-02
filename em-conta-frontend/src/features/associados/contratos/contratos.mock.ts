@@ -135,6 +135,17 @@ function complementos(): Linha[] {
   const extras: Linha[] = [
     linha('Termo de Adesão', 'Agropecuária Aurora', 'ASSINADO', 2, 2, '2026-03-22', '2026-03-25'),
     linha('Aditivo de UC', 'Agropecuária Aurora', 'ASSINADO', 2, 2, '2026-08-10', '2026-08-12'),
+    // AD-20 e AD-21: o Termo de Adesão CT-2026-0188 assinado na conversão da oportunidade OP-0412.
+    linha(
+      'Termo de Adesão',
+      'Larissa Moreira Santos',
+      'ASSINADO',
+      2,
+      2,
+      '2026-10-19',
+      '2026-10-19',
+    ),
+    linha('Termo de Adesão', 'Fernando Almeida', 'ASSINADO', 2, 2, '2026-10-19', '2026-10-19'),
   ]
   for (let i = 1; extras.length < 88; i++) {
     const criado = dataAnterior(i)

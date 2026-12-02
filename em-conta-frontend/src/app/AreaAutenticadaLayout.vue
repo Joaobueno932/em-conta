@@ -332,6 +332,14 @@ watch(
   () => fecharConta(),
 )
 
+// O conteúdo rola dentro do layout, não na janela: outra página abre no topo (o "Salvar" no fim de
+// um formulário não deixa a página seguinte rolada). Trocar só a query (abas, filtros) não rola.
+const conteudo = ref<HTMLElement | null>(null)
+watch(
+  () => route.path,
+  () => conteudo.value?.scrollTo?.({ top: 0 }),
+)
+
 // Busca do cabeçalho: abre a listagem de associados já filtrada (mesmo filtro da página).
 const podeBuscar = computed(() => pode('associados:consultar'))
 const termoBusca = ref('')
@@ -598,7 +606,7 @@ async function encerrar() {
         </div>
       </header>
       <AlertaMensagem v-if="erroSaida" tipo="erro">{{ erroSaida }}</AlertaMensagem>
-      <div class="conteudo">
+      <div ref="conteudo" class="conteudo">
         <RouterView />
       </div>
       <AvisosFlutuantes />

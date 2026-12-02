@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 
 import AvatarIniciais from '@/shared/components/AvatarIniciais.vue'
@@ -104,6 +104,19 @@ function campoSalvo(nome: string) {
 }
 
 const totalErros = computed(() => Object.keys(props.erros).length)
+
+// O envio fica no fim do formulário: com erro, o aviso do topo (NA-03, NA-05) entra na tela e
+// recebe o foco, para o leitor de tela anunciá-lo.
+const avisoErro = ref<HTMLElement | null>(null)
+watch(
+  () => `${props.erroGeral}|${Object.keys(props.erros).join(',')}`,
+  async (assinatura) => {
+    if (assinatura === '|') return
+    await nextTick()
+    avisoErro.value?.scrollIntoView?.({ block: 'start' })
+    avisoErro.value?.focus({ preventScroll: true })
+  },
+)
 </script>
 
 <template>
@@ -113,19 +126,19 @@ const totalErros = computed(() => Object.keys(props.erros).length)
     :aria-busy="salvando"
     @submit.prevent="!salvando && emit('salvar')"
   >
-    <AvisoCaixa
-      v-if="erroGeral || totalErros"
-      tom="erro"
-      :acao="falhaEnvio ? 'Tentar novamente' : undefined"
-      class="aviso-erro"
-      @acao="emit('salvar')"
-    >
-      {{
-        erroGeral ||
-        `Corrija ${totalErros} ${totalErros === 1 ? 'campo' : 'campos'} para salvar o cadastro.`
-      }}
-      <template v-if="$slots.aviso" #acao><slot name="aviso" /></template>
-    </AvisoCaixa>
+    <div v-if="erroGeral || totalErros" ref="avisoErro" tabindex="-1" class="aviso-erro">
+      <AvisoCaixa
+        tom="erro"
+        :acao="falhaEnvio ? 'Tentar novamente' : undefined"
+        @acao="emit('salvar')"
+      >
+        {{
+          erroGeral ||
+          `Corrija ${totalErros} ${totalErros === 1 ? 'campo' : 'campos'} para salvar o cadastro.`
+        }}
+        <template v-if="$slots.aviso" #acao><slot name="aviso" /></template>
+      </AvisoCaixa>
+    </div>
 
     <fieldset class="secao" :disabled="salvando">
       <legend class="cabecalho-secao">
@@ -638,6 +651,7 @@ const totalErros = computed(() => Object.keys(props.erros).length)
 .subtitulo-secao {
   color: var(--cor-texto-2);
   font-size: 13px;
+  font-weight: 400;
 }
 
 .linha {
@@ -669,8 +683,14 @@ const totalErros = computed(() => Object.keys(props.erros).length)
   gap: 8px;
 }
 
+/* A âncora do popover é inline-flex; aqui ela ocupa a coluna, como a caixa do quadro. */
+.campo-tags :deep(.painel-flutuante-ancora) {
+  display: flex;
+}
+
 .caixa-tags {
   display: flex;
+  flex: 1 0 0;
   flex-wrap: wrap;
   gap: 6px;
   align-items: center;
@@ -829,5 +849,11 @@ const totalErros = computed(() => Object.keys(props.erros).length)
 /* "Corrija 2 campos" (NA-03) e "Não foi possível salvar" (NA-05): o aviso com borda vermelha. */
 .aviso-erro {
   align-self: stretch;
+  /* Com a trilha e o título da página ainda à vista, como em NA-03. */
+  scroll-margin-top: 140px;
+}
+
+.aviso-erro:focus {
+  outline: none;
 }
 </style>

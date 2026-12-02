@@ -50,13 +50,15 @@ const lista = computed(() => {
     :espaco="12"
     @fechar="emit('fechar')"
   >
-    <CampoBuscaTabela
-      v-model="busca"
-      rotulo="Buscar campo personalizado"
-      placeholder="Buscar campo..."
-      :largura="597"
-      @buscar="buscaAplicada = $event"
-    />
+    <div class="linha-busca">
+      <CampoBuscaTabela
+        v-model="busca"
+        rotulo="Buscar campo personalizado"
+        placeholder="Buscar campo..."
+        :largura="597"
+        @buscar="buscaAplicada = $event"
+      />
+    </div>
     <p class="titulo-lista">Campos Cadastrados ({{ camposPersonalizados().length }})</p>
     <ul class="campos">
       <li v-for="c in lista" :key="c.id">
@@ -114,6 +116,11 @@ const lista = computed(() => {
 </template>
 
 <style scoped>
+/* A busca tem a base de largura das barras de tabela: numa linha, não cresce na vertical. */
+.linha-busca {
+  display: flex;
+}
+
 .titulo-lista {
   margin: 0;
   color: var(--cor-texto);

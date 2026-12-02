@@ -49,6 +49,7 @@ input {
   color: var(--cor-texto);
   font: inherit;
   font-size: 13px;
+  font-weight: 400;
   line-height: normal;
 }
 

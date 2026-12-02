@@ -231,7 +231,7 @@ const traco = (valor: string | undefined) => valor || '—'
 </script>
 
 <template>
-  <section class="cartao" aria-labelledby="titulo-ucs">
+  <section class="cartao-aba" aria-labelledby="titulo-ucs">
     <div class="titulo">
       <h2 id="titulo-ucs">Unidades consumidoras</h2>
       <span class="complemento">
@@ -382,7 +382,7 @@ const traco = (valor: string | undefined) => valor || '—'
 
 <style scoped>
 /* Card — Unidades consumidoras (AD-02): 18 / 20 / 16 px de respiro e 12 px entre os blocos. */
-.cartao {
+.cartao-aba {
   display: flex;
   flex-direction: column;
   gap: 12px;

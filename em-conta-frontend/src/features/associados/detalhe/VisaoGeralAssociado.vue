@@ -134,21 +134,21 @@ function baixarFatura(referencia: string) {
 
 <template>
   <div class="visao-geral">
-    <section class="cartao resumo" aria-labelledby="titulo-resumo">
+    <section class="cartao-aba resumo" aria-labelledby="titulo-resumo">
       <div class="cabecalho-cartao">
         <h2 id="titulo-resumo">Dados do associado</h2>
         <button type="button" class="link" @click="emit('aba', 'dados')">Ver tudo</button>
       </div>
       <dl>
-        <div class="campo">
+        <div class="dado">
           <dt>{{ pj ? 'Razão social' : 'Nome completo' }}</dt>
           <dd>{{ associado.nome }}</dd>
         </div>
-        <div class="campo">
+        <div class="dado">
           <dt>{{ pj ? 'CNPJ' : 'CPF' }}</dt>
           <dd>{{ associado.documento }}</dd>
         </div>
-        <div class="campo">
+        <div class="dado">
           <dt>Telefone</dt>
           <dd class="com-acoes">
             {{ telefone }}
@@ -164,52 +164,52 @@ function baixarFatura(referencia: string) {
             </template>
           </dd>
         </div>
-        <div class="campo">
+        <div class="dado">
           <dt>E-mail</dt>
           <dd>{{ email }}</dd>
         </div>
-        <div v-if="pj" class="campo">
+        <div v-if="pj" class="dado">
           <dt>Representante legal</dt>
           <dd>{{ c.representante || contatoPrincipal?.nome || '—' }}</dd>
         </div>
-        <div class="campo">
+        <div class="dado">
           <dt>Concessionária</dt>
           <dd>{{ c.concessionaria || ucs?.[0]?.concessionariaNome || '—' }}</dd>
         </div>
-        <div class="campo">
+        <div class="dado">
           <dt>Vendedor responsável</dt>
           <dd>{{ c.vendedor || '—' }}</dd>
         </div>
-        <div class="campo">
+        <div class="dado">
           <dt>Responsáveis</dt>
           <dd class="avatares">
             <AvatarIniciais v-for="nome in c.responsaveis" :key="nome" :nome="nome" />
             <template v-if="!c.responsaveis.length">—</template>
           </dd>
         </div>
-        <div class="campo">
+        <div class="dado">
           <dt>Compartilhado com</dt>
           <dd class="avatares encavalados">
             <AvatarIniciais v-for="nome in c.compartilhadoCom" :key="nome" :nome="nome" />
             <template v-if="!c.compartilhadoCom.length">—</template>
           </dd>
         </div>
-        <div class="campo">
+        <div class="dado">
           <dt>Tags</dt>
           <dd class="tags">
             <span v-for="tag in c.tags" :key="tag" class="tag">{{ tag }}</span>
             <template v-if="!c.tags.length">—</template>
           </dd>
         </div>
-        <div class="campo">
+        <div class="dado">
           <dt>Origem do contato</dt>
           <dd>{{ c.origem || '—' }}</dd>
         </div>
-        <div class="campo">
+        <div class="dado">
           <dt>Endereço da sede</dt>
           <dd>{{ enderecoResumido(c.endereco) }}</dd>
         </div>
-        <div class="campo">
+        <div class="dado">
           <dt>Datas (sistema)</dt>
           <dd class="datas">
             <span v-for="d in datas" :key="d.rotulo" class="data">
@@ -219,11 +219,11 @@ function baixarFatura(referencia: string) {
             </span>
           </dd>
         </div>
-        <div class="campo">
+        <div class="dado">
           <dt>Comunicação e acesso</dt>
           <dd>{{ comunicacao }}</dd>
         </div>
-        <div class="campo">
+        <div class="dado">
           <dt>Campos personalizados</dt>
           <dd class="personalizados">
             <span v-for="p in c.camposPersonalizados" :key="p.nome"
@@ -487,7 +487,7 @@ function baixarFatura(referencia: string) {
   align-items: flex-start;
 }
 
-.cartao {
+.cartao-aba {
   border: 1px solid var(--cor-borda);
   border-radius: 14px;
   background: var(--cor-superficie);
@@ -496,6 +496,7 @@ function baixarFatura(referencia: string) {
 
 .resumo {
   flex: 0 0 330px;
+  box-sizing: border-box;
   padding: 18px;
 }
 
@@ -532,7 +533,7 @@ dl {
   margin: 0;
 }
 
-.campo {
+.dado {
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -704,6 +705,7 @@ dd {
 .coluna-vinculos {
   display: flex;
   flex: 0 0 350px;
+  min-width: 0;
   flex-direction: column;
   gap: 14px;
 }
@@ -795,6 +797,7 @@ dd {
 .chamada {
   color: var(--cor-texto-2);
   font-size: 12px;
+  font-weight: 400;
 }
 
 .chamada strong {

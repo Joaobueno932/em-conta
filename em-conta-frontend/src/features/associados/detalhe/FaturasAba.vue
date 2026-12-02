@@ -62,7 +62,7 @@ function baixar(uc: string) {
       </li>
     </ul>
 
-    <section class="cartao" aria-labelledby="titulo-faturas">
+    <section class="cartao-aba" aria-labelledby="titulo-faturas">
       <div class="titulo">
         <h2 id="titulo-faturas">Faturas da concessionária</h2>
         <span v-if="referencia" class="complemento">
@@ -160,7 +160,7 @@ function baixar(uc: string) {
   flex: 1 0 0;
 }
 
-.cartao {
+.cartao-aba {
   display: flex;
   flex-direction: column;
   gap: 16px;

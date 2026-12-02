@@ -208,7 +208,8 @@ watch(
   (janela) => {
     if (!janela) return
     busca.value = ''
-    escolhido.value = ''
+    // A primeira opção já vem marcada, como em OV-D02 a OV-D05.
+    escolhido.value = opcoes.value[0]?.titulo ?? ''
     tituloVazio.value = false
     Object.assign(atividade, {
       tipo: 'Ligação',

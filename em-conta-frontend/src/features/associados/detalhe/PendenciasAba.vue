@@ -19,7 +19,7 @@ const pendentes = computed(() => props.complemento.pendencias.filter((p) => !p.c
 </script>
 
 <template>
-  <section class="cartao" aria-labelledby="titulo-pendencias">
+  <section class="cartao-aba" aria-labelledby="titulo-pendencias">
     <div class="titulo">
       <h2 id="titulo-pendencias">Pendências cadastrais</h2>
       <span class="complemento">
@@ -46,7 +46,7 @@ const pendentes = computed(() => props.complemento.pendencias.filter((p) => !p.c
 
 <style scoped>
 /* Card — Pendências cadastrais (AD-04): 18 / 16 / 20 px de respiro, 16 px entre os blocos. */
-.cartao {
+.cartao-aba {
   display: flex;
   flex-direction: column;
   gap: 16px;
