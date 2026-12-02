@@ -17,8 +17,6 @@ const MODULOS: Record<string, string> = {
   creditos: 'Gestão de Créditos',
   automacoes: 'Automações',
   integracoes: 'Integrações',
-  ajuda: 'Ajuda',
-  notificacoes: 'Notificações',
 }
 const route = useRoute()
 const nome = computed(() => MODULOS[String(route.params.modulo)] ?? 'Módulo')

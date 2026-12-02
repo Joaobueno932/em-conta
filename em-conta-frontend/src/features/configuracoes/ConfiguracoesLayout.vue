@@ -7,9 +7,9 @@ import CabecalhoPagina from '@/shared/components/CabecalhoPagina.vue'
 import IconeTraco, { type NomeIcone } from '@/shared/components/IconeTraco.vue'
 
 /**
- * Configurações (prancha "⚙️ Configurações"): menu de seções à esquerda e a seção à direita. Só
- * aparecem as seções que existem no sistema e que o perfil pode ver. Empresa, preferências de
- * notificações, parâmetros, auditoria e atalhos ainda não existem e não ganham itens.
+ * Configurações (prancha "⚙️ Configurações" e o menu do CF-XX): menu de seções à esquerda e a seção
+ * à direita. Só aparecem as seções que o perfil pode ver (CF-09). Empresa, Parâmetros e Auditoria não
+ * têm permissão própria no backend: ficam com quem administra usuários (usuarios:consultar).
  */
 const route = useRoute()
 const { data: sessao } = useSessao()
@@ -29,17 +29,57 @@ const SECOES: Secao[] = [
     rotas: ['minha-conta', 'alterar-senha'],
   },
   {
+    nome: 'empresa',
+    rotulo: 'Empresa',
+    icone: 'predio',
+    rotas: ['empresa'],
+    permissao: 'usuarios:consultar',
+  },
+  {
     nome: 'usuarios',
-    rotulo: 'Usuários e permissões',
+    rotulo: 'Usuários',
     icone: 'pessoas',
     rotas: ['usuarios', 'usuario'],
     permissao: 'usuarios:consultar',
+  },
+  {
+    nome: 'perfis-permissoes',
+    rotulo: 'Perfis e permissões',
+    icone: 'chave',
+    rotas: ['perfis-permissoes'],
+    permissao: 'usuarios:consultar',
+  },
+  {
+    nome: 'preferencias-notificacoes',
+    rotulo: 'Preferências de notificações',
+    icone: 'conversa',
+    rotas: ['preferencias-notificacoes'],
+  },
+  {
+    nome: 'parametros',
+    rotulo: 'Parâmetros do sistema',
+    icone: 'engrenagem',
+    rotas: ['parametros'],
+    permissao: 'usuarios:consultar',
+  },
+  {
+    nome: 'auditoria',
+    rotulo: 'Auditoria',
+    icone: 'historico',
+    rotas: ['auditoria'],
+    permissao: 'usuarios:consultar',
+  },
+  {
+    nome: 'atalhos',
+    rotulo: 'Atalhos',
+    icone: 'externo',
+    rotas: ['atalhos'],
   },
 ]
 const secoes = computed(() =>
   SECOES.filter((s) => !s.permissao || temPermissao(sessao.value, s.permissao)),
 )
-const administrativo = computed(() => secoes.value.length > 1)
+const administrativo = computed(() => secoes.value.some((s) => s.permissao))
 const ativa = (s: Secao) => s.rotas.includes(String(route.name))
 </script>
 
@@ -48,7 +88,9 @@ const ativa = (s: Secao) => s.rotas.includes(String(route.name))
     <CabecalhoPagina
       titulo="Configurações"
       :subtitulo="
-        administrativo ? 'Conta, usuários e permissões autorizados.' : 'Sua conta de acesso.'
+        administrativo
+          ? 'Conta, empresa, acessos, preferências e parâmetros autorizados.'
+          : 'Sua conta e suas preferências.'
       "
     />
     <div class="configuracoes">

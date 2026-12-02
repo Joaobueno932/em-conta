@@ -92,7 +92,8 @@ const celula = (uc: Record<string, string>, chave: string) =>
 </script>
 
 <template>
-  <div ref="raiz" class="folha" :class="`folha--${modo}`" @click="aoClicar">
+  <!-- TM-04: o papel fica claro em qualquer tema ("papel preservado"). -->
+  <div ref="raiz" class="folha tema-claro-fixo" :class="`folha--${modo}`" @click="aoClicar">
     <p class="cabecalho-folha">EM CONTA — Energia Renovável · Documento modelo</p>
     <h2 class="titulo-folha">{{ titulo.toUpperCase() }}</h2>
     <p class="subtitulo-folha">

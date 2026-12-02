@@ -107,7 +107,7 @@ describe('guardas e ciclo de sessão', () => {
     expect(await screen.findByRole('button', { name: /Pessoa bruno@x\.br/ })).toBeInTheDocument()
     expect(screen.queryByText(/ana@x\.br/)).not.toBeInTheDocument()
     await router.push('/configuracoes/conta')
-    expect(await screen.findByRole('link', { name: 'Usuários e permissões' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Usuários' })).toBeInTheDocument()
   })
 
   it('não redireciona em ciclo: o login sem sessão permanece no login', async () => {

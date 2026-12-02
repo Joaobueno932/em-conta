@@ -19,8 +19,16 @@ import MensagemEmMassaPage from '@/features/atendimento/massa/MensagemEmMassaPag
 import RespostasRapidasPage from '@/features/atendimento/RespostasRapidasPage.vue'
 import SetoresEtiquetasPage from '@/features/atendimento/SetoresEtiquetasPage.vue'
 import TriagemPage from '@/features/atendimento/TriagemPage.vue'
+import AjudaArtigoPage from '@/features/ajuda/AjudaArtigoPage.vue'
+import AjudaPage from '@/features/ajuda/AjudaPage.vue'
+import AtalhosPage from '@/features/configuracoes/AtalhosPage.vue'
+import AuditoriaPage from '@/features/configuracoes/AuditoriaPage.vue'
 import ConfiguracoesLayout from '@/features/configuracoes/ConfiguracoesLayout.vue'
+import EmpresaPage from '@/features/configuracoes/EmpresaPage.vue'
 import MinhaContaPage from '@/features/configuracoes/MinhaContaPage.vue'
+import ParametrosPage from '@/features/configuracoes/ParametrosPage.vue'
+import PerfisPermissoesPage from '@/features/configuracoes/PerfisPermissoesPage.vue'
+import PreferenciasNotificacoesPage from '@/features/configuracoes/PreferenciasNotificacoesPage.vue'
 import AcessoNegadoPage from '@/features/auth/AcessoNegadoPage.vue'
 import FazendaFormPage from '@/features/usinas/FazendaFormPage.vue'
 import FazendasPage from '@/features/usinas/FazendasPage.vue'
@@ -81,8 +89,43 @@ export const routes: RouteRecordRaw[] = [
             props: true,
             meta: { permissao: 'usuarios:consultar' },
           },
+          // CF-XX: perfis reais (GET /v1/perfis, exige usuarios:consultar) e os propostos.
+          {
+            path: 'perfis',
+            name: 'perfis-permissoes',
+            component: PerfisPermissoesPage,
+            meta: { permissao: 'usuarios:consultar' },
+          },
+          // Empresa, Parâmetros e Auditoria: sem endpoint nem permissão própria (lacunas-backend.md).
+          {
+            path: 'empresa',
+            name: 'empresa',
+            component: EmpresaPage,
+            meta: { permissao: 'usuarios:consultar' },
+          },
+          {
+            path: 'preferencias',
+            name: 'preferencias-notificacoes',
+            component: PreferenciasNotificacoesPage,
+          },
+          {
+            path: 'parametros',
+            name: 'parametros',
+            component: ParametrosPage,
+            meta: { permissao: 'usuarios:consultar' },
+          },
+          {
+            path: 'auditoria',
+            name: 'auditoria',
+            component: AuditoriaPage,
+            meta: { permissao: 'usuarios:consultar' },
+          },
+          { path: 'atalhos', name: 'atalhos', component: AtalhosPage },
         ],
       },
+      // Central de ajuda (HP-01..HP-06): conteúdo demonstrativo.
+      { path: 'ajuda', name: 'ajuda', component: AjudaPage },
+      { path: 'ajuda/artigos/:id', name: 'ajuda-artigo', component: AjudaArtigoPage, props: true },
       {
         path: 'associados',
         name: 'associados',

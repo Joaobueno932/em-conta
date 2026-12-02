@@ -10,8 +10,21 @@ import {
   listarFila,
 } from '@/features/atendimento/atendimento-api'
 import { sair, temPermissao, useSessao } from '@/features/auth/auth-api'
+import { naoLidas } from '@/features/notificacoes/notificacoes.mock'
+import PainelNotificacoes from '@/features/notificacoes/PainelNotificacoes.vue'
+import { rotuloPerfis } from '@/features/usuarios/usuarios-api'
 import { describeApiError } from '@/shared/api/errors'
+import ajuda18 from '@/shared/assets/figma/ajuda-18-texto2.svg'
 import ajuda24 from '@/shared/assets/figma/ajuda-24-texto.svg'
+import check17 from '@/shared/assets/figma/check-17-destaque-forte.svg'
+import lua18 from '@/shared/assets/figma/lua-18-texto.svg'
+import monitor18 from '@/shared/assets/figma/monitor-18-texto.svg'
+import sair18 from '@/shared/assets/figma/sair-18-erro.svg'
+import setaDireita14 from '@/shared/assets/figma/seta-direita-14-texto3.svg'
+import sino18 from '@/shared/assets/figma/sino-18-texto2.svg'
+import sol18 from '@/shared/assets/figma/sol-18-destaque-forte.svg'
+import tema18 from '@/shared/assets/figma/tema-18-texto2.svg'
+import usuario18 from '@/shared/assets/figma/usuario-18-texto.svg'
 import arabesco from '@/shared/assets/figma/arabesco-900.svg'
 import automacao24 from '@/shared/assets/figma/automacao-24-texto.svg'
 import busca24 from '@/shared/assets/figma/busca-24-texto2.svg'
@@ -32,19 +45,20 @@ import sino30 from '@/shared/assets/figma/sino-30-texto2.svg'
 import solar24 from '@/shared/assets/figma/solar-24-texto.svg'
 import AlertaMensagem from '@/shared/components/AlertaMensagem.vue'
 import AvisosFlutuantes from '@/shared/components/AvisosFlutuantes.vue'
-import IconeTraco from '@/shared/components/IconeTraco.vue'
 import MarcaEmConta from '@/shared/components/MarcaEmConta.vue'
 
 import { descartarSessao } from './guards'
 import { useHttpClient } from './injection'
+import { useTema, type PreferenciaTema } from './tema'
 
 /**
  * Estrutura da área autenticada pelo quadro do Painel (2:282, lido pelo MCP figma): lateral de
  * 295 px com todos os itens do protótipo e barra superior de 73 px com o arabesco do Figma ao fundo.
- * Módulos que ainda não têm telas (Funil, O&M, Créditos, Documentos, Automações, Integrações, Ajuda,
- * notificações) levam à página "Em breve". Os ícones SVG entram como máscara pintada com a cor do
- * texto, para seguirem o estado ativo sem redesenhar o arquivo; O&M e Configurações são as imagens
- * do protótipo. A busca do cabeçalho procura associados, a única entidade da busca que existe hoje.
+ * Módulos que ainda não têm telas (O&M, Créditos, Automações, Integrações) levam à página "Em breve".
+ * Os ícones SVG entram como máscara pintada com a cor do texto, para seguirem o estado ativo sem
+ * redesenhar o arquivo; O&M e Configurações são as imagens do protótipo. A busca do cabeçalho
+ * procura associados, a única entidade da busca que existe hoje. O sino abre o painel de
+ * notificações e o menu do usuário traz o tema (Claro, Escuro, Sistema).
  */
 const http = useHttpClient()
 const router = useRouter()
@@ -175,8 +189,8 @@ const ITENS: Item[] = [
     chave: 'ajuda',
     rotulo: 'Ajuda',
     icone: ajuda24,
-    para: emBreve('ajuda'),
-    ativo: naRota(/^\/em-breve\/ajuda/),
+    para: { name: 'ajuda' },
+    ativo: naRota(/^\/ajuda(\/|$)/),
     grupo: 'rodape',
   },
 ]
@@ -279,8 +293,27 @@ watch(recolhido, (v) => {
   }
 })
 
-// Menu da conta (Alterar senha, Sair): fecha com Esc ou clique fora e devolve o foco ao botão.
+// Sino: painel de notificações (NT-01..NT-09).
+const notificacoesAbertas = ref(false)
+
+// Tema (UM-02..UM-04): Claro, Escuro ou o do sistema.
+const tema = useTema()
+const submenuTema = ref(false)
+const OPCOES_TEMA: { valor: PreferenciaTema; rotulo: string; icone: string }[] = [
+  { valor: 'claro', rotulo: 'Claro', icone: sol18 },
+  { valor: 'escuro', rotulo: 'Escuro', icone: lua18 },
+  { valor: 'sistema', rotulo: 'Usar tema do sistema', icone: monitor18 },
+]
+function escolherTema(valor: PreferenciaTema) {
+  tema.escolher(valor)
+  submenuTema.value = false
+}
+
+// Menu do usuário: fecha com Esc ou clique fora e devolve o foco ao botão.
 const menuConta = ref(false)
+watch(menuConta, (aberto) => {
+  if (!aberto) submenuTema.value = false
+})
 const areaConta = ref<HTMLElement | null>(null)
 const botaoConta = ref<HTMLButtonElement | null>(null)
 function fecharConta(devolverFoco = false) {
@@ -451,14 +484,18 @@ async function encerrar() {
           />
         </form>
         <span class="espaco" />
-        <RouterLink
-          :to="emBreve('notificacoes')"
+        <!-- O sino do quadro já traz o ponto (o ícone não muda, ver Notas); a contagem vai no rótulo. -->
+        <button
+          type="button"
           class="notificacoes"
-          aria-label="Notificações"
+          :aria-label="naoLidas ? `Notificações: ${naoLidas} não lidas` : 'Notificações'"
           title="Notificações"
+          aria-haspopup="dialog"
+          :aria-expanded="notificacoesAbertas"
+          @click="notificacoesAbertas = true"
         >
           <img :src="sino30" alt="" width="30" height="30" />
-        </RouterLink>
+        </button>
         <div ref="areaConta" class="conta" @keydown.esc="fecharConta(true)">
           <button
             ref="botaoConta"
@@ -474,26 +511,90 @@ async function encerrar() {
             <span class="visualmente-oculto">: menu da conta</span>
             <img :src="setaAbaixo24" alt="" width="24" height="24" :class="{ virada: menuConta }" />
           </button>
-          <ul v-if="menuConta" id="menu-conta" class="menu-conta">
-            <li>
-              <RouterLink :to="{ name: 'minha-conta' }" class="opcao">
-                <IconeTraco nome="pessoa" />
-                Minha conta
-              </RouterLink>
-            </li>
-            <li>
-              <RouterLink :to="{ name: 'alterar-senha' }" class="opcao">
-                <IconeTraco nome="cadeado" />
-                Alterar senha
-              </RouterLink>
-            </li>
-            <li>
-              <button type="button" class="opcao" :disabled="saindo" @click="encerrar">
-                <IconeTraco nome="sair" />
-                {{ saindo ? 'Saindo…' : 'Sair' }}
-              </button>
-            </li>
-          </ul>
+          <!-- Menu do usuário (UM-01, 243:54964, MCP figma): cabeçalho com avatar, e-mail e perfil;
+               Tema abre o submenu Claro/Escuro/Sistema (UM-02..UM-04) à esquerda. -->
+          <div v-if="menuConta" id="menu-conta" class="menu-conta">
+            <div class="cabecalho-menu">
+              <span class="avatar-menu" aria-hidden="true">{{ iniciais(usuario.nome) }}</span>
+              <span class="dados-menu">
+                <strong>{{ usuario.nome }}</strong>
+                <span>{{ usuario.email }}</span>
+                <span class="perfil-menu">{{ rotuloPerfis(usuario.perfis) }}</span>
+              </span>
+            </div>
+            <ul>
+              <li>
+                <RouterLink :to="{ name: 'minha-conta' }" class="opcao">
+                  <img :src="usuario18" alt="" width="18" height="18" />
+                  Minha conta
+                </RouterLink>
+              </li>
+              <li>
+                <RouterLink :to="{ name: 'preferencias-notificacoes' }" class="opcao">
+                  <img :src="sino18" alt="" width="18" height="18" />
+                  Preferências de notificações
+                </RouterLink>
+              </li>
+              <li class="com-submenu">
+                <button
+                  type="button"
+                  class="opcao"
+                  :class="{ aberta: submenuTema }"
+                  aria-haspopup="true"
+                  :aria-expanded="submenuTema"
+                  aria-controls="submenu-tema"
+                  @click="submenuTema = !submenuTema"
+                >
+                  <img :src="tema18" alt="" width="18" height="18" />
+                  Tema
+                  <span class="espaco" />
+                  <span class="valor-opcao">{{ tema.rotulo.value }}</span>
+                  <img :src="setaDireita14" alt="" width="14" height="14" />
+                </button>
+                <ul v-if="submenuTema" id="submenu-tema" class="submenu-tema" aria-label="Tema">
+                  <li v-for="t in OPCOES_TEMA" :key="t.valor">
+                    <button
+                      type="button"
+                      class="opcao"
+                      :class="{ ativa: tema.preferencia.value === t.valor }"
+                      :aria-pressed="tema.preferencia.value === t.valor"
+                      @click="escolherTema(t.valor)"
+                    >
+                      <img :src="t.icone" alt="" width="18" height="18" />
+                      {{ t.rotulo }}
+                      <template v-if="tema.preferencia.value === t.valor">
+                        <span class="espaco" />
+                        <img :src="check17" alt="" width="17" height="17" />
+                        <span class="ativo-tema">Ativo</span>
+                      </template>
+                    </button>
+                  </li>
+                </ul>
+              </li>
+              <li>
+                <RouterLink :to="{ name: 'configuracoes' }" class="opcao">
+                  <span class="icone-imagem pequeno">
+                    <img :src="configuracoesFundo24" alt="" width="18" height="18" />
+                    <img :src="configuracoes24" alt="" width="18" height="18" />
+                  </span>
+                  Configurações
+                </RouterLink>
+              </li>
+              <li>
+                <RouterLink :to="{ name: 'ajuda' }" class="opcao">
+                  <img :src="ajuda18" alt="" width="18" height="18" />
+                  Ajuda
+                </RouterLink>
+              </li>
+              <li class="separador" role="separator" />
+              <li>
+                <button type="button" class="opcao sair" :disabled="saindo" @click="encerrar">
+                  <img :src="sair18" alt="" width="18" height="18" />
+                  {{ saindo ? 'Saindo…' : 'Sair' }}
+                </button>
+              </li>
+            </ul>
+          </div>
         </div>
       </header>
       <AlertaMensagem v-if="erroSaida" tipo="erro">{{ erroSaida }}</AlertaMensagem>
@@ -501,6 +602,7 @@ async function encerrar() {
         <RouterView />
       </div>
       <AvisosFlutuantes />
+      <PainelNotificacoes v-model:aberto="notificacoesAbertas" />
     </div>
   </div>
 </template>
@@ -870,10 +972,14 @@ button.recolher img {
   flex: 1 0 0;
 }
 
-.notificacoes {
+button.notificacoes {
   display: block;
   flex-shrink: 0;
+  padding: 0;
+  border: none;
+  background: none;
   line-height: 0;
+  cursor: pointer;
 }
 
 .conta {
@@ -916,19 +1022,75 @@ button.botao-conta img.virada {
   font-weight: 500;
 }
 
+/* Menu do usuário (243:54964): 282 px, 6 px de respiro, raio 14, itens de 36 px com texto de 14 px. */
 .menu-conta {
   position: absolute;
-  top: calc(100% + 6px);
+  top: calc(100% + 8px);
   right: 0;
   z-index: 10;
-  min-width: 13rem;
-  margin: 0;
+  width: 282px;
+  box-sizing: border-box;
   padding: 6px;
   border: 1px solid var(--cor-borda);
-  border-radius: var(--raio-cartao);
+  border-radius: 14px;
   background: var(--cor-superficie);
-  box-shadow: var(--sombra-menu);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 18%);
+}
+
+.menu-conta ul {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
   list-style: none;
+}
+
+.cabecalho-menu {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 2px;
+  padding: 10px 10px 12px;
+  border-bottom: 1px solid var(--cor-borda);
+}
+
+.avatar-menu {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 50px;
+  height: 50px;
+  border-radius: 25px;
+  background: var(--cor-destaque-suave);
+  color: var(--cor-destaque-forte);
+  font-size: 17px;
+  font-weight: 500;
+}
+
+.dados-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.dados-menu strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.dados-menu span {
+  overflow: hidden;
+  color: var(--cor-texto-2);
+  font-size: 12px;
+  text-overflow: ellipsis;
+}
+
+.dados-menu .perfil-menu {
+  color: var(--cor-destaque-forte);
+  font-size: 11px;
+  font-weight: 500;
 }
 
 .opcao {
@@ -936,18 +1098,79 @@ button.botao-conta img.virada {
   align-items: center;
   gap: 10px;
   width: 100%;
-  padding: 10px 12px;
+  box-sizing: border-box;
+  padding: 9px 12px;
   border: none;
   border-radius: 8px;
   background: none;
   color: var(--cor-texto);
-  font-size: 16px;
+  font-size: 14px;
+  font-weight: 500;
   text-align: left;
   text-decoration: none;
 }
 
-.opcao:hover {
+.opcao:hover,
+.opcao.aberta {
   background: var(--cor-superficie-2);
+}
+
+.opcao.sair {
+  color: var(--cor-erro-icone);
+}
+
+.valor-opcao {
+  color: var(--cor-texto-2);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.icone-imagem.pequeno {
+  position: relative;
+  width: 18px;
+  height: 18px;
+}
+
+.icone-imagem.pequeno img {
+  position: absolute;
+  inset: 0;
+}
+
+.separador {
+  width: 256px;
+  height: 1px;
+  margin: 0 auto;
+  background: var(--cor-borda);
+}
+
+.com-submenu {
+  position: relative;
+}
+
+/* Submenu — Tema (243:55115): 254 px à esquerda do menu, item ativo em verde com "Ativo". */
+.submenu-tema {
+  position: absolute;
+  top: 0;
+  right: calc(100% + 12px);
+  width: 254px;
+  box-sizing: border-box;
+  padding: 6px;
+  border: 1px solid var(--cor-borda);
+  border-radius: 12px;
+  background: var(--cor-superficie);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 18%);
+}
+
+.submenu-tema .opcao.ativa {
+  background: var(--cor-destaque-suave);
+  color: var(--cor-destaque-forte);
+  font-weight: 600;
+}
+
+.ativo-tema {
+  color: var(--cor-destaque-forte);
+  font-size: 11px;
+  font-weight: 500;
 }
 
 .conteudo {

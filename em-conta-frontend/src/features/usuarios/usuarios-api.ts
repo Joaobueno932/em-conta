@@ -51,5 +51,12 @@ export function reativarUsuario(http: HttpClient, id: number) {
 }
 
 export function rotuloPerfis(perfis: readonly Perfil[]): string {
-  return perfis.map((perfil) => ROTULO_PERFIL[perfil]).join(', ') || '—'
+  return perfis.map((perfil) => ROTULO_PERFIL[perfil] ?? perfil).join(', ') || '—'
+}
+
+export type PerfilDisponivel = components['schemas']['PerfilDisponivel']
+
+/** Perfis atribuíveis e suas permissões (GET /v1/perfis, exige usuarios:consultar). */
+export function listarPerfis(http: HttpClient) {
+  return http.get<PerfilDisponivel[]>('/v1/perfis')
 }

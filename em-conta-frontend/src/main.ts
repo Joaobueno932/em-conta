@@ -7,10 +7,12 @@ import App from './app/App.vue'
 import { aoInvalidarSessao, instalarGuardas } from './app/guards'
 import { createAppQueryClient, installProviders } from './app/providers'
 import { createAppRouter } from './app/router'
+import { iniciarTema } from './app/tema'
 import { loadRuntimeConfig } from './config/runtime-config'
 import { createHttpClient } from './shared/api/http-client'
 
 async function bootstrap(root: HTMLElement): Promise<void> {
+  iniciarTema()
   try {
     const config = await loadRuntimeConfig()
     const router = createAppRouter()
