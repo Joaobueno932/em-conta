@@ -71,10 +71,11 @@ watch(
     :aria-labelledby="idTitulo"
     @cancel.prevent="emit('fechar')"
   >
-    <header class="cabecalho">
+    <header class="cabecalho" :class="{ 'cabecalho--livre': $slots.cabecalho }">
       <div class="textos">
         <h2 :id="idTitulo">{{ titulo }}</h2>
         <p v-if="subtitulo">{{ subtitulo }}</p>
+        <slot name="cabecalho" />
       </div>
       <button type="button" class="fechar" aria-label="Fechar" @click="emit('fechar')">
         <img :src="fechar24" alt="" />
@@ -142,6 +143,24 @@ h2 {
 
 .titulo-detalhe .cabecalho {
   padding-top: 22px;
+}
+
+/* Cabeçalho do painel de oportunidade (DO-01): 22/24/16/28 px; o slot traz selos e ações. */
+.cabecalho--livre {
+  align-items: flex-start;
+  padding: 22px 24px 16px 28px;
+}
+
+.cabecalho--livre .textos {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 10px;
+}
+
+.cabecalho--livre h2 {
+  font-size: 24px;
+  font-weight: 700;
 }
 
 .titulo-detalhe h2 {

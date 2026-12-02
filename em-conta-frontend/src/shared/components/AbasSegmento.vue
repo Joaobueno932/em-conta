@@ -8,7 +8,7 @@ import { RouterLink, type RouteLocationRaw } from 'vue-router'
  */
 defineProps<{
   rotulo: string
-  abas: { rotulo: string; contagem?: number; para: RouteLocationRaw; ativa: boolean }[]
+  abas: { rotulo: string; contagem?: number | string; para: RouteLocationRaw; ativa: boolean }[]
 }>()
 </script>
 

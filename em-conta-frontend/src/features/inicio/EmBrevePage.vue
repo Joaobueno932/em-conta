@@ -12,11 +12,9 @@ import EstadoSemResultados from '@/shared/components/EstadoSemResultados.vue'
  * navegação completa do protótipo sem simular funções que não existem.
  */
 const MODULOS: Record<string, string> = {
-  funil: 'Funil de vendas',
   financeiro: 'Financeiro',
   om: 'O&M',
   creditos: 'Gestão de Créditos',
-  documentos: 'Documentos',
   automacoes: 'Automações',
   integracoes: 'Integrações',
   ajuda: 'Ajuda',

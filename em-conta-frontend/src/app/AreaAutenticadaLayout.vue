@@ -89,8 +89,8 @@ const ITENS: Item[] = [
     chave: 'funil',
     rotulo: 'Funil de vendas',
     icone: maleta24,
-    para: emBreve('funil'),
-    ativo: naRota(/^\/em-breve\/funil/),
+    para: { name: 'funil' },
+    ativo: naRota(/^\/funil/),
     grupo: 'plataforma',
   },
   {
@@ -141,8 +141,8 @@ const ITENS: Item[] = [
     chave: 'documentos',
     rotulo: 'Documentos',
     icone: documento24,
-    para: emBreve('documentos'),
-    ativo: naRota(/^\/em-breve\/documentos/),
+    para: { name: 'documentos' },
+    ativo: naRota(/^\/documentos/),
     grupo: 'plataforma',
   },
   {
@@ -183,6 +183,18 @@ const ITENS: Item[] = [
 /** Submenus de Associados e Financeiro (NavSubitem das pranchas, lido pelo MCP figma), abertos no módulo. */
 type Subitem = { rotulo: string; para: RouteLocationRaw; ativo: (caminho: string) => boolean }
 const SUBMENUS: Record<string, Subitem[]> = {
+  funil: [
+    {
+      rotulo: 'Visão geral',
+      para: { name: 'funil' },
+      ativo: (c) => c === '/funil' || c.startsWith('/funil?'),
+    },
+    {
+      rotulo: 'Oportunidades',
+      para: { name: 'oportunidades' },
+      ativo: (c) => c.startsWith('/funil/oportunidades'),
+    },
+  ],
   associados: [
     {
       rotulo: 'Visão geral',

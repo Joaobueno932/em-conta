@@ -37,6 +37,11 @@ import LinkPage from '@/features/financeiro/cobrancas/LinkPage.vue'
 import LinksPage from '@/features/financeiro/cobrancas/LinksPage.vue'
 import RenegociacaoPage from '@/features/financeiro/cobrancas/RenegociacaoPage.vue'
 import FaturasPage from '@/features/financeiro/faturas/FaturasPage.vue'
+import DocumentosPage from '@/features/documentos/DocumentosPage.vue'
+import EditorModeloPage from '@/features/documentos/EditorModeloPage.vue'
+import PreviaModeloPage from '@/features/documentos/PreviaModeloPage.vue'
+import OportunidadesPage from '@/features/funil/OportunidadesPage.vue'
+import VisaoGeralFunilPage from '@/features/funil/VisaoGeralFunilPage.vue'
 import EmBrevePage from '@/features/inicio/EmBrevePage.vue'
 import InicioPage from '@/features/inicio/InicioPage.vue'
 import SystemStatusPage from '@/features/system-status/SystemStatusPage.vue'
@@ -251,9 +256,24 @@ export const routes: RouteRecordRaw[] = [
       { path: 'financeiro/links', name: 'links', component: LinksPage },
       { path: 'financeiro/links/renegociar', name: 'renegociacao', component: RenegociacaoPage },
       { path: 'financeiro/links/:id(\\d+)', name: 'link', component: LinkPage },
+      // Funil de vendas e Documentos: demonstração (funil.mock.ts, documentos.mock.ts).
+      { path: 'funil', name: 'funil', component: VisaoGeralFunilPage },
+      { path: 'funil/oportunidades', name: 'oportunidades', component: OportunidadesPage },
+      { path: 'documentos', name: 'documentos', component: DocumentosPage },
       // Itens da lateral cujos módulos ainda não têm telas (ver EmBrevePage.vue).
       { path: 'em-breve/:modulo', name: 'em-breve', component: EmBrevePage },
     ],
+  },
+  // Editor e prévia de modelos em tela cheia, sem a lateral (DE, PV).
+  {
+    path: '/documentos/modelos/:id(\\d+)/editar',
+    name: 'editor-modelo',
+    component: EditorModeloPage,
+  },
+  {
+    path: '/documentos/modelos/:id(\\d+)/previa',
+    name: 'previa-modelo',
+    component: PreviaModeloPage,
   },
   { path: '/entrar', name: 'entrar', component: LoginPage, meta: { acesso: 'visitante' } },
   {

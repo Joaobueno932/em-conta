@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 
 import AlertaMensagem from '@/shared/components/AlertaMensagem.vue'
 import AvisoCaixa from '@/shared/components/AvisoCaixa.vue'
@@ -37,7 +37,7 @@ import {
   chavesNovoContrato,
   enviarParaAssinatura,
   listarAssociadosParaContrato,
-  MODELOS_INTERNOS,
+  modelosInternos,
   type Envio,
 } from './novo-contrato.mock'
 import { SELO_ASSINATURA, SELO_UC } from './situacao'
@@ -88,7 +88,7 @@ const valorModelo = ref('')
 watch(associado, (a) => {
   valorModelo.value = a?.temAdesaoAssinada ? 'ADITIVO_UC' : 'TERMO_ADESAO'
 })
-const modelo = computed(() => MODELOS_INTERNOS.find((m) => m.valor === valorModelo.value))
+const modelo = computed(() => modelosInternos().find((m) => m.valor === valorModelo.value))
 const sugestao = computed(() =>
   associado.value?.temAdesaoAssinada
     ? '“Aditivo de UC”, pois o associado já possui Termo de Adesão assinado.'
@@ -314,10 +314,15 @@ function sair() {
       <section v-else-if="etapa === 2" class="cartao-etapa" aria-labelledby="titulo-etapa">
         <div class="titulo-etapa">
           <h2 id="titulo-etapa">Selecione o modelo interno</h2>
-          <p>Modelos mantidos no Em Conta. A versão usada fica registrada no documento.</p>
+          <p>
+            Modelos mantidos no Em Conta. A versão usada fica registrada no documento.
+            <RouterLink :to="{ name: 'documentos' }" class="link-documentos"
+              >Ver em Documentos</RouterLink
+            >
+          </p>
         </div>
         <CartaoOpcao
-          v-for="m in MODELOS_INTERNOS"
+          v-for="m in modelosInternos()"
           :key="m.valor"
           v-model="valorModelo"
           nome="modelo"
@@ -869,5 +874,12 @@ function sair() {
 .carregando {
   margin: 0;
   color: var(--cor-texto-2);
+}
+
+.link-documentos {
+  color: var(--cor-destaque-forte);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-position: from-font;
 }
 </style>

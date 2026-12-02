@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/vue'
+import { fireEvent, screen, waitFor, within } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
 
 import { apiFalsa, montarApp, usuarioAtual } from '@/test/api-falsa'
@@ -30,13 +30,13 @@ describe('estrutura da área autenticada (quadro do Painel)', () => {
     expect(screen.getByText('Plataforma')).toBeInTheDocument()
     expect(screen.getByText('Conectividade')).toBeInTheDocument()
 
-    await fireEvent.click(lateral.getByRole('link', { name: 'Funil de vendas' }))
+    await fireEvent.click(lateral.getByRole('link', { name: 'O&M' }))
     await router.isReady()
-    await screen.findByText('Funil de vendas ainda não está disponível nesta versão do sistema.')
-    expect(router.currentRoute.value.fullPath).toBe('/em-breve/funil')
-    expect(lateral.getByRole('link', { name: 'Funil de vendas' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    )
+    await screen.findByText('O&M ainda não está disponível nesta versão do sistema.')
+    expect(router.currentRoute.value.fullPath).toBe('/em-breve/om')
+    expect(lateral.getByRole('link', { name: 'O&M' })).toHaveAttribute('aria-current', 'page')
+
+    await fireEvent.click(lateral.getByRole('link', { name: 'Funil de vendas' }))
+    await waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/funil'))
   })
 })

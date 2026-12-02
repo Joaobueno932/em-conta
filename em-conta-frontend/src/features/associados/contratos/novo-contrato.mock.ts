@@ -3,6 +3,8 @@
  * backend modelos internos, proposta comercial, checklist de documentos nem integração com o
  * sistema de assinatura (docs/lacunas-backend.md); os valores são os dos quadros do protótipo.
  */
+import { disponivel, modelosDemo } from '@/features/documentos/documentos.mock'
+
 import { modoSimulado, responder } from '../simulacao.mock'
 import { registrarContrato, type ContratoResumo } from './contratos.mock'
 
@@ -43,26 +45,48 @@ export interface AssociadoContratacao {
   signatarios: { nome: string; papel: string }[]
 }
 
-export const MODELOS_INTERNOS: ModeloInterno[] = [
+/**
+ * Os modelos internos são os de Documentos (SM-01): cada tipo de contrato usa a versão disponível do
+ * modelo correspondente, e um modelo sem versão disponível não aparece. Disponibilizar uma versão nova
+ * em Documentos muda a versão oferecida aqui; contratos já emitidos preservam a deles.
+ */
+const MODELO_DO_TIPO = [
   {
     valor: 'TERMO_ADESAO',
     titulo: 'Termo de Adesão',
-    versao: 5,
-    descricao: 'Versão 5 · primeira contratação do associado',
+    documento: 'Termo de Adesão — Pessoa Física',
+    uso: 'primeira contratação do associado',
   },
   {
     valor: 'ADITIVO_UC',
     titulo: 'Aditivo de UC',
-    versao: 3,
-    descricao: 'Versão 3 · inclusão de UC para associado existente',
+    documento: 'Aditivo de substituição de UC',
+    uso: 'inclusão de UC para associado existente',
   },
   {
     valor: 'TERMO_CANCELAMENTO',
     titulo: 'Termo de Cancelamento',
-    versao: 2,
-    descricao: 'Versão 2 · encerramento contratual',
+    documento: 'Termo de Cancelamento',
+    uso: 'encerramento contratual',
   },
 ]
+
+export function modelosInternos(): ModeloInterno[] {
+  return MODELO_DO_TIPO.flatMap((t) => {
+    const m = modelosDemo().find((x) => x.nome === t.documento)
+    const v = m && disponivel(m)
+    return v
+      ? [
+          {
+            valor: t.valor,
+            titulo: t.titulo,
+            versao: v.numero,
+            descricao: `Versão ${v.numero} · ${t.uso}`,
+          },
+        ]
+      : []
+  })
+}
 
 const ASSOCIADOS: AssociadoContratacao[] = [
   {
