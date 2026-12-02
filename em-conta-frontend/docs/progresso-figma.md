@@ -205,6 +205,69 @@ notificações (NT-05, NT-06, NT-07) e `erro` na Ajuda (HP-06).
 Capturas em `design/evidencias/atendimento/`, `design/evidencias/configuracoes/` e
 `design/evidencias/tema/`.
 
+## 02/12/2026 (quinta rodada) — Associados: página do associado, cadastro e overlays
+
+As duas seções que tinham ficado na versão da primeira rodada (feita por imagem) foram refeitas pelo
+MCP. 37 chamadas nesta rodada: `create_session` e 36 `get_design_context` (cerca de 88 de 200 no dia,
+somando a quarta rodada). Nenhum `get_screenshot`. Os quadros vieram recortados dos PDFs; os nós mais
+novos que o export de 25/11 (AD-20, AD-21, AD-22, Exportar UCs, Exportação pronta, Selecionar
+Responsáveis, Compartilhar com, os três modais de campos personalizados, Gerenciar Tags e o popover
+875:81727) saem em branco no PDF e foram conferidos pela imagem e pelos valores do MCP.
+
+| Seção do protótipo                            | Quadros                                           | Lidos pelo MCP                                                                                                                                                                                                                                                                                                                                                  | Onde está                                                                                                                                                                                                                                          | O que falta no backend                                                                                                                                                                                                  |
+| --------------------------------------------- | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 🧾 Associados — Detalhes e cadastro           | AD-01 a AD-24, NA-01 a NA-05 (PF e PJ), ED-01     | AD-01 (75:7784 e os painéis 100:21757, 100:22138, 100:22180, 100:22231, 100:22284, 100:22302), AD-02 (167:34770, 167:34787, 167:34833, 167:35255), AD-03 (75:9058), AD-04 (75:9501), AD-07 (101:23728), AD-08 (101:24637), AD-09 (101:25399), histórico (105:24136, 105:24351, 105:24982), AD-20 (183:42055), AD-21 (762:71062), formulário (77:9048, 96:20955) | `AssociadoPage.vue`, `detalhe/` (Visão geral, situações, abas de Faturas, Cobranças, Contratos e Pendências, janelas), `DadosCadastraisAba.vue`, `UcsAba.vue`, `HistoricoAba.vue`, `NovoAssociadoPage.vue`, `EditarAssociadoPage.vue`, `cadastro/` | situação do cliente e contratual, equipe, tags, origem, endereço, datas, comunicação, campos personalizados, dados complementares das UCs, faturas e cobranças do associado, linha do tempo e atendimentos do associado |
+| 🪟 Associados — Página do associado: overlays | OV-D01 a OV-D13, 11 modais, 3 popovers e 2 toasts | 102:23838, 102:23860, 102:24031, 102:24181, 102:24238, 924:72957, 930:73013, 859:79724, 859:79792, 859:79965, 875:73431, 875:73520, 875:81727                                                                                                                                                                                                                   | `detalhe/MenuMaisAcoes.vue`, `detalhe/JanelasAssociado.vue`, `UcsAba.vue` (filtros e exportação), `cadastro/JanelaSelecionarUsuarios.vue`, `JanelaCampoPersonalizado.vue`, `JanelaGerenciarCampos.vue`                                             | vínculos de geradora, negócio, produto e UC; atividades, chamados, cobrança avulsa, captura automática, envio de proposta, exportação de UCs, catálogo de campos personalizados e de tags                               |
+
+Componentes compartilhados novos em `src/shared/components`: `CaixaLateral`, `ItemCaixaLateral`,
+`BotaoAdicionar`, `LinhaInterruptor`, `AvatarIniciais`, `ItemAnexo`, `ItemFatura`, `CampoBuscaJanela`,
+`AbasPagina` e `CampoSistema` (campo somente leitura com cadeado). Estendidos: `CampoEntrada` (data,
+área de texto, ícone, somente leitura), `CampoEscolhaFiltro` (data, variante de formulário, opção
+vazia), `ListaDados`, `SeloContorno` (tom alerta), `CaixaConfirmacao`, `CabecalhoPagina` (variante
+cadastro) e `PopoverFiltros` (título).
+
+Dados: nome, tipo, documento e contatos do associado, UCs, histórico de alterações e vínculos com usina
+vêm da API. O restante sai de `*.mock.ts` isolados (`detalhe/associado-demo.mock.ts`,
+`ucs-demo.mock.ts`, `financeiro-demo.mock.ts`, `linha-do-tempo.mock.ts`, `cadastro/cadastro-demo.mock.ts`
+e `contratos/contratos.mock.ts`), com o complemento das pranchas para Agropecuária Aurora, Larissa
+Moreira Santos e Fernando Almeida; os demais associados mostram "—". O cadastro e a edição gravam pela
+API o que ela aceita (nome, documento, tipo e contatos: o principal com telefone, e-mail e o
+representante legal, em PJ, como nome; e o "Financeiro" com o e-mail do financeiro); o resto do
+formulário fica no complemento demonstrativo.
+`?simular=salvando` mostra o NA-04.
+
+Divergências justificadas:
+
+- AD-01: a caixa "Unidades consumidoras" mostra as três primeiras UCs da lista da API (o quadro escolhe
+  Sede, Silo 1 e Ordenha); a razão social é o nome cadastrado ("Agropecuária Aurora", sem "Ltda."). O
+  endereço da sede quebra a linha em vez de ser cortado.
+- AD-05 e filtros (AD-10, AD-13 a AD-19): o rótulo "Linha do tempo" conta os 13 eventos da
+  demonstração (o quadro diz 12 e lista 13). O AD-14 mostra também a nota incluída no AD-11. "Carregar
+  eventos anteriores" só aparece quando há eventos para carregar (12 por página).
+- AD-08: os indicadores de captura ficaram um pouco mais altos que no quadro.
+- AD-20: o espaçador de 100 px antes do aviso de conversão ficou com os 8 px do respiro dele, como no
+  FD-01.
+- NA-01/NA-02: o formulário abre em PF e sem equipe preenchida (o quadro mostra PJ com responsáveis).
+  "Campos personalizados" mostra os campos ativos do catálogo para preencher (o quadro só tem os
+  links). Não há campo de nome fantasia no quadro; a edição preserva o que a API tiver.
+- NA-03: os erros aparecem conforme o que falta no envio (o quadro mostra todos de uma vez).
+- Overlays: os valores de exemplo dos quadros não vêm pré-preenchidos; a primeira opção dos vínculos já
+  vem escolhida. "Exportar UCs" desabilita "Resultados da busca e dos filtros atuais" sem filtro
+  aplicado. "Compartilhar com" e "Selecionar Responsáveis" listam a equipe demonstrativa (Pedro Costa
+  selecionado, como no AD-01). O título de "Editar campo personalizado" (875:81761, sem texto no
+  export) segue o de criar. O microfone do compositor fica desativado, como no Atendimento.
+- OV-D11/OV-D12: o texto do toast quebra em duas linhas em vez de ser cortado com reticências.
+
+Armadilhas desta rodada: o CSS global de `src/app/estilos.css` aplica peso 600 a `label` e `legend` e
+estilos a `.campo`, `.cartao`, `.grade`, `.acoes` e `button`; os componentes novos usam classes próprias
+e `box-sizing: border-box`. A área autenticada rola dentro de `.conteudo`, não da janela: a troca de
+rota volta esse contêiner ao topo (`AreaAutenticadaLayout.vue`).
+
+Pares referência | implementação em `design/evidencias/associados-detalhe/` (telas) e
+`design/evidencias/associados-detalhe/overlays/` (overlays e janelas). Sem par: "Exportação pronta",
+"Editar campo personalizado" e o menu do campo (875:81727), cujos PNGs do export saíram em branco e
+cujo retorno do MCP não trouxe imagem.
+
 ## Revisão final — todas as seções da página "Telas"
 
 Situação de cada uma das 46 seções e dos 2 quadros soltos da página (árvore de 02/12/2026). "Feita":
@@ -219,8 +282,8 @@ seção no arquivo.
 | 🔐 Sessão — Esqueceu a senha                                             | feita       | segunda rodada                                                                                                                                                               |
 | 🔐 Sessão — Nova Senha                                                   | feita       | segunda rodada                                                                                                                                                               |
 | 👥 Associados — Visão geral e listagem                                   | feita       | segunda rodada                                                                                                                                                               |
-| 🧾 Associados — Detalhes e cadastro                                      | parcial     | ficha e formulários da primeira rodada (por imagem); não foram refeitos pelo MCP                                                                                             |
-| 🪟 Associados — Página do associado: overlays                            | parcial     | idem; os overlays desta seção não foram conferidos quadro a quadro                                                                                                           |
+| 🧾 Associados — Detalhes e cadastro                                      | feita       | quinta rodada; complemento do associado demonstrativo                                                                                                                        |
+| 🪟 Associados — Página do associado: overlays                            | feita       | quinta rodada; vínculos, atividades, chamados e campos personalizados demonstrativos                                                                                         |
 | 🪟 Associados — Overlays                                                 | feita       | primeira e segunda rodadas (OV-A, OV-C)                                                                                                                                      |
 | 📄 Associados — Contratos                                                | feita       | 27/11                                                                                                                                                                        |
 | ✍️ Associados — Novo contrato                                            | feita       | 27/11; modelos vindos de Documentos                                                                                                                                          |
