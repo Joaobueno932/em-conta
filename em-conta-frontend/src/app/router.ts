@@ -13,7 +13,9 @@ import UcFormPage from '@/features/associados/UcFormPage.vue'
 import VisaoGeralAssociadosPage from '@/features/associados/VisaoGeralAssociadosPage.vue'
 import AtendimentoDetalhePage from '@/features/atendimento/AtendimentoDetalhePage.vue'
 import AtendimentoPage from '@/features/atendimento/AtendimentoPage.vue'
+import DashboardAtendimentoPage from '@/features/atendimento/dashboard/DashboardAtendimentoPage.vue'
 import HistoricoGeralPage from '@/features/atendimento/HistoricoGeralPage.vue'
+import MensagemEmMassaPage from '@/features/atendimento/massa/MensagemEmMassaPage.vue'
 import RespostasRapidasPage from '@/features/atendimento/RespostasRapidasPage.vue'
 import SetoresEtiquetasPage from '@/features/atendimento/SetoresEtiquetasPage.vue'
 import TriagemPage from '@/features/atendimento/TriagemPage.vue'
@@ -223,6 +225,19 @@ export const routes: RouteRecordRaw[] = [
         name: 'atendimento-detalhe',
         component: AtendimentoDetalhePage,
         props: true,
+        meta: { permissao: 'atendimento:consultar' },
+      },
+      // Dashboard e Mensagem em massa: dados de demonstração (sem endpoint), ver lacunas-backend.md.
+      {
+        path: 'atendimento/dashboard',
+        name: 'atendimento-dashboard',
+        component: DashboardAtendimentoPage,
+        meta: { permissao: 'atendimento:consultar' },
+      },
+      {
+        path: 'atendimento/mensagens-em-massa',
+        name: 'atendimento-massa',
+        component: MensagemEmMassaPage,
         meta: { permissao: 'atendimento:consultar' },
       },
       {

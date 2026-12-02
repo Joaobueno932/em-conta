@@ -1,3 +1,4 @@
+import { formatarTelefone } from '@/features/associados/associados-api'
 import type { components } from '@/shared/api/contract/schema'
 import type { HttpClient } from '@/shared/api/http-client'
 
@@ -555,6 +556,13 @@ export function buscarAssociados(http: HttpClient, busca: string) {
 
 export function responsaveis(http: HttpClient) {
   return http.get<UsuarioAtendimento[]>('/v1/atendimento/responsaveis')
+}
+
+/** Telefone do contato como nos quadros: "(67) 99999-0000" no Brasil; de fora, com "+" e o código. */
+export function telefoneContato(numero: string): string {
+  const formatado = formatarTelefone(numero)
+  if (formatado.startsWith('+55 ')) return formatado.slice(4)
+  return formatado === numero ? `+${numero}` : formatado
 }
 
 /** Nome para exibir: perfil do WhatsApp ou o número. */

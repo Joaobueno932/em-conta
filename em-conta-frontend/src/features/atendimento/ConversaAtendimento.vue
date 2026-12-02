@@ -8,6 +8,8 @@ import { temPermissao, useSessao } from '@/features/auth/auth-api'
 import { codigoDoErro, describeApiError } from '@/shared/api/errors'
 import AlertaMensagem from '@/shared/components/AlertaMensagem.vue'
 import DialogoConfirmacao from '@/shared/components/DialogoConfirmacao.vue'
+import iconeMicrofone from '@/shared/assets/figma/microfone-24-texto.svg'
+import iconeSorriso from '@/shared/assets/figma/sorriso-24-texto.svg'
 import IconeTraco from '@/shared/components/IconeTraco.vue'
 
 import {
@@ -30,6 +32,7 @@ import {
   nomeContato,
   rotuloDia,
   obterDetalhe,
+  telefoneContato,
   indicarDigitando,
   registrarNota,
   INTERVALO_DIGITANDO_MS,
@@ -48,7 +51,7 @@ import { usePresenca } from './use-presenca'
  * responsável responde; o servidor confere tudo de novo (permissão, responsável, janela de 24 h).
  */
 const props = defineProps<{ id: number; painelAberto?: boolean }>()
-const emit = defineEmits<{ fechar: []; alternarPainel: [] }>()
+const emit = defineEmits<{ alternarPainel: [] }>()
 
 const http = useHttpClient()
 const queryClient = useQueryClient()
@@ -68,6 +71,18 @@ const detalhe = useQuery({
 })
 
 const resumo = computed(() => detalhe.data.value?.resumo)
+// AT-02/AT-05: "Setor · Aguardando desde …" ou "Setor · Responsável: …" (o protocolo fica no painel).
+const linhaMeta = computed(() => {
+  const r = resumo.value
+  if (!r) return ''
+  const situacao =
+    r.situacao === 'AGUARDANDO'
+      ? `Aguardando desde ${formatarData(r.iniciadoEm)}`
+      : r.situacao === 'EM_ATENDIMENTO'
+        ? `Responsável: ${r.responsavel?.nome ?? '—'}`
+        : `Encerrado em ${formatarData(r.encerradoEm ?? r.ultimaMensagemEm ?? r.iniciadoEm)}`
+  return [r.setor?.nome, situacao].filter(Boolean).join(' · ')
+})
 const souResponsavel = computed(
   () => !!resumo.value?.responsavel && resumo.value.responsavel.id === usuario.value?.id,
 )
@@ -364,6 +379,21 @@ function ajustarAltura() {
   el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`
 }
 watch(texto, ajustarAltura, { flush: 'post' })
+
+// Emojis do botão do composer: entram no cursor e o foco volta ao campo.
+const EMOJIS = ['😀', '😊', '😉', '🙂', '😅', '😢', '👍', '👏', '🙏', '🤝', '🎉', '✅', '⚡', '💚']
+const emojisAbertos = ref(false)
+async function inserirEmoji(emoji: string) {
+  const el = campoTexto.value
+  const inicio = el?.selectionStart ?? texto.value.length
+  const fim = el?.selectionEnd ?? inicio
+  texto.value = texto.value.slice(0, inicio) + emoji + texto.value.slice(fim)
+  emojisAbertos.value = false
+  await nextTick()
+  el?.focus()
+  el?.setSelectionRange(inicio + emoji.length, inicio + emoji.length)
+}
+
 const seletorRespostas = ref<InstanceType<typeof SeletorRespostasRapidas> | null>(null)
 const podeRespostas = computed(() => pode('respostas-rapidas:consultar'))
 const respostasIndisponiveis = computed(
@@ -603,9 +633,19 @@ async function carregarAnteriores() {
     </div>
     <template v-else-if="resumo">
       <header class="topo">
-        <span class="avatar" aria-hidden="true">{{
-          iniciais(resumo.associado?.nome ?? nomeContato(resumo))
-        }}</span>
+        <!-- AT-03/AT-07: sem ícone para o painel; o avatar abre e fecha os dados do associado. -->
+        <button
+          ref="botaoPainel"
+          type="button"
+          class="avatar"
+          aria-label="Dados do associado"
+          title="Dados do associado"
+          :aria-expanded="painelAberto"
+          aria-controls="painel-associado"
+          @click="emit('alternarPainel')"
+        >
+          {{ iniciais(resumo.associado?.nome ?? nomeContato(resumo)) }}
+        </button>
         <div class="identificacao">
           <h2 id="titulo-conversa" class="com-icone">
             <IconeTraco nome="pessoa" :tamanho="18" />
@@ -622,7 +662,7 @@ async function carregarAnteriores() {
           </h2>
           <p class="telefone com-icone">
             <IconeTraco nome="telefone" :tamanho="17" />
-            +{{ resumo.contatoNumero }}
+            {{ telefoneContato(resumo.contatoNumero) }}
           </p>
         </div>
         <div class="acoes">
@@ -666,37 +706,8 @@ async function carregarAnteriores() {
           >
             <IconeTraco nome="historico" />
           </RouterLink>
-          <button
-            ref="botaoPainel"
-            type="button"
-            class="botao-icone painel"
-            aria-label="Dados do associado"
-            title="Dados do associado"
-            :aria-expanded="painelAberto"
-            aria-controls="painel-associado"
-            @click="emit('alternarPainel')"
-          >
-            <IconeTraco nome="pessoa" />
-          </button>
-          <button
-            type="button"
-            class="botao-icone sem-borda"
-            aria-label="Fechar conversa"
-            title="Fechar conversa"
-            @click="emit('fechar')"
-          >
-            <IconeTraco nome="fechar" />
-          </button>
         </div>
-        <p class="meta">
-          {{ resumo.codigo }} ·
-          <span v-if="resumo.situacao === 'AGUARDANDO'">Aguardando atendimento</span>
-          <span v-else-if="resumo.situacao === 'EM_ATENDIMENTO'"
-            >Em atendimento com {{ resumo.responsavel?.nome }}</span
-          >
-          <span v-else>Encerrado</span>
-          · Desde {{ formatarData(resumo.iniciadoEm) }}
-        </p>
+        <p class="meta">{{ linhaMeta }}</p>
       </header>
 
       <AlertaMensagem v-if="conflito" tipo="aviso" class="faixa">
@@ -753,7 +764,7 @@ async function carregarAnteriores() {
             >
               Carregar mensagens anteriores
             </button>
-            <p v-else class="ajuda">Início do histórico</p>
+            <p v-else class="visualmente-oculto">Início do histórico</p>
           </div>
           <template v-for="(item, indice) in itensExibidos" :key="chaveItem(item)">
             <p v-if="novoDia(indice)" class="dia">{{ rotuloDia(item.ocorridoEm) }}</p>
@@ -958,6 +969,39 @@ async function carregarAnteriores() {
                 >
                   <IconeTraco nome="anexar" :tamanho="22" />
                 </button>
+                <!-- AT-05: emoji entre o clipe e as respostas rápidas; insere no cursor. -->
+                <div class="ancora-emojis">
+                  <button
+                    type="button"
+                    class="botao-icone sem-borda"
+                    aria-label="Inserir emoji"
+                    title="Inserir emoji"
+                    :aria-expanded="emojisAbertos"
+                    aria-controls="lista-emojis"
+                    :disabled="!!motivoComposer || enviando || (!!arquivo && !aceitaLegenda)"
+                    @click="emojisAbertos = !emojisAbertos"
+                  >
+                    <img :src="iconeSorriso" alt="" width="24" height="24" />
+                  </button>
+                  <div
+                    v-if="emojisAbertos"
+                    id="lista-emojis"
+                    class="emojis"
+                    role="group"
+                    aria-label="Emojis"
+                    @keydown.esc="emojisAbertos = false"
+                  >
+                    <button
+                      v-for="e in EMOJIS"
+                      :key="e"
+                      type="button"
+                      :aria-label="`Inserir ${e}`"
+                      @click="inserirEmoji(e)"
+                    >
+                      {{ e }}
+                    </button>
+                  </div>
+                </div>
                 <button
                   v-if="podeRespostas"
                   type="button"
@@ -975,6 +1019,17 @@ async function carregarAnteriores() {
                   Respostas rápidas ficam indisponíveis com anexo selecionado.
                 </span>
                 <span class="espaco"></span>
+                <!-- Gravar áudio pelo navegador não tem formato aceito pelo WhatsApp no envio atual:
+                     o botão do quadro fica desativado; áudio segue pelo anexo. -->
+                <button
+                  type="button"
+                  class="botao-icone sem-borda"
+                  aria-label="Gravar áudio"
+                  title="Gravar áudio ainda não está disponível. Envie o áudio pelo anexo."
+                  disabled
+                >
+                  <img :src="iconeMicrofone" alt="" width="24" height="24" />
+                </button>
                 <button
                   type="submit"
                   class="botao-icone enviar"
@@ -1042,11 +1097,19 @@ async function carregarAnteriores() {
   justify-content: center;
   width: 64px;
   height: 64px;
+  padding: 0;
+  border: none;
   border-radius: 999px;
   background: var(--cor-destaque-suave);
   color: var(--cor-destaque-forte);
   font-size: 22px;
   font-weight: 500;
+  cursor: pointer;
+}
+
+button.avatar:hover {
+  background: var(--cor-destaque-suave);
+  box-shadow: 0 0 0 2px var(--cor-destaque-suave);
 }
 
 .identificacao {
@@ -1124,13 +1187,6 @@ async function carregarAnteriores() {
 .topo .acoes .botao-icone {
   width: 44px;
   height: 44px;
-}
-
-/* Abrir o painel e fechar a conversa não aparecem no frame: ficam discretos, sem borda. */
-.topo .acoes .botao-icone.sem-borda,
-.topo .acoes .botao-icone.painel {
-  width: 36px;
-  border-color: transparent;
 }
 
 /* AT-03: assumir é a ação principal do estado aguardando. */
@@ -1320,26 +1376,60 @@ async function carregarAnteriores() {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 12px;
+  gap: 4px 18px;
 }
 
 .ferramentas .espaco {
   flex: 1;
 }
 
-.ferramentas > .botao-icone:first-child {
+.ferramentas .botao-icone.sem-borda {
+  width: 32px;
+  height: 32px;
+  border-color: transparent;
+}
+
+.ancora-emojis {
+  position: relative;
+}
+
+.emojis {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: repeat(7, 36px);
+  gap: 4px;
+  padding: 8px;
+  border: 1px solid var(--cor-borda);
+  border-radius: 12px;
+  background: var(--cor-superficie);
+  box-shadow: 0 8px 24px rgb(20 64 31 / 12%);
+}
+
+.emojis button {
   width: 36px;
   height: 36px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  font-size: 20px;
+}
+
+.emojis button:hover {
+  background: var(--cor-superficie-2);
 }
 
 button.ferramenta {
   height: 36px;
-  padding: 0 6px;
+  padding: 0;
   border: none;
   background: none;
   color: var(--cor-texto-2);
-  font-size: 15px;
-  gap: 10px;
+  font-size: 14px;
+  gap: 8px;
 }
 
 button.ferramenta .icone {
@@ -1351,8 +1441,8 @@ button.ferramenta:hover:not(:disabled) {
 }
 
 button.botao-icone.enviar {
-  width: 60px;
-  height: 60px;
+  width: 54px;
+  height: 54px;
   border-color: var(--cor-destaque);
   background: var(--cor-destaque);
   color: #fff;

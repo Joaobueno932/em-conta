@@ -365,7 +365,7 @@ describe('Atendimento', () => {
   it('atendimento de outra pessoa: sem transferir, encerrar nem responder', async () => {
     const { fetchFn } = apiFalsa(rotas(detalhe({ situacao: 'EM_ATENDIMENTO', responsavel: OUTRA })))
     await montarApp(fetchFn, '/atendimento?id=1')
-    expect(await screen.findByText(/Em atendimento com Outra Pessoa/)).toBeTruthy()
+    expect(await screen.findByText(/Responsável: Outra Pessoa/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Transferir' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Encerrar' })).toBeNull()
     expect(screen.getByText(/só quem é responsável responde/)).toBeTruthy()
@@ -451,7 +451,7 @@ describe('Atendimento', () => {
     }
   })
 
-  it('"Ver opções" só oferece o Histórico geral', async () => {
+  it('"Ver opções" oferece Histórico geral, Mensagens em massa e Dashboard', async () => {
     const { fetchFn } = apiFalsa(rotas(detalhe()))
     await montarApp(fetchFn, '/atendimento?id=1')
     const botao = await screen.findByRole('button', { name: 'Ver opções' })
@@ -461,6 +461,8 @@ describe('Atendimento', () => {
     const menu = document.getElementById('opcoes-atendimento')!
     expect([...menu.querySelectorAll('a')].map((a) => a.textContent?.trim())).toEqual([
       'Histórico geral',
+      'Mensagens em massa',
+      'Dashboard',
     ])
     // Esc fecha e devolve o foco ao botão.
     menu.querySelector('a')!.focus()

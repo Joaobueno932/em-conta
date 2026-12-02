@@ -21,6 +21,8 @@ const props = withDefaults(
     alinhamento?: 'direita' | 'esquerda'
     espaco?: number
     fixo?: boolean
+    /** Com `fixo`: abre 8 px acima do gatilho (gatilho perto do fim da tela, como no painel). */
+    acima?: boolean
   }>(),
   { tipo: 'popover', alinhamento: 'direita', espaco: 12 },
 )
@@ -35,7 +37,9 @@ function medirPosicao() {
   if (!caixa) return
   posicaoFixa.value = {
     position: 'fixed',
-    top: `${caixa.bottom + 8}px`,
+    ...(props.acima
+      ? { top: 'auto', bottom: `${document.documentElement.clientHeight - caixa.top + 8}px` }
+      : { top: `${caixa.bottom + 8}px` }),
     ...(props.alinhamento === 'direita'
       ? { right: `${document.documentElement.clientWidth - caixa.right}px`, left: 'auto' }
       : { left: `${caixa.left}px`, right: 'auto' }),

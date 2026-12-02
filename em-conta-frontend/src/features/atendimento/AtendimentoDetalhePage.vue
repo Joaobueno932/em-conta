@@ -17,6 +17,7 @@ import {
   nomeContato,
   obterDetalhe,
   rotuloDia,
+  telefoneContato,
 } from './atendimento-api'
 import { rotuloItem } from './classificacoes-api'
 import ItemLinhaDoTempo from './ItemLinhaDoTempo.vue'
@@ -51,6 +52,22 @@ const detalhe = useQuery({
 const linha = useLinhaDoTempo(id, true, false)
 const recente = linha.recente
 const resumo = computed(() => detalhe.data.value?.resumo)
+
+const ABAS_DADOS = [
+  { valor: 'notas', rotulo: 'Notas' },
+  { valor: 'midias', rotulo: 'Mídias' },
+  { valor: 'documentos', rotulo: 'Documentos' },
+  { valor: 'audios', rotulo: 'Áudios' },
+] as const
+const abaDados = ref<(typeof ABAS_DADOS)[number]['valor']>('notas')
+// Notas internas do ciclo já carregadas na linha do tempo.
+const notas = computed(() =>
+  linha.itens.value.flatMap((i) =>
+    i.tipo === 'NOTA'
+      ? [{ id: i.id, texto: i.texto ?? '', autor: i.autor?.nome ?? '', ocorridoEm: i.ocorridoEm }]
+      : [],
+  ),
+)
 const titulo = computed(() =>
   resumo.value ? (resumo.value.associado?.nome ?? nomeContato(resumo.value)) : '',
 )
@@ -106,16 +123,16 @@ async function irPara(mensagemId: number, cursor: string) {
           <nav aria-label="Trilha" class="trilha">
             <RouterLink :to="voltar">Histórico geral</RouterLink>
             <span aria-hidden="true">/</span>
-            <span aria-current="page">Detalhes do atendimento {{ resumo.codigo }}</span>
+            <span aria-current="page">Detalhes do atendimento</span>
           </nav>
         </div>
         <a
           v-if="resumo.situacao === 'ENCERRADO'"
-          class="botao-secundario com-icone exportar"
+          class="botao com-icone exportar"
           :href="exportacaoConversa(id)"
           :download="`conversa-${resumo.codigo}.txt`"
         >
-          <IconeTraco nome="baixar" :tamanho="18" />
+          <IconeTraco nome="baixar" :tamanho="20" />
           Exportar conversa
         </a>
       </header>
@@ -195,7 +212,7 @@ async function irPara(mensagemId: number, cursor: string) {
         </section>
 
         <aside class="cartao dados" aria-labelledby="titulo-dados">
-          <h2 id="titulo-dados">Dados do atendimento</h2>
+          <h2 id="titulo-dados">Dados do associado</h2>
           <h3>Sobre o contato</h3>
           <dl>
             <div>
@@ -204,7 +221,7 @@ async function irPara(mensagemId: number, cursor: string) {
             </div>
             <div>
               <dt>Telefone</dt>
-              <dd>+{{ resumo.contatoNumero }}</dd>
+              <dd>{{ telefoneContato(resumo.contatoNumero) }}</dd>
             </div>
             <div>
               <dt>Associado</dt>
@@ -258,15 +275,56 @@ async function irPara(mensagemId: number, cursor: string) {
             <div>
               <dt>Etiquetas</dt>
               <dd>
-                {{
-                  resumo.etiquetas.length
-                    ? resumo.etiquetas.map(rotuloItem).join(', ')
-                    : 'Sem etiqueta'
-                }}
+                <span v-for="e in resumo.etiquetas" :key="e.id" class="etiqueta-chip">{{
+                  rotuloItem(e)
+                }}</span>
+                <span v-if="!resumo.etiquetas.length" class="etiqueta-chip neutra"
+                  >Sem etiqueta</span
+                >
               </dd>
             </div>
           </dl>
-          <MidiaConversa :atendimento="id" somente-este @abrir-mensagem="irPara" />
+          <!-- HG-03..HG-06: abas Notas, Mídias, Documentos e Áudios no pé do painel. -->
+          <div class="abas-dados" role="tablist" aria-label="Registros do atendimento">
+            <button
+              v-for="a in ABAS_DADOS"
+              :key="a.valor"
+              type="button"
+              role="tab"
+              :aria-selected="abaDados === a.valor"
+              @click="abaDados = a.valor"
+            >
+              {{ a.rotulo }}
+            </button>
+          </div>
+          <div v-if="abaDados === 'notas'" role="tabpanel" aria-label="Notas">
+            <ul v-if="notas.length" class="notas">
+              <li v-for="n in notas" :key="n.id">
+                <p>{{ n.texto }}</p>
+                <span class="ajuda">{{ n.autor }} · {{ formatarDataHora(n.ocorridoEm) }}</span>
+              </li>
+            </ul>
+            <div v-else class="sem-notas">
+              <span class="selo-nota" aria-hidden="true"
+                ><IconeTraco nome="conversa" :tamanho="22"
+              /></span>
+              <strong>Nenhuma nota registrada</strong>
+              <span
+                >Adicione notas para registrar informações importantes sobre este atendimento.</span
+              >
+            </div>
+          </div>
+          <MidiaConversa
+            v-else
+            :key="abaDados"
+            :atendimento="id"
+            somente-este
+            sem-titulo
+            :categoria-fixa="
+              abaDados === 'documentos' ? 'DOCUMENTO' : abaDados === 'audios' ? 'AUDIO' : undefined
+            "
+            @abrir-mensagem="irPara"
+          />
         </aside>
       </div>
     </template>
@@ -287,7 +345,15 @@ async function irPara(mensagemId: number, cursor: string) {
 }
 
 .exportar {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
   margin-left: auto;
+  padding: 10px 20px;
+  border-radius: 10px;
+  background: linear-gradient(90deg, #2db04e, #1c8a3a);
+  box-shadow: 0 6px 14px rgb(26 140 64 / 25%);
+  font-size: 15px;
   white-space: nowrap;
 }
 
@@ -448,5 +514,92 @@ async function irPara(mensagemId: number, cursor: string) {
 .dados dd {
   margin: 0;
   overflow-wrap: anywhere;
+}
+
+.etiqueta-chip {
+  display: inline-flex;
+  margin: 0 4px 4px 0;
+  padding: 3px 10px;
+  border-radius: 12px;
+  background: var(--cor-destaque-suave);
+  color: var(--cor-destaque-forte);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.etiqueta-chip.neutra {
+  background: var(--cor-superficie-2);
+  color: var(--cor-texto-2);
+  font-style: italic;
+  font-weight: 400;
+}
+
+/* Abas Notas/Mídias/Documentos/Áudios (HG-03): 14 px, a ativa em verde com o traço de 2 px. */
+.abas-dados {
+  display: flex;
+  justify-content: space-between;
+  margin: 1rem 0 0.75rem;
+  border-bottom: 1px solid var(--cor-borda);
+}
+
+.abas-dados button {
+  padding: 8px 10px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--cor-texto);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.abas-dados button[aria-selected='true'] {
+  border-bottom-color: var(--cor-destaque);
+  color: var(--cor-destaque);
+  font-weight: 600;
+}
+
+.notas {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.notas li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--cor-borda);
+}
+
+.notas p {
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+
+.sem-notas {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 16px 8px;
+  text-align: center;
+}
+
+.sem-notas strong {
+  font-size: 15px;
+}
+
+.sem-notas span:last-child {
+  color: var(--cor-texto-2);
+  font-size: 11px;
+}
+
+.selo-nota {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--cor-destaque-suave);
+  color: var(--cor-destaque);
 }
 </style>

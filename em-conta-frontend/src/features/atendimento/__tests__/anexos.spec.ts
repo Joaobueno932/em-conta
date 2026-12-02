@@ -436,6 +436,8 @@ describe('Anexos no atendimento', () => {
       }),
     )
     await montarApp(fetchFn, '/atendimento?id=1')
+    // AT-02: a seção Mídia do painel começa recolhida.
+    await fireEvent.click(await screen.findByRole('button', { name: 'Mídia' }))
     const midia = await screen.findByRole('region', { name: 'Mídia' }).catch(() => null)
     expect(midia ?? document.querySelector('.midia')).toBeTruthy()
     await fireEvent.click(await screen.findByRole('button', { name: 'Tentar de novo' }))

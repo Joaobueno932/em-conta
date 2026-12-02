@@ -148,7 +148,7 @@ defineExpose({ mostrarVisao: trocar })
           v-model="termo"
           type="search"
           maxlength="100"
-          placeholder="Buscar por nome ou telefone"
+          placeholder="Buscar contato por nome, telefone ou ID do ticket"
         />
       </form>
       <div class="visoes" role="group" aria-label="Visões da fila">
@@ -246,6 +246,18 @@ defineExpose({ mostrarVisao: trocar })
           <RouterLink :to="{ name: 'atendimento-historico' }" class="com-icone">
             <IconeTraco nome="historico" :tamanho="20" />
             Histórico geral
+          </RouterLink>
+        </li>
+        <li>
+          <RouterLink :to="{ name: 'atendimento-massa' }" class="com-icone">
+            <IconeTraco nome="enviar" :tamanho="20" />
+            Mensagens em massa
+          </RouterLink>
+        </li>
+        <li>
+          <RouterLink :to="{ name: 'atendimento-dashboard' }" class="com-icone">
+            <IconeTraco nome="tabela" :tamanho="20" />
+            Dashboard
           </RouterLink>
         </li>
         <li v-if="podeRespostas">
@@ -437,7 +449,7 @@ defineExpose({ mostrarVisao: trocar })
 }
 
 .nome {
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 500;
   line-height: 1.25;
   overflow-wrap: break-word;

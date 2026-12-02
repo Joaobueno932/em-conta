@@ -15,7 +15,7 @@ import PainelAssociado from './PainelAssociado.vue'
 import { usePresenca } from './use-presenca'
 
 /**
- * Atendimento via WhatsApp (AT-01..AT-06): fila (340 px), conversa e painel do associado (278 px)
+ * Atendimento via WhatsApp (AT-01..AT-06): fila (340 px), conversa e painel do associado (280 px)
  * ocupando a altura disponível; cada coluna rola por dentro.
  */
 const http = useHttpClient()
@@ -129,7 +129,6 @@ function escolherPresenca(valor: string) {
         ref="conversa"
         :key="selecionado"
         :painel-aberto="painelAberto"
-        @fechar="selecionar(null)"
         @alternar-painel="alternarPainel"
       />
       <section v-else class="cartao vazio" aria-labelledby="titulo-vazio">
@@ -248,7 +247,7 @@ function escolherPresenca(valor: string) {
 
 .colunas {
   display: grid;
-  grid-template-columns: 340px minmax(0, 1fr) 278px;
+  grid-template-columns: 340px minmax(0, 1fr) 280px;
   gap: 16px;
   flex: 1;
   min-height: 0;
