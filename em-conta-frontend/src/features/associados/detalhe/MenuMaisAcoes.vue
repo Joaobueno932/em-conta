@@ -23,7 +23,7 @@ async function copiarLink() {
   } catch {
     // Sem permissão de área de transferência o link continua na barra de endereço.
   }
-  avisar('Link copiado', `Link da página de ${props.nome} copiado.`, undefined, 'info')
+  avisar('Link copiado', `Link da página de ${props.nome} copiado.`)
 }
 
 function enviarProposta() {
