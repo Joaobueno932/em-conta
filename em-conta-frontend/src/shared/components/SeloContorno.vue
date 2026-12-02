@@ -1,9 +1,10 @@
 <script setup lang="ts">
 /**
  * Selo retangular com borda (componente "UC Badge" do protótipo, lido pelo MCP figma): 12 px Medium,
- * raio de 6 px. `destaque` é o "Faturando", `info` o "Contratada" e `neutro` o "Em contratação".
+ * raio de 6 px. `destaque` é o "Faturando", `info` o "Contratada", `neutro` o "Em contratação" e
+ * `alerta` o "Vínculo cadastral" (AD-02, UU-01).
  */
-defineProps<{ rotulo: string; tom: 'destaque' | 'info' | 'neutro' }>()
+defineProps<{ rotulo: string; tom: 'destaque' | 'info' | 'neutro' | 'alerta' }>()
 </script>
 
 <template>
@@ -39,5 +40,11 @@ defineProps<{ rotulo: string; tom: 'destaque' | 'info' | 'neutro' }>()
   border-color: var(--cor-texto);
   background: var(--cor-superficie-2);
   color: var(--cor-texto);
+}
+
+.selo-contorno--alerta {
+  border-color: var(--cor-alerta);
+  background: var(--cor-alerta-suave);
+  color: var(--cor-alerta);
 }
 </style>

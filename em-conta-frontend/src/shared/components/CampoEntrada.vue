@@ -8,6 +8,8 @@ import alerta18 from '@/shared/assets/figma/alerta-18-erro-campo.svg'
  * revisão): rótulo de 14 px Medium com o asterisco vermelho, caixa de 15 px com raio de 8 px e ajuda
  * de 12 px. Com foco, borda verde de 1,5 px e o halo de 3 px; com erro, borda vermelha de 1,5 px, o
  * ícone de alerta na caixa e a mensagem no lugar da ajuda. `desabilitado` apaga o campo.
+ * `linhas` troca o input por um <textarea> ("Descrição" de OV-D07); `icone` vai à esquerda da caixa
+ * (o cadeado dos campos preenchidos pelo sistema em NA-01, a lupa e o "+" das tags).
  */
 const modelo = defineModel<string>({ required: true })
 const props = defineProps<{
@@ -15,11 +17,13 @@ const props = defineProps<{
   obrigatorio?: boolean
   ajuda?: string
   erro?: string | null
-  tipo?: 'text' | 'tel' | 'email'
+  tipo?: 'text' | 'tel' | 'email' | 'date'
   autofoco?: boolean
   maximo?: number
   placeholder?: string
   desabilitado?: boolean
+  linhas?: number
+  icone?: string
 }>()
 const emit = defineEmits<{ blur: [] }>()
 const id = useId()
@@ -33,7 +37,22 @@ const mensagem = computed(() => props.erro || props.ajuda)
       <span v-if="obrigatorio" class="obrigatorio" aria-hidden="true">*</span>
     </label>
     <span class="caixa">
+      <img v-if="icone" :src="icone" alt="" />
+      <textarea
+        v-if="linhas"
+        :id="id"
+        v-model="modelo"
+        :rows="linhas"
+        :required="obrigatorio"
+        :aria-invalid="erro ? 'true' : undefined"
+        :aria-describedby="mensagem ? `${id}-ajuda` : undefined"
+        :maxlength="maximo"
+        :placeholder
+        :disabled="desabilitado"
+        @blur="emit('blur')"
+      />
       <input
+        v-else
         :id="id"
         v-model="modelo"
         :type="tipo ?? 'text'"
@@ -97,7 +116,8 @@ const mensagem = computed(() => props.erro || props.ajuda)
   box-shadow: none;
 }
 
-input {
+input,
+textarea {
   flex: 1 0 0;
   min-width: 0;
   padding: 0;
@@ -110,7 +130,12 @@ input {
   line-height: normal;
 }
 
-input::placeholder {
+textarea {
+  resize: vertical;
+}
+
+input::placeholder,
+textarea::placeholder {
   color: var(--cor-texto-3);
 }
 
@@ -118,7 +143,8 @@ input::placeholder {
   background: var(--cor-superficie-2);
 }
 
-.desabilitado input {
+.desabilitado input,
+.desabilitado textarea {
   color: var(--cor-texto-2);
   cursor: not-allowed;
 }

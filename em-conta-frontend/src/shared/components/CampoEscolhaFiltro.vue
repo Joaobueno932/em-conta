@@ -9,17 +9,22 @@ import seta19 from '@/shared/assets/figma/seta-abaixo-19-texto2.svg'
  * 15 px e a seta de 19,2 px à direita. `icone` vai à esquerda (calendário do período). É um
  * <select> nativo por baixo, para teclado e leitor de tela. `formulario` é o "Form Field" das
  * janelas (OV-C07): rótulo de 15 px Regular, 8 px acima da caixa. `desabilitado` apaga o campo
- * (o responsável de OV-A01, que o backend ainda não tem).
+ * (o responsável de OV-A01, que o backend ainda não tem). `data` troca a escolha por um campo de
+ * data no mesmo visual, com o calendário à esquerda e sem a seta ("Data prevista" de OV-D06).
  */
 const modelo = defineModel<string>({ required: true })
-defineProps<{
-  rotulo: string
-  opcoes: { valor: string; rotulo: string }[]
-  icone?: string
-  formulario?: boolean
-  obrigatorio?: boolean
-  desabilitado?: boolean
-}>()
+withDefaults(
+  defineProps<{
+    rotulo: string
+    opcoes?: { valor: string; rotulo: string }[]
+    icone?: string
+    formulario?: boolean
+    obrigatorio?: boolean
+    desabilitado?: boolean
+    data?: boolean
+  }>(),
+  { opcoes: () => [] },
+)
 const id = useId()
 </script>
 
@@ -28,10 +33,18 @@ const id = useId()
     <label :for="id">{{ rotulo }}<template v-if="obrigatorio"> *</template></label>
     <span class="caixa">
       <img v-if="icone" :src="icone" alt="" />
-      <select :id="id" v-model="modelo" :required="obrigatorio" :disabled="desabilitado">
+      <input
+        v-if="data"
+        :id="id"
+        v-model="modelo"
+        type="date"
+        :required="obrigatorio"
+        :disabled="desabilitado"
+      />
+      <select v-else :id="id" v-model="modelo" :required="obrigatorio" :disabled="desabilitado">
         <option v-for="o in opcoes" :key="o.valor" :value="o.valor">{{ o.rotulo }}</option>
       </select>
-      <img :src="seta19" alt="" class="seta" />
+      <img v-if="!data" :src="seta19" alt="" class="seta" />
     </span>
   </div>
 </template>
@@ -72,7 +85,8 @@ label {
   background: var(--cor-superficie);
 }
 
-.caixa:has(select:focus-visible) {
+.caixa:has(select:focus-visible),
+.caixa:has(input:focus-visible) {
   border-color: var(--cor-destaque);
   box-shadow: 0 0 0 3px var(--cor-destaque-suave);
 }
@@ -83,7 +97,8 @@ label {
   pointer-events: none;
 }
 
-select {
+select,
+input {
   flex: 1 0 0;
   min-width: 0;
   margin: 0;
@@ -106,7 +121,13 @@ select {
   cursor: not-allowed;
 }
 
-select:focus {
+select:focus,
+input:focus {
   outline: none;
+}
+
+input::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 0;
 }
 </style>
