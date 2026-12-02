@@ -22,11 +22,18 @@ import {
  * identificado pelo formato real. Só a lista é carregada; nenhum arquivo é baixado ou reproduzido até a
  * pessoa pedir (planilha abre como download, porque o navegador não a exibe).
  */
-const props = defineProps<{ atendimento: number; somenteEste?: boolean }>()
+// `semTitulo`: dentro da seção recolhível do painel (AT-06) ou de uma aba do detalhe (HG-04..06),
+// que já dizem o que é. `categoriaFixa`: abas Documentos e Áudios do detalhe, sem os filtros.
+const props = defineProps<{
+  atendimento: number
+  somenteEste?: boolean
+  semTitulo?: boolean
+  categoriaFixa?: CategoriaAnexo
+}>()
 const emit = defineEmits<{ abrirMensagem: [mensagemId: number, cursor: string] }>()
 
 const http = useHttpClient()
-const categoria = ref<CategoriaAnexo | ''>('')
+const categoria = ref<CategoriaAnexo | ''>(props.categoriaFixa ?? '')
 const filtros: { valor: CategoriaAnexo | ''; rotulo: string }[] = [
   { valor: '', rotulo: 'Todos' },
   { valor: 'IMAGEM', rotulo: 'Imagens' },
@@ -55,9 +62,13 @@ const itens = computed(() => lista.data.value?.pages.flatMap((p) => p.itens) ?? 
 </script>
 
 <template>
-  <section class="midia" aria-labelledby="titulo-midia">
-    <h3 id="titulo-midia">Mídia</h3>
-    <div class="filtros" role="group" aria-label="Filtrar mídia por tipo">
+  <section
+    class="midia"
+    :aria-labelledby="semTitulo ? undefined : 'titulo-midia'"
+    :aria-label="semTitulo ? 'Mídia' : undefined"
+  >
+    <h3 v-if="!semTitulo" id="titulo-midia">Mídia</h3>
+    <div v-if="!categoriaFixa" class="filtros" role="group" aria-label="Filtrar mídia por tipo">
       <button
         v-for="f in filtros"
         :key="f.valor"

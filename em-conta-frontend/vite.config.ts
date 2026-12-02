@@ -18,6 +18,12 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
+  // Ícones do Figma saem como arquivos com nome (sem virar data URI): o tema escuro os reconhece
+  // pelo nome (ex.: "-branco" fica como está), ver src/app/tokens.css.
+  build: {
+    assetsInlineLimit: (arquivo: string) =>
+      arquivo.replaceAll('\\', '/').includes('/assets/figma/') ? false : undefined,
+  },
   server: { port: 5173, strictPort: true, proxy },
   preview: { port: 4173, strictPort: true, proxy },
 })

@@ -5,10 +5,24 @@ Frontend do **Em Conta**: Vue 3 + TypeScript estrito + Vite, gerado com o `creat
 > Estado: fundação técnica + **acesso de usuários internos** + **cadastro de associados PF/PJ,
 > contatos, unidades consumidoras e histórico**. As telas de associados seguem a estrutura, os textos
 > e as variáveis de cor (`cor/*`) do protótipo no Figma (*Em Conta — Protótipo*, frames AS-02,
-> NA-01/02/03, ED-01, AD-02/05/07 e HA-01), restritas ao que foi implementado; não são uma réplica
-> pixel a pixel. Usinas e vínculos seguem UL-01, UV-01, UU-01/03, UI-01/02 e OV-U06/U08/U09/U10/U11
-> (vínculo e encerramento em painel na página, não em modal). Fazendas não têm frame e seguem o
-> padrão das listagens. As telas de acesso continuam provisórias.
+> NA-01/02/03, ED-01, AD-02/05/07 e HA-01). Usinas e vínculos seguem UL-01, UV-01, UU-01/03,
+> UI-01/02 e OV-U06/U08/U09/U10/U11 (vínculo e encerramento hoje em painel na página, não em modal).
+> Fazendas não têm frame e seguem o padrão das listagens.
+
+## Fidelidade ao protótipo
+
+A meta é **réplica visual pixel a pixel** do protótipo *Em Conta — Protótipo* (arquivo do Figma
+`IlVXijVBwWrqfmjVX8QdDz`). A orientação anterior, de seguir só a estrutura e os textos sem ser réplica
+pixel a pixel, está revogada.
+
+- A fonte da verdade é o próprio arquivo, lido pelo MCP do Figma: variáveis (`get_variable_defs`),
+  componentes e telas (`get_design_context` e `get_screenshot`). Medidas estimadas a partir de imagens
+  exportadas não valem como referência.
+- As variáveis do Figma viram tokens CSS com o mesmo nome em kebab-case; os estilos usam os tokens, não
+  valores soltos.
+- O que não estiver no Figma não é inventado: a lacuna é registrada para decisão.
+- Cada tela e componente é conferido lado a lado com o quadro do Figma, no mesmo tamanho de viewport,
+  antes de ser dado como concluído.
 
 ## Requisitos
 
@@ -169,6 +183,24 @@ stores porque nada precisou disso. Regras financeiras ficam no backend.
 - Senhas e tokens ficam só na memória do componente. O token dos links é lido do fragmento
   (`#token=`) e apagado da barra de endereço na abertura da página; `Referrer-Policy: no-referrer`
   vale no HTML e no Nginx.
+
+### Telas de sessão
+
+Entrar, Esqueceu sua senha? e Criar nova senha (também usada no convite) seguem as pranchas
+"Sessão" do protótipo (quadros de 1672 × 1100) e compartilham `features/auth/LayoutSessao.vue`:
+fundo com curvas, cartão de 440 px com logo, divisória e título. Evidências e comparação com as
+pranchas: [`design/evidencias/sessao/`](design/evidencias/sessao/README.md).
+
+- Os campos obrigatórios são conferidos no envio: cada campo vazio recebe a própria mensagem e um
+  resumo aparece acima do botão (`role="alert"`), ligado aos campos por `aria-describedby`. O foco
+  vai para o primeiro campo com problema.
+- Credenciais recusadas marcam os dois campos com a mesma mensagem genérica; o servidor não diz qual
+  campo está errado nem se o e-mail existe.
+- A recuperação mostra a mesma confirmação ("Verifique seu e-mail") para qualquer endereço aceito.
+- A nova senha mostra os requisitos da política vigente (`politica-senha.ts`), aponta senhas
+  diferentes e termina numa tela de sucesso com o caminho para o login. Link inválido, expirado ou
+  já usado leva a "Link expirado", com o caminho para pedir outro.
+- Quando o título muda (envio concluído, link expirado, sucesso), o foco vai para ele.
 
 ## Cliente HTTP e sessão
 

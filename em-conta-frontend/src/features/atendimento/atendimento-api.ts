@@ -1,3 +1,4 @@
+import { formatarTelefone } from '@/features/associados/associados-api'
 import type { components } from '@/shared/api/contract/schema'
 import type { HttpClient } from '@/shared/api/http-client'
 
@@ -27,8 +28,12 @@ export const eventosConversa = (atendimento: number) =>
 
 export const chavesAtendimento = {
   todos: ['atendimento'] as const,
-  fila: (visao: Visao, busca: string, pagina: number) =>
-    ['atendimento', 'fila', visao, busca, pagina] as const,
+  // Mais antigos primeiro é o padrão da API; a chave só muda na ordem inversa, para o contador do
+  // menu e o Painel continuarem compartilhando a mesma consulta da fila.
+  fila: (visao: Visao, busca: string, pagina: number, maisAntigos = true) =>
+    maisAntigos
+      ? (['atendimento', 'fila', visao, busca, pagina] as const)
+      : (['atendimento', 'fila', visao, busca, pagina, 'recentes'] as const),
   detalhe: (id: number) => ['atendimento', 'detalhe', id] as const,
   linha: (id: number, somenteEste: boolean) => ['atendimento', 'linha', id, somenteEste] as const,
   midia: (id: number, somenteEste: boolean, categoria: string) =>
@@ -104,9 +109,16 @@ export const ROTULO_TIPO_EXTERNO: Record<string, string> = {
   unsupported: 'não reconhecido pelo WhatsApp',
 }
 
-export function listarFila(http: HttpClient, visao: Visao, busca: string, pagina: number) {
+export function listarFila(
+  http: HttpClient,
+  visao: Visao,
+  busca: string,
+  pagina: number,
+  maisAntigos = true,
+) {
   const params = new URLSearchParams({ visao, pagina: String(pagina), tamanho: '20' })
   if (busca.trim()) params.set('busca', busca.trim())
+  if (!maisAntigos) params.set('maisAntigos', 'false')
   return http.get<Pagina>(`/v1/atendimento/atendimentos?${params}`)
 }
 
@@ -544,6 +556,13 @@ export function buscarAssociados(http: HttpClient, busca: string) {
 
 export function responsaveis(http: HttpClient) {
   return http.get<UsuarioAtendimento[]>('/v1/atendimento/responsaveis')
+}
+
+/** Telefone do contato como nos quadros: "(67) 99999-0000" no Brasil; de fora, com "+" e o código. */
+export function telefoneContato(numero: string): string {
+  const formatado = formatarTelefone(numero)
+  if (formatado.startsWith('+55 ')) return formatado.slice(4)
+  return formatado === numero ? `+${numero}` : formatado
 }
 
 /** Nome para exibir: perfil do WhatsApp ou o número. */

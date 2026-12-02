@@ -1,0 +1,13 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="900" height="320" viewBox="0 0 900 320" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Decor/Swirl" clip-path="url(#clip0_0_4)">
+<path id="Vector" d="M0 240C200 120 380 260 560 150C740 40 820 20 900 60" stroke-width="2" stroke="#E3F5E7"/>
+<path id="Vector_2" d="M60 300C260 170 420 290 600 190C780 90 840 70 900 110" stroke-width="2" stroke="#E3F5E7"/>
+<path id="Vector_3" d="M180 320C360 220 500 300 660 220C820 140 860 120 900 150" stroke-width="2" stroke="#E3F5E7"/>
+<path id="Vector_4" opacity="0.5" d="M300 0C420 120 640 60 900 200" stroke-width="40" stroke="#E3F5E7"/>
+</g>
+<defs>
+<clipPath id="clip0_0_4">
+<rect width="900" height="320" fill="white"/>
+</clipPath>
+</defs>
+</svg>

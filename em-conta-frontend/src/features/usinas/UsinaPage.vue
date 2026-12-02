@@ -8,11 +8,25 @@ import { temPermissao, useSessao } from '@/features/auth/auth-api'
 import { describeApiError } from '@/shared/api/errors'
 import { ApiError } from '@/shared/api/http-client'
 import AlertaMensagem from '@/shared/components/AlertaMensagem.vue'
+import BotaoAcao from '@/shared/components/BotaoAcao.vue'
+import TrilhaNavegacao from '@/shared/components/TrilhaNavegacao.vue'
+import editar19 from '@/shared/assets/figma/editar-19-texto.svg'
+import link19 from '@/shared/assets/figma/link-19-branco.svg'
+import seta24 from '@/shared/assets/figma/seta-esquerda-24-texto.svg'
+import solar24 from '@/shared/assets/figma/solar-24-branco.svg'
 
-import HistoricoUsina from './HistoricoUsina.vue'
+import InformacoesUsina from './InformacoesUsina.vue'
 import UsinaUcsAba from './UsinaUcsAba.vue'
-import { AVISO_VINCULO_CADASTRAL, chavesUsinas, localizacao, obterUsina } from './usinas-api'
+import { complementoDa } from './usinas-complemento.mock'
+import { chavesUsinas, localizacao, obterUsina } from './usinas-api'
+import VisaoGeralUsina from './VisaoGeralUsina.vue'
 
+/**
+ * Detalhe da usina (prancha "⚡ Usinas — Detalhe da usina", lida pelo MCP figma): trilha com "›",
+ * identificação com o ícone de 52 px, nome de 30 px e a linha de identificador, local e
+ * responsável, os botões "Editar informações" e "Vincular unidade consumidora" e as abas Visão
+ * geral (UV), Unidades consumidoras (UU) e Informações (UI). A aba fica em `?aba=`.
+ */
 const props = defineProps<{ id: string }>()
 const id = computed(() => Number(props.id))
 
@@ -26,10 +40,15 @@ const usina = useQuery({
   queryFn: () => obterUsina(http, id.value),
 })
 
+const podeVerVinculos = computed(() => temPermissao(sessao.value, 'vinculos-usina:consultar'))
+const podeVincular = computed(() => temPermissao(sessao.value, 'vinculos-usina:criar'))
+const podeEditar = computed(() => temPermissao(sessao.value, 'usinas:editar'))
+const podeHistorico = computed(() => temPermissao(sessao.value, 'usinas:consultar-historico'))
+
 type Aba = 'visao' | 'ucs' | 'informacoes'
 const abas = computed(() => {
   const lista: { id: Aba; rotulo: string }[] = [{ id: 'visao', rotulo: 'Visão geral' }]
-  if (temPermissao(sessao.value, 'vinculos-usina:consultar')) {
+  if (podeVerVinculos.value) {
     lista.push({
       id: 'ucs',
       rotulo: `Unidades consumidoras (${usina.data.value?.ucsVinculadas ?? 0})`,
@@ -44,56 +63,67 @@ function abrir(nova: Aba) {
   void router.replace({ query: { aba: nova === 'visao' ? undefined : nova } })
 }
 
-const podeEditar = computed(() => temPermissao(sessao.value, 'usinas:editar'))
-const podeHistorico = computed(() => temPermissao(sessao.value, 'usinas:consultar-historico'))
+// "Vincular unidade consumidora": abre a aba de UCs já com a janela de vínculo.
+function vincular() {
+  void router.replace({ query: { aba: 'ucs', vincular: '1' } })
+}
+
 const naoEncontrada = computed(
   () => usina.error.value instanceof ApiError && usina.error.value.status === 404,
 )
+const subtitulo = computed(() => {
+  const u = usina.data.value
+  if (!u) return ''
+  const responsavel = complementoDa(u.id).responsavel || '—'
+  return `${u.codigo} · ${localizacao(u.cidade, u.uf)} · Responsável: ${responsavel}`
+})
 </script>
 
 <template>
-  <main class="pagina pagina--larga">
-    <nav aria-label="Trilha" class="ajuda">
-      <RouterLink :to="{ name: 'usinas' }">Usinas</RouterLink>
-      <template v-if="usina.data.value"> / {{ usina.data.value.nome }}</template>
-    </nav>
+  <main class="pagina-conteudo pagina-usina">
+    <div class="cabecalho">
+      <TrilhaNavegacao
+        separador="›"
+        :itens="[
+          { rotulo: 'Usinas', para: { name: 'usinas' } },
+          ...(usina.data.value ? [{ rotulo: usina.data.value.nome }] : []),
+        ]"
+      />
 
-    <p v-if="usina.isPending.value" role="status">Carregando usina…</p>
-    <template v-else-if="usina.isError.value">
-      <h1>{{ naoEncontrada ? 'Usina não encontrada' : 'Usina' }}</h1>
-      <AlertaMensagem tipo="erro">{{ describeApiError(usina.error.value) }}</AlertaMensagem>
-      <button v-if="!naoEncontrada" type="button" class="secundario" @click="usina.refetch()">
-        Tentar novamente
-      </button>
-    </template>
-    <template v-else-if="usina.data.value">
-      <div class="cabecalho-ficha">
-        <div>
+      <p v-if="usina.isPending.value" role="status">Carregando usina…</p>
+      <template v-else-if="usina.isError.value">
+        <h1>{{ naoEncontrada ? 'Usina não encontrada' : 'Usina' }}</h1>
+        <AlertaMensagem tipo="erro">{{ describeApiError(usina.error.value) }}</AlertaMensagem>
+        <BotaoAcao v-if="!naoEncontrada" @click="usina.refetch()">Tentar novamente</BotaoAcao>
+      </template>
+      <div v-else-if="usina.data.value" class="identificacao">
+        <RouterLink :to="{ name: 'usinas' }" class="voltar" aria-label="Voltar para Usinas">
+          <img :src="seta24" alt="" />
+        </RouterLink>
+        <span class="icone" aria-hidden="true"><img :src="solar24" alt="" /></span>
+        <div class="identidade">
           <h1>{{ usina.data.value.nome }}</h1>
-          <p class="ajuda">
-            {{ usina.data.value.codigo }} ·
-            {{ localizacao(usina.data.value.cidade, usina.data.value.uf) }}
-            <template v-if="usina.data.value.fazenda">
-              · Fazenda {{ usina.data.value.fazenda.nome }}
-            </template>
-          </p>
+          <p>{{ subtitulo }}</p>
         </div>
-        <RouterLink
+        <BotaoAcao
           v-if="podeEditar"
-          class="botao-secundario"
-          :to="{ name: 'usina-editar', params: { id } }"
+          :icone="editar19"
+          :para="{ query: { aba: 'informacoes', editar: '1' } }"
         >
           Editar informações
-        </RouterLink>
+        </BotaoAcao>
+        <BotaoAcao
+          v-if="podeVincular && podeVerVinculos"
+          variante="primario"
+          :icone="link19"
+          @click="vincular"
+        >
+          Vincular unidade consumidora
+        </BotaoAcao>
       </div>
+    </div>
 
-      <AlertaMensagem v-if="route.query.criada === '1'" tipo="sucesso"
-        >Usina cadastrada.</AlertaMensagem
-      >
-      <AlertaMensagem v-if="route.query.salva === '1'" tipo="sucesso"
-        >Informações salvas.</AlertaMensagem
-      >
-
+    <template v-if="usina.data.value">
       <div class="abas" role="tablist" aria-label="Seções da usina">
         <button
           v-for="item in abas"
@@ -112,151 +142,125 @@ const naoEncontrada = computed(
       </div>
 
       <section :id="`painel-${aba}`" role="tabpanel" :aria-labelledby="`aba-${aba}`">
-        <template v-if="aba === 'visao'">
-          <ul class="resumo">
-            <li class="cartao">
-              <span class="ajuda">UCs com vínculo vigente</span>
-              <strong>{{ usina.data.value.ucsVinculadas }}</strong>
-            </li>
-            <li class="cartao">
-              <span class="ajuda">Associados distintos</span>
-              <strong>{{ usina.data.value.associadosDistintos }}</strong>
-            </li>
-            <li class="cartao">
-              <span class="ajuda">Vínculos encerrados</span>
-              <strong>{{ usina.data.value.vinculosEncerrados }}</strong>
-            </li>
-          </ul>
-          <p v-if="usina.data.value.ucsVinculadas === 0" class="ajuda">
-            Nenhuma unidade consumidora vinculada a esta usina.
-          </p>
-          <AlertaMensagem tipo="info">
-            {{ AVISO_VINCULO_CADASTRAL }} Potência, geração, disponibilidade e estimativas ainda não
-            fazem parte do cadastro.
-          </AlertaMensagem>
-        </template>
+        <VisaoGeralUsina
+          v-if="aba === 'visao'"
+          :usina="usina.data.value"
+          :pode-ver-vinculos="podeVerVinculos"
+          :pode-vincular="podeVincular"
+          :pode-historico="podeHistorico"
+          @vincular="vincular"
+        />
 
-        <div v-else-if="aba === 'ucs'" class="cartao">
-          <UsinaUcsAba :usina-id="id" />
-        </div>
+        <UsinaUcsAba
+          v-else-if="aba === 'ucs'"
+          :usina="usina.data.value"
+          :vincular-ao-abrir="route.query.vincular === '1'"
+        />
 
-        <template v-else>
-          <div class="cartao">
-            <h2>Informações</h2>
-            <dl class="dados">
-              <div>
-                <dt>Nome da usina</dt>
-                <dd>{{ usina.data.value.nome }}</dd>
-              </div>
-              <div>
-                <dt>Identificador (gerado pelo sistema)</dt>
-                <dd>{{ usina.data.value.codigo }}</dd>
-              </div>
-              <div>
-                <dt>Fazenda</dt>
-                <dd>
-                  {{
-                    usina.data.value.fazenda
-                      ? `${usina.data.value.fazenda.codigo} · ${usina.data.value.fazenda.nome}`
-                      : '—'
-                  }}
-                </dd>
-              </div>
-              <div>
-                <dt>CEP</dt>
-                <dd>{{ usina.data.value.cep || '—' }}</dd>
-              </div>
-              <div>
-                <dt>Endereço</dt>
-                <dd>{{ usina.data.value.endereco || '—' }}</dd>
-              </div>
-              <div>
-                <dt>Cidade / UF</dt>
-                <dd>{{ localizacao(usina.data.value.cidade, usina.data.value.uf) }}</dd>
-              </div>
-              <div>
-                <dt>Observações</dt>
-                <dd>{{ usina.data.value.observacoes || '—' }}</dd>
-              </div>
-              <div>
-                <dt>Cadastrada por</dt>
-                <dd>{{ usina.data.value.criadoPor.nome }}</dd>
-              </div>
-              <div>
-                <dt>Última alteração por</dt>
-                <dd>{{ usina.data.value.atualizadoPor.nome }}</dd>
-              </div>
-            </dl>
-          </div>
-          <div v-if="podeHistorico" class="cartao">
-            <HistoricoUsina :usina-id="id" />
-          </div>
-        </template>
+        <InformacoesUsina
+          v-else
+          :usina="usina.data.value"
+          :pode-editar="podeEditar"
+          :pode-historico="podeHistorico"
+        />
       </section>
     </template>
   </main>
 </template>
 
 <style scoped>
-.cabecalho-ficha {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 1rem;
-  flex-wrap: wrap;
-  margin: 0.5rem 0 1rem;
+/* Content de UV-01: 22 / 32 / 18 px e 16 px entre os blocos. */
+.pagina-usina {
+  gap: 16px;
+  padding-bottom: 18px;
 }
 
-.resumo {
-  list-style: none;
-  padding: 0;
-  margin: 0 0 1rem;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-  gap: 1rem;
-}
-
-.resumo li {
+.cabecalho {
   display: flex;
   flex-direction: column;
+  gap: 8px;
+}
+
+.identificacao {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.voltar,
+.voltar img,
+.icone img {
+  display: block;
+}
+
+.icone {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  background: var(--cor-destaque);
+}
+
+.identidade {
+  display: flex;
+  flex: 1 0 0;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  line-height: normal;
+}
+
+h1 {
+  margin: 0;
+  color: var(--cor-texto);
+  font-size: 30px;
+  font-weight: 700;
+  line-height: normal;
+}
+
+.identidade p {
+  margin: 0;
+  color: var(--cor-texto-2);
+  font-size: 14px;
 }
 
 .abas {
   display: flex;
-  gap: 0.25rem;
-  flex-wrap: wrap;
+  gap: 2px;
   border-bottom: 1px solid var(--cor-borda);
-  margin: 1rem 0;
 }
 
 .aba {
-  background: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 12px 0;
   border: none;
-  border-bottom: 2px solid transparent;
   border-radius: 0;
+  background: none;
   color: var(--cor-texto);
-  padding: 0.5rem 0.75rem;
+  font: inherit;
+  font-size: 15px;
+  line-height: normal;
+  cursor: pointer;
+}
+
+.aba::after {
+  content: '';
+  align-self: stretch;
+  height: 3px;
 }
 
 .aba[aria-selected='true'] {
-  border-bottom-color: var(--cor-destaque);
-  color: var(--cor-destaque-forte);
+  color: var(--cor-destaque);
   font-weight: 600;
 }
 
-.dados {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-  gap: 0.75rem 1.5rem;
-  margin: 0;
-}
-
-.dados dt {
-  color: var(--cor-texto-2);
-  font-size: 0.8rem;
-}
-
-.dados dd {
-  margin: 0;
+.aba[aria-selected='true']::after {
+  background: var(--cor-destaque);
 }
 </style>

@@ -127,7 +127,7 @@ describe('Histórico geral', () => {
     await montarApp(fetchFn, '/atendimento/historico')
     expect(await screen.findByText('Nenhum atendimento encerrado ainda.')).toBeTruthy()
     const busca = screen.getByLabelText('Buscar contato') as HTMLInputElement
-    expect(busca.placeholder).toContain('protocolo')
+    expect(busca.placeholder).toContain('ID do ticket')
     await fireEvent.update(busca, ' ATD-000999 ')
     await fireEvent.click(screen.getByRole('button', { name: 'Filtrar' }))
     expect(await screen.findByText(/Nenhum resultado correspondente/)).toBeTruthy()

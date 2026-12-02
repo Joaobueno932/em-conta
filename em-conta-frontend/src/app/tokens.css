@@ -1,0 +1,146 @@
+/*
+ * Tokens do protótipo "Em Conta — Protótipo" (Figma). Toda cor, raio, sombra e medida de estrutura
+ * usada nas telas sai daqui (docs/fidelidade-figma.md, passo 3).
+ */
+:root {
+  /* Variáveis `cor/*` do arquivo, lidas pelo MCP figma (get_variable_defs no quadro do Painel e
+     var(--cor/…) nos retornos de get_design_context). O nome CSS é o da variável com "/" → "-". */
+  --cor-texto: #1e2420;
+  --cor-texto-2: #7a817c;
+  --cor-texto-3: #9aa19c;
+  --cor-texto-sobre-destaque: #fff;
+  --cor-borda: #e8ece9;
+  --cor-superficie: #fff;
+  --cor-superficie-2: #f2f4f2;
+  --cor-fundo: #f4f6f4;
+  --cor-destaque: #1f9d45;
+  --cor-destaque-forte: #1b7f3a;
+  --cor-destaque-suave: #e3f5e7;
+  --cor-destaque-borda: #c9e7cf;
+  --cor-alerta: #a86a12;
+  --cor-alerta-suave: #fff4dc;
+  --cor-info: #2f6fd6;
+  --cor-info-suave: #eaf1fd;
+  --cor-erro-suave: #fdeceb;
+  /* `cor/erro` do protótipo (#d93a32) só tem 4:1 de contraste no branco: vale para ícones, bordas e
+     pontos. Texto de erro usa --cor-erro, mais escuro. */
+  --cor-erro-icone: #d93a32;
+  --cor-erro: #b42318;
+
+  /* Nomes antigos que o código já usa para as mesmas variáveis. */
+  --cor-info-fundo: var(--cor-info-suave);
+  --cor-erro-fundo: var(--cor-erro-suave);
+  --cor-cabecalho-tabela: var(--cor-superficie-2);
+  --cor-foco: var(--cor-destaque-forte);
+
+  /* Cores fixas dos quadros que não são variáveis no arquivo (valores do get_design_context). */
+  --cor-avatar: #2f7d4c;
+  --cor-pdf: #e0312f;
+  --cor-planilha: #1d6f42;
+  --cor-aviso-fundo: #fdf3e1;
+  /* Borda âmbar literal dos avisos de captura (AD-01) e da UC afetada (RV-U1). */
+  --cor-alerta-borda: #e7c77a;
+  --cor-divisoria: #eef1ef;
+  --cor-indicador-ativo: #f4fbf5;
+  --cor-dica-fundo: #1b2a22;
+  --cor-faixa-informativa: #f1f5f1;
+  --cor-alteracao-fundo: #fafdf9;
+  --cor-linha-documento: #e3e6e3;
+  --cor-area-envio: #f6fbf7;
+  --cor-botao-desabilitado: #c9d3cc;
+  --cor-duplicidade: #c98a12;
+  /* Nota interna do Atendimento: fundo creme e borda âmbar (texto a 15:1). */
+  --cor-nota: #fdf6e3;
+  --cor-nota-borda: #e2c46f;
+  /* Dois tiques de "lida" (como no WhatsApp), a 4,3:1 no balão verde de saída. */
+  --cor-lida: #1a73c4;
+  --gradiente-primario: linear-gradient(90deg, #2db04e, #1c8a3a);
+
+  /* Raios e sombras dos componentes. */
+  --raio: 8px;
+  --raio-controle: 10px;
+  --raio-cartao: 12px;
+  --sombra-cartao: 0 4px 18px rgb(20 64 31 / 6%);
+  --sombra-indicador: 0 3px 6px rgb(20 64 31 / 5%);
+  --sombra-caixa: 0 3px 14px rgb(20 64 31 / 5%);
+  --sombra-toast: 0 10px 14px rgb(13 38 20 / 12%);
+  --sombra-overlay: 0 12px 32px rgb(13 38 20 / 16%);
+  --sombra-painel-lateral: -8px 0 32px rgb(13 38 20 / 16%);
+  --sombra-menu: 0 12px 32px rgb(30 36 32 / 12%);
+  --sombra-flutuante: 0 8px 24px rgb(30 36 32 / 10%);
+
+  /* Estrutura global (quadros de 1672 × 1100): lateral de 295 px e barra superior de 73 px. */
+  --largura-lateral: 295px;
+  --largura-lateral-recolhida: 84px;
+  --altura-topo: 73px;
+
+  color-scheme: light;
+}
+
+/*
+ * Tema escuro ("🌗 Tema — Demonstração", coleção "Tema", modo Escuro): valores de get_variable_defs
+ * nos quadros TM-01, TM-03 e TM-06 e no NT-09 (MCP figma). Os "-suave" de info e alerta e as cores
+ * fixas não têm modo escuro no arquivo: seguem o mesmo critério do erro-suave escuro (o tom sobre o
+ * fundo), anotado em docs/progresso-figma.md. `data-tema` é aplicado por src/app/tema.ts.
+ */
+:root[data-tema='escuro'] {
+  --cor-texto: #e8ede9;
+  --cor-texto-2: #a9b3ac;
+  --cor-texto-3: #7e8981;
+  --cor-texto-sobre-destaque: #fff;
+  --cor-borda: #323a34;
+  --cor-superficie: #1b211d;
+  --cor-superficie-2: #232a25;
+  --cor-fundo: #121613;
+  --cor-destaque: #3dbb64;
+  --cor-destaque-forte: #6bd38d;
+  --cor-destaque-suave: #1e3826;
+  --cor-destaque-borda: #2d5a3a;
+  --cor-alerta: #e3aa4c;
+  --cor-alerta-suave: #3a2f1a;
+  --cor-info: #79a8f4;
+  --cor-info-suave: #1c2a40;
+  --cor-erro-suave: #3a1f1d;
+  --cor-erro-icone: #f2726a;
+  --cor-erro: #f2726a;
+
+  --cor-aviso-fundo: #3a2f1a;
+  --cor-alerta-borda: #6b5426;
+  --cor-divisoria: #2a312c;
+  --cor-indicador-ativo: #1e3826;
+  --cor-faixa-informativa: #232a25;
+  --cor-alteracao-fundo: #1e2620;
+  --cor-area-envio: #1e2620;
+  --cor-botao-desabilitado: #3a443d;
+  --cor-nota: #33301f;
+  --cor-nota-borda: #8a7330;
+  --cor-lida: #79a8f4;
+
+  color-scheme: dark;
+}
+
+/* Ícones do Figma (SVG de cor fixa) no escuro: inversão com o mesmo matiz, que leva texto a claro e
+   o verde, o vermelho e o âmbar aos tons claros do modo Escuro. Os brancos (sobre botões verdes) e a
+   marca ficam como estão; `.sem-tema` dispensa uma imagem. */
+:root[data-tema='escuro'] img[src$='.svg']:not([src*='branco']):not(.sem-tema) {
+  filter: invert(1) hue-rotate(180deg);
+}
+
+/* Papel dos documentos fica claro em qualquer tema (TM-04, "papel preservado"). */
+:root[data-tema='escuro'] .tema-claro-fixo {
+  --cor-texto: #1e2420;
+  --cor-texto-2: #7a817c;
+  --cor-texto-3: #9aa19c;
+  --cor-borda: #e8ece9;
+  --cor-superficie: #fff;
+  --cor-superficie-2: #f2f4f2;
+  --cor-destaque: #1f9d45;
+  --cor-destaque-forte: #1b7f3a;
+  --cor-destaque-suave: #e3f5e7;
+
+  color-scheme: light;
+}
+
+:root[data-tema='escuro'] .tema-claro-fixo img {
+  filter: none;
+}

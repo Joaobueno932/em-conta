@@ -1,41 +1,8 @@
 /*
- * Estilos globais. Cores, raios e tipografia seguem as variáveis `cor/*` do protótipo no Figma
- * ("Em Conta — Protótipo"; medidas da estrutura global e do Atendimento tiradas dos exports AT-01 a
- * AT-06 em design/referencias). A fonte Inter vem empacotada (@fontsource-variable/inter), sem CDN.
+ * Estilos globais. Os tokens (cores, raios, sombras e medidas da estrutura) ficam em tokens.css, com
+ * os nomes das variáveis do Figma. A fonte Inter vem empacotada (@fontsource-variable/inter), sem CDN.
  */
 :root {
-  --cor-texto: #1e2420;
-  --cor-texto-2: #7a817c;
-  --cor-texto-3: #9aa19c;
-  --cor-borda: #e8ece9;
-  --cor-superficie: #fff;
-  --cor-superficie-2: #f2f4f2;
-  --cor-fundo: #f4f6f4;
-  --cor-destaque: #1f9d45;
-  --cor-destaque-forte: #1b7f3a;
-  --cor-destaque-suave: #e3f5e7;
-  --cor-destaque-borda: #c9e7cf;
-  --cor-alerta: #a86a12;
-  --cor-erro: #b42318;
-  --cor-foco: #1b7f3a;
-  /* Dois tiques de "lida" (como no WhatsApp). O azul do WhatsApp não chega a 3:1 no balão verde de
-     saída; este chega a 4,3:1 (4,9:1 no branco). */
-  --cor-lida: #1a73c4;
-  --raio: 8px;
-  --raio-controle: 10px;
-  --raio-cartao: 12px;
-  --cor-avatar: #2f7d4c;
-  --cor-pdf: #e0312f;
-  /* Nota interna: fundo creme e borda âmbar; o texto principal fica a 15:1. */
-  --cor-nota: #fdf6e3;
-  --cor-nota-borda: #e2c46f;
-  /* Selo de planilha XLSX (texto branco a 6,2:1). */
-  --cor-planilha: #1d6f42;
-  --sombra-menu: 0 12px 32px rgb(30 36 32 / 12%);
-  --largura-lateral: 294px;
-  --largura-lateral-recolhida: 84px;
-  --altura-topo: 73px;
-
   accent-color: var(--cor-destaque);
   font-family: 'Inter Variable', Inter, system-ui, sans-serif;
   color: var(--cor-texto);
@@ -77,12 +44,418 @@ a {
   max-width: 76rem;
 }
 
+/*
+ * Páginas de módulo (Usinas, Associados, Configurações…), pelas pranchas de 1672 × 1100: conteúdo a
+ * 33 px do menu e 32 px da borda direita, título de 38 px e cartões brancos de 12 px de raio.
+ */
+.pagina-modulo {
+  padding: 22px 32px 32px 33px;
+}
+
+/* "Content" das pranchas de Associados lido pelo MCP figma: 22/32/20 px e 18 px entre os blocos. */
+.pagina-conteudo {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 22px 32px 20px;
+}
+
+/* "Dados ilustrativos" sob as telas que ainda leem dados de demonstração (*.mock.ts). */
+.nota-dados {
+  margin: 0;
+  color: var(--cor-texto-3);
+  font-size: 11px;
+  line-height: normal;
+}
+
+.painel {
+  background: var(--cor-superficie);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-cartao);
+  padding: 18px;
+}
+
+.painel__titulo {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.painel__subtitulo {
+  margin: 2px 0 0;
+  color: var(--cor-texto-2);
+  font-size: 12px;
+}
+
+/* Tabela de listagem: cabeçalho cinza arredondado (12 px) e linhas de 57 px com divisória. */
+.tabela-dados {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.tabela-dados thead th {
+  height: 36px;
+  padding: 0 14px;
+  border: none;
+  background: var(--cor-cabecalho-tabela);
+  color: var(--cor-texto-2);
+  font-size: 12px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.tabela-dados thead th:first-child {
+  border-radius: 8px 0 0 8px;
+}
+
+.tabela-dados thead th:last-child {
+  border-radius: 0 8px 8px 0;
+}
+
+.tabela-dados tbody td {
+  height: 56px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--cor-divisoria);
+  font-size: 13px;
+}
+
+.tabela-dados tbody tr:hover td {
+  background: #fafbfa;
+}
+
+.tabela-dados td a {
+  color: var(--cor-texto);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* Botão principal das pranchas: gradiente verde (contraste do texto branco ≥ 3:1), 40 px. */
+.botao-primario {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 40px;
+  padding: 0 20px;
+  border: none;
+  border-radius: 8px;
+  background: linear-gradient(90deg, var(--cor-destaque), var(--cor-destaque-forte));
+  color: #fff;
+  font-size: 16px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.botao-primario:hover:not(:disabled) {
+  background: var(--cor-destaque-forte);
+}
+
+/* Botão secundário das pranchas: branco, borda clara, 40 px. */
+.botao-contorno {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 40px;
+  padding: 0 18px;
+  border: 1px solid var(--cor-borda);
+  border-radius: 8px;
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.botao-contorno:hover:not(:disabled) {
+  background: var(--cor-superficie-2);
+}
+
+/* Campo de busca com lupa (listagens). */
+.busca-lista {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 0 1 480px;
+  min-width: 12rem;
+}
+
+.busca-lista .icone {
+  position: absolute;
+  left: 16px;
+  color: var(--cor-texto-2);
+  pointer-events: none;
+}
+
+.busca-lista input[type='search'] {
+  width: 100%;
+  height: 42px;
+  padding: 0 14px 0 46px;
+  border-color: var(--cor-borda);
+  font-size: 14px;
+}
+
+/* Botão quadrado de 42 px (filtros e ações de ícone ao lado da busca). */
+.botao-quadrado {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 1px solid var(--cor-borda);
+  border-radius: 8px;
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
+}
+
+.botao-quadrado:hover {
+  background: var(--cor-superficie-2);
+}
+
+/* Barra acima das tabelas: busca à esquerda, botões à direita. */
+.barra-lista {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.barra-lista .busca-lista {
+  flex: 1 1 auto;
+}
+
+/* "Filtros aplicados" com chips removíveis. */
+.filtros-aplicados {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: -2px 0 12px;
+  color: var(--cor-texto-2);
+  font-size: 12px;
+}
+
+.chip-filtro {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 6px 0 10px;
+  border: 1px solid var(--cor-destaque-borda);
+  border-radius: 999px;
+  background: var(--cor-destaque-suave);
+  color: var(--cor-destaque-forte);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.chip-filtro button {
+  display: inline-flex;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+}
+
+/* Estado vazio das listagens: ícone num círculo verde-claro, título e ação. */
+.estado-vazio {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 56px 16px;
+  text-align: center;
+}
+
+.estado-vazio__icone {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: 8px;
+  border-radius: 999px;
+  background: var(--cor-destaque-suave);
+  color: var(--cor-destaque);
+}
+
+.estado-vazio--erro .estado-vazio__icone {
+  background: var(--cor-erro-fundo);
+  color: var(--cor-erro-icone);
+}
+
+.estado-vazio strong {
+  font-size: 16px;
+}
+
+.estado-vazio p {
+  margin: 0 0 8px;
+  color: var(--cor-texto-2);
+  font-size: 13px;
+}
+
+/* Linha de esqueleto do carregamento das tabelas. */
+.esqueleto {
+  display: block;
+  height: 10px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #eef1ef, #f6f8f6, #eef1ef);
+  background-size: 200% 100%;
+  animation: esqueleto 1.4s ease-in-out infinite;
+}
+
+@keyframes esqueleto {
+  from {
+    background-position: 100% 0;
+  }
+
+  to {
+    background-position: -100% 0;
+  }
+}
+
+/* Fichas (Dados cadastrais, Minha conta): linhas rótulo/valor com divisória, rótulo de 198 px. */
+.ficha {
+  margin: 8px 0 0;
+}
+
+.ficha__linha {
+  display: grid;
+  grid-template-columns: 198px minmax(0, 1fr);
+  gap: 0 12px;
+  align-items: center;
+  min-height: 36px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--cor-divisoria);
+}
+
+.ficha__linha:last-child {
+  border-bottom: none;
+}
+
+.ficha__linha dt {
+  color: var(--cor-texto-2);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.ficha__linha dd {
+  margin: 0;
+  font-size: 14px;
+}
+
+@media (max-width: 40rem) {
+  .ficha__linha {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Trilha (breadcrumb) das pranchas: 13 px, links verdes separados por barras. */
+.trilha {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 8px;
+  color: var(--cor-texto-3);
+  font-size: 13px;
+}
+
+.trilha a {
+  color: var(--cor-destaque-forte);
+  text-decoration: none;
+}
+
+.trilha a:hover {
+  text-decoration: underline;
+}
+
+.trilha [aria-current] {
+  color: var(--cor-texto);
+}
+
+/*
+ * Formulários de cadastro (prancha "Novo associado"): um cartão branco com seções separadas por
+ * divisórias, títulos de 16 px, campos de 42 px em duas colunas e ações no rodapé.
+ */
+.formulario-modulo {
+  padding: 20px 22px 18px;
+}
+
+.formulario-modulo h2,
+.formulario-modulo legend {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.formulario-modulo h2:not(:first-child) {
+  margin-top: 22px;
+  padding-top: 20px;
+  border-top: 1px solid var(--cor-divisoria);
+}
+
+.formulario-modulo input[type='text'],
+.formulario-modulo input[type='email'],
+.formulario-modulo input[type='tel'],
+.formulario-modulo input[type='date'],
+.formulario-modulo select {
+  height: 42px;
+}
+
+.formulario-modulo .acoes--fim {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--cor-divisoria);
+}
+
+/* Páginas de formulário: título e subtítulo como o CabecalhoPagina, cartão limitado a 1100 px. */
+.pagina-formulario > h1 {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 40px;
+  letter-spacing: -0.01em;
+}
+
+.pagina-formulario > .subtitulo {
+  margin: 0 0 14px;
+  font-size: 16px;
+}
+
+.pagina-formulario > form {
+  max-width: 1100px;
+}
+
+/* Nota de rodapé com ícone de informação (abaixo dos cartões). */
+.nota-rodape {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 14px 0 0;
+  color: var(--cor-texto-2);
+  font-size: 12px;
+}
+
 /* Páginas do Atendimento com frame (histórico geral e detalhe): toda a área abaixo do cabeçalho,
    a 15 px das bordas, como a tela principal do Atendimento. */
 .pagina--area-util {
   max-width: none;
   margin: 1.5rem 15px 15px;
   padding: 0;
+}
+
+/* Título dessas páginas com o tamanho das pranchas (38 px), como as demais páginas de módulo. */
+.pagina--area-util h1 {
+  font-size: 38px;
+  line-height: 46px;
+  letter-spacing: -0.01em;
 }
 
 .subtitulo {

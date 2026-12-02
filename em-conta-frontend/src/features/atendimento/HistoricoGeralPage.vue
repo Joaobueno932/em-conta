@@ -152,7 +152,7 @@ const paginas = computed(() => {
       </RouterLink>
       <div>
         <h1>Histórico geral</h1>
-        <p class="subtitulo">Consulte o histórico dos atendimentos encerrados. Somente consulta.</p>
+        <p class="subtitulo">Consulte o histórico de todos os atendimentos do Em Conta.</p>
       </div>
     </header>
 
@@ -160,13 +160,16 @@ const paginas = computed(() => {
       <form class="filtros" role="search" novalidate @submit.prevent="filtrar">
         <div class="campo">
           <label for="hist-busca">Buscar contato</label>
-          <input
-            id="hist-busca"
-            v-model="termo"
-            type="search"
-            maxlength="100"
-            placeholder="Contato, associado, telefone ou protocolo"
-          />
+          <span class="busca-icone">
+            <IconeTraco nome="busca" :tamanho="18" />
+            <input
+              id="hist-busca"
+              v-model="termo"
+              type="search"
+              maxlength="100"
+              placeholder="Nome, telefone ou ID do ticket"
+            />
+          </span>
         </div>
         <div class="campo">
           <label for="hist-setor">Setor</label>
@@ -247,8 +250,6 @@ const paginas = computed(() => {
             <thead>
               <tr>
                 <th scope="col">Contato</th>
-                <th scope="col">Associado</th>
-                <th scope="col">Setor</th>
                 <th scope="col">Atendente</th>
                 <th scope="col">Encerrado por</th>
                 <th scope="col">Etiquetas</th>
@@ -259,7 +260,9 @@ const paginas = computed(() => {
               <tr v-for="a in lista.data.value.itens" :key="a.id">
                 <td>
                   <span class="contato">
-                    <span class="avatar" aria-hidden="true">{{ iniciais(nomeContato(a)) }}</span>
+                    <span class="avatar" aria-hidden="true">{{
+                      iniciais(nomeContato(a)).slice(0, 1)
+                    }}</span>
                     <span>
                       <RouterLink
                         :to="{
@@ -273,8 +276,6 @@ const paginas = computed(() => {
                     </span>
                   </span>
                 </td>
-                <td>{{ a.associado?.nome ?? '—' }}</td>
-                <td>{{ a.setor ? rotuloItem(a.setor) : '—' }}</td>
                 <td>{{ a.responsavel?.nome ?? '—' }}</td>
                 <td>{{ a.encerradoPor?.nome ?? '—' }}</td>
                 <td>
@@ -356,6 +357,24 @@ const paginas = computed(() => {
 .filtros select {
   width: 100%;
   box-sizing: border-box;
+}
+
+/* HG-02: busca com a lupa dentro do campo. */
+.busca-icone {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.busca-icone .icone {
+  position: absolute;
+  left: 12px;
+  color: var(--cor-texto-2);
+  pointer-events: none;
+}
+
+.busca-icone input {
+  padding-left: 38px;
 }
 
 .erro-periodo {

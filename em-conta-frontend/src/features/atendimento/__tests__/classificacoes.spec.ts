@@ -133,7 +133,9 @@ describe('Setores e etiquetas no atendimento', () => {
     expect(await screen.findByText(/classificou o atendimento/)).toBeTruthy()
     expect(screen.getByText(/Setor: Financeiro · Etiquetas: Segunda via/)).toBeTruthy()
 
-    await fireEvent.click(await within(painel).findByRole('button', { name: 'Classificar' }))
+    await fireEvent.click(
+      await within(painel).findByRole('button', { name: 'Gerenciar etiquetas' }),
+    )
     const setor = (await within(painel).findByLabelText('Setor')) as HTMLSelectElement
     await waitFor(() => expect(setor.options.length).toBe(3))
     // Ativos e o inativo que o ciclo já tem; o outro inativo não é escolha.
@@ -150,26 +152,26 @@ describe('Setores e etiquetas no atendimento', () => {
 
     await fireEvent.update(setor, '2')
     await fireEvent.click(within(painel).getByLabelText('Contrato'))
-    await fireEvent.click(within(painel).getByRole('button', { name: 'Salvar classificação' }))
+    await fireEvent.click(within(painel).getByRole('button', { name: 'Aplicar' }))
     await waitFor(() => expect(corpos).toEqual([{ versao: 5, setorId: 2, etiquetaIds: [12, 11] }]))
   })
 
-  it('sem setor nem etiquetas o painel mostra "—" e "Sem etiqueta"; só o responsável vê Classificar', async () => {
+  it('sem setor nem etiquetas o painel mostra "—" e "Sem etiqueta"; só o responsável gerencia etiquetas', async () => {
     const { fetchFn } = apiFalsa(rotas(ATENDE, resumo({ responsavel: OUTRA })))
     await montarApp(fetchFn, '/atendimento?id=1')
     const painel = await screen.findByRole('complementary', { name: 'Dados do associado' })
     expect(await within(painel).findByText('Sem etiqueta')).toBeTruthy()
-    expect(within(painel).queryByRole('button', { name: 'Classificar' })).toBeNull()
+    expect(within(painel).queryByRole('button', { name: 'Gerenciar etiquetas' })).toBeNull()
   })
 
-  it('sem atendimento:classificar o responsável também não vê Classificar', async () => {
+  it('sem atendimento:classificar o responsável também não gerencia etiquetas', async () => {
     const { fetchFn } = apiFalsa(
       rotas(['atendimento:consultar', 'atendimento:responder'], resumo()),
     )
     await montarApp(fetchFn, '/atendimento?id=1')
     const painel = await screen.findByRole('complementary', { name: 'Dados do associado' })
     expect(await within(painel).findByText('Sem etiqueta')).toBeTruthy()
-    expect(within(painel).queryByRole('button', { name: 'Classificar' })).toBeNull()
+    expect(within(painel).queryByRole('button', { name: 'Gerenciar etiquetas' })).toBeNull()
   })
 
   it('conflito de versão ao classificar avisa e não fecha o formulário', async () => {
@@ -181,12 +183,12 @@ describe('Setores e etiquetas no atendimento', () => {
     )
     await montarApp(fetchFn, '/atendimento?id=1')
     const painel = await screen.findByRole('complementary', { name: 'Dados do associado' })
-    await fireEvent.click(await within(painel).findByRole('button', { name: 'Classificar' }))
     await fireEvent.click(
-      await within(painel).findByRole('button', { name: 'Salvar classificação' }),
+      await within(painel).findByRole('button', { name: 'Gerenciar etiquetas' }),
     )
+    await fireEvent.click(await within(painel).findByRole('button', { name: 'Aplicar' }))
     expect(await within(painel).findByText(/alterado por outra pessoa/)).toBeTruthy()
-    expect(within(painel).getByRole('button', { name: 'Salvar classificação' })).toBeTruthy()
+    expect(within(painel).getByRole('button', { name: 'Aplicar' })).toBeTruthy()
   })
 })
 
@@ -287,7 +289,8 @@ describe('Filtros de setor e etiqueta no Histórico geral', () => {
     )
     const { router } = await montarApp(fetchFn, '/atendimento/historico')
     const linha = await screen.findByRole('row', { name: /Contato Teste/ })
-    expect(within(linha).getByText('Antigo (inativo)')).toBeTruthy()
+    // HG-02 não tem coluna de setor; o filtro continua.
+    expect(within(linha).queryByText('Antigo (inativo)')).toBeNull()
     expect(within(linha).getByText('Segunda via')).toBeTruthy()
     expect(within(linha).getByText('Contrato')).toBeTruthy()
 
