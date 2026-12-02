@@ -125,3 +125,145 @@ e `carregando` nas listas.
 
 Pendente: O&M, Créditos, Automações, Integrações, Ajuda e notificações levam à página "Em breve". A
 tela de Fazendas não tem prancha e segue com o visual anterior.
+
+## 02/12/2026 (quarta rodada) — Atendimento, Configurações, notificações, ajuda, tema e perfis
+
+Cerca de 52 chamadas nesta rodada (sessão nova do dia): `create_session`, um `get_metadata` (a árvore
+de `0-1.md` foi refeita; a antiga ficou em `0-1-2711.md`), 5 `get_variable_defs` (modo Escuro) e 45
+`get_design_context`. Nenhum `get_screenshot`. Os quadros vieram recortados dos PDFs; as seções e os
+quadros mais novos que o export de 25/11 (os overlays do Dashboard, a seção "-1", o CF-XX e a
+Justificativa) foram lidos só pelo MCP e pelo texto do PDF quando havia.
+
+| Seção do protótipo                                                       | Quadros                                                    | Lidos pelo MCP                                                                                        | Onde está                                                                                                                             | O que falta no backend                                                                                                     |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| 🎧 Atendimento — Conversas                                               | AT-01 a AT-20, menu, popovers e modais                     | composer (18:2534), painel (18:2561), documentos (775:72650/65/71), 777:64222, 764:71713              | `atendimento/ConversaAtendimento.vue`, `PainelAssociado.vue`, `FilaAtendimento.vue`, `JanelaDocumentoAssociado.vue`                   | situação do associado, documentos do associado, gravação de áudio, respostas pessoais e compartilhadas, presença "Ocupado" |
+| 🗂️ Atendimento — Histórico e Mensagens em Massa                          | HG-01 a HG-07, MM-01, MM-02, Frame 42 e 4 modais           | MM-01 (19:4633), Selecionar (832:66393), Histórico de envios (838:66800)                              | `atendimento/HistoricoGeralPage.vue`, `AtendimentoDetalhePage.vue`, `massa/MensagemEmMassaPage.vue`, `massa/JanelasMassa.vue`         | envio em massa pelo WhatsApp (destinatários, modelo aprovado, fila de envio) e histórico de envios                         |
+| 🗂️ Atendimento — Overlays (variação "-1")                                | MM-OV-01, 4 exportações, 4 "Exportação pronta", 4 popovers | 997:72463, 997:72477, 997:72532, 1006:72589, 1019:72660                                               | `atendimento/dashboard/JanelaExportarDashboard.vue`, `FiltroMarcacao.vue`, toast em `MensagemEmMassaPage.vue`                         | exportação dos indicadores (.pdf, .xlsx, .csv)                                                                             |
+| 📊 Atendimento — Dashboard                                               | DA-01 a DA-04                                              | as quatro abas inteiras (21:3365, 21:4143, 21:4863, 21:5564)                                          | `atendimento/dashboard/DashboardAtendimentoPage.vue`, `dashboard.mock.ts`, `GraficoLinha.vue`, `BarrasVolume.vue`, `ListaRanking.vue` | indicadores ao vivo e históricos, equipe em tempo real, metas e comissões de vendas                                        |
+| ⚙️ Configurações                                                         | CF-01 a CF-13                                              | Empresa (241:53616), Preferências (241:55207), Parâmetros (241:55665), Auditoria (241:56055), Atalhos | `configuracoes/EmpresaPage.vue`, `PreferenciasNotificacoesPage.vue`, `ParametrosPage.vue`, `AuditoriaPage.vue`, `AtalhosPage.vue`     | dados da empresa, preferências por usuário, parâmetros com auditoria, log administrativo, telefone e foto na conta         |
+| CF-XX (Proposta) · Perfis e Permissões                                   | 603:62081 (quadro único)                                   | 603:62136                                                                                             | `configuracoes/PerfisPermissoesPage.vue`, `permissoes.ts`; GET `/v1/perfis` real                                                      | perfis configuráveis (criar, editar, excluir) e a matriz por perfil (RN-POR-03)                                            |
+| 🪟 Configurações, notificações e conta — Overlays                        | NT-01 a NT-09, ST-01 a ST-18, UM-01 a UM-05                | painel (243:54350), menu (243:55041), submenu Tema (243:55115), 5× variáveis no Escuro                | `notificacoes/PainelNotificacoes.vue`, `app/AreaAutenticadaLayout.vue`, `app/tema.ts`, janelas das seções                             | notificações por usuário (lista, lida, destino, registro indisponível)                                                     |
+| Proposta de Fluxo · Notificações - Overlays                              | REV-NT-01, REV-NT-04, REV-NT-10                            | REV-NT-10 (639:62299)                                                                                 | `notificacoes/PainelNotificacoes.vue` (comportamento das abas após "Marcar todas")                                                    | o mesmo das notificações                                                                                                   |
+| Justificativa da proposta · Ajuda e notificações · Aguardando supervisor | 646:62394 (texto)                                          | — (texto do PDF)                                                                                      | seguida no painel de notificações; limites registrados abaixo                                                                         | —                                                                                                                          |
+| ❓ Ajuda — Central e artigos                                             | HP-01 a HP-06                                              | início (242:53406), artigo (242:54991)                                                                | `ajuda/AjudaPage.vue`, `AjudaArtigoPage.vue`, `ajuda.mock.ts`, `JanelaSuporte.vue` (ST-18)                                            | conteúdo da ajuda e canal oficial de suporte                                                                               |
+| 🌗 Tema — Demonstração                                                   | TM-01 a TM-06                                              | variáveis do modo Escuro (TM-01, TM-03, TM-06, NT-09)                                                 | `app/tokens.css` (`[data-tema='escuro']`, `.tema-claro-fixo`), `app/tema.ts`, `vite.config.ts`                                        | preferência de tema por usuário (hoje fica no navegador)                                                                   |
+| 📝 Configurações, notificações, ajuda e tema — Notas                     | 4 notas (texto do PDF)                                     | —                                                                                                     | regras aplicadas nas telas acima (ver "Regras das Notas")                                                                             | —                                                                                                                          |
+
+Regras das Notas aplicadas:
+
+- Menu do usuário com Minha conta, Preferências, Tema, Configurações, Ajuda e Sair; o sino abre as
+  notificações; abrir uma notificação marca como lida e leva ao registro; "Pagamento confirmado"
+  mostra o registro indisponível; "Marcar todas como lidas" zera o contador.
+- Tema por variáveis (Claro/Escuro e "Usar tema do sistema", este de verdade pelo
+  `prefers-color-scheme`); o papel dos documentos fica claro (TM-04).
+- Perfil de acesso somente leitura para o próprio usuário; preferências só valem para avisos
+  pessoais e os obrigatórios não desligam; ler notificação não resolve pendência; parâmetros só os
+  documentados, com justificativa e para operações futuras; auditoria separada do histórico de
+  Associados; autorização sempre validada no servidor (RN-POR-01).
+
+Perfis e permissões, integração com o sistema real: a seção fica em Configurações com
+`meta.permissao: 'usuarios:consultar'` (a mesma exigida por GET `/v1/perfis`), conferida pelos guardas
+de `src/app/guards.ts`. "Ver permissões" do perfil do sistema lista as permissões do backend por área,
+as telas que cada uma libera (lidas de `meta.permissao` das rotas) e se a sessão atual a tem. Os seis
+perfis do quadro ficam como "Proposta", com a matriz do ST-06 para Comercial. "Novo Perfil" fica
+desabilitado com o motivo: o backend só tem o perfil Administrador (enum) e a matriz está em validação.
+Empresa, Parâmetros e Auditoria não têm permissão própria e ficam com `usuarios:consultar`.
+
+Divergências justificadas:
+
+- AT-13 a AT-18: o quadro abre as mensagens rápidas num painel lateral com abas Pessoais e
+  Compartilhadas. Ficou o seletor sobre o campo (busca, teclado, prévia e conferência do rascunho já
+  testados), porque a API não separa respostas pessoais das compartilhadas.
+- AT-02/AT-05: o selo "Ativo" do associado não vem da API (no lugar, tipo e documento); o e-mail sai do
+  cadastro do associado. "Simulador de proposta" abre as Oportunidades do Funil numa aba nova. O
+  avatar abre e fecha os dados do associado (o quadro não tem outro controle para isso); o "X" de
+  fechar a conversa saiu. O microfone aparece desativado: o navegador não grava áudio num formato que
+  o envio aceita.
+- "Gerenciar Etiquetas" também troca o setor do ciclo: o quadro não tem outro lugar para isso.
+  Etiquetas a 7 px entre si na horizontal (8 px no quadro, que passa 1 px do painel).
+- Fila: a linha do setor e "Em triagem" continuam sob o nome (estado real da triagem); a presença
+  segue a lista nativa com Automático, Disponível e Ausente ("Ocupado" do 691:76545 não existe na API).
+- HG-02: o período segue em dois campos com "Filtrar" (o servidor valida o intervalo). As colunas
+  Associado e Setor saíram, como no quadro; o setor continua como filtro.
+- Dashboard: os quadros repetem números com pequenas diferenças entre as abas (ranking de valor,
+  "49,3%" e "50,7% da meta"); vale um conjunto só, o do DA-01, e "Falta para a meta" mostra 50,7%. Os
+  títulos das exportações de Ao vivo, Dados históricos e Comercial seguem o da Visão geral (só esse
+  modal foi lido).
+- Sino: o ícone do quadro já traz o ponto (as Notas dizem que ele não muda); a contagem vai no rótulo
+  acessível e no painel.
+- Tema escuro: os "-suave" de info e alerta e as cores fixas não têm modo Escuro no arquivo e seguem o
+  critério do erro-suave escuro. Os ícones SVG do Figma têm cor fixa: no escuro passam por inversão com
+  o mesmo matiz (os brancos e o papel dos documentos ficam como estão). Para isso os ícones de
+  `src/shared/assets/figma/` saem como arquivos com nome no build (sem data URI).
+- Configurações: CF-02/CF-03 (telefone com validação) e a foto não existem no cadastro de acesso; a
+  Minha conta segue editando só o nome. Ícones do menu interno seguem os traços já usados nas seções.
+- ST-18 termina com "Fechar" (o quadro reaproveita "Continuar editando").
+
+Estados simulados por URL desta rodada: `?simular=vazio`, `carregando` e `erro` no painel de
+notificações (NT-05, NT-06, NT-07) e `erro` na Ajuda (HP-06).
+
+Capturas em `design/evidencias/atendimento/`, `design/evidencias/configuracoes/` e
+`design/evidencias/tema/`.
+
+## Revisão final — todas as seções da página "Telas"
+
+Situação de cada uma das 46 seções e dos 2 quadros soltos da página (árvore de 02/12/2026). "Feita":
+todos os quadros têm tela, com as divergências registradas nas rodadas. "Parcial": parte dos quadros
+ficou de fora ou só existe a versão anterior ao MCP. "Sem prancha": módulos da lateral que não têm
+seção no arquivo.
+
+| Seção ou quadro                                                          | Situação    | Observação                                                                                                                                                                   |
+| ------------------------------------------------------------------------ | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 🏠 Painel                                                                | feita       | segunda rodada                                                                                                                                                               |
+| 🔐 Sessão — Entrar e sessão expirada                                     | feita       | segunda rodada                                                                                                                                                               |
+| 🔐 Sessão — Esqueceu a senha                                             | feita       | segunda rodada                                                                                                                                                               |
+| 🔐 Sessão — Nova Senha                                                   | feita       | segunda rodada                                                                                                                                                               |
+| 👥 Associados — Visão geral e listagem                                   | feita       | segunda rodada                                                                                                                                                               |
+| 🧾 Associados — Detalhes e cadastro                                      | parcial     | ficha e formulários da primeira rodada (por imagem); não foram refeitos pelo MCP                                                                                             |
+| 🪟 Associados — Página do associado: overlays                            | parcial     | idem; os overlays desta seção não foram conferidos quadro a quadro                                                                                                           |
+| 🪟 Associados — Overlays                                                 | feita       | primeira e segunda rodadas (OV-A, OV-C)                                                                                                                                      |
+| 📄 Associados — Contratos                                                | feita       | 27/11                                                                                                                                                                        |
+| ✍️ Associados — Novo contrato                                            | feita       | 27/11; modelos vindos de Documentos                                                                                                                                          |
+| ⚠️ Associados — Pendências cadastrais                                    | feita       | 27/11                                                                                                                                                                        |
+| 🪟 Associados — Pendências: painéis de revisão                           | feita       | 27/11                                                                                                                                                                        |
+| 🕘 Associados — Histórico de alterações                                  | feita       | 27/11                                                                                                                                                                        |
+| 🪟 Associados — Pendências e histórico: overlays                         | feita       | 27/11                                                                                                                                                                        |
+| 🎧 Atendimento — Conversas                                               | parcial     | AT-13 a AT-18 com o seletor sobre o campo, não o painel lateral                                                                                                              |
+| 🗂️ Atendimento — Histórico e Mensagens em Massa                          | feita       | quarta rodada; período do HG-02 em dois campos                                                                                                                               |
+| 🗂️ Atendimento — Overlays                                                | feita       | quarta rodada                                                                                                                                                                |
+| 📊 Atendimento — Dashboard                                               | feita       | quarta rodada                                                                                                                                                                |
+| 💰 Financeiro — Cobranças                                                | feita       | terceira rodada                                                                                                                                                              |
+| 💰 Financeiro — Gerar cobrança                                           | feita       | terceira rodada                                                                                                                                                              |
+| 💰 Financeiro — Gerar cobrança em lote                                   | feita       | terceira rodada                                                                                                                                                              |
+| 💰 Financeiro — Geração em lote                                          | feita       | versão anterior do lote, coberta pela seção acima                                                                                                                            |
+| 🔗 Financeiro — Links de pagamento                                       | feita       | terceira rodada                                                                                                                                                              |
+| 🤝 Financeiro — Renegociação de débitos                                  | feita       | terceira rodada                                                                                                                                                              |
+| 🪟 Financeiro — Overlays                                                 | feita       | terceira rodada                                                                                                                                                              |
+| 🧾 Financeiro — Faturas                                                  | feita       | segunda rodada                                                                                                                                                               |
+| 🧾 Financeiro — Detalhe da fatura                                        | feita       | segunda rodada                                                                                                                                                               |
+| 🪟 Financeiro — Faturas: importação e modais                             | feita       | segunda rodada                                                                                                                                                               |
+| 📝 Financeiro — Faturas: notas                                           | feita       | regras aplicadas                                                                                                                                                             |
+| 📈 Funil de vendas — Visão geral                                         | feita       | terceira rodada                                                                                                                                                              |
+| 🗂️ Funil de vendas — Oportunidades                                       | feita       | terceira rodada                                                                                                                                                              |
+| 🪟 Funil de vendas — Painéis de detalhe                                  | feita       | terceira rodada                                                                                                                                                              |
+| 🪟 Funil de vendas — Overlays                                            | feita       | terceira rodada                                                                                                                                                              |
+| ⚡ Usinas — Listagem                                                     | feita       | 30/11                                                                                                                                                                        |
+| ⚡ Usinas — Detalhe da usina                                             | feita       | 30/11                                                                                                                                                                        |
+| 🪟 Usinas — Overlays e painéis                                           | feita       | 30/11                                                                                                                                                                        |
+| 📄 Documentos — Listagem de modelos                                      | feita       | terceira rodada                                                                                                                                                              |
+| ✍️ Documentos — Editor Docs                                              | feita       | terceira rodada                                                                                                                                                              |
+| 👁️ Documentos — Prévia                                                   | feita       | terceira rodada                                                                                                                                                              |
+| 🪟 Documentos — Modais, painéis e integração                             | feita       | terceira rodada                                                                                                                                                              |
+| ⚙️ Configurações                                                         | parcial     | CF-02/CF-03 (telefone) e a foto da conta não existem no cadastro de acesso                                                                                                   |
+| CF-XX (Proposta) · Perfis e Permissões                                   | feita       | perfis reais do backend e os propostos; criar e editar perfil aguardam backend                                                                                               |
+| 🪟 Configurações, notificações e conta — Overlays                        | parcial     | NT, UM, ST-06, ST-08 a ST-10, ST-12, ST-15, ST-16 e ST-18 feitos; ST-05, ST-07 e os toasts de convite seguem as telas de Usuários anteriores; ST-11 sem a edição de telefone |
+| Proposta de Fluxo · Notificações - Overlays                              | feita       | comportamento REV-NT no painel                                                                                                                                               |
+| Justificativa da proposta · Ajuda e notificações · Aguardando supervisor | feita       | proposta seguida; aguarda validação do supervisor                                                                                                                            |
+| ❓ Ajuda — Central e artigos                                             | feita       | conteúdo demonstrativo                                                                                                                                                       |
+| 🌗 Tema — Demonstração                                                   | feita       | tema real por tokens, com "Usar tema do sistema"                                                                                                                             |
+| 📝 Configurações, notificações, ajuda e tema — Notas                     | feita       | regras aplicadas                                                                                                                                                             |
+| O&M                                                                      | sem prancha | item da lateral leva ao "Em breve"                                                                                                                                           |
+| Gestão de Créditos                                                       | sem prancha | item da lateral leva ao "Em breve"                                                                                                                                           |
+| Automações                                                               | sem prancha | item da lateral leva ao "Em breve"                                                                                                                                           |
+| Integrações                                                              | sem prancha | item da lateral e o atalho do CF-13 levam ao "Em breve"                                                                                                                      |
+| Fazendas (cadastro em Usinas)                                            | sem prancha | segue com o visual anterior                                                                                                                                                  |
