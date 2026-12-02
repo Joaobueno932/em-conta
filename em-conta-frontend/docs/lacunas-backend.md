@@ -162,7 +162,7 @@ Na demonstração, o navegador só confere o tipo do arquivo (PDF ou XML; os dem
 ilegível ou formato inválido"). O resultado dos aceitos segue o lote do protótipo, na ordem dos
 arquivos, e "Ver faturas importadas" acrescenta as três faturas de 10/2026 do quadro FA-06. Só a
 fatura da Fernanda (FE-01) vira a segunda via de FE-04 ao reprocessar; "Corrigir dados" avisa que
-depende do backend. Cobranças e Links de renegociação levam à página "Em breve".
+depende do backend. "Gerar cobrança Em Conta" e "Gerar cobranças (n)" abrem os fluxos de Cobranças (abaixo).
 
 ## Painel (`inicio/painel.mock.ts`)
 
@@ -196,3 +196,49 @@ e é preenchido no cadastro ou na aba Informações. Nenhum valor é inventado p
 
 O encerramento de vínculo existe na API e não tem quadro: fica no fim do painel da UC (OV-U12). Os
 números de UC aparecem como a API devolve (o protótipo os mascara).
+
+## Financeiro — Cobranças, links e renegociação (`financeiro/cobrancas/*.mock.ts`)
+
+Nada disso existe na API: as telas usam `cobrancas.mock.ts`, `links.mock.ts` e `lote.mock.ts`, com a
+nota "Dados ilustrativos". A cobrança nasce de uma fatura conferida e apta, é enviada à Solução 360
+(Devex) e só é disponibilizada ao associado depois do retorno de boleto e Pix.
+
+| Quadro                          | nodeId               | Endpoint necessário                                                                                                       | Campos e regras                                                                                                                                                                                                                                                                 |
+| ------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| FN-01 a FN-06 · listagem        | 115:24354            | `GET /api/v1/cobrancas?inicio&fim&periodoPor&situacao&responsavel&associado&uc&competencia&busca&pagina&tamanho`          | `codigo`, associado (nome, tipo, UCs), `competencia`, `vencimento`, `valor`, `recebido`, `saldo`, `situacao` (PAGA, VENCIDA, PARCIAL, AGUARDANDO, PROCESSANDO, FALHA), observação de renegociação; `resumo` (emitido, recebido, aberto, vencido) só das cobranças de origem     |
+| FD-01 a FD-04 · detalhe         | 115:27739            | `GET /api/v1/cobrancas/{id}`; `POST /api/v1/cobrancas/{id}/reenvio`                                                       | composição (energia compensada, juros e multa), pagamentos com referência e conciliação, histórico de emissão, documento final, boleto e Pix (linha digitável, copia-e-cola, validade), integração (`idExterno`, última sincronização); a nova tentativa reaproveita a cobrança |
+| GC-01 a GC-08 · gerar cobrança  | 116:27136            | `GET /api/v1/cobrancas/contexto?associadoId&competencia`; `POST /api/v1/cobrancas`; retorno assíncrono da emissão         | duplicidade por associado, UC e competência; base de cálculo (fatura, energia, desconto, regra); impeditivos (endereço do pagador, DP-12) e informações incompletas; vencimento sugerido pelo dia preferencial; versão do modelo e da fatura preservadas                        |
+| GL-01 a GL-06 · lote            | 128:33173            | `POST /api/v1/cobrancas/lotes` (UCs, competência); `GET /api/v1/cobrancas/lotes/{id}`; `POST .../reprocessamento`         | aptidão por item (RN-FAT-03: UC, desconto, usina, cadastro, compensação), exclusão das já emitidas, resultado por item, reprocessamento só das falhas com o mesmo identificador; limite do lote (RN-FAT-15)                                                                     |
+| OV-F05 a OV-F07, OV-F18, OV-F19 | 119:31748, 119:31837 | `POST /api/v1/cobrancas/exportacao`; `POST /api/v1/cobrancas/pdfs` (.zip); `POST /api/v1/cobrancas/{id}/disponibilizacao` | canais (e-mail, WhatsApp) com o contato mascarado; o envio é registrado no histórico                                                                                                                                                                                            |
+| LK-01 a LK-03, LD-01, LD-02     | 117:28483            | `GET /api/v1/links?busca&situacao&pagamento&finalidade&meio&criadoEm`; `GET /api/v1/links/{id}`                           | `situacao` do link (ativo, expirado, em processamento, falha) independente do pagamento; débitos de origem, juros, total, URL, `idExterno`; indicadores (ativos, aguardando, pagos) fora dos indicadores de Cobranças                                                           |
+| RN-01 a RN-11 · renegociação    | 118:30069            | `GET /api/v1/renegociacoes/associados?busca` (só com débitos vencidos); `POST /api/v1/links` (finalidade RENEGOCIACAO)    | débitos vencidos elegíveis (todos, sem seleção parcial), juros e multa pela configuração do cliente (fórmula pendente, DP-11) com ajuste justificado (OV-F10), renegociação ativa (RN-10), baixa confirmada depois da busca (RN-11)                                             |
+| OV-F12, OV-F13                  | 119:32063, 119:32104 | `POST /api/v1/links/{id}/compartilhamento`; `POST /api/v1/links` (finalidade AVULSA)                                      | compartilhamento só por ação explícita; prazo em dias úteis                                                                                                                                                                                                                     |
+
+Regras em aberto que as telas só sinalizam: baixa ou substituição das cobranças de origem quando o link
+é pago; reemissão de meios após o vencimento; política para nova negociação de quem tem renegociação
+ativa.
+
+## Funil de vendas (`funil/funil.mock.ts`)
+
+O funil não existe na API. As contagens do quadro (120 entradas, 35 associados…) são ilustrativas; os
+cards são a amostra do quadro e os criados na demonstração.
+
+| Quadro                      | nodeId    | Endpoint necessário                                                                                              | Campos e regras                                                                                                                                                                 |
+| --------------------------- | --------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| FV-01 a FV-06 · visão geral | 178:34689 | `GET /api/v1/funil/resumo?inicio&fim&responsavel&origem`                                                         | entradas, convertidas, abertas, perdidas, não se encaixam; contagens por etapa alcançada; perdas por motivo; não se encaixam por critério; abertas por etapa                    |
+| OP-01 a OP-11 · quadro      | 179:35279 | `GET /api/v1/oportunidades?etapa&origem&responsavel&tarefas&busca` (paginado por coluna); `PATCH .../{id}/etapa` | código, nome, tipo, origem (e conversa do Atendimento), responsável, entrada, tempo na etapa, próxima tarefa, pendência; conversão só por assinatura, sem retrocesso de etapa   |
+| DO-01 a DO-09 · detalhe     | 181:40391 | `GET /api/v1/oportunidades/{id}`                                                                                 | dados e contatos, UCs informadas, qualificação (RN-CRM-03), proposta (RN-SIM-01/04), checklist PF, contrato e assinaturas, tarefas, histórico e conversas                       |
+| OV-V01 a OV-V03 · nova      | 183:41285 | `POST /api/v1/oportunidades`; checagem de duplicidade por telefone e CPF                                         | a oportunidade não cria cadastro em Associados; a duplicidade não sobrescreve nada                                                                                              |
+| OV-V04 a OV-V08, OV-V10     | 183:41535 | `POST .../{id}/negociacao`, `.../contrato`, `.../perda`, `.../nao-se-encaixa` (com evidência), `.../tarefas`     | autoria e data registradas; contrato gerado pelo modelo de Documentos e enviado para assinatura; conversão em associado automática quando todas as assinaturas forem concluídas |
+
+## Documentos — modelos de contrato (`documentos/documentos.mock.ts`)
+
+Os modelos não existem na API. O Novo contrato de Associados e o Funil passam a ler os modelos daqui.
+
+| Quadro                   | nodeId    | Endpoint necessário                                                                                     | Campos e regras                                                                                                                                                   |
+| ------------------------ | --------- | ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| DC-01 a DC-07 · listagem | 231:46091 | `GET /api/v1/modelos?busca&tipo&versao`; `POST /api/v1/modelos`; `PATCH /api/v1/modelos/{id}` (nome)    | nome, tipo de contrato, versão disponível, rascunho em edição, última atualização e autor; permissão de edição (DC-06)                                            |
+| DE-01 a DE-08 · editor   | 232:47684 | `GET/PUT /api/v1/modelos/{id}/versoes/{n}` (conteúdo); `POST .../rascunho`; `POST .../disponibilizacao` | conteúdo com campos dinâmicos `{{chave}}` e o bloco repetível de UCs; uma versão disponível e no máximo um rascunho; disponibilizar não altera contratos emitidos |
+| catálogo de campos       | 232:48084 | `GET /api/v1/modelos/campos`                                                                            | chave, rótulo, origem do dado e grupo; campo fora do catálogo bloqueia a disponibilização (OD-07)                                                                 |
+| PV-01 a PV-04 · prévia   | 233:50346 | `POST /api/v1/modelos/{id}/previa` (pessoa ou cenário)                                                  | documento preenchido, dados ausentes e campos não reconhecidos                                                                                                    |
+| SM-01 a SM-03 · contrato | 234:51134 | `GET /api/v1/modelos?disponivel=true&tipoPessoa`; `POST /api/v1/contratos` com `modeloId` e `versao`    | o contrato preserva o conteúdo e a versão do modelo usada                                                                                                         |

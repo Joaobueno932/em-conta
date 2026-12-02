@@ -66,6 +66,62 @@ LG-03, ES-02, ES-03, ES-05, NS-02, NS-04, NS-07, FA-02 a FA-04, FA-06 a FA-08, I
 MN-02, MN-03, OF-01, OF-02 e OF-04. Capturas em `design/evidencias/associados-listagem/`,
 `design/evidencias/sessao-figma/`, `design/evidencias/painel/` e `design/evidencias/financeiro-faturas/`.
 
-Pendente: os demais módulos da lateral (Funil, Cobranças, Links de renegociação, O&M, Créditos,
-Documentos, Automações, Integrações, Ajuda e notificações) levam à página "Em breve". A tela de
-Fazendas não tem prancha e segue com o visual anterior.
+## 30/11 a 02/12/2026 (terceira rodada) — Cobranças, Funil de vendas e Documentos
+
+28 chamadas `get_design_context` nesta rodada (a contagem começou em 58 no dia; nenhuma
+`get_screenshot`/`get_metadata`). Leituras em `design/figma-cache/<nodeId>.md`. Os quadros de cada
+seção foram recortados do PDF (`scripts/figma_render.py`); os textos completos e as variações saíram
+do PDF da seção. FV-05 e FV-06 não estão no PDF exportado: o estado vazio veio do MCP (949:71163) e o
+restante repete FV-03.
+
+| Seção do protótipo                           | Quadros                         | Lidos pelo MCP                                   | Onde está                                                                                                                                                                     | O que falta no backend                                                                                      |
+| -------------------------------------------- | ------------------------------- | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| 💰 Financeiro — Cobranças                    | FN-01 a FN-06, FD-01 a FD-04    | FN-01 (115:24396), FD-01 (115:27781)             | `financeiro/cobrancas/CobrancasPage.vue`, `CobrancaPage.vue`, `cobrancas.mock.ts`                                                                                             | listagem por período, indicadores, detalhe, pagamentos e conciliação, histórico, meios e integração S360    |
+| 💰 Financeiro — Gerar cobrança               | GC-01 a GC-08                   | GC-01, GC-03, GC-05, GC-07, ProcessStep e avisos | `financeiro/cobrancas/GerarCobrancaPage.vue`                                                                                                                                  | conferência de duplicidade, base de cálculo, impeditivos, emissão assíncrona e retorno de boleto e Pix      |
+| 💰 Financeiro — Gerar cobrança em lote       | GL-01 a GL-06                   | — (componentes de FN e GC)                       | `financeiro/cobrancas/GerarLotePage.vue`, `lote.mock.ts`                                                                                                                      | seleção por competência, aptidão por item (RN-FAT-03), lote assíncrono e reprocessamento só das falhas      |
+| 💰 Financeiro — Geração em lote              | GL-01 a GL-06 (versão anterior) | —                                                | substituída pela seção "Gerar cobrança em lote" (mesmo fluxo, quadros mais novos)                                                                                             | o mesmo da linha acima                                                                                      |
+| 🔗 Financeiro — Links de pagamento           | LK-01 a LK-03, LD-01, LD-02     | LK-01 (117:28526), LD-01 (117:30334)             | `financeiro/cobrancas/LinksPage.vue`, `LinkPage.vue`, `links.mock.ts`                                                                                                         | links da Solução 360 (criação, situação, pagamento, URL), indicadores e compartilhamento                    |
+| 🤝 Financeiro — Renegociação de débitos      | RN-01 a RN-11                   | RN-01 (118:30070)                                | `financeiro/cobrancas/RenegociacaoPage.vue`, `JanelaAjusteJuros.vue`                                                                                                          | associados com débitos vencidos, juros e multa (DP-11), criação do link e renegociação ativa                |
+| 🪟 Financeiro — Overlays                     | OV-F01 a OV-F19                 | OV-F01, OV-F03, OV-F04, OV-F10, OV-F11, OV-F13   | `DefinicaoIndicadores.vue`, `MenuCobranca.vue`, `JanelaPdfsLote.vue`, `JanelaDisponibilizar.vue`, `JanelaCriarLink.vue`, `JanelaPreviaLink.vue`, `JanelaCompartilharLink.vue` | exportação, PDFs em lote (.zip), disponibilização por e-mail/WhatsApp, ajuste de juros com justificativa    |
+| 📈 Funil de vendas — Visão geral             | FV-01 a FV-06                   | FV-01 (178:34732), estado vazio de FV-05         | `funil/VisaoGeralFunilPage.vue`, `funil.mock.ts`                                                                                                                              | coorte por período, funil por etapa alcançada, motivos de perda e critérios, filtros por responsável/origem |
+| 🗂️ Funil de vendas — Oportunidades           | OP-01 a OP-11                   | OP-01 (179:35322)                                | `funil/OportunidadesPage.vue`, `CardOportunidade.vue`                                                                                                                         | oportunidades, etapas e regras de movimentação, tarefas, busca por telefone e paginação por coluna          |
+| 🪟 Funil de vendas — Painéis de detalhe      | DO-01 a DO-09                   | DO-02 (181:40582)                                | `funil/PainelOportunidade.vue`                                                                                                                                                | qualificação (RN-CRM-03), proposta (RN-SIM), checklist PF, contrato e assinaturas, histórico e conversas    |
+| 🪟 Funil de vendas — Overlays                | OV-V01 a OV-V15                 | — (janelas, menus e campos já lidos)             | `funil/JanelaNovaOportunidade.vue`, `JanelasEtapa.vue`, `CardOportunidade.vue`                                                                                                | duplicidade por telefone, atribuição, geração de contrato pelo modelo, perda, não se encaixa com evidência  |
+| 📄 Documentos — Listagem de modelos          | DC-01 a DC-07                   | DC-01 (231:46134)                                | `documentos/DocumentosPage.vue`, `documentos.mock.ts`                                                                                                                         | modelos, versões (disponível, rascunho, anteriores), filtros e permissão de edição                          |
+| ✍️ Documentos — Editor Docs                  | DE-01 a DE-08                   | cabeçalho (232:48085) e barra (232:48134)        | `documentos/EditorModeloPage.vue`, `FolhaModelo.vue`                                                                                                                          | conteúdo do modelo com campos dinâmicos, salvar rascunho, disponibilizar versão, catálogo de campos         |
+| 👁️ Documentos — Prévia                       | PV-01 a PV-04                   | —                                                | `documentos/PreviaModeloPage.vue`                                                                                                                                             | renderização com dados de uma pessoa, cenários e verificação de campos                                      |
+| 🪟 Documentos — Modais, painéis e integração | OD-01 a OD-12, SM-01 a SM-03    | —                                                | `documentos/JanelasModelo.vue`, `EditorModeloPage.vue`; SM no Funil (OV-V05) e no Novo contrato                                                                               | modelos com versão disponível para Contratos e Funil; geração do contrato preservando a versão              |
+
+Integrações desta rodada:
+
+- Faturas: "Gerar cobrança Em Conta" (OF-03) abre o assistente de Cobranças com a fatura escolhida e a
+  cobrança gerada volta vinculada à fatura (FA-07); "Gerar cobranças (n)" abre o lote com as UCs das
+  faturas aptas. A coluna "Cobrança Em Conta" e "Ver cobrança" levam ao detalhe da cobrança.
+- Lateral e Painel: Cobranças, Links de renegociação, Funil (Visão geral e Oportunidades) e Documentos
+  saíram da página "Em breve"; "Últimas faturas" e "faturas vencidas" do Painel levam a Cobranças.
+- Documentos ↔ contratos: as pranchas SM-01 a SM-03 e o rodapé de DC-01 mostram que Contratos e
+  Oportunidades usam a versão disponível do modelo. O "Novo contrato" de Associados passou a listar os
+  modelos de Documentos (`modelosInternos()`), com a versão disponível de cada um; o "Gerar contrato"
+  do Funil (OV-V05) escolhe entre os modelos com versão disponível.
+
+Divergências justificadas:
+
+- FD-01 e LD-01: o espaçador de 100 px da composição é um engano do quadro; ficou com 6 px.
+- Indicadores e contagens: calculados a partir do mock (FN-01 soma as cobranças do período; LK-01 soma
+  os links), não os números fixos do quadro. O Funil usa as contagens do quadro mais os cards da
+  demonstração; com filtro de responsável ou origem, só a amostra de cards (os ilustrativos não têm
+  esses dados).
+- GL: as UCs de Maria Eduarda e Rafael já têm cobrança 09/2026 em FN-01, então o lote as exclui como
+  "já emitidas" (o quadro as emite). A falha "tempo esgotado" cai na UC 6***5530.
+- GC-03 mostra "e-mail não informado" para a Patrícia e OV-F07 mostra o e-mail dela: vale GC-03 (sem
+  e-mail, só o WhatsApp aparece em OV-F07).
+- SM-01 e SM-02 não têm tela própria: a escolha do modelo e a conferência estão no OV-V05 do Funil e na
+  etapa "Modelo" do Novo contrato.
+- O toggle de OV-F13 só tem o asset desligado; ligá-lo leva ao assistente de renegociação.
+
+Estados simulados por URL: `?simular=falha-emissao` (GC-08), `endereco-ausente` (GC-04), `falha-link`
+(RN-08), `baixa-apos-busca` (RN-11), `falha-salvar` (DE-07), `somente-leitura` (DC-06), `vazio` (DC-05)
+e `carregando` nas listas.
+
+Pendente: O&M, Créditos, Automações, Integrações, Ajuda e notificações levam à página "Em breve". A
+tela de Fazendas não tem prancha e segue com o visual anterior.
