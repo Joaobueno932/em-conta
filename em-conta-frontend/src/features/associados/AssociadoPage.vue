@@ -1,20 +1,45 @@
 <script setup lang="ts">
 import { useQuery } from '@tanstack/vue-query'
-import { computed } from 'vue'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { computed, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 
 import { useHttpClient } from '@/app/injection'
 import { temPermissao, useSessao } from '@/features/auth/auth-api'
 import { describeApiError } from '@/shared/api/errors'
 import { ApiError } from '@/shared/api/http-client'
+import AbasPagina from '@/shared/components/AbasPagina.vue'
 import AlertaMensagem from '@/shared/components/AlertaMensagem.vue'
-import IconeTraco from '@/shared/components/IconeTraco.vue'
+import AvatarIniciais from '@/shared/components/AvatarIniciais.vue'
+import BotaoAcao from '@/shared/components/BotaoAcao.vue'
+import TrilhaNavegacao from '@/shared/components/TrilhaNavegacao.vue'
+import editar19 from '@/shared/assets/figma/editar-19-texto.svg'
+import mais19 from '@/shared/assets/figma/mais-circulo-19-branco.svg'
+import pessoa29 from '@/shared/assets/figma/pessoa-29-branco.svg'
+import predio29 from '@/shared/assets/figma/predio-29-branco.svg'
 
-import { chaves, formatarData, obterAssociado, ROTULO_TIPO } from './associados-api'
+import { chaves, formatarData, listarUcs, obterAssociado } from './associados-api'
+import { contratosDoAssociado } from './contratos/contratos.mock'
 import DadosCadastraisAba from './DadosCadastraisAba.vue'
+import { complementoDo, complementoVazio } from './detalhe/associado-demo.mock'
+import CobrancasAba from './detalhe/CobrancasAba.vue'
+import ContratosAba from './detalhe/ContratosAba.vue'
+import FaturasAba from './detalhe/FaturasAba.vue'
+import JanelasAssociado, { type JanelaAssociado } from './detalhe/JanelasAssociado.vue'
+import MenuMaisAcoes from './detalhe/MenuMaisAcoes.vue'
+import PendenciasAba from './detalhe/PendenciasAba.vue'
+import SituacoesAssociado from './detalhe/SituacoesAssociado.vue'
+import VisaoGeralAssociado from './detalhe/VisaoGeralAssociado.vue'
 import HistoricoAba from './HistoricoAba.vue'
 import UcsAba from './UcsAba.vue'
 
+/**
+ * Página do associado ("🧾 Associados — Detalhes e cadastro", AD-01 a AD-24, lida pelo MCP figma):
+ * trilha, identificação com o avatar de 56 px, nome de 30 px, a linha de tipo, documento, número do
+ * cliente e cadastro, o selo do vendedor responsável e as ações (Mais ações, Editar cadastro, Novo
+ * contrato); as quatro situações independentes e as oito abas, guardadas em `?aba=`. Nome, tipo,
+ * documento, contatos, UCs e o histórico de alterações vêm da API; o restante vem do complemento
+ * demonstrativo (detalhe/associado-demo.mock.ts, docs/lacunas-backend.md).
+ */
 const props = defineProps<{ id: string }>()
 const id = computed(() => Number(props.id))
 
@@ -28,247 +53,257 @@ const ficha = useQuery({
   queryFn: () => obterAssociado(http, id.value),
 })
 
-type Aba = 'dados' | 'ucs' | 'historico'
-const abas = computed(() => {
-  const lista: { id: Aba; rotulo: string }[] = [{ id: 'dados', rotulo: 'Dados cadastrais' }]
-  if (temPermissao(sessao.value, 'ucs:consultar')) {
-    lista.push({
-      id: 'ucs',
-      rotulo: `Unidades consumidoras (${ficha.data.value?.quantidadeUcs ?? 0})`,
-    })
-  }
-  if (temPermissao(sessao.value, 'associados:consultar-historico')) {
-    lista.push({ id: 'historico', rotulo: 'Histórico' })
-  }
-  return lista
-})
-const aba = computed<Aba>(() => {
-  const pedida = route.query.aba
-  return abas.value.find((a) => a.id === pedida)?.id ?? 'dados'
+const podeVerUcs = computed(() => temPermissao(sessao.value, 'ucs:consultar'))
+const podeCadastrarUc = computed(() => temPermissao(sessao.value, 'ucs:cadastrar'))
+const podeEditar = computed(() => temPermissao(sessao.value, 'associados:editar'))
+const podeHistorico = computed(() => temPermissao(sessao.value, 'associados:consultar-historico'))
+
+const ucs = useQuery({
+  queryKey: computed(() => chaves.ucs(id.value)),
+  queryFn: () => listarUcs(http, id.value),
+  enabled: podeVerUcs,
 })
 
-function abrir(nova: Aba) {
-  void router.replace({ query: { ...route.query, aba: nova === 'dados' ? undefined : nova } })
+const associado = computed(() => ficha.data.value)
+const complemento = computed(() =>
+  associado.value ? complementoDo(associado.value.id, associado.value.nome) : complementoVazio(),
+)
+const contratos = computed(() =>
+  associado.value ? contratosDoAssociado(associado.value.nome) : [],
+)
+const pendentes = computed(() => complemento.value.pendencias.filter((p) => !p.concluida).length)
+
+type Aba =
+  'visao' | 'dados' | 'ucs' | 'faturas' | 'cobrancas' | 'contratos' | 'pendencias' | 'historico'
+
+const abas = computed(() => {
+  const lista: { id: Aba; rotulo: string }[] = [
+    { id: 'visao', rotulo: 'Visão geral' },
+    { id: 'dados', rotulo: 'Dados cadastrais' },
+  ]
+  if (podeVerUcs.value) {
+    lista.push({
+      id: 'ucs',
+      rotulo: `Unidades consumidoras (${ucs.data.value?.length ?? associado.value?.quantidadeUcs ?? 0})`,
+    })
+  }
+  lista.push(
+    { id: 'faturas', rotulo: 'Faturas' },
+    { id: 'cobrancas', rotulo: 'Cobranças' },
+    { id: 'contratos', rotulo: `Contratos (${contratos.value.length})` },
+    { id: 'pendencias', rotulo: `Pendências (${pendentes.value})` },
+    { id: 'historico', rotulo: 'Histórico' },
+  )
+  return lista
+})
+const aba = computed<Aba>({
+  get: () => abas.value.find((a) => a.id === route.query.aba)?.id ?? 'visao',
+  set: (nova) => {
+    void router.replace({ query: { aba: nova === 'visao' ? undefined : nova } })
+  },
+})
+
+function abrirAba(nova: string) {
+  const alvo = abas.value.find((a) => a.id === nova)
+  if (alvo) aba.value = alvo.id
 }
+
+const janela = ref<JanelaAssociado | null>(null)
 
 const naoEncontrado = computed(
   () => ficha.error.value instanceof ApiError && ficha.error.value.status === 404,
 )
-const podeEditar = computed(() => temPermissao(sessao.value, 'associados:editar'))
+const subtitulo = computed(() => {
+  const a = associado.value
+  if (!a) return ''
+  const c = complemento.value
+  return [
+    a.tipo,
+    `${a.tipo === 'PF' ? 'CPF' : 'CNPJ'} ${a.documento}`,
+    ...(c.numeroCliente ? [`Nº cliente ${c.numeroCliente}`] : []),
+    `Criado em ${formatarData(a.criadoEm)}${c.oportunidade ? ` a partir de ${c.oportunidade}` : ''}`,
+  ].join(' · ')
+})
 </script>
 
 <template>
-  <main class="pagina-modulo">
-    <nav aria-label="Trilha" class="trilha">
-      <RouterLink :to="{ name: 'associados' }">Associados</RouterLink>
-      <span aria-hidden="true">/</span>
-      <RouterLink :to="{ name: 'associados' }">Todos os associados</RouterLink>
-      <template v-if="ficha.data.value">
-        <span aria-hidden="true">/</span>
-        <span aria-current="page">{{ ficha.data.value.nome }}</span>
-      </template>
-    </nav>
+  <main class="pagina-conteudo pagina-associado">
+    <div class="cabecalho">
+      <TrilhaNavegacao
+        :itens="[
+          { rotulo: 'Associados', para: { name: 'associados-visao-geral' } },
+          { rotulo: 'Todos os associados', para: { name: 'associados' } },
+          ...(associado ? [{ rotulo: associado.nome }] : []),
+        ]"
+      />
 
-    <p v-if="ficha.isPending.value" role="status">Carregando associado…</p>
-    <template v-else-if="ficha.isError.value">
-      <h1>{{ naoEncontrado ? 'Associado não encontrado' : 'Associado' }}</h1>
-      <AlertaMensagem tipo="erro">{{ describeApiError(ficha.error.value) }}</AlertaMensagem>
-      <button v-if="!naoEncontrado" type="button" class="botao-contorno" @click="ficha.refetch()">
-        Tentar novamente
-      </button>
-    </template>
-    <template v-else-if="ficha.data.value">
-      <div class="cabecalho-ficha">
-        <span class="icone-ficha" aria-hidden="true">
-          <IconeTraco :nome="ficha.data.value.tipo === 'PJ' ? 'predio' : 'pessoa'" :tamanho="26" />
+      <p v-if="ficha.isPending.value" role="status">Carregando associado…</p>
+      <template v-else-if="ficha.isError.value">
+        <h1>{{ naoEncontrado ? 'Associado não encontrado' : 'Associado' }}</h1>
+        <AlertaMensagem tipo="erro">{{ describeApiError(ficha.error.value) }}</AlertaMensagem>
+        <BotaoAcao v-if="!naoEncontrado" @click="ficha.refetch()">Tentar novamente</BotaoAcao>
+      </template>
+      <div v-else-if="associado" class="identificacao">
+        <span class="avatar" aria-hidden="true">
+          <img :src="associado.tipo === 'PJ' ? predio29 : pessoa29" alt="" />
         </span>
         <div class="identidade">
-          <h1>{{ ficha.data.value.nome }}</h1>
-          <p class="meta">
-            {{ ficha.data.value.tipo }} · {{ ficha.data.value.tipo === 'PF' ? 'CPF' : 'CNPJ' }}
-            {{ ficha.data.value.documento }} · Criado em
-            {{ formatarData(ficha.data.value.criadoEm) }}
-          </p>
+          <h1>{{ associado.nome }}</h1>
+          <p>{{ subtitulo }}</p>
+          <div v-if="complemento.vendedor" class="equipe">
+            <span class="vendedor">
+              <AvatarIniciais :nome="complemento.vendedor" :tamanho="25" />
+              Vendedor responsável:
+              <strong>{{ complemento.vendedor }}</strong>
+            </span>
+          </div>
         </div>
-        <RouterLink
+        <MenuMaisAcoes :nome="associado.nome" @enviar-proposta="janela = 'enviar-proposta'" />
+        <BotaoAcao
           v-if="podeEditar"
-          class="botao-contorno"
-          :to="{ name: 'associado-editar', params: { id } }"
+          :icone="editar19"
+          :para="{ name: 'associado-editar', params: { id: associado.id } }"
         >
-          <IconeTraco nome="lapis" :tamanho="18" />
           Editar cadastro
-        </RouterLink>
+        </BotaoAcao>
+        <BotaoAcao variante="primario" :icone="mais19" :para="{ name: 'contrato-novo' }">
+          Novo contrato
+        </BotaoAcao>
       </div>
+    </div>
 
-      <ul class="resumo">
-        <li class="painel">
-          <span class="rotulo">Tipo de pessoa</span>
-          <strong>{{ ROTULO_TIPO[ficha.data.value.tipo] }}</strong>
-        </li>
-        <li class="painel">
-          <span class="rotulo">Unidades consumidoras</span>
-          <strong>{{ ficha.data.value.quantidadeUcs }} UC(s)</strong>
-        </li>
-        <li class="painel">
-          <span class="rotulo">Contatos</span>
-          <strong>{{ ficha.data.value.contatos.length }}</strong>
-        </li>
-      </ul>
+    <template v-if="associado">
+      <SituacoesAssociado
+        :complemento
+        :quantidade-ucs="ucs.data.value?.length ?? associado.quantidadeUcs"
+      />
 
-      <AlertaMensagem tipo="info">
-        Situação do cliente, contratos, faturas, cobranças e pendências ainda não estão disponíveis
-        nesta versão.
-      </AlertaMensagem>
+      <AbasPagina v-model="aba" :abas rotulo="Seções do associado" />
 
-      <div class="abas" role="tablist" aria-label="Seções do associado">
-        <button
-          v-for="item in abas"
-          :id="`aba-${item.id}`"
-          :key="item.id"
-          type="button"
-          role="tab"
-          class="aba"
-          :aria-selected="aba === item.id"
-          :aria-controls="`painel-${item.id}`"
-          :tabindex="aba === item.id ? 0 : -1"
-          @click="abrir(item.id)"
-        >
-          {{ item.rotulo }}
-        </button>
-      </div>
-      <section
-        :id="`painel-${aba}`"
-        role="tabpanel"
-        :aria-labelledby="`aba-${aba}`"
-        :class="{ painel: aba !== 'dados', conteudo: aba !== 'dados' }"
-      >
-        <DadosCadastraisAba v-if="aba === 'dados'" :associado="ficha.data.value" />
-        <UcsAba v-else-if="aba === 'ucs'" :associado-id="id" />
-        <HistoricoAba v-else :associado-id="id" />
+      <section :id="`painel-${aba}`" role="tabpanel" :aria-labelledby="`aba-${aba}`">
+        <VisaoGeralAssociado
+          v-if="aba === 'visao'"
+          :associado
+          :complemento
+          :ucs="ucs.data.value"
+          :pode-ver-ucs="podeVerUcs"
+          :pode-editar="podeEditar"
+          @aba="abrirAba"
+          @acao="janela = $event"
+        />
+        <DadosCadastraisAba
+          v-else-if="aba === 'dados'"
+          :associado
+          :complemento
+          :ucs="ucs.data.value"
+          :pode-editar="podeEditar"
+        />
+        <UcsAba
+          v-else-if="aba === 'ucs'"
+          :associado
+          :pode-cadastrar="podeCadastrarUc"
+          @vincular="janela = 'vincular-uc'"
+        />
+        <FaturasAba v-else-if="aba === 'faturas'" :associado @captura="janela = 'captura'" />
+        <CobrancasAba
+          v-else-if="aba === 'cobrancas'"
+          :associado
+          @gerar="janela = 'gerar-cobranca'"
+        />
+        <ContratosAba v-else-if="aba === 'contratos'" :associado :contratos />
+        <PendenciasAba v-else-if="aba === 'pendencias'" :complemento />
+        <HistoricoAba v-else :associado :complemento :pode-historico="podeHistorico" />
       </section>
+
+      <JanelasAssociado
+        :aberta="janela"
+        :associado
+        :complemento
+        :ucs="ucs.data.value"
+        :pode-cadastrar-uc="podeCadastrarUc"
+        @fechar="janela = null"
+      />
     </template>
   </main>
 </template>
 
 <style scoped>
-/* Prancha da ficha (1672 × 1565): trilha verde de 13 px, ícone de 56 px, nome de 32 px. */
-.trilha {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 10px;
-  color: var(--cor-texto-3);
-  font-size: 13px;
-}
-
-.trilha a {
-  color: var(--cor-destaque-forte);
-  text-decoration: none;
-}
-
-.trilha a:hover {
-  text-decoration: underline;
-}
-
-.trilha [aria-current] {
-  color: var(--cor-texto);
-}
-
-.cabecalho-ficha {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
+/* Content de AD-01: 22 / 32 / 20 px e 16 px entre os blocos; Page Header com 10 px. */
+.pagina-associado {
   gap: 16px;
-  margin-bottom: 16px;
+  padding-bottom: 20px;
 }
 
-.icone-ficha {
-  display: inline-flex;
+.cabecalho {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.identificacao {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+
+.avatar {
+  display: flex;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
   width: 56px;
   height: 56px;
-  border-radius: 10px;
+  border-radius: 14px;
   background: var(--cor-destaque);
-  color: #fff;
+}
+
+.avatar img {
+  display: block;
 }
 
 .identidade {
-  flex: 1;
+  display: flex;
+  flex: 1 0 0;
+  flex-direction: column;
+  gap: 2px;
   min-width: 0;
+  line-height: normal;
 }
 
 h1 {
   margin: 0;
-  font-size: 32px;
+  color: var(--cor-texto);
+  font-size: 30px;
   font-weight: 700;
-  line-height: 1.2;
+  line-height: normal;
+  letter-spacing: -0.6px;
 }
 
-.meta {
-  margin: 2px 0 0;
-  color: var(--cor-texto-2);
-  font-size: 15px;
-}
-
-.resumo {
-  list-style: none;
-  padding: 0;
+.identidade p {
   margin: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-  gap: 14px;
-}
-
-.resumo li {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 14px 16px;
-}
-
-.resumo .rotulo {
   color: var(--cor-texto-2);
+  font-size: 14px;
+}
+
+.equipe {
+  display: flex;
+  padding-top: 4px;
+}
+
+.vendedor {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 3px 12px 3px 4px;
+  border: 1px solid var(--cor-destaque-borda);
+  border-radius: 16px;
+  background: var(--cor-destaque-suave);
+  color: var(--cor-destaque-forte);
   font-size: 12px;
 }
 
-.resumo strong {
-  font-size: 15px;
+.vendedor strong {
+  margin-left: -4px;
   font-weight: 600;
-}
-
-/* Abas sublinhadas: texto de 16 px, a ativa em verde com traço de 2 px. */
-.abas {
-  display: flex;
-  gap: 26px;
-  flex-wrap: wrap;
-  border-bottom: 1px solid var(--cor-borda);
-  margin: 18px 0 18px;
-  padding: 0 12px;
-}
-
-.aba {
-  background: none;
-  border: none;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-  color: var(--cor-texto);
-  font-size: 16px;
-  padding: 8px 0 10px;
-}
-
-.aba:hover {
-  color: var(--cor-destaque-forte);
-}
-
-.aba[aria-selected='true'] {
-  border-bottom-color: var(--cor-destaque);
-  color: var(--cor-destaque-forte);
-  font-weight: 600;
-}
-
-.conteudo {
-  padding: 20px;
 }
 </style>

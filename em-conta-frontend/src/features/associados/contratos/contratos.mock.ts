@@ -130,9 +130,11 @@ function dataAnterior(dias: number): string {
 }
 
 function complementos(): Linha[] {
-  // O toast de CT-06 cita o Termo de Adesão já assinado da Agropecuária Aurora: ele fica aqui.
+  // O toast de CT-06 cita o Termo de Adesão já assinado da Agropecuária Aurora: ele fica aqui, com
+  // as datas e o aditivo de agosto da aba Contratos da página do associado (AD-03).
   const extras: Linha[] = [
-    linha('Termo de Adesão', 'Agropecuária Aurora', 'ASSINADO', 2, 2, '2026-09-03', '2026-09-04'),
+    linha('Termo de Adesão', 'Agropecuária Aurora', 'ASSINADO', 2, 2, '2026-03-22', '2026-03-25'),
+    linha('Aditivo de UC', 'Agropecuária Aurora', 'ASSINADO', 2, 2, '2026-08-10', '2026-08-12'),
   ]
   for (let i = 1; extras.length < 88; i++) {
     const criado = dataAnterior(i)
@@ -411,6 +413,15 @@ export function registrarContrato(novo: Omit<ContratoResumo, 'id'>): ContratoRes
   const contrato = { id: Math.max(...contratos.map((c) => c.id)) + 1, ...novo }
   contratos = [contrato, ...contratos]
   return { ...contrato }
+}
+
+/** Contratos de um associado, do mais antigo ao mais novo (aba Contratos da página, AD-03). */
+export function contratosDoAssociado(associado: string): ContratoResumo[] {
+  const alvo = normalizar(associado)
+  return contratos
+    .filter((c) => normalizar(c.associado) === alvo)
+    .sort((a, b) => a.criadoEm.localeCompare(b.criadoEm))
+    .map((c) => ({ ...c }))
 }
 
 /** "O Termo de Adesão já assinado continua vigente." quando o associado tem um. */

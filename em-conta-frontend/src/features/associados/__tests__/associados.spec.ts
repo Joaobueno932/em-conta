@@ -466,16 +466,18 @@ describe('página do associado', () => {
     ).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Dados cadastrais' })).toBeInTheDocument()
     expect(screen.queryByRole('tab', { name: /Unidades consumidoras/ })).not.toBeInTheDocument()
-    expect(screen.queryByRole('tab', { name: 'Histórico' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Editar cadastro' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Adicionar contato' })).not.toBeInTheDocument()
-    expect(
-      screen.getByText(/contratos, faturas, cobranças e pendências ainda não/),
-    ).toBeInTheDocument()
-    expect(screen.getByText('Ricardo')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Unidades consumidoras' })).not.toBeInTheDocument()
+    // Associado sem dados de demonstração: o que a API não tem aparece como "—".
+    const resumo = screen.getByRole('region', { name: 'Dados do associado' })
+    expect(within(resumo).getByText('Ricardo')).toBeInTheDocument()
+    expect(within(resumo).getByText('ricardo@aurora.com.br')).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Situações do associado' })).toHaveTextContent(
+      /Situação do cliente\s*—/,
+    )
   })
 
-  it('histórico mostra autor, ação e diferenças', async () => {
+  it('histórico traz as alterações da API para a linha do tempo', async () => {
     const { fetchFn } = apiFalsa({
       'GET /api/v1/auth/sessao': sessao(),
       'GET /api/v1/associados/7': () => jsonResponse(associado()),
@@ -503,8 +505,12 @@ describe('página do associado', () => {
     })
     await montarApp(fetchFn, '/associados/7?aba=historico')
 
-    expect(await screen.findByText('Contato atualizado')).toBeInTheDocument()
-    expect(screen.getByText('Usuária Desativada')).toBeInTheDocument()
-    expect(screen.getByText(/r\*\*\*@aurora\.com\.br → r\*\*\*@novo\.com/)).toBeInTheDocument()
+    expect(
+      await screen.findByText('Usuária Desativada atualizou o contato Ricardo'),
+    ).toBeInTheDocument()
+    await fireEvent.click(screen.getByRole('button', { name: 'Notas' }))
+    expect(screen.getByText('Nenhum registro neste filtro.')).toBeInTheDocument()
+    await fireEvent.click(screen.getByRole('button', { name: 'Alterações' }))
+    expect(screen.getByText('Usuária Desativada atualizou o contato Ricardo')).toBeInTheDocument()
   })
 })
