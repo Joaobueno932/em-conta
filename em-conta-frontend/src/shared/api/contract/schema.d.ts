@@ -887,6 +887,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/associados/{associadoId}/ucs/{ucId}/faturas/importacoes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lê o PDF da fatura, guarda o original e abre a conferência (faturas-concessionaria:importar) */
+        post: operations["importarFaturaDaUc"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/associados/{associadoId}/ucs/{ucId}/faturas/importacoes/{importacaoId}/identificacao-uc": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Informa a UC impressa quando o campo da fatura não foi lido; o servidor compara com a UC selecionada e registra autor e data (faturas-concessionaria:importar) */
+        post: operations["identificarUcDaImportacao"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/associados/{associadoId}/ucs/{ucId}/faturas/importacoes/{importacaoId}/descarte": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Encerra a importação em aberto sem registrar fatura; o original é preservado (faturas-concessionaria:importar) */
+        post: operations["descartarImportacaoFatura"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/associados/{associadoId}/ucs/{ucId}/faturas/importacoes/{importacaoId}/confirmacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confere os dados e registra a fatura da UC e competência (faturas-concessionaria:importar) */
+        post: operations["confirmarImportacaoFatura"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/usuarios/{id}": {
         parameters: {
             query?: never;
@@ -1288,6 +1356,57 @@ export interface paths {
         };
         /** Vínculos (vigentes e encerrados) das UCs do associado (vinculos-usina:consultar) */
         get: operations["vinculosUsinaDoAssociado"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/associados/{associadoId}/ucs/{ucId}/faturas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Faturas registradas e importações da UC (faturas-concessionaria:consultar) */
+        get: operations["faturasDaUc"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/associados/{associadoId}/ucs/{ucId}/faturas/importacoes/{importacaoId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Importação com verificações, dados e histórico, para a conferência (faturas-concessionaria:consultar) */
+        get: operations["importacaoFaturaDaUc"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/associados/{associadoId}/ucs/{ucId}/faturas/importacoes/{importacaoId}/arquivo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** PDF original da importação (faturas-concessionaria:consultar) */
+        get: operations["arquivoImportacaoFatura"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1859,6 +1978,163 @@ export interface components {
             /** Format: int64 */
             versao: number;
         };
+        AutorFatura: {
+            /** Format: int64 */
+            id: number;
+            nome: string;
+        };
+        /** @description Campos da fatura; ausente = não identificado (nunca zero) */
+        DadosFatura: {
+            /** @example 2026-09 */
+            competencia?: string;
+            valorConta?: number;
+            /** Format: date */
+            vencimento?: string;
+            /** Format: date */
+            leituraInicio?: string;
+            /** Format: date */
+            leituraFim?: string;
+            consumoKwh?: number;
+            energiaCompensadaKwh?: number;
+        };
+        /** @description Campo em que a importação difere da fatura registrada */
+        DivergenciaFatura: {
+            campo: string;
+            /** @description Valor canônico na fatura registrada; ausente = não identificado */
+            existente?: string;
+            /** @description Valor canônico nesta importação; ausente = não identificado */
+            importado?: string;
+        };
+        EventoImportacaoFatura: {
+            /** @enum {string} */
+            tipo: "IMPORTADA" | "ARQUIVO_REENVIADO" | "UC_IDENTIFICADA_MANUALMENTE" | "CONFLITO_DETECTADO" | "FATURA_REGISTRADA" | "DESCARTADA";
+            /** Format: date-time */
+            ocorridoEm: string;
+            autor: components["schemas"]["AutorFatura"];
+        };
+        /** @description Fatura registrada para a UC e a competência */
+        FaturaConcessionaria: {
+            /** Format: int64 */
+            id: number;
+            /** @example FAT-2609-0001 */
+            identificador: string;
+            dados: components["schemas"]["DadosFatura"];
+            /** @description Origem de cada campo (campo → origem) */
+            origem: {
+                [key: string]: "EXTRAIDO" | "CORRIGIDO" | "INFORMADO" | "NAO_IDENTIFICADO";
+            };
+            /** Format: int64 */
+            importacaoId: number;
+            nomeArquivo: string;
+            /** Format: date-time */
+            registradaEm: string;
+            registradaPor: components["schemas"]["AutorFatura"];
+        };
+        /** @description UC informada manualmente, por quem e quando */
+        IdentificacaoUc: {
+            ucInformada: string;
+            informadaPor: components["schemas"]["AutorFatura"];
+            /** Format: date-time */
+            informadaEm: string;
+        };
+        /** @description Importação com o resultado da leitura, para a conferência */
+        ImportacaoFatura: {
+            resumo: components["schemas"]["ImportacaoFaturaResumo"];
+            /** Format: int64 */
+            versao: number;
+            /**
+             * @description ENERGISA_MS_DANF3E: campos extraídos do layout comprovado; LAYOUT_NAO_HOMOLOGADO: nada extraído e a UC não pode ser conferida
+             * @enum {string}
+             */
+            leitura: "LAYOUT_NAO_HOMOLOGADO" | "ENERGISA_MS_DANF3E";
+            /** @description Campo Número da UC como impresso na fatura (ausente quando não lido) */
+            ucDocumento?: string;
+            /** @description Identificação manual da UC (quando o campo não foi lido) */
+            identificacaoUc?: components["schemas"]["IdentificacaoUc"];
+            dadosExtraidos: components["schemas"]["DadosFatura"];
+            /** @description Campos não preenchidos por ambiguidade ou formato não reconhecido (campo → motivo) */
+            pendencias: {
+                [key: string]: string;
+            };
+            /** @description Dados enviados na última confirmação (registrada ou em conflito) */
+            dadosConferidos?: components["schemas"]["DadosFatura"];
+            /** @description Fatura registrada por esta importação */
+            fatura?: components["schemas"]["FaturaConcessionaria"];
+            /** @description Fatura já registrada para a mesma UC e competência (EM_CONFLITO) */
+            faturaEmConflito?: components["schemas"]["FaturaConcessionaria"];
+            divergencias: components["schemas"]["DivergenciaFatura"][];
+            motivoDescarte?: string;
+            /** Format: date-time */
+            encerradoEm?: string;
+            encerradoPor?: components["schemas"]["AutorFatura"];
+            eventos: components["schemas"]["EventoImportacaoFatura"][];
+        };
+        ImportacaoFaturaEnviada: {
+            /** @description true: o mesmo arquivo já estava em aberto nesta UC e nada foi duplicado */
+            repetida: boolean;
+            importacao: components["schemas"]["ImportacaoFatura"];
+        };
+        ImportacaoFaturaResumo: {
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            situacao: "AGUARDANDO_CONFERENCIA" | "EM_CONFLITO" | "CONFIRMADA" | "DESCARTADA";
+            nomeArquivo: string;
+            /** Format: int64 */
+            tamanho: number;
+            /** Format: int32 */
+            paginas: number;
+            /**
+             * @description Conferência pelo campo Número da UC da fatura: ENCONTRADA (corresponde), NAO_ENCONTRADA (traz outra UC) ou NAO_IDENTIFICADA (campo não lido; não registra)
+             * @enum {string}
+             */
+            ucNoDocumento: "ENCONTRADA" | "NAO_ENCONTRADA" | "NAO_IDENTIFICADA";
+            /** @description A UC não foi lida no campo da fatura e foi informada e conferida pelo operador */
+            ucInformadaManualmente: boolean;
+            /** Format: int64 */
+            faturaId?: number;
+            /** Format: int64 */
+            faturaConflitoId?: number;
+            /** Format: date-time */
+            criadoEm: string;
+            criadoPor: components["schemas"]["AutorFatura"];
+        };
+        /** @description UC como impressa no original da fatura */
+        IdentificacaoUcRequest: {
+            /** Format: int64 */
+            versao: number;
+            ucImpressa: string;
+        };
+        DescarteImportacaoRequest: {
+            /** Format: int64 */
+            versao: number;
+            motivo?: string;
+        };
+        /** @description Dados conferidos no documento original */
+        ConfirmacaoFaturaRequest: {
+            /**
+             * Format: int64
+             * @description Versão da importação lida
+             */
+            versao: number;
+            /**
+             * @description Mês de referência (AAAA-MM)
+             * @example 2026-09
+             */
+            competencia: string;
+            /** @description Valor da conta da concessionária (R$) */
+            valorConta: number;
+            /** Format: date */
+            vencimento?: string;
+            /** Format: date */
+            leituraInicio?: string;
+            /** Format: date */
+            leituraFim?: string;
+            /** @description Consumo (kWh); ausente quando não consta no documento */
+            consumoKwh?: number;
+            /** @description Energia compensada (kWh); ausente quando não consta (não é zero) */
+            energiaCompensadaKwh?: number;
+        };
         /** @description Somente o nome é editável nesta etapa */
         EdicaoUsuarioRequest: {
             nome: string;
@@ -2290,6 +2566,22 @@ export interface components {
             referencia?: string;
             autor: components["schemas"]["Autor"];
             alteracoes: components["schemas"]["AlteracaoHistorico"][];
+        };
+        FaturasDaUc: {
+            uc: components["schemas"]["UcDaFatura"];
+            faturas: components["schemas"]["FaturaConcessionaria"][];
+            importacoes: components["schemas"]["ImportacaoFaturaResumo"][];
+        };
+        /** @description UC da rota (o documento do titular não é exposto) */
+        UcDaFatura: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            associadoId: number;
+            associadoNome: string;
+            numero: string;
+            concessionariaNome: string;
+            denominacao?: string;
         };
     };
     responses: never;
@@ -4259,6 +4551,201 @@ export interface operations {
             };
         };
     };
+    importarFaturaDaUc: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                associadoId: number;
+                ucId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    arquivo: string;
+                };
+            };
+        };
+        responses: {
+            /** @description O mesmo arquivo já estava em aberto nesta UC (repetida) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportacaoFaturaEnviada"];
+                };
+            };
+            /** @description Importação AGUARDANDO_CONFERENCIA */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportacaoFaturaEnviada"];
+                };
+            };
+            /** @description ARQUIVO_INVALIDO (tipo, extensão, estrutura, senha, páginas, sem texto) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportacaoFaturaEnviada"];
+                };
+            };
+            /** @description UC_NAO_ENCONTRADA */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportacaoFaturaEnviada"];
+                };
+            };
+            /** @description FATURA_JA_IMPORTADA (o arquivo já originou uma fatura) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportacaoFaturaEnviada"];
+                };
+            };
+            /** @description ARQUIVO_MUITO_GRANDE */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportacaoFaturaEnviada"];
+                };
+            };
+            /** @description ARMAZENAMENTO_NAO_CONFIGURADO ou ARMAZENAMENTO_INDISPONIVEL */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportacaoFaturaEnviada"];
+                };
+            };
+        };
+    };
+    identificarUcDaImportacao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                associadoId: number;
+                ucId: number;
+                importacaoId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdentificacaoUcRequest"];
+            };
+        };
+        responses: {
+            /** @description DADOS_INVALIDOS (ucImpressa ausente ou com caracteres inválidos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportacaoFatura"];
+                };
+            };
+            /** @description UC_DIVERGENTE (a informada é outra UC, ou a leitura identificou outra UC), UC_JA_CONFERIDA, CONFLITO_CONCORRENTE, IMPORTACAO_JA_CONFIRMADA ou IMPORTACAO_DESCARTADA */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportacaoFatura"];
+                };
+            };
+        };
+    };
+    descartarImportacaoFatura: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                associadoId: number;
+                ucId: number;
+                importacaoId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DescarteImportacaoRequest"];
+            };
+        };
+        responses: {
+            /** @description CONFLITO_CONCORRENTE, IMPORTACAO_JA_CONFIRMADA ou IMPORTACAO_DESCARTADA */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportacaoFatura"];
+                };
+            };
+        };
+    };
+    confirmarImportacaoFatura: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                associadoId: number;
+                ucId: number;
+                importacaoId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmacaoFaturaRequest"];
+            };
+        };
+        responses: {
+            /** @description Fatura registrada; a importação fica CONFIRMADA */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportacaoFatura"];
+                };
+            };
+            /** @description DADOS_INVALIDOS (campos essenciais ausentes ou inválidos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportacaoFatura"];
+                };
+            };
+            /** @description CONFLITO_COMPETENCIA (já existe fatura da UC e competência; importação EM_CONFLITO, a existente não muda), UC_DIVERGENTE, UC_NAO_IDENTIFICADA, CONFLITO_CONCORRENTE, IMPORTACAO_JA_CONFIRMADA, IMPORTACAO_DESCARTADA ou FATURA_JA_IMPORTADA */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportacaoFatura"];
+                };
+            };
+        };
+    };
     obterUsuario: {
         parameters: {
             query?: never;
@@ -4888,6 +5375,86 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["VinculoUsina"][];
                 };
+            };
+        };
+    };
+    faturasDaUc: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                associadoId: number;
+                ucId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description UC_NAO_ENCONTRADA (inexistente ou de outro associado) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FaturasDaUc"];
+                };
+            };
+        };
+    };
+    importacaoFaturaDaUc: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                associadoId: number;
+                ucId: number;
+                importacaoId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description UC_NAO_ENCONTRADA ou IMPORTACAO_NAO_ENCONTRADA */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportacaoFatura"];
+                };
+            };
+        };
+    };
+    arquivoImportacaoFatura: {
+        parameters: {
+            query?: {
+                download?: boolean;
+            };
+            header?: never;
+            path: {
+                associadoId: number;
+                ucId: number;
+                importacaoId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+            /** @description UC_NAO_ENCONTRADA, IMPORTACAO_NAO_ENCONTRADA ou ARQUIVO_NAO_ENCONTRADO */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
