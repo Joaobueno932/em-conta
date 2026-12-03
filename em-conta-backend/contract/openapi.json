@@ -25,6 +25,9 @@
   }, {
     "name" : "Usinas",
     "description" : "Fazendas, usinas e vínculos cadastrais com UCs"
+  }, {
+    "name" : "Faturas da concessionária",
+    "description" : "Importação, conferência e registro por UC e competência"
   } ],
   "paths" : {
     "/api/v1/usuarios/{id}/perfis" : {
@@ -2628,6 +2631,310 @@
         }
       }
     },
+    "/api/v1/associados/{associadoId}/ucs/{ucId}/faturas/importacoes" : {
+      "post" : {
+        "tags" : [ "Faturas da concessionária" ],
+        "summary" : "Lê o PDF da fatura, guarda o original e abre a conferência (faturas-concessionaria:importar)",
+        "operationId" : "importarFaturaDaUc",
+        "parameters" : [ {
+          "name" : "associadoId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "ucId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "arquivo" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  }
+                },
+                "required" : [ "arquivo" ]
+              }
+            }
+          }
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Importação AGUARDANDO_CONFERENCIA",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ImportacaoFaturaEnviada"
+                }
+              }
+            }
+          },
+          "200" : {
+            "description" : "O mesmo arquivo já estava em aberto nesta UC (repetida)",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ImportacaoFaturaEnviada"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "ARQUIVO_INVALIDO (tipo, extensão, estrutura, senha, páginas, sem texto)",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ImportacaoFaturaEnviada"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "UC_NAO_ENCONTRADA",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ImportacaoFaturaEnviada"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "FATURA_JA_IMPORTADA (o arquivo já originou uma fatura)",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ImportacaoFaturaEnviada"
+                }
+              }
+            }
+          },
+          "413" : {
+            "description" : "ARQUIVO_MUITO_GRANDE",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ImportacaoFaturaEnviada"
+                }
+              }
+            }
+          },
+          "503" : {
+            "description" : "ARMAZENAMENTO_NAO_CONFIGURADO ou ARMAZENAMENTO_INDISPONIVEL",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ImportacaoFaturaEnviada"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/associados/{associadoId}/ucs/{ucId}/faturas/importacoes/{importacaoId}/identificacao-uc" : {
+      "post" : {
+        "tags" : [ "Faturas da concessionária" ],
+        "summary" : "Informa a UC impressa quando o campo da fatura não foi lido; o servidor compara com a UC selecionada e registra autor e data (faturas-concessionaria:importar)",
+        "operationId" : "identificarUcDaImportacao",
+        "parameters" : [ {
+          "name" : "associadoId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "ucId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "importacaoId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/IdentificacaoUcRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "400" : {
+            "description" : "DADOS_INVALIDOS (ucImpressa ausente ou com caracteres inválidos)",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ImportacaoFatura"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "UC_DIVERGENTE (a informada é outra UC, ou a leitura identificou outra UC), UC_JA_CONFERIDA, CONFLITO_CONCORRENTE, IMPORTACAO_JA_CONFIRMADA ou IMPORTACAO_DESCARTADA",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ImportacaoFatura"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/associados/{associadoId}/ucs/{ucId}/faturas/importacoes/{importacaoId}/descarte" : {
+      "post" : {
+        "tags" : [ "Faturas da concessionária" ],
+        "summary" : "Encerra a importação em aberto sem registrar fatura; o original é preservado (faturas-concessionaria:importar)",
+        "operationId" : "descartarImportacaoFatura",
+        "parameters" : [ {
+          "name" : "associadoId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "ucId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "importacaoId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DescarteImportacaoRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "409" : {
+            "description" : "CONFLITO_CONCORRENTE, IMPORTACAO_JA_CONFIRMADA ou IMPORTACAO_DESCARTADA",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ImportacaoFatura"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/associados/{associadoId}/ucs/{ucId}/faturas/importacoes/{importacaoId}/confirmacao" : {
+      "post" : {
+        "tags" : [ "Faturas da concessionária" ],
+        "summary" : "Confere os dados e registra a fatura da UC e competência (faturas-concessionaria:importar)",
+        "operationId" : "confirmarImportacaoFatura",
+        "parameters" : [ {
+          "name" : "associadoId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "ucId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "importacaoId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ConfirmacaoFaturaRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Fatura registrada; a importação fica CONFIRMADA",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ImportacaoFatura"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "DADOS_INVALIDOS (campos essenciais ausentes ou inválidos)",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ImportacaoFatura"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "CONFLITO_COMPETENCIA (já existe fatura da UC e competência; importação EM_CONFLITO, a existente não muda), UC_DIVERGENTE, UC_NAO_IDENTIFICADA, CONFLITO_CONCORRENTE, IMPORTACAO_JA_CONFIRMADA, IMPORTACAO_DESCARTADA ou FATURA_JA_IMPORTADA",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ImportacaoFatura"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/usuarios/{id}" : {
       "get" : {
         "tags" : [ "Usuários" ],
@@ -3646,6 +3953,142 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/associados/{associadoId}/ucs/{ucId}/faturas" : {
+      "get" : {
+        "tags" : [ "Faturas da concessionária" ],
+        "summary" : "Faturas registradas e importações da UC (faturas-concessionaria:consultar)",
+        "operationId" : "faturasDaUc",
+        "parameters" : [ {
+          "name" : "associadoId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "ucId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "404" : {
+            "description" : "UC_NAO_ENCONTRADA (inexistente ou de outro associado)",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FaturasDaUc"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/associados/{associadoId}/ucs/{ucId}/faturas/importacoes/{importacaoId}" : {
+      "get" : {
+        "tags" : [ "Faturas da concessionária" ],
+        "summary" : "Importação com verificações, dados e histórico, para a conferência (faturas-concessionaria:consultar)",
+        "operationId" : "importacaoFaturaDaUc",
+        "parameters" : [ {
+          "name" : "associadoId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "ucId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "importacaoId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "404" : {
+            "description" : "UC_NAO_ENCONTRADA ou IMPORTACAO_NAO_ENCONTRADA",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ImportacaoFatura"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/associados/{associadoId}/ucs/{ucId}/faturas/importacoes/{importacaoId}/arquivo" : {
+      "get" : {
+        "tags" : [ "Faturas da concessionária" ],
+        "summary" : "PDF original da importação (faturas-concessionaria:consultar)",
+        "operationId" : "arquivoImportacaoFatura",
+        "parameters" : [ {
+          "name" : "associadoId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "ucId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "importacaoId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "download",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "UC_NAO_ENCONTRADA, IMPORTACAO_NAO_ENCONTRADA ou ARQUIVO_NAO_ENCONTRADO"
           }
         }
       }
@@ -5055,6 +5498,349 @@
         },
         "required" : [ "versao" ]
       },
+      "AutorFatura" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "nome" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "nome" ]
+      },
+      "DadosFatura" : {
+        "type" : "object",
+        "description" : "Campos da fatura; ausente = não identificado (nunca zero)",
+        "properties" : {
+          "competencia" : {
+            "type" : "string",
+            "example" : "2026-09"
+          },
+          "valorConta" : {
+            "type" : "number"
+          },
+          "vencimento" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "leituraInicio" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "leituraFim" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "consumoKwh" : {
+            "type" : "number"
+          },
+          "energiaCompensadaKwh" : {
+            "type" : "number"
+          }
+        }
+      },
+      "DivergenciaFatura" : {
+        "type" : "object",
+        "description" : "Campo em que a importação difere da fatura registrada",
+        "properties" : {
+          "campo" : {
+            "type" : "string"
+          },
+          "existente" : {
+            "type" : "string",
+            "description" : "Valor canônico na fatura registrada; ausente = não identificado"
+          },
+          "importado" : {
+            "type" : "string",
+            "description" : "Valor canônico nesta importação; ausente = não identificado"
+          }
+        },
+        "required" : [ "campo" ]
+      },
+      "EventoImportacaoFatura" : {
+        "type" : "object",
+        "properties" : {
+          "tipo" : {
+            "type" : "string",
+            "enum" : [ "IMPORTADA", "ARQUIVO_REENVIADO", "UC_IDENTIFICADA_MANUALMENTE", "CONFLITO_DETECTADO", "FATURA_REGISTRADA", "DESCARTADA" ]
+          },
+          "ocorridoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "autor" : {
+            "$ref" : "#/components/schemas/AutorFatura"
+          }
+        },
+        "required" : [ "autor", "ocorridoEm", "tipo" ]
+      },
+      "FaturaConcessionaria" : {
+        "type" : "object",
+        "description" : "Fatura registrada para a UC e a competência",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "identificador" : {
+            "type" : "string",
+            "example" : "FAT-2609-0001"
+          },
+          "dados" : {
+            "$ref" : "#/components/schemas/DadosFatura"
+          },
+          "origem" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string",
+              "enum" : [ "EXTRAIDO", "CORRIGIDO", "INFORMADO", "NAO_IDENTIFICADO" ]
+            },
+            "description" : "Origem de cada campo (campo → origem)"
+          },
+          "importacaoId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "nomeArquivo" : {
+            "type" : "string"
+          },
+          "registradaEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "registradaPor" : {
+            "$ref" : "#/components/schemas/AutorFatura"
+          }
+        },
+        "required" : [ "dados", "id", "identificador", "importacaoId", "nomeArquivo", "origem", "registradaEm", "registradaPor" ]
+      },
+      "IdentificacaoUc" : {
+        "type" : "object",
+        "description" : "UC informada manualmente, por quem e quando",
+        "properties" : {
+          "ucInformada" : {
+            "type" : "string"
+          },
+          "informadaPor" : {
+            "$ref" : "#/components/schemas/AutorFatura"
+          },
+          "informadaEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "informadaEm", "informadaPor", "ucInformada" ]
+      },
+      "ImportacaoFatura" : {
+        "type" : "object",
+        "description" : "Importação com o resultado da leitura, para a conferência",
+        "properties" : {
+          "resumo" : {
+            "$ref" : "#/components/schemas/ImportacaoFaturaResumo"
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "leitura" : {
+            "type" : "string",
+            "description" : "ENERGISA_MS_DANF3E: campos extraídos do layout comprovado; LAYOUT_NAO_HOMOLOGADO: nada extraído e a UC não pode ser conferida",
+            "enum" : [ "LAYOUT_NAO_HOMOLOGADO", "ENERGISA_MS_DANF3E" ]
+          },
+          "ucDocumento" : {
+            "type" : "string",
+            "description" : "Campo Número da UC como impresso na fatura (ausente quando não lido)"
+          },
+          "identificacaoUc" : {
+            "$ref" : "#/components/schemas/IdentificacaoUc",
+            "description" : "Identificação manual da UC (quando o campo não foi lido)"
+          },
+          "dadosExtraidos" : {
+            "$ref" : "#/components/schemas/DadosFatura"
+          },
+          "pendencias" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            },
+            "description" : "Campos não preenchidos por ambiguidade ou formato não reconhecido (campo → motivo)"
+          },
+          "dadosConferidos" : {
+            "$ref" : "#/components/schemas/DadosFatura",
+            "description" : "Dados enviados na última confirmação (registrada ou em conflito)"
+          },
+          "fatura" : {
+            "$ref" : "#/components/schemas/FaturaConcessionaria",
+            "description" : "Fatura registrada por esta importação"
+          },
+          "faturaEmConflito" : {
+            "$ref" : "#/components/schemas/FaturaConcessionaria",
+            "description" : "Fatura já registrada para a mesma UC e competência (EM_CONFLITO)"
+          },
+          "divergencias" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DivergenciaFatura"
+            }
+          },
+          "motivoDescarte" : {
+            "type" : "string"
+          },
+          "encerradoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "encerradoPor" : {
+            "$ref" : "#/components/schemas/AutorFatura"
+          },
+          "eventos" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EventoImportacaoFatura"
+            }
+          }
+        },
+        "required" : [ "dadosExtraidos", "divergencias", "eventos", "leitura", "pendencias", "resumo", "versao" ]
+      },
+      "ImportacaoFaturaEnviada" : {
+        "type" : "object",
+        "properties" : {
+          "repetida" : {
+            "type" : "boolean",
+            "description" : "true: o mesmo arquivo já estava em aberto nesta UC e nada foi duplicado"
+          },
+          "importacao" : {
+            "$ref" : "#/components/schemas/ImportacaoFatura"
+          }
+        },
+        "required" : [ "importacao", "repetida" ]
+      },
+      "ImportacaoFaturaResumo" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "situacao" : {
+            "type" : "string",
+            "enum" : [ "AGUARDANDO_CONFERENCIA", "EM_CONFLITO", "CONFIRMADA", "DESCARTADA" ]
+          },
+          "nomeArquivo" : {
+            "type" : "string"
+          },
+          "tamanho" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "paginas" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "ucNoDocumento" : {
+            "type" : "string",
+            "description" : "Conferência pelo campo Número da UC da fatura: ENCONTRADA (corresponde), NAO_ENCONTRADA (traz outra UC) ou NAO_IDENTIFICADA (campo não lido; não registra)",
+            "enum" : [ "ENCONTRADA", "NAO_ENCONTRADA", "NAO_IDENTIFICADA" ]
+          },
+          "ucInformadaManualmente" : {
+            "type" : "boolean",
+            "description" : "A UC não foi lida no campo da fatura e foi informada e conferida pelo operador"
+          },
+          "faturaId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "faturaConflitoId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "criadoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "criadoPor" : {
+            "$ref" : "#/components/schemas/AutorFatura"
+          }
+        },
+        "required" : [ "criadoEm", "criadoPor", "id", "nomeArquivo", "paginas", "situacao", "tamanho", "ucInformadaManualmente", "ucNoDocumento" ]
+      },
+      "IdentificacaoUcRequest" : {
+        "type" : "object",
+        "description" : "UC como impressa no original da fatura",
+        "properties" : {
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "ucImpressa" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "ucImpressa", "versao" ]
+      },
+      "DescarteImportacaoRequest" : {
+        "type" : "object",
+        "properties" : {
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "motivo" : {
+            "type" : "string",
+            "maxLength" : 2000,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "versao" ]
+      },
+      "ConfirmacaoFaturaRequest" : {
+        "type" : "object",
+        "description" : "Dados conferidos no documento original",
+        "properties" : {
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Versão da importação lida"
+          },
+          "competencia" : {
+            "type" : "string",
+            "description" : "Mês de referência (AAAA-MM)",
+            "example" : "2026-09",
+            "maxLength" : 20,
+            "minLength" : 0
+          },
+          "valorConta" : {
+            "type" : "number",
+            "description" : "Valor da conta da concessionária (R$)"
+          },
+          "vencimento" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "leituraInicio" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "leituraFim" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "consumoKwh" : {
+            "type" : "number",
+            "description" : "Consumo (kWh); ausente quando não consta no documento"
+          },
+          "energiaCompensadaKwh" : {
+            "type" : "number",
+            "description" : "Energia compensada (kWh); ausente quando não consta (não é zero)"
+          }
+        },
+        "required" : [ "competencia", "valorConta", "versao" ]
+      },
       "EdicaoUsuarioRequest" : {
         "type" : "object",
         "description" : "Somente o nome é editável nesta etapa",
@@ -6043,6 +6829,54 @@
           }
         },
         "required" : [ "acao", "alteracoes", "autor", "categoria", "id", "ocorridoEm" ]
+      },
+      "FaturasDaUc" : {
+        "type" : "object",
+        "properties" : {
+          "uc" : {
+            "$ref" : "#/components/schemas/UcDaFatura"
+          },
+          "faturas" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FaturaConcessionaria"
+            }
+          },
+          "importacoes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ImportacaoFaturaResumo"
+            }
+          }
+        },
+        "required" : [ "faturas", "importacoes", "uc" ]
+      },
+      "UcDaFatura" : {
+        "type" : "object",
+        "description" : "UC da rota (o documento do titular não é exposto)",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "associadoId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "associadoNome" : {
+            "type" : "string"
+          },
+          "numero" : {
+            "type" : "string"
+          },
+          "concessionariaNome" : {
+            "type" : "string"
+          },
+          "denominacao" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "associadoId", "associadoNome", "concessionariaNome", "id", "numero" ]
       }
     }
   }

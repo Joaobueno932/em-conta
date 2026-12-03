@@ -32,6 +32,10 @@ public enum Permissao {
     VINCULOS_USINA_CONSULTAR("vinculos-usina:consultar"),
     VINCULOS_USINA_CRIAR("vinculos-usina:criar"),
     VINCULOS_USINA_ENCERRAR("vinculos-usina:encerrar"),
+    /** Faturas da concessionária de uma UC: consultar as registradas, as importações e o arquivo original. */
+    FATURAS_CONCESSIONARIA_CONSULTAR("faturas-concessionaria:consultar"),
+    /** Importar o arquivo da fatura para a UC, conferir e registrar, ou descartar a importação. */
+    FATURAS_CONCESSIONARIA_IMPORTAR("faturas-concessionaria:importar"),
     /** Fila, conversa, linha do tempo, histórico, estado do canal e a própria presença. */
     ATENDIMENTO_CONSULTAR("atendimento:consultar"),
     ATENDIMENTO_ASSUMIR("atendimento:assumir"),

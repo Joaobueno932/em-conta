@@ -23,6 +23,7 @@
 		<springdoc.version>3.2.0</springdoc.version>
 		<spotless.version>3.10.4</spotless.version>
 		<bouncycastle.version>1.86</bouncycastle.version>
+		<pdfbox.version>3.0.8</pdfbox.version>
 	</properties>
 
 	<dependencies>
@@ -63,6 +64,12 @@
 			<groupId>org.bouncycastle</groupId>
 			<artifactId>bcprov-jdk18on</artifactId>
 			<version>${bouncycastle.version}</version>
+		</dependency>
+		<!-- Leitura das faturas da concessionária em PDF (estrutura, páginas e texto), sem renderização. -->
+		<dependency>
+			<groupId>org.apache.pdfbox</groupId>
+			<artifactId>pdfbox</artifactId>
+			<version>${pdfbox.version}</version>
 		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>

@@ -15,7 +15,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * API pública do módulo de associados para outros módulos (hoje: usinas) consultarem UCs e seus
+ * API pública do módulo de associados para outros módulos (hoje: usinas e faturamento) consultarem UCs e seus
  * titulares sem acessar entidades ou repositórios internos. Somente leitura; o documento do titular
  * sai parcialmente mascarado.
  */
@@ -33,13 +33,18 @@ public class UnidadesConsumidoras {
         this.jdbc = jdbc;
     }
 
-    /** UC com dados suficientes para identificá-la sem ambiguidade (titular, concessionária, número). */
+    /**
+     * UC com dados suficientes para identificá-la sem ambiguidade (titular, concessionária, número).
+     * {@code concessionaria} é o código estável (ex.: {@code ENERGISA_MS}); {@code concessionariaNome}, o nome
+     * para exibição.
+     */
     public record ResumoUc(
             long id,
             long associadoId,
             String associadoNome,
             String associadoTipo,
             String associadoDocumentoMascarado,
+            String concessionaria,
             String concessionariaNome,
             String numero,
             String denominacao) {}
@@ -117,6 +122,7 @@ public class UnidadesConsumidoras {
                 rs.getString("nome"),
                 tipo.name(),
                 Documentos.mascarar(tipo, rs.getString("documento")),
+                rs.getString("concessionaria"),
                 Concessionaria.valueOf(rs.getString("concessionaria")).nome(),
                 rs.getString("numero"),
                 rs.getString("denominacao"));

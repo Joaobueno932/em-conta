@@ -19,8 +19,9 @@ spring:
     locations: classpath:db/migration
   servlet:
     multipart:
-      # Teto do multipart (anexos do atendimento). O limite por tipo é aplicado de novo na leitura
-      # (emconta.atendimento.anexos); ao aumentar o de documentos, aumente também estes valores.
+      # Teto do multipart (anexos do atendimento e faturas). O limite por tipo é aplicado de novo na
+      # leitura (emconta.atendimento.anexos, emconta.faturamento.faturas); ao aumentar um deles, aumente
+      # também estes valores.
       max-file-size: ${EMCONTA_ANEXO_MAXIMO:17MB}
       max-request-size: ${EMCONTA_ANEXO_MAXIMO_REQUISICAO:18MB}
   session:
@@ -69,6 +70,12 @@ emconta:
     chave-acesso: ${ARMAZENAMENTO_CHAVE_ACESSO:}
     chave-secreta: ${ARMAZENAMENTO_CHAVE_SECRETA:}
     criar-bucket: ${ARMAZENAMENTO_CRIAR_BUCKET:false}
+  faturamento:
+    faturas:
+      # Limites técnicos provisórios da importação da fatura da concessionária (PDF). O teto do multipart
+      # (spring.servlet.multipart) precisa continuar acima do limite do arquivo.
+      limite-arquivo: ${EMCONTA_FATURA_LIMITE_ARQUIVO:10MB}
+      maximo-paginas: ${EMCONTA_FATURA_MAXIMO_PAGINAS:20}
   security:
     # Libera /v3/api-docs e /swagger-ui sem autenticação. Ligado apenas no profile local.
     openapi-public: false
@@ -101,3 +108,6 @@ logging:
     # Em violação de unicidade o Hibernate registra em WARN a mensagem do MySQL com o valor duplicado
     # (ex.: CPF/CNPJ). Essas violações já são tratadas como 409 com código estável; não vão para o log.
     org.hibernate.orm.jdbc.error: ERROR
+    # A leitura de PDFs registra avisos de fontes e estrutura do documento enviado; só erros vão para o log.
+    org.apache.pdfbox: ERROR
+    org.apache.fontbox: ERROR

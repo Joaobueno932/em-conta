@@ -112,6 +112,21 @@ class SecurityConfiguration {
             auth.requestMatchers(HttpMethod.GET, "/api/v1/associados/*/vinculos-usina")
                     .hasAuthority(Permissao.VINCULOS_USINA_CONSULTAR.autoridade());
 
+            // Faturas da concessionária da UC (rotas do módulo de faturamento).
+            auth.requestMatchers(
+                            HttpMethod.GET,
+                            "/api/v1/associados/*/ucs/*/faturas",
+                            "/api/v1/associados/*/ucs/*/faturas/importacoes/*",
+                            "/api/v1/associados/*/ucs/*/faturas/importacoes/*/arquivo")
+                    .hasAuthority(Permissao.FATURAS_CONCESSIONARIA_CONSULTAR.autoridade());
+            auth.requestMatchers(
+                            HttpMethod.POST,
+                            "/api/v1/associados/*/ucs/*/faturas/importacoes",
+                            "/api/v1/associados/*/ucs/*/faturas/importacoes/*/identificacao-uc",
+                            "/api/v1/associados/*/ucs/*/faturas/importacoes/*/confirmacao",
+                            "/api/v1/associados/*/ucs/*/faturas/importacoes/*/descarte")
+                    .hasAuthority(Permissao.FATURAS_CONCESSIONARIA_IMPORTAR.autoridade());
+
             // Qualquer outra rota de associados sem regra acima é negada, mesmo com sessão.
             auth.requestMatchers("/api/v1/associados/**").denyAll();
 
