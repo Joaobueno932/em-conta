@@ -243,6 +243,8 @@ envia autoridades: o `Ator` de cada operação é montado das permissões calcul
 | `vinculos-usina:consultar` | `GET /api/v1/usinas/{id}/vinculos`, `GET /api/v1/associados/{id}/vinculos-usina` |
 | `vinculos-usina:criar` | `GET /api/v1/vinculos-usina/ucs-candidatas`, `POST /api/v1/usinas/{id}/vinculos` |
 | `vinculos-usina:encerrar` | `POST /api/v1/usinas/{id}/vinculos/{vinculoId}/encerramento` |
+| `faturas-concessionaria:consultar` | `GET /api/v1/associados/{id}/ucs/{ucId}/faturas`, `GET …/faturas/importacoes/{importacaoId}` e `…/arquivo` (só importação da UC e associado da rota) — ver [faturas.md](faturas.md) |
+| `faturas-concessionaria:importar` | `POST …/faturas/importacoes` (multipart, com CSRF), `POST …/importacoes/{importacaoId}/identificacao-uc`, `…/confirmacao` e `…/descarte` (exigem `versao`) |
 | `atendimento:consultar` | `GET /api/v1/atendimento/canal`, `GET`/`PUT …/presenca`, `GET …/atendimentos`, `GET …/atendimentos/{id}`, `GET …/atendimentos/{id}/linha-do-tempo` e `…/linha-do-tempo/situacoes`, `GET …/atendimentos/{id}/midia`, `GET …/atendimentos/{id}/anexos/{anexo}/conteudo` (só anexo da conversa do atendimento), `GET …/atendimentos/{id}/exportacao`, `GET …/historico`, `GET /api/v1/atendimento/setores`, `GET …/etiquetas` e `GET …/triagem` |
 | `atendimento:assumir` | `POST /api/v1/atendimento/atendimentos/{id}/assuncao` |
 | `atendimento:responder` | `POST /api/v1/atendimento/atendimentos/{id}/mensagens`, `POST …/{id}/anexos` (multipart, com CSRF) e `POST …/{id}/anexos/{anexo}/nova-tentativa` (só o responsável; destino de transferência precisa desta permissão) |
@@ -265,7 +267,7 @@ envia autoridades: o `Ator` de cada operação é montado das permissões calcul
 | (público, assinatura HMAC) | `GET`/`POST /api/v1/integracoes/whatsapp/webhook` — ver [atendimento.md](atendimento.md#provedor) |
 | (sessão válida) | `GET /api/v1/auth/sessao`, `POST /api/v1/auth/senha/alteracao` |
 
-Qualquer outra rota sob `/api/v1/associados/**`, `/api/v1/usinas/**`, `/api/v1/fazendas/**` ou
+Qualquer outra rota sob `/api/v1/associados/**` (inclusive as de faturas), `/api/v1/usinas/**`, `/api/v1/fazendas/**` ou
 `/api/v1/vinculos-usina/**` é negada mesmo com sessão.
 
 **Negação por padrão**: a configuração termina em `anyRequest().denyAll()`. Uma rota nova sem regra

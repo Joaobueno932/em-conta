@@ -14,7 +14,7 @@ lógicos**: cada pacote direto de `br.com.emconta` é um módulo do Spring Modul
 | `atendimento` | atendimento ao cliente | descritor |
 | `comercial` | CRM e propostas | descritor |
 | `contratos` | contratos, assinatura, cancelamento | descritor |
-| `faturamento` | faturamento, pagamentos, inadimplência | descritor |
+| `faturamento` | faturamento, pagamentos, inadimplência | faturas da concessionária por UC (ver faturas.md); cobrança: descritor |
 | `conciliacao` | conciliação de pagamentos | descritor |
 | `integracoes` | Devex (boleto/Pix, assinatura) e Meta (WhatsApp) | descritor |
 | `sistema` | endpoints técnicos | `GET /api/v1/system/status` |
@@ -24,7 +24,9 @@ Os demais módulos funcionais têm apenas o descritor: nenhuma entidade, control
 criado sem requisito. `associados` depende de `acesso` somente pela API pública
 `br.com.emconta.acesso.Autoria` (usuário autenticado e nomes de autores); não lê tabelas do acesso.
 `usinas` depende de `associados` pela API pública `br.com.emconta.associados.UnidadesConsumidoras`
-e de `acesso` pela `Autoria`; `associados` não depende de `usinas` (sem ciclo).
+e de `acesso` pela `Autoria`; `associados` não depende de `usinas` (sem ciclo). `faturamento` depende
+de `associados` (`UnidadesConsumidoras`), de `acesso` (`Autoria`) e de `integracoes`
+(`ArmazenamentoObjetos`, para o PDF original); nenhum deles depende de `faturamento`.
 
 ### Regras de fronteira
 
@@ -69,6 +71,9 @@ juntos sem conflito (verificado localmente).
 - `V2__acesso_usuarios.sql` cria usuários, perfis, tokens, limites de tentativa e auditoria.
 - `V3__associados_ucs.sql` cria associados, contatos, UCs e histórico de cadastro.
 - `V4__usinas_fazendas_vinculos.sql` cria fazendas, usinas, vínculos UC → usina e histórico.
+- `V19__faturas_concessionaria.sql` cria importações de fatura, faturas da concessionária e eventos.
+- `V20__fatura_extracao_energisa.sql` guarda o campo da UC lido na fatura e as pendências de extração.
+- `V21__fatura_uc_manual.sql` registra a UC informada manualmente, com autor e instante.
 - Convenção: `V<n>__<descricao>.sql`, nunca alterar migration já aplicada.
 - Unicidade por índice único: CPF/CNPJ global (`associado_documento_uk`) e UC por concessionária
   (`uc_concessionaria_numero_uk`). Violação concorrente vira 409 com código estável.

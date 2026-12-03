@@ -120,6 +120,13 @@ e-mails de convite e de recuperação aparecem no Mailpit: http://localhost:8025
 | `POST /api/v1/usinas/{id}/vinculos` | `vinculos-usina:criar` | vincula UC (`ucId`, `inicio`) |
 | `POST /api/v1/usinas/{id}/vinculos/{vinculoId}/encerramento` | `vinculos-usina:encerrar` | encerra (`versao`, `fim`, `motivo`) |
 
+### Endpoints de faturas da concessionária
+
+Base `/api/v1/associados/{id}/ucs/{ucId}/faturas`: importação do PDF (`POST /importacoes`),
+conferência (`GET /importacoes/{importacaoId}`, `…/arquivo`), registro (`POST …/confirmacao`) e descarte
+(`POST …/descarte`), com `faturas-concessionaria:consultar` / `importar`. Validações, conflitos e o que
+depende de uma fatura real: [docs/faturas.md](docs/faturas.md).
+
 ### Endpoints de atendimento
 
 Base `/api/v1/atendimento` (fila, conversa, resposta, anexos e área Mídia, transferência,
