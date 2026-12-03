@@ -5,6 +5,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -45,7 +46,12 @@ public class CadastroAssociados {
     }
 
     public record NovoAssociado(
-            TipoPessoa tipo, String documento, String nome, String nomeFantasia, List<DadosContato> contatos) {}
+            TipoPessoa tipo,
+            String documento,
+            String nome,
+            String nomeFantasia,
+            Complemento complemento,
+            List<DadosContato> contatos) {}
 
     public record Ficha(Associado associado, List<Contato> contatos, long quantidadeUcs) {}
 
@@ -65,7 +71,8 @@ public class CadastroAssociados {
             throw FalhaCadastro.campoInvalido("contatos", "Informe no máximo " + MAXIMO_CONTATOS + " contatos.");
         }
         Instant agora = clock.instant();
-        Associado associado = Associado.novo(novo.tipo(), documento, novo.nome(), novo.nomeFantasia(), autor, agora);
+        Associado associado = Associado.novo(
+                novo.tipo(), documento, novo.nome(), novo.nomeFantasia(), novo.complemento(), autor, agora);
         // Valida todos os contatos antes de gravar, para o erro apontar o contato certo.
         List<Contato> novosContatos = new ArrayList<>();
         for (int i = 0; i < dadosContatos.size(); i++) {
@@ -87,11 +94,14 @@ public class CadastroAssociados {
                 null,
                 AcaoHistorico.ASSOCIADO_CADASTRADO,
                 autor,
-                new Diferencas()
-                        .comparar("tipo", null, associado.getTipo().name())
-                        .comparar("documento", null, Documentos.mascarar(associado.getTipo(), documento))
-                        .comparar("nome", null, associado.getNome())
-                        .comparar("nomeFantasia", null, associado.getNomeFantasia()));
+                compararComplemento(
+                        new Diferencas()
+                                .comparar("tipo", null, associado.getTipo().name())
+                                .comparar("documento", null, Documentos.mascarar(associado.getTipo(), documento))
+                                .comparar("nome", null, associado.getNome())
+                                .comparar("nomeFantasia", null, associado.getNomeFantasia()),
+                        Map.of(),
+                        associado.complementoParaHistorico()));
         List<Contato> gravados = new ArrayList<>();
         for (int i = 0; i < dadosContatos.size(); i++) {
             Contato contato = contatos.save(Contato.novo(associado.getId(), "", dadosContatos.get(i), agora));
@@ -109,15 +119,19 @@ public class CadastroAssociados {
     }
 
     @Transactional
-    public Ficha alterar(long autor, long id, long versao, String nome, String nomeFantasia) {
+    public Ficha alterar(long autor, long id, long versao, String nome, String nomeFantasia, Complemento complemento) {
         Associado associado = associados.findById(id).orElseThrow(CadastroAssociados::associadoNaoEncontrado);
         conferirVersao(associado.getVersao(), versao);
         String nomeAntes = associado.getNome();
         String fantasiaAntes = associado.getNomeFantasia();
-        associado.alterarDados(nome, nomeFantasia, autor, clock.instant());
-        Diferencas diferencas = new Diferencas()
-                .comparar("nome", nomeAntes, associado.getNome())
-                .comparar("nomeFantasia", fantasiaAntes, associado.getNomeFantasia());
+        Map<String, String> complementoAntes = associado.complementoParaHistorico();
+        associado.alterarDados(nome, nomeFantasia, complemento, autor, clock.instant());
+        Diferencas diferencas = compararComplemento(
+                new Diferencas()
+                        .comparar("nome", nomeAntes, associado.getNome())
+                        .comparar("nomeFantasia", fantasiaAntes, associado.getNomeFantasia()),
+                complementoAntes,
+                associado.complementoParaHistorico());
         associados.flush();
         if (!diferencas.vazia()) {
             historico.registrar(id, null, null, null, AcaoHistorico.ASSOCIADO_ALTERADO, autor, diferencas);
@@ -243,6 +257,23 @@ public class CadastroAssociados {
                 AcaoHistorico.CONTATO_ADICIONADO,
                 autor,
                 diferencasContato(null, contato));
+    }
+
+    /**
+     * Acrescenta as diferenças do complemento. Endereço e dados pessoais entram sem valores; no cadastro,
+     * {@code antes} é vazio e os booleanos falsos não são registrados.
+     */
+    private static Diferencas compararComplemento(
+            Diferencas diferencas, Map<String, String> antes, Map<String, String> depois) {
+        depois.forEach((campo, valor) -> {
+            String anterior = antes.isEmpty() && "Não".equals(valor) ? valor : antes.get(campo);
+            if (Associado.CAMPOS_SEM_VALORES.contains(campo)) {
+                diferencas.compararSemValores(campo, anterior, valor);
+            } else {
+                diferencas.comparar(campo, anterior, valor);
+            }
+        });
+        return diferencas;
     }
 
     private static Diferencas diferencasContato(Contato antes, Contato depois) {

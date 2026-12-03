@@ -2,6 +2,7 @@ package br.com.emconta.associados.cadastro;
 
 import java.text.Normalizer;
 import java.util.Locale;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /** Limpeza e validação de campos de texto do cadastro. */
@@ -13,11 +14,41 @@ final class Textos {
     private static final Pattern EMAIL = Pattern.compile("[^@\\s]+@[^@\\s]+\\.[^@\\s]+");
     private static final Pattern NAO_DIGITOS = Pattern.compile("\\D");
     private static final Pattern TELEFONE_DIGITADO = Pattern.compile("\\+?[\\d\\s().\\-]+");
+    private static final Pattern CEP_DIGITADO = Pattern.compile("[\\d.\\-\\s]+");
 
     static final int TELEFONE_MIN_DIGITOS = 10;
     static final int TELEFONE_MAX_DIGITOS = 15;
 
+    static final Set<String> UFS = Set.of(
+            "AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI",
+            "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO");
+
     private Textos() {}
+
+    /** CEP com 8 dígitos; aceita ponto, hífen e espaços na digitação. */
+    static String cep(String campo, String valor) {
+        String limpo = limpar(valor);
+        if (limpo == null) {
+            return null;
+        }
+        String digitos = NAO_DIGITOS.matcher(limpo).replaceAll("");
+        if (!CEP_DIGITADO.matcher(limpo).matches() || digitos.length() != 8) {
+            throw FalhaCadastro.campoInvalido(campo, "CEP deve ter 8 dígitos.");
+        }
+        return digitos;
+    }
+
+    static String uf(String campo, String valor) {
+        String limpo = limpar(valor);
+        if (limpo == null) {
+            return null;
+        }
+        String uf = limpo.toUpperCase(Locale.ROOT);
+        if (!UFS.contains(uf)) {
+            throw FalhaCadastro.campoInvalido(campo, "UF inválida.");
+        }
+        return uf;
+    }
 
     /** NFC, sem caracteres de controle, espaços internos colapsados. Vazio vira {@code null}. */
     static String limpar(String valor) {

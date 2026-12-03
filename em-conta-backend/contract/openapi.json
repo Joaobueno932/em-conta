@@ -555,7 +555,7 @@
       },
       "put" : {
         "tags" : [ "Associados" ],
-        "summary" : "Edita nome/razão social e nome fantasia; tipo e documento não mudam (associados:editar)",
+        "summary" : "Edita nome/razão social, nome fantasia e o complemento cadastral; tipo e documento não mudam (associados:editar)",
         "operationId" : "editarAssociado",
         "parameters" : [ {
           "name" : "id",
@@ -4703,8 +4703,52 @@
         },
         "required" : [ "versaoConversa" ]
       },
+      "ComunicacaoAssociado" : {
+        "type" : "object",
+        "description" : "Preferências de comunicação (só a escolha registrada)",
+        "properties" : {
+          "relatorioEmail" : {
+            "type" : "boolean"
+          },
+          "relatorioWhatsapp" : {
+            "type" : "boolean"
+          },
+          "acessoPortal" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "acessoPortal", "relatorioEmail", "relatorioWhatsapp" ]
+      },
+      "DadosPessoaisAssociado" : {
+        "type" : "object",
+        "description" : "Somente PF; fora da listagem e do histórico com valores",
+        "properties" : {
+          "nascimento" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "genero" : {
+            "type" : "string",
+            "enum" : [ "FEMININO", "MASCULINO", "OUTRO", "NAO_INFORMADO" ]
+          },
+          "estadoCivil" : {
+            "type" : "string",
+            "enum" : [ "SOLTEIRO", "CASADO", "DIVORCIADO", "VIUVO", "UNIAO_ESTAVEL" ]
+          },
+          "nacionalidade" : {
+            "type" : "string",
+            "enum" : [ "BRASILEIRA", "ESTRANGEIRA" ]
+          },
+          "naturalidade" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          }
+        }
+      },
       "EdicaoAssociadoRequest" : {
         "type" : "object",
+        "description" : "Substitui os dados e o complemento: campo ausente fica vazio",
         "properties" : {
           "versao" : {
             "type" : "integer",
@@ -4720,9 +4764,75 @@
             "type" : "string",
             "maxLength" : 1000,
             "minLength" : 0
+          },
+          "numeroCliente" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          },
+          "origem" : {
+            "type" : "string",
+            "enum" : [ "PROSPECCAO_COMERCIAL", "WHATSAPP", "LP_NOVO", "INDICACAO", "OUTRO" ]
+          },
+          "concessionaria" : {
+            "type" : "string",
+            "description" : "Concessionária da sede",
+            "enum" : [ "ENERGISA_MS" ]
+          },
+          "endereco" : {
+            "$ref" : "#/components/schemas/EnderecoAssociado"
+          },
+          "dadosPessoais" : {
+            "$ref" : "#/components/schemas/DadosPessoaisAssociado"
+          },
+          "comunicacao" : {
+            "$ref" : "#/components/schemas/ComunicacaoAssociado"
           }
         },
         "required" : [ "nome", "versao" ]
+      },
+      "EnderecoAssociado" : {
+        "type" : "object",
+        "description" : "Endereço da sede (PJ) ou residencial (PF)",
+        "properties" : {
+          "cep" : {
+            "type" : "string",
+            "description" : "Na resposta, só os 8 dígitos",
+            "maxLength" : 1000,
+            "minLength" : 0
+          },
+          "logradouro" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          },
+          "numero" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          },
+          "complemento" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          },
+          "bairro" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          },
+          "cidade" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          },
+          "uf" : {
+            "type" : "string",
+            "example" : "MS",
+            "maxLength" : 1000,
+            "minLength" : 0
+          }
+        }
       },
       "Associado" : {
         "type" : "object",
@@ -4756,6 +4866,27 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "numeroCliente" : {
+            "type" : "string"
+          },
+          "origem" : {
+            "type" : "string",
+            "enum" : [ "PROSPECCAO_COMERCIAL", "WHATSAPP", "LP_NOVO", "INDICACAO", "OUTRO" ]
+          },
+          "concessionaria" : {
+            "type" : "string",
+            "enum" : [ "ENERGISA_MS" ]
+          },
+          "endereco" : {
+            "$ref" : "#/components/schemas/EnderecoAssociado"
+          },
+          "dadosPessoais" : {
+            "$ref" : "#/components/schemas/DadosPessoaisAssociado",
+            "description" : "Somente PF; nulo para PJ"
+          },
+          "comunicacao" : {
+            "$ref" : "#/components/schemas/ComunicacaoAssociado"
+          },
           "criadoEm" : {
             "type" : "string",
             "format" : "date-time"
@@ -4776,7 +4907,7 @@
             "description" : "Enviar de volta nas edições"
           }
         },
-        "required" : [ "atualizadoEm", "atualizadoPor", "contatos", "criadoEm", "criadoPor", "documento", "id", "nome", "quantidadeUcs", "tipo", "versao" ]
+        "required" : [ "atualizadoEm", "atualizadoPor", "comunicacao", "contatos", "criadoEm", "criadoPor", "documento", "endereco", "id", "nome", "quantidadeUcs", "tipo", "versao" ]
       },
       "Autor" : {
         "type" : "object",
@@ -5458,6 +5589,29 @@
             },
             "maxItems" : 50,
             "minItems" : 0
+          },
+          "numeroCliente" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          },
+          "origem" : {
+            "type" : "string",
+            "enum" : [ "PROSPECCAO_COMERCIAL", "WHATSAPP", "LP_NOVO", "INDICACAO", "OUTRO" ]
+          },
+          "concessionaria" : {
+            "type" : "string",
+            "description" : "Concessionária da sede",
+            "enum" : [ "ENERGISA_MS" ]
+          },
+          "endereco" : {
+            "$ref" : "#/components/schemas/EnderecoAssociado"
+          },
+          "dadosPessoais" : {
+            "$ref" : "#/components/schemas/DadosPessoaisAssociado"
+          },
+          "comunicacao" : {
+            "$ref" : "#/components/schemas/ComunicacaoAssociado"
           }
         },
         "required" : [ "documento", "nome", "tipo" ]

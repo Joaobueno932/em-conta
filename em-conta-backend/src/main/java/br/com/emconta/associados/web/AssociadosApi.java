@@ -4,12 +4,17 @@ import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
 import br.com.emconta.associados.cadastro.AcaoHistorico;
 import br.com.emconta.associados.cadastro.AcaoHistorico.CategoriaHistorico;
+import br.com.emconta.associados.cadastro.Complemento;
 import br.com.emconta.associados.cadastro.Concessionaria;
 import br.com.emconta.associados.cadastro.ConsultaAssociados;
 import br.com.emconta.associados.cadastro.Contato;
 import br.com.emconta.associados.cadastro.DadosContato;
 import br.com.emconta.associados.cadastro.Documentos;
+import br.com.emconta.associados.cadastro.EstadoCivil;
+import br.com.emconta.associados.cadastro.Genero;
 import br.com.emconta.associados.cadastro.HistoricoCadastro;
+import br.com.emconta.associados.cadastro.Nacionalidade;
+import br.com.emconta.associados.cadastro.OrigemContato;
 import br.com.emconta.associados.cadastro.TipoPessoa;
 import br.com.emconta.associados.cadastro.UnidadeConsumidora;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -17,6 +22,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import org.springframework.data.domain.Page;
 
@@ -44,6 +50,80 @@ final class AssociadosApi {
         }
     }
 
+    @Schema(name = "EnderecoAssociado", description = "Endereço da sede (PJ) ou residencial (PF)")
+    record EnderecoDto(
+            @Schema(description = "Na resposta, só os 8 dígitos") @Size(max = BRUTO)
+            String cep,
+
+            @Size(max = BRUTO) String logradouro,
+            @Size(max = BRUTO) String numero,
+            @Size(max = BRUTO) String complemento,
+            @Size(max = BRUTO) String bairro,
+            @Size(max = BRUTO) String cidade,
+            @Schema(example = "MS") @Size(max = BRUTO) String uf) {
+
+        Complemento.Endereco dominio() {
+            return new Complemento.Endereco(cep, logradouro, numero, complemento, bairro, cidade, uf);
+        }
+
+        static EnderecoDto de(Complemento.Endereco e) {
+            return new EnderecoDto(
+                    e.cep(), e.logradouro(), e.numero(), e.complemento(), e.bairro(), e.cidade(), e.uf());
+        }
+    }
+
+    @Schema(name = "DadosPessoaisAssociado", description = "Somente PF; fora da listagem e do histórico com valores")
+    record DadosPessoaisDto(
+            LocalDate nascimento,
+            Genero genero,
+            EstadoCivil estadoCivil,
+            Nacionalidade nacionalidade,
+            @Size(max = BRUTO) String naturalidade) {
+
+        Complemento.DadosPessoais dominio() {
+            return new Complemento.DadosPessoais(nascimento, genero, estadoCivil, nacionalidade, naturalidade);
+        }
+
+        static DadosPessoaisDto de(Complemento.DadosPessoais p) {
+            return p == null
+                    ? null
+                    : new DadosPessoaisDto(
+                            p.nascimento(), p.genero(), p.estadoCivil(), p.nacionalidade(), p.naturalidade());
+        }
+    }
+
+    @Schema(name = "ComunicacaoAssociado", description = "Preferências de comunicação (só a escolha registrada)")
+    record ComunicacaoDto(
+            @Schema(requiredMode = REQUIRED) boolean relatorioEmail,
+            @Schema(requiredMode = REQUIRED) boolean relatorioWhatsapp,
+            @Schema(requiredMode = REQUIRED) boolean acessoPortal) {
+
+        Complemento.Comunicacao dominio() {
+            return new Complemento.Comunicacao(relatorioEmail, relatorioWhatsapp, acessoPortal);
+        }
+
+        static ComunicacaoDto de(Complemento.Comunicacao c) {
+            return new ComunicacaoDto(c.relatorioEmail(), c.relatorioWhatsapp(), c.acessoPortal());
+        }
+    }
+
+    /** Complemento cadastral comum ao cadastro e à edição; ausente equivale a vazio. */
+    private static Complemento complemento(
+            String numeroCliente,
+            OrigemContato origem,
+            Concessionaria concessionaria,
+            EnderecoDto endereco,
+            DadosPessoaisDto dadosPessoais,
+            ComunicacaoDto comunicacao) {
+        return new Complemento(
+                numeroCliente,
+                origem,
+                concessionaria,
+                endereco == null ? null : endereco.dominio(),
+                dadosPessoais == null ? null : dadosPessoais.dominio(),
+                comunicacao == null ? null : comunicacao.dominio());
+    }
+
     @Schema(name = "NovoAssociadoRequest")
     record NovoAssociadoRequest(
             @Schema(requiredMode = REQUIRED) @NotNull TipoPessoa tipo,
@@ -59,9 +139,23 @@ final class AssociadosApi {
             @Schema(description = "Somente PJ") @Size(max = BRUTO)
             String nomeFantasia,
 
-            @Size(max = 50) List<@Valid @NotNull ContatoRequest> contatos) {}
+            @Size(max = 50) List<@Valid @NotNull ContatoRequest> contatos,
+            @Size(max = BRUTO) String numeroCliente,
+            OrigemContato origem,
+            @Schema(description = "Concessionária da sede") Concessionaria concessionaria,
+            @Valid EnderecoDto endereco,
+            @Valid DadosPessoaisDto dadosPessoais,
+            @Valid ComunicacaoDto comunicacao) {
 
-    @Schema(name = "EdicaoAssociadoRequest")
+        Complemento complemento() {
+            return AssociadosApi.complemento(
+                    numeroCliente, origem, concessionaria, endereco, dadosPessoais, comunicacao);
+        }
+    }
+
+    @Schema(
+            name = "EdicaoAssociadoRequest",
+            description = "Substitui os dados e o complemento: campo ausente fica vazio")
     record EdicaoAssociadoRequest(
             @Schema(requiredMode = REQUIRED, description = "Versão lida na consulta") @NotNull
             Long versao,
@@ -69,7 +163,19 @@ final class AssociadosApi {
             @Schema(requiredMode = REQUIRED) @NotNull @Size(max = BRUTO)
             String nome,
 
-            @Size(max = BRUTO) String nomeFantasia) {}
+            @Size(max = BRUTO) String nomeFantasia,
+            @Size(max = BRUTO) String numeroCliente,
+            OrigemContato origem,
+            @Schema(description = "Concessionária da sede") Concessionaria concessionaria,
+            @Valid EnderecoDto endereco,
+            @Valid DadosPessoaisDto dadosPessoais,
+            @Valid ComunicacaoDto comunicacao) {
+
+        Complemento complemento() {
+            return AssociadosApi.complemento(
+                    numeroCliente, origem, concessionaria, endereco, dadosPessoais, comunicacao);
+        }
+    }
 
     @Schema(name = "EdicaoContatoRequest")
     record EdicaoContatoRequest(
@@ -134,6 +240,15 @@ final class AssociadosApi {
             String nomeFantasia,
             @Schema(requiredMode = REQUIRED) List<ContatoResponse> contatos,
             @Schema(requiredMode = REQUIRED) long quantidadeUcs,
+            String numeroCliente,
+            OrigemContato origem,
+            Concessionaria concessionaria,
+            @Schema(requiredMode = REQUIRED) EnderecoDto endereco,
+
+            @Schema(description = "Somente PF; nulo para PJ")
+            DadosPessoaisDto dadosPessoais,
+
+            @Schema(requiredMode = REQUIRED) ComunicacaoDto comunicacao,
             @Schema(requiredMode = REQUIRED) Instant criadoEm,
             @Schema(requiredMode = REQUIRED) AutorResponse criadoPor,
             @Schema(requiredMode = REQUIRED) Instant atualizadoEm,

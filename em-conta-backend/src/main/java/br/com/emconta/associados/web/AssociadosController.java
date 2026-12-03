@@ -13,11 +13,14 @@ import br.com.emconta.associados.cadastro.TipoPessoa;
 import br.com.emconta.associados.web.AssociadosApi.AlteracaoResponse;
 import br.com.emconta.associados.web.AssociadosApi.AssociadoResponse;
 import br.com.emconta.associados.web.AssociadosApi.AutorResponse;
+import br.com.emconta.associados.web.AssociadosApi.ComunicacaoDto;
 import br.com.emconta.associados.web.AssociadosApi.ContatoRequest;
 import br.com.emconta.associados.web.AssociadosApi.ContatoResponse;
+import br.com.emconta.associados.web.AssociadosApi.DadosPessoaisDto;
 import br.com.emconta.associados.web.AssociadosApi.EdicaoAssociadoRequest;
 import br.com.emconta.associados.web.AssociadosApi.EdicaoContatoRequest;
 import br.com.emconta.associados.web.AssociadosApi.EdicaoUcRequest;
+import br.com.emconta.associados.web.AssociadosApi.EnderecoDto;
 import br.com.emconta.associados.web.AssociadosApi.NovaUcRequest;
 import br.com.emconta.associados.web.AssociadosApi.NovoAssociadoRequest;
 import br.com.emconta.associados.web.AssociadosApi.PaginaAssociadosResponse;
@@ -102,6 +105,7 @@ class AssociadosController {
                         corpo.documento(),
                         corpo.nome(),
                         corpo.nomeFantasia(),
+                        corpo.complemento(),
                         contatos.stream().map(ContatoRequest::dados).toList()));
         return ResponseEntity.status(HttpStatus.CREATED).body(resposta(ficha));
     }
@@ -115,12 +119,13 @@ class AssociadosController {
     @PutMapping(path = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
     @Operation(
             operationId = "editarAssociado",
-            summary = "Edita nome/razão social e nome fantasia; tipo e documento não mudam (associados:editar)")
+            summary = "Edita nome/razão social, nome fantasia e o complemento cadastral; tipo e documento não mudam"
+                    + " (associados:editar)")
     @ApiResponse(responseCode = "200", description = "Dados atualizados, com a nova versão")
     @ApiResponse(responseCode = "409", description = "CONFLITO_CONCORRENTE: versão desatualizada")
     AssociadoResponse editar(@PathVariable long id, @Valid @RequestBody EdicaoAssociadoRequest corpo) {
-        return resposta(
-                cadastro.alterar(autoria.usuarioAtual(), id, corpo.versao(), corpo.nome(), corpo.nomeFantasia()));
+        return resposta(cadastro.alterar(
+                autoria.usuarioAtual(), id, corpo.versao(), corpo.nome(), corpo.nomeFantasia(), corpo.complemento()));
     }
 
     @PostMapping(path = "/{id}/contatos", consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -240,6 +245,12 @@ class AssociadosController {
                 associado.getNomeFantasia(),
                 ficha.contatos().stream().map(ContatoResponse::de).toList(),
                 ficha.quantidadeUcs(),
+                associado.getNumeroCliente(),
+                associado.getOrigem(),
+                associado.getConcessionaria(),
+                EnderecoDto.de(associado.getEndereco()),
+                DadosPessoaisDto.de(associado.getDadosPessoais()),
+                ComunicacaoDto.de(associado.getComunicacao()),
                 associado.getCriadoEm(),
                 autor(associado.getCriadoPor(), nomes),
                 associado.getAtualizadoEm(),
