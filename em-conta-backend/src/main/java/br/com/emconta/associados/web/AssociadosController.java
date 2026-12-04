@@ -8,6 +8,8 @@ import br.com.emconta.associados.cadastro.ConsultaAssociados;
 import br.com.emconta.associados.cadastro.ConsultaAssociados.Ordenacao;
 import br.com.emconta.associados.cadastro.DadosContato;
 import br.com.emconta.associados.cadastro.Documentos;
+import br.com.emconta.associados.cadastro.EquipeAssociado;
+import br.com.emconta.associados.cadastro.EquipeAssociado.Equipe;
 import br.com.emconta.associados.cadastro.HistoricoCadastro;
 import br.com.emconta.associados.cadastro.TipoPessoa;
 import br.com.emconta.associados.web.AssociadosApi.AlteracaoResponse;
@@ -27,6 +29,7 @@ import br.com.emconta.associados.web.AssociadosApi.PaginaAssociadosResponse;
 import br.com.emconta.associados.web.AssociadosApi.PaginaHistoricoResponse;
 import br.com.emconta.associados.web.AssociadosApi.RegistroHistoricoResponse;
 import br.com.emconta.associados.web.AssociadosApi.UcResponse;
+import br.com.emconta.associados.web.AssociadosApi.UsuarioReferenciaResponse;
 import br.com.emconta.associados.web.AssociadosApi.VersaoRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -35,6 +38,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -64,28 +68,45 @@ class AssociadosController {
     private final CadastroAssociados cadastro;
     private final ConsultaAssociados consulta;
     private final HistoricoCadastro historico;
+    private final EquipeAssociado equipes;
     private final Autoria autoria;
 
     AssociadosController(
-            CadastroAssociados cadastro, ConsultaAssociados consulta, HistoricoCadastro historico, Autoria autoria) {
+            CadastroAssociados cadastro,
+            ConsultaAssociados consulta,
+            HistoricoCadastro historico,
+            EquipeAssociado equipes,
+            Autoria autoria) {
         this.cadastro = cadastro;
         this.consulta = consulta;
         this.historico = historico;
+        this.equipes = equipes;
         this.autoria = autoria;
     }
 
     @GetMapping
     @Operation(
             operationId = "listarAssociados",
-            summary = "Lista paginada; busca por nome, razão social, nome fantasia ou CPF/CNPJ (associados:consultar)")
+            summary = "Lista paginada; busca por nome, razão social, nome fantasia ou CPF/CNPJ e filtro por"
+                    + " responsável (associados:consultar)")
     PaginaAssociadosResponse listar(
             @RequestParam(required = false) @Size(max = 100) String busca,
             @RequestParam(required = false) TipoPessoa tipo,
+            @RequestParam(required = false) Long responsavelId,
             @RequestParam(defaultValue = "NOME") Ordenacao ordenacao,
             @RequestParam(defaultValue = "0") @Min(0) @Max(100_000) int pagina,
             @RequestParam(defaultValue = "20") @Min(1) @Max(ConsultaAssociados.TAMANHO_MAXIMO_PAGINA) int tamanho) {
+        Page<ConsultaAssociados.Resumo> resumos =
+                consulta.listar(new ConsultaAssociados.Filtro(busca, tipo, responsavelId, ordenacao, pagina, tamanho));
+        Map<Long, Equipe> equipesDaPagina = equipes.deAssociados(
+                resumos.getContent().stream().map(ConsultaAssociados.Resumo::id).toList());
+        Set<Long> responsaveis = new HashSet<>();
+        equipesDaPagina.values().forEach(e -> responsaveis.addAll(e.responsaveisIds()));
+        Map<Long, String> nomes = autoria.nomes(responsaveis);
         return PaginaAssociadosResponse.de(
-                consulta.listar(new ConsultaAssociados.Filtro(busca, tipo, ordenacao, pagina, tamanho)));
+                resumos,
+                resumo -> usuarios(
+                        equipesDaPagina.getOrDefault(resumo.id(), Equipe.VAZIA).responsaveisIds(), nomes));
     }
 
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -106,6 +127,7 @@ class AssociadosController {
                         corpo.nome(),
                         corpo.nomeFantasia(),
                         corpo.complemento(),
+                        corpo.equipe(),
                         contatos.stream().map(ContatoRequest::dados).toList()));
         return ResponseEntity.status(HttpStatus.CREATED).body(resposta(ficha));
     }
@@ -125,7 +147,13 @@ class AssociadosController {
     @ApiResponse(responseCode = "409", description = "CONFLITO_CONCORRENTE: versão desatualizada")
     AssociadoResponse editar(@PathVariable long id, @Valid @RequestBody EdicaoAssociadoRequest corpo) {
         return resposta(cadastro.alterar(
-                autoria.usuarioAtual(), id, corpo.versao(), corpo.nome(), corpo.nomeFantasia(), corpo.complemento()));
+                autoria.usuarioAtual(),
+                id,
+                corpo.versao(),
+                corpo.nome(),
+                corpo.nomeFantasia(),
+                corpo.complemento(),
+                corpo.equipe()));
     }
 
     @PostMapping(path = "/{id}/contatos", consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -236,7 +264,11 @@ class AssociadosController {
 
     private AssociadoResponse resposta(Ficha ficha) {
         var associado = ficha.associado();
-        Map<Long, String> nomes = autoria.nomes(List.of(associado.getCriadoPor(), associado.getAtualizadoPor()));
+        Equipe equipe = ficha.equipe();
+        Set<Long> usuarios = new HashSet<>(equipe.todos());
+        usuarios.add(associado.getCriadoPor());
+        usuarios.add(associado.getAtualizadoPor());
+        Map<Long, String> nomes = autoria.nomes(usuarios);
         return new AssociadoResponse(
                 associado.getId(),
                 associado.getTipo(),
@@ -251,6 +283,9 @@ class AssociadosController {
                 EnderecoDto.de(associado.getEndereco()),
                 DadosPessoaisDto.de(associado.getDadosPessoais()),
                 ComunicacaoDto.de(associado.getComunicacao()),
+                equipe.vendedorId() == null ? null : usuario(equipe.vendedorId(), nomes),
+                usuarios(equipe.responsaveisIds(), nomes),
+                usuarios(equipe.compartilhadoComIds(), nomes),
                 associado.getCriadoEm(),
                 autor(associado.getCriadoPor(), nomes),
                 associado.getAtualizadoEm(),
@@ -260,5 +295,17 @@ class AssociadosController {
 
     private static AutorResponse autor(long id, Map<Long, String> nomes) {
         return new AutorResponse(id, nomes.getOrDefault(id, "Usuário #" + id));
+    }
+
+    private static UsuarioReferenciaResponse usuario(long id, Map<Long, String> nomes) {
+        return new UsuarioReferenciaResponse(id, nomes.getOrDefault(id, "Usuário #" + id));
+    }
+
+    /** Em ordem alfabética, como a ficha e a listagem mostram. */
+    private static List<UsuarioReferenciaResponse> usuarios(List<Long> ids, Map<Long, String> nomes) {
+        return ids.stream()
+                .map(id -> usuario(id, nomes))
+                .sorted(Comparator.comparing(UsuarioReferenciaResponse::nome))
+                .toList();
     }
 }

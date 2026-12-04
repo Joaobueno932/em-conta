@@ -14,6 +14,8 @@ public enum Permissao {
     USUARIOS_EDITAR("usuarios:editar"),
     USUARIOS_ATRIBUIR_PERFIS("usuarios:atribuir-perfis"),
     USUARIOS_ALTERAR_SITUACAO("usuarios:alterar-situacao"),
+    /** Nomes e perfis dos usuários ativos, para atribuir a associados e mencionar em notas (sem e-mail). */
+    EQUIPE_CONSULTAR("equipe:consultar"),
     ASSOCIADOS_CONSULTAR("associados:consultar"),
     ASSOCIADOS_CADASTRAR("associados:cadastrar"),
     /** Dados cadastrais e contatos. */

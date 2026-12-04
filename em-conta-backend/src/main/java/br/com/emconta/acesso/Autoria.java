@@ -10,6 +10,7 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
@@ -52,6 +53,18 @@ public class Autoria {
         return usuarios.nomes(ids).stream()
                 .collect(
                         Collectors.toMap(UsuarioRepository.NomeUsuario::getId, UsuarioRepository.NomeUsuario::getNome));
+    }
+
+    /** Dos ids informados, os de usuários ativos (ex.: quem pode entrar na equipe de um associado). */
+    @Transactional(readOnly = true)
+    public Set<Long> ativos(Collection<Long> ids) {
+        if (ids.isEmpty()) {
+            return Set.of();
+        }
+        return usuarios.findAllById(ids).stream()
+                .filter(u -> u.getSituacao() == SituacaoConta.ATIVO)
+                .map(Usuario::getId)
+                .collect(Collectors.toSet());
     }
 
     public record UsuarioResumo(long id, String nome) {}

@@ -91,6 +91,22 @@ final class AcessoApi {
             @Schema(requiredMode = REQUIRED) FinalidadeToken finalidade,
             @Schema(requiredMode = REQUIRED) String nome) {}
 
+    @Schema(name = "MembroEquipe", description = "Usuário ativo da equipe; sem e-mail nem dados administrativos")
+    record MembroEquipeResponse(
+            @Schema(requiredMode = REQUIRED) long id,
+            @Schema(requiredMode = REQUIRED) String nome,
+
+            @Schema(requiredMode = REQUIRED, description = "Nomes dos perfis, para o papel exibido na seleção")
+            List<String> perfis) {
+
+        static MembroEquipeResponse de(Usuario u) {
+            return new MembroEquipeResponse(
+                    u.getId(),
+                    u.getNome(),
+                    u.getPerfis().stream().map(Perfil::nome).sorted().toList());
+        }
+    }
+
     @Schema(name = "Usuario", description = "Dados administrativos de um usuário")
     record UsuarioResponse(
             @Schema(requiredMode = REQUIRED) long id,

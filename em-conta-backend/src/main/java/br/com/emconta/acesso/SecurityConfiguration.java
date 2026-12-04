@@ -88,6 +88,8 @@ class SecurityConfiguration {
                     .hasAuthority(Permissao.USUARIOS_ATRIBUIR_PERFIS.autoridade());
             auth.requestMatchers(HttpMethod.POST, "/api/v1/usuarios/*/desativacao", "/api/v1/usuarios/*/reativacao")
                     .hasAuthority(Permissao.USUARIOS_ALTERAR_SITUACAO.autoridade());
+            auth.requestMatchers(HttpMethod.GET, "/api/v1/equipe")
+                    .hasAuthority(Permissao.EQUIPE_CONSULTAR.autoridade());
 
             // Associados, contatos e UCs. "*" casa um único segmento do caminho.
             auth.requestMatchers(HttpMethod.GET, "/api/v1/associados", "/api/v1/associados/*")

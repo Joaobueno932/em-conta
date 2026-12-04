@@ -10,6 +10,7 @@ import br.com.emconta.associados.cadastro.ConsultaAssociados;
 import br.com.emconta.associados.cadastro.Contato;
 import br.com.emconta.associados.cadastro.DadosContato;
 import br.com.emconta.associados.cadastro.Documentos;
+import br.com.emconta.associados.cadastro.EquipeAssociado.Equipe;
 import br.com.emconta.associados.cadastro.EstadoCivil;
 import br.com.emconta.associados.cadastro.Genero;
 import br.com.emconta.associados.cadastro.HistoricoCadastro;
@@ -24,6 +25,7 @@ import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.function.Function;
 import org.springframework.data.domain.Page;
 
 /**
@@ -145,11 +147,21 @@ final class AssociadosApi {
             @Schema(description = "Concessionária da sede") Concessionaria concessionaria,
             @Valid EnderecoDto endereco,
             @Valid DadosPessoaisDto dadosPessoais,
-            @Valid ComunicacaoDto comunicacao) {
+            @Valid ComunicacaoDto comunicacao,
+
+            @Schema(description = "Usuário ativo (GET /equipe)")
+            Long vendedorId,
+
+            @Size(max = 50) List<@NotNull Long> responsaveisIds,
+            @Size(max = 50) List<@NotNull Long> compartilhadoComIds) {
 
         Complemento complemento() {
             return AssociadosApi.complemento(
                     numeroCliente, origem, concessionaria, endereco, dadosPessoais, comunicacao);
+        }
+
+        Equipe equipe() {
+            return new Equipe(vendedorId, responsaveisIds, compartilhadoComIds);
         }
     }
 
@@ -169,13 +181,28 @@ final class AssociadosApi {
             @Schema(description = "Concessionária da sede") Concessionaria concessionaria,
             @Valid EnderecoDto endereco,
             @Valid DadosPessoaisDto dadosPessoais,
-            @Valid ComunicacaoDto comunicacao) {
+            @Valid ComunicacaoDto comunicacao,
+
+            @Schema(description = "Usuário ativo (GET /equipe)")
+            Long vendedorId,
+
+            @Size(max = 50) List<@NotNull Long> responsaveisIds,
+            @Size(max = 50) List<@NotNull Long> compartilhadoComIds) {
 
         Complemento complemento() {
             return AssociadosApi.complemento(
                     numeroCliente, origem, concessionaria, endereco, dadosPessoais, comunicacao);
         }
+
+        Equipe equipe() {
+            return new Equipe(vendedorId, responsaveisIds, compartilhadoComIds);
+        }
     }
+
+    @Schema(name = "UsuarioReferencia", description = "Usuário interno citado no cadastro (equipe, menções)")
+    record UsuarioReferenciaResponse(
+            @Schema(requiredMode = REQUIRED) long id,
+            @Schema(requiredMode = REQUIRED) String nome) {}
 
     @Schema(name = "EdicaoContatoRequest")
     record EdicaoContatoRequest(
@@ -249,6 +276,9 @@ final class AssociadosApi {
             DadosPessoaisDto dadosPessoais,
 
             @Schema(requiredMode = REQUIRED) ComunicacaoDto comunicacao,
+            UsuarioReferenciaResponse vendedor,
+            @Schema(requiredMode = REQUIRED) List<UsuarioReferenciaResponse> responsaveis,
+            @Schema(requiredMode = REQUIRED) List<UsuarioReferenciaResponse> compartilhadoCom,
             @Schema(requiredMode = REQUIRED) Instant criadoEm,
             @Schema(requiredMode = REQUIRED) AutorResponse criadoPor,
             @Schema(requiredMode = REQUIRED) Instant atualizadoEm,
@@ -268,9 +298,11 @@ final class AssociadosApi {
             @Schema(requiredMode = REQUIRED) String nome,
             String nomeFantasia,
             @Schema(requiredMode = REQUIRED) long quantidadeUcs,
+            @Schema(requiredMode = REQUIRED) List<UsuarioReferenciaResponse> responsaveis,
             @Schema(requiredMode = REQUIRED) Instant criadoEm) {
 
-        static AssociadoResumoResponse de(ConsultaAssociados.Resumo resumo) {
+        static AssociadoResumoResponse de(
+                ConsultaAssociados.Resumo resumo, List<UsuarioReferenciaResponse> responsaveis) {
             return new AssociadoResumoResponse(
                     resumo.id(),
                     resumo.tipo(),
@@ -278,6 +310,7 @@ final class AssociadosApi {
                     resumo.nome(),
                     resumo.nomeFantasia(),
                     resumo.quantidadeUcs(),
+                    responsaveis,
                     resumo.criadoEm());
         }
     }
@@ -290,9 +323,13 @@ final class AssociadosApi {
             @Schema(requiredMode = REQUIRED) long totalItens,
             @Schema(requiredMode = REQUIRED) int totalPaginas) {
 
-        static PaginaAssociadosResponse de(Page<ConsultaAssociados.Resumo> page) {
+        static PaginaAssociadosResponse de(
+                Page<ConsultaAssociados.Resumo> page,
+                Function<ConsultaAssociados.Resumo, List<UsuarioReferenciaResponse>> responsaveis) {
             return new PaginaAssociadosResponse(
-                    page.getContent().stream().map(AssociadoResumoResponse::de).toList(),
+                    page.getContent().stream()
+                            .map(resumo -> AssociadoResumoResponse.de(resumo, responsaveis.apply(resumo)))
+                            .toList(),
                     page.getNumber(),
                     page.getSize(),
                     page.getTotalElements(),

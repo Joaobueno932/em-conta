@@ -76,6 +76,13 @@ public class GestaoUsuarios {
         return usuarios.findById(id).orElseThrow(FalhaAcesso::usuarioNaoEncontrado);
     }
 
+    /** Usuários ativos, por nome: quem pode ser atribuído a um associado ou mencionado numa nota. */
+    public List<Usuario> equipe() {
+        return usuarios.findAll(Sort.by("nome").and(Sort.by("id"))).stream()
+                .filter(u -> u.getSituacao() == SituacaoConta.ATIVO)
+                .toList();
+    }
+
     public ResultadoConvite convidar(Ator ator, String nome, String emailInformado, Set<Perfil> perfis, String ip) {
         String email = Emails.normalizar(emailInformado);
         String nomeValidado = Usuario.validarNome(nome);

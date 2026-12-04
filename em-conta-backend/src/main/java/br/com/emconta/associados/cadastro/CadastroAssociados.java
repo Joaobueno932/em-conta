@@ -1,5 +1,6 @@
 package br.com.emconta.associados.cadastro;
 
+import br.com.emconta.associados.cadastro.EquipeAssociado.Equipe;
 import br.com.emconta.associados.cadastro.HistoricoCadastro.Diferencas;
 import java.time.Clock;
 import java.time.Instant;
@@ -30,6 +31,7 @@ public class CadastroAssociados {
     private final ContatoRepository contatos;
     private final UnidadeConsumidoraRepository ucs;
     private final HistoricoCadastro historico;
+    private final EquipeAssociado equipes;
     private final Clock clock;
 
     CadastroAssociados(
@@ -37,11 +39,13 @@ public class CadastroAssociados {
             ContatoRepository contatos,
             UnidadeConsumidoraRepository ucs,
             HistoricoCadastro historico,
+            EquipeAssociado equipes,
             Clock clock) {
         this.associados = associados;
         this.contatos = contatos;
         this.ucs = ucs;
         this.historico = historico;
+        this.equipes = equipes;
         this.clock = clock;
     }
 
@@ -51,9 +55,10 @@ public class CadastroAssociados {
             String nome,
             String nomeFantasia,
             Complemento complemento,
+            Equipe equipe,
             List<DadosContato> contatos) {}
 
-    public record Ficha(Associado associado, List<Contato> contatos, long quantidadeUcs) {}
+    public record Ficha(Associado associado, List<Contato> contatos, long quantidadeUcs, Equipe equipe) {}
 
     @Transactional
     public Ficha cadastrar(long autor, NovoAssociado novo) {
@@ -73,6 +78,7 @@ public class CadastroAssociados {
         Instant agora = clock.instant();
         Associado associado = Associado.novo(
                 novo.tipo(), documento, novo.nome(), novo.nomeFantasia(), novo.complemento(), autor, agora);
+        Equipe equipe = equipes.validar(novo.equipe(), Equipe.VAZIA);
         // Valida todos os contatos antes de gravar, para o erro apontar o contato certo.
         List<Contato> novosContatos = new ArrayList<>();
         for (int i = 0; i < dadosContatos.size(); i++) {
@@ -94,14 +100,22 @@ public class CadastroAssociados {
                 null,
                 AcaoHistorico.ASSOCIADO_CADASTRADO,
                 autor,
-                compararComplemento(
-                        new Diferencas()
-                                .comparar("tipo", null, associado.getTipo().name())
-                                .comparar("documento", null, Documentos.mascarar(associado.getTipo(), documento))
-                                .comparar("nome", null, associado.getNome())
-                                .comparar("nomeFantasia", null, associado.getNomeFantasia()),
+                compararCampos(
+                        compararCampos(
+                                new Diferencas()
+                                        .comparar(
+                                                "tipo",
+                                                null,
+                                                associado.getTipo().name())
+                                        .comparar(
+                                                "documento", null, Documentos.mascarar(associado.getTipo(), documento))
+                                        .comparar("nome", null, associado.getNome())
+                                        .comparar("nomeFantasia", null, associado.getNomeFantasia()),
+                                Map.of(),
+                                associado.complementoParaHistorico()),
                         Map.of(),
-                        associado.complementoParaHistorico()));
+                        equipes.paraHistorico(equipe)));
+        equipes.gravar(associado.getId(), equipe);
         List<Contato> gravados = new ArrayList<>();
         for (int i = 0; i < dadosContatos.size(); i++) {
             Contato contato = contatos.save(Contato.novo(associado.getId(), "", dadosContatos.get(i), agora));
@@ -109,34 +123,54 @@ public class CadastroAssociados {
             gravados.add(contato);
         }
         contatos.flush();
-        return new Ficha(associado, gravados, 0);
+        return new Ficha(associado, gravados, 0, equipe);
     }
 
     @Transactional(readOnly = true)
     public Ficha obter(long id) {
         Associado associado = associados.findById(id).orElseThrow(CadastroAssociados::associadoNaoEncontrado);
-        return new Ficha(associado, contatos.ativos(id), ucs.countByAssociadoId(id));
+        return new Ficha(associado, contatos.ativos(id), ucs.countByAssociadoId(id), equipes.doAssociado(id));
     }
 
+    /** Substitui dados, complemento e equipe. Mudar só a equipe também gera nova versão do associado. */
     @Transactional
-    public Ficha alterar(long autor, long id, long versao, String nome, String nomeFantasia, Complemento complemento) {
+    public Ficha alterar(
+            long autor,
+            long id,
+            long versao,
+            String nome,
+            String nomeFantasia,
+            Complemento complemento,
+            Equipe equipeInformada) {
         Associado associado = associados.findById(id).orElseThrow(CadastroAssociados::associadoNaoEncontrado);
         conferirVersao(associado.getVersao(), versao);
         String nomeAntes = associado.getNome();
         String fantasiaAntes = associado.getNomeFantasia();
         Map<String, String> complementoAntes = associado.complementoParaHistorico();
-        associado.alterarDados(nome, nomeFantasia, complemento, autor, clock.instant());
-        Diferencas diferencas = compararComplemento(
-                new Diferencas()
-                        .comparar("nome", nomeAntes, associado.getNome())
-                        .comparar("nomeFantasia", fantasiaAntes, associado.getNomeFantasia()),
-                complementoAntes,
-                associado.complementoParaHistorico());
+        Equipe equipeAntes = equipes.doAssociado(id);
+        Instant agora = clock.instant();
+        associado.alterarDados(nome, nomeFantasia, complemento, autor, agora);
+        Equipe equipe = equipes.validar(equipeInformada, equipeAntes);
+        Map<String, String> equipeAntesNoHistorico = equipes.paraHistorico(equipeAntes);
+        Map<String, String> equipeDepoisNoHistorico = equipes.paraHistorico(equipe);
+        if (!equipeAntes.mesmaComposicao(equipe)) {
+            equipes.gravar(id, equipe);
+            associado.tocar(autor, agora);
+        }
+        Diferencas diferencas = compararCampos(
+                compararCampos(
+                        new Diferencas()
+                                .comparar("nome", nomeAntes, associado.getNome())
+                                .comparar("nomeFantasia", fantasiaAntes, associado.getNomeFantasia()),
+                        complementoAntes,
+                        associado.complementoParaHistorico()),
+                equipeAntesNoHistorico,
+                equipeDepoisNoHistorico);
         associados.flush();
         if (!diferencas.vazia()) {
             historico.registrar(id, null, null, null, AcaoHistorico.ASSOCIADO_ALTERADO, autor, diferencas);
         }
-        return new Ficha(associado, contatos.ativos(id), ucs.countByAssociadoId(id));
+        return new Ficha(associado, contatos.ativos(id), ucs.countByAssociadoId(id), equipes.doAssociado(id));
     }
 
     @Transactional
@@ -260,10 +294,10 @@ public class CadastroAssociados {
     }
 
     /**
-     * Acrescenta as diferenças do complemento. Endereço e dados pessoais entram sem valores; no cadastro,
-     * {@code antes} é vazio e os booleanos falsos não são registrados.
+     * Acrescenta as diferenças entre dois retratos de campos (complemento, equipe). Endereço e dados pessoais
+     * entram sem valores; no cadastro, {@code antes} é vazio e os booleanos falsos não são registrados.
      */
-    private static Diferencas compararComplemento(
+    private static Diferencas compararCampos(
             Diferencas diferencas, Map<String, String> antes, Map<String, String> depois) {
         depois.forEach((campo, valor) -> {
             String anterior = antes.isEmpty() && "Não".equals(valor) ? valor : antes.get(campo);

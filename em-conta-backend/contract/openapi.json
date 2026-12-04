@@ -2375,7 +2375,7 @@
     "/api/v1/associados" : {
       "get" : {
         "tags" : [ "Associados" ],
-        "summary" : "Lista paginada; busca por nome, razão social, nome fantasia ou CPF/CNPJ (associados:consultar)",
+        "summary" : "Lista paginada; busca por nome, razão social, nome fantasia ou CPF/CNPJ e filtro por responsável (associados:consultar)",
         "operationId" : "listarAssociados",
         "parameters" : [ {
           "name" : "busca",
@@ -2393,6 +2393,14 @@
           "schema" : {
             "type" : "string",
             "enum" : [ "PF", "PJ" ]
+          }
+        }, {
+          "name" : "responsavelId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         }, {
           "name" : "ordenacao",
@@ -3186,6 +3194,28 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/PaginaHistoricoUsinas"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/equipe" : {
+      "get" : {
+        "tags" : [ "Usuários" ],
+        "summary" : "Usuários ativos para atribuir a associados e mencionar em notas, sem e-mail (equipe:consultar)",
+        "operationId" : "listarEquipe",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/MembroEquipe"
+                  }
                 }
               }
             }
@@ -4787,6 +4817,29 @@
           },
           "comunicacao" : {
             "$ref" : "#/components/schemas/ComunicacaoAssociado"
+          },
+          "vendedorId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Usuário ativo (GET /equipe)"
+          },
+          "responsaveisIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            },
+            "maxItems" : 50,
+            "minItems" : 0
+          },
+          "compartilhadoComIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            },
+            "maxItems" : 50,
+            "minItems" : 0
           }
         },
         "required" : [ "nome", "versao" ]
@@ -4887,6 +4940,21 @@
           "comunicacao" : {
             "$ref" : "#/components/schemas/ComunicacaoAssociado"
           },
+          "vendedor" : {
+            "$ref" : "#/components/schemas/UsuarioReferencia"
+          },
+          "responsaveis" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/UsuarioReferencia"
+            }
+          },
+          "compartilhadoCom" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/UsuarioReferencia"
+            }
+          },
           "criadoEm" : {
             "type" : "string",
             "format" : "date-time"
@@ -4907,7 +4975,7 @@
             "description" : "Enviar de volta nas edições"
           }
         },
-        "required" : [ "atualizadoEm", "atualizadoPor", "comunicacao", "contatos", "criadoEm", "criadoPor", "documento", "endereco", "id", "nome", "quantidadeUcs", "tipo", "versao" ]
+        "required" : [ "atualizadoEm", "atualizadoPor", "compartilhadoCom", "comunicacao", "contatos", "criadoEm", "criadoPor", "documento", "endereco", "id", "nome", "quantidadeUcs", "responsaveis", "tipo", "versao" ]
       },
       "Autor" : {
         "type" : "object",
@@ -4946,6 +5014,20 @@
           }
         },
         "required" : [ "id", "nome", "versao" ]
+      },
+      "UsuarioReferencia" : {
+        "type" : "object",
+        "description" : "Usuário interno citado no cadastro (equipe, menções)",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "nome" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "nome" ]
       },
       "EdicaoUcRequest" : {
         "type" : "object",
@@ -5612,6 +5694,29 @@
           },
           "comunicacao" : {
             "$ref" : "#/components/schemas/ComunicacaoAssociado"
+          },
+          "vendedorId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Usuário ativo (GET /equipe)"
+          },
+          "responsaveisIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            },
+            "maxItems" : 50,
+            "minItems" : 0
+          },
+          "compartilhadoComIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            },
+            "maxItems" : 50,
+            "minItems" : 0
           }
         },
         "required" : [ "documento", "nome", "tipo" ]
@@ -6342,6 +6447,27 @@
         },
         "required" : [ "itens", "pagina", "tamanho", "totalItens", "totalPaginas" ]
       },
+      "MembroEquipe" : {
+        "type" : "object",
+        "description" : "Usuário ativo da equipe; sem e-mail nem dados administrativos",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "nome" : {
+            "type" : "string"
+          },
+          "perfis" : {
+            "type" : "array",
+            "description" : "Nomes dos perfis, para o papel exibido na seleção",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        },
+        "required" : [ "id", "nome", "perfis" ]
+      },
       "Csrf" : {
         "type" : "object",
         "properties" : {
@@ -6862,12 +6988,18 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "responsaveis" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/UsuarioReferencia"
+            }
+          },
           "criadoEm" : {
             "type" : "string",
             "format" : "date-time"
           }
         },
-        "required" : [ "criadoEm", "documentoMascarado", "id", "nome", "quantidadeUcs", "tipo" ]
+        "required" : [ "criadoEm", "documentoMascarado", "id", "nome", "quantidadeUcs", "responsaveis", "tipo" ]
       },
       "PaginaAssociados" : {
         "type" : "object",

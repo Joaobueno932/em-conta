@@ -5,6 +5,7 @@ import br.com.emconta.acesso.usuarios.Perfil;
 import br.com.emconta.acesso.web.AcessoApi.ConviteCriadoResponse;
 import br.com.emconta.acesso.web.AcessoApi.ConviteRequest;
 import br.com.emconta.acesso.web.AcessoApi.EdicaoUsuarioRequest;
+import br.com.emconta.acesso.web.AcessoApi.MembroEquipeResponse;
 import br.com.emconta.acesso.web.AcessoApi.PaginaUsuariosResponse;
 import br.com.emconta.acesso.web.AcessoApi.PerfilResponse;
 import br.com.emconta.acesso.web.AcessoApi.PerfisRequest;
@@ -121,6 +122,14 @@ class UsuariosController {
             summary = "Reativa: volta a ATIVO se já tinha senha, senão a CONVIDADO (usuarios:alterar-situacao)")
     UsuarioResponse reativar(@PathVariable long id, Authentication autenticacao, HttpServletRequest request) {
         return UsuarioResponse.de(gestao.reativar(Requisicoes.ator(autenticacao), id, Requisicoes.ip(request)));
+    }
+
+    @GetMapping("/equipe")
+    @Operation(
+            operationId = "listarEquipe",
+            summary = "Usuários ativos para atribuir a associados e mencionar em notas, sem e-mail (equipe:consultar)")
+    List<MembroEquipeResponse> equipe() {
+        return gestao.equipe().stream().map(MembroEquipeResponse::de).toList();
     }
 
     @GetMapping("/perfis")

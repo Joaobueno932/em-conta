@@ -22,6 +22,7 @@ public enum Perfil {
                     Permissao.USUARIOS_EDITAR,
                     Permissao.USUARIOS_ATRIBUIR_PERFIS,
                     Permissao.USUARIOS_ALTERAR_SITUACAO,
+                    Permissao.EQUIPE_CONSULTAR,
                     Permissao.ASSOCIADOS_CONSULTAR,
                     Permissao.ASSOCIADOS_CADASTRAR,
                     Permissao.ASSOCIADOS_EDITAR,

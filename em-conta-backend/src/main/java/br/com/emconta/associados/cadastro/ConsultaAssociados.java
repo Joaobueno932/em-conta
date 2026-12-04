@@ -40,7 +40,9 @@ public class ConsultaAssociados {
         }
     }
 
-    public record Filtro(String busca, TipoPessoa tipo, Ordenacao ordenacao, int pagina, int tamanho) {}
+    /** {@code responsavelId}: só associados em que o usuário é responsável. */
+    public record Filtro(
+            String busca, TipoPessoa tipo, Long responsavelId, Ordenacao ordenacao, int pagina, int tamanho) {}
 
     public record Resumo(
             long id,
@@ -61,6 +63,10 @@ public class ConsultaAssociados {
         if (filtro.tipo() != null) {
             where.append(" and a.tipo = :tipo");
         }
+        if (filtro.responsavelId() != null) {
+            where.append(" and exists (select 1 from associado_equipe e where e.associado_id = a.id"
+                    + " and e.papel = 'RESPONSAVEL' and e.usuario_id = :responsavel)");
+        }
         if (termo != null) {
             where.append(" and (a.nome like :trecho escape '!' or a.nome_fantasia like :trecho escape '!'");
             if (buscaDocumento) {
@@ -76,6 +82,10 @@ public class ConsultaAssociados {
         if (filtro.tipo() != null) {
             contagem = contagem.param("tipo", filtro.tipo().name());
             pagina = pagina.param("tipo", filtro.tipo().name());
+        }
+        if (filtro.responsavelId() != null) {
+            contagem = contagem.param("responsavel", filtro.responsavelId());
+            pagina = pagina.param("responsavel", filtro.responsavelId());
         }
         if (termo != null) {
             String trecho = "%" + escaparLike(termo) + "%";
