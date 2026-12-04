@@ -42,7 +42,7 @@ public class DocumentosAssociado {
 
     private static final Logger log = LoggerFactory.getLogger(DocumentosAssociado.class);
 
-    /** Limite por arquivo, como no painel de revisão (RV-D); decisão do responsável em 04/12/2026. */
+    /** Limite por arquivo, como no painel de revisão (RV-D); decisão do responsável em 02/12/2026. */
     public static final long LIMITE_BYTES = 10L * 1024 * 1024;
 
     public static final int TAMANHO_MAXIMO_DESCRICAO = 120;

@@ -68,7 +68,7 @@ menções a usuários ativos. Somente inclusão. A notificação da menção dep
 ### Documentos do associado
 
 Documentos e anexos do cadastro (AD-01, AT-11/AT-12, NC-04, RV-D), em `/api/v1/associados/{id}/documentos`.
-Decisões do responsável em 04/12/2026:
+Decisões do responsável: formatos e limite em 02/12/2026, lista de tipos em 04/12/2026.
 
 | Regra | Valor |
 |---|---|
