@@ -27,6 +27,7 @@ public enum Perfil {
                     Permissao.ASSOCIADOS_CADASTRAR,
                     Permissao.ASSOCIADOS_EDITAR,
                     Permissao.ASSOCIADOS_CONSULTAR_HISTORICO,
+                    Permissao.ASSOCIADOS_CONFIGURAR_CAMPOS,
                     Permissao.UCS_CONSULTAR,
                     Permissao.UCS_CADASTRAR,
                     Permissao.UCS_EDITAR,

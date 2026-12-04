@@ -31,6 +31,7 @@ import br.com.emconta.associados.web.AssociadosApi.RegistroHistoricoResponse;
 import br.com.emconta.associados.web.AssociadosApi.TagResponse;
 import br.com.emconta.associados.web.AssociadosApi.UcResponse;
 import br.com.emconta.associados.web.AssociadosApi.UsuarioReferenciaResponse;
+import br.com.emconta.associados.web.AssociadosApi.ValorCampoResponse;
 import br.com.emconta.associados.web.AssociadosApi.VersaoRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -128,8 +129,7 @@ class AssociadosController {
                         corpo.nome(),
                         corpo.nomeFantasia(),
                         corpo.complemento(),
-                        corpo.equipe(),
-                        corpo.tagIds(),
+                        corpo.atribuicoes(),
                         contatos.stream().map(ContatoRequest::dados).toList()));
         return ResponseEntity.status(HttpStatus.CREATED).body(resposta(ficha));
     }
@@ -155,8 +155,7 @@ class AssociadosController {
                 corpo.nome(),
                 corpo.nomeFantasia(),
                 corpo.complemento(),
-                corpo.equipe(),
-                corpo.tagIds()));
+                corpo.atribuicoes()));
     }
 
     @PostMapping(path = "/{id}/contatos", consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -290,6 +289,9 @@ class AssociadosController {
                 usuarios(equipe.responsaveisIds(), nomes),
                 usuarios(equipe.compartilhadoComIds(), nomes),
                 ficha.tags().stream().map(TagResponse::de).toList(),
+                ficha.camposPersonalizados().stream()
+                        .map(ValorCampoResponse::de)
+                        .toList(),
                 associado.getCriadoEm(),
                 autor(associado.getCriadoPor(), nomes),
                 associado.getAtualizadoEm(),

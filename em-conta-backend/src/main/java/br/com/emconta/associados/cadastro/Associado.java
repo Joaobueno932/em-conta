@@ -35,6 +35,9 @@ public class Associado {
     static final Set<String> CAMPOS_SEM_VALORES =
             Set.of("endereco", "nascimento", "genero", "estadoCivil", "nacionalidade", "naturalidade");
 
+    /** Preferências de comunicação (Sim/Não no histórico). */
+    static final Set<String> PREFERENCIAS = Set.of("relatorioEmail", "relatorioWhatsapp", "acessoPortal");
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

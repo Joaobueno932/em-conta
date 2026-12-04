@@ -21,6 +21,8 @@ public enum Permissao {
     /** Dados cadastrais e contatos. */
     ASSOCIADOS_EDITAR("associados:editar"),
     ASSOCIADOS_CONSULTAR_HISTORICO("associados:consultar-historico"),
+    /** Catálogo de campos personalizados do cadastro: criar, editar, ativar, desativar e excluir. */
+    ASSOCIADOS_CONFIGURAR_CAMPOS("associados:configurar-campos"),
     UCS_CONSULTAR("ucs:consultar"),
     UCS_CADASTRAR("ucs:cadastrar"),
     UCS_EDITAR("ucs:editar"),

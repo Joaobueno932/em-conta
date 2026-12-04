@@ -4,6 +4,8 @@ import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
 import br.com.emconta.associados.cadastro.AcaoHistorico;
 import br.com.emconta.associados.cadastro.AcaoHistorico.CategoriaHistorico;
+import br.com.emconta.associados.cadastro.CadastroAssociados.Atribuicoes;
+import br.com.emconta.associados.cadastro.CamposPersonalizados;
 import br.com.emconta.associados.cadastro.Complemento;
 import br.com.emconta.associados.cadastro.Concessionaria;
 import br.com.emconta.associados.cadastro.ConsultaAssociados;
@@ -25,7 +27,9 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
 import org.springframework.data.domain.Page;
 
@@ -157,16 +161,40 @@ final class AssociadosApi {
             @Size(max = 50) List<@NotNull Long> compartilhadoComIds,
 
             @Schema(description = "Tags do catálogo (GET /associados/tags)") @Size(max = 50)
-            List<@NotNull Long> tagIds) {
+            List<@NotNull Long> tagIds,
+
+            @Schema(description = "Valores dos campos personalizados ativos") @Size(max = 100)
+            List<@Valid @NotNull ValorCampoRequest> camposPersonalizados) {
 
         Complemento complemento() {
             return AssociadosApi.complemento(
                     numeroCliente, origem, concessionaria, endereco, dadosPessoais, comunicacao);
         }
 
-        Equipe equipe() {
-            return new Equipe(vendedorId, responsaveisIds, compartilhadoComIds);
+        Atribuicoes atribuicoes() {
+            return AssociadosApi.atribuicoes(
+                    vendedorId, responsaveisIds, compartilhadoComIds, tagIds, camposPersonalizados);
         }
+    }
+
+    @Schema(name = "ValorCampoPersonalizadoRequest")
+    record ValorCampoRequest(
+            @Schema(requiredMode = REQUIRED) @NotNull Long campoId,
+
+            @Schema(description = "Texto, data AAAA-MM-DD ou SIM/NAO, conforme o tipo; vazio limpa") @Size(max = BRUTO)
+            String valor) {}
+
+    private static Atribuicoes atribuicoes(
+            Long vendedorId,
+            List<Long> responsaveisIds,
+            List<Long> compartilhadoComIds,
+            List<Long> tagIds,
+            List<ValorCampoRequest> camposPersonalizados) {
+        Map<Long, String> valores = new LinkedHashMap<>();
+        if (camposPersonalizados != null) {
+            camposPersonalizados.forEach(c -> valores.put(c.campoId(), c.valor()));
+        }
+        return new Atribuicoes(new Equipe(vendedorId, responsaveisIds, compartilhadoComIds), tagIds, valores);
     }
 
     @Schema(
@@ -194,15 +222,20 @@ final class AssociadosApi {
             @Size(max = 50) List<@NotNull Long> compartilhadoComIds,
 
             @Schema(description = "Tags do catálogo (GET /associados/tags)") @Size(max = 50)
-            List<@NotNull Long> tagIds) {
+            List<@NotNull Long> tagIds,
+
+            @Schema(description = "Valores dos campos personalizados ativos; os de campos inativos não mudam")
+            @Size(max = 100)
+            List<@Valid @NotNull ValorCampoRequest> camposPersonalizados) {
 
         Complemento complemento() {
             return AssociadosApi.complemento(
                     numeroCliente, origem, concessionaria, endereco, dadosPessoais, comunicacao);
         }
 
-        Equipe equipe() {
-            return new Equipe(vendedorId, responsaveisIds, compartilhadoComIds);
+        Atribuicoes atribuicoes() {
+            return AssociadosApi.atribuicoes(
+                    vendedorId, responsaveisIds, compartilhadoComIds, tagIds, camposPersonalizados);
         }
     }
 
@@ -225,6 +258,70 @@ final class AssociadosApi {
     record NovaTagRequest(
             @Schema(requiredMode = REQUIRED) @NotNull @Size(max = BRUTO)
             String nome) {}
+
+    @Schema(name = "CampoPersonalizado", description = "Campo do catálogo (excluídos não aparecem)")
+    record CampoPersonalizadoResponse(
+            @Schema(requiredMode = REQUIRED) long id,
+            @Schema(requiredMode = REQUIRED) String nome,
+            @Schema(requiredMode = REQUIRED) CamposPersonalizados.Tipo tipo,
+            String descricao,
+            @Schema(requiredMode = REQUIRED) boolean obrigatorio,
+            @Schema(requiredMode = REQUIRED) boolean ativo,
+            @Schema(requiredMode = REQUIRED) int ordem,
+            @Schema(requiredMode = REQUIRED) long versao) {
+
+        static CampoPersonalizadoResponse de(CamposPersonalizados.Campo c) {
+            return new CampoPersonalizadoResponse(
+                    c.id(), c.nome(), c.tipo(), c.descricao(), c.obrigatorio(), c.ativo(), c.ordem(), c.versao());
+        }
+    }
+
+    @Schema(name = "CampoPersonalizadoRequest")
+    record CampoPersonalizadoRequest(
+            @Schema(requiredMode = REQUIRED) @NotNull @Size(max = BRUTO)
+            String nome,
+
+            @Schema(requiredMode = REQUIRED) @NotNull CamposPersonalizados.Tipo tipo,
+            @Size(max = BRUTO) String descricao,
+            @Schema(description = "Ausente: não obrigatório") Boolean obrigatorio) {
+
+        CamposPersonalizados.DadosCampo dados() {
+            return new CamposPersonalizados.DadosCampo(nome, tipo, descricao, Boolean.TRUE.equals(obrigatorio));
+        }
+    }
+
+    @Schema(name = "EdicaoCampoPersonalizadoRequest", description = "O tipo só muda enquanto não há valores")
+    record EdicaoCampoPersonalizadoRequest(
+            @Schema(requiredMode = REQUIRED) @NotNull Long versao,
+
+            @Schema(requiredMode = REQUIRED) @NotNull @Size(max = BRUTO)
+            String nome,
+
+            @Schema(requiredMode = REQUIRED) @NotNull CamposPersonalizados.Tipo tipo,
+            @Size(max = BRUTO) String descricao,
+            @Schema(description = "Ausente: não obrigatório") Boolean obrigatorio) {
+
+        CamposPersonalizados.DadosCampo dados() {
+            return new CamposPersonalizados.DadosCampo(nome, tipo, descricao, Boolean.TRUE.equals(obrigatorio));
+        }
+    }
+
+    @Schema(name = "ValorCampoPersonalizado", description = "Valor do associado num campo não excluído")
+    record ValorCampoResponse(
+            @Schema(requiredMode = REQUIRED) long campoId,
+            @Schema(requiredMode = REQUIRED) String nome,
+            @Schema(requiredMode = REQUIRED) CamposPersonalizados.Tipo tipo,
+
+            @Schema(requiredMode = REQUIRED, description = "Campo inativo: o valor fica, mas sai do formulário")
+            boolean ativo,
+
+            @Schema(requiredMode = REQUIRED, description = "Texto, data AAAA-MM-DD ou SIM/NAO")
+            String valor) {
+
+        static ValorCampoResponse de(CamposPersonalizados.Valor v) {
+            return new ValorCampoResponse(v.campoId(), v.nome(), v.tipo(), v.ativo(), v.valor());
+        }
+    }
 
     @Schema(name = "EdicaoContatoRequest")
     record EdicaoContatoRequest(
@@ -302,6 +399,7 @@ final class AssociadosApi {
             @Schema(requiredMode = REQUIRED) List<UsuarioReferenciaResponse> responsaveis,
             @Schema(requiredMode = REQUIRED) List<UsuarioReferenciaResponse> compartilhadoCom,
             @Schema(requiredMode = REQUIRED) List<TagResponse> tags,
+            @Schema(requiredMode = REQUIRED) List<ValorCampoResponse> camposPersonalizados,
             @Schema(requiredMode = REQUIRED) Instant criadoEm,
             @Schema(requiredMode = REQUIRED) AutorResponse criadoPor,
             @Schema(requiredMode = REQUIRED) Instant atualizadoEm,

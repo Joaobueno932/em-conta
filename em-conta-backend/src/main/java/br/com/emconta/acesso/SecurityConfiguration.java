@@ -92,8 +92,17 @@ class SecurityConfiguration {
                     .hasAuthority(Permissao.EQUIPE_CONSULTAR.autoridade());
 
             // Catálogos do cadastro de associados, antes das regras genéricas de "/associados/*".
-            auth.requestMatchers(HttpMethod.GET, "/api/v1/associados/tags")
+            auth.requestMatchers(HttpMethod.GET, "/api/v1/associados/tags", "/api/v1/associados/campos-personalizados")
                     .hasAuthority(Permissao.ASSOCIADOS_CONSULTAR.autoridade());
+            auth.requestMatchers(
+                            HttpMethod.POST,
+                            "/api/v1/associados/campos-personalizados",
+                            "/api/v1/associados/campos-personalizados/*/ativacao",
+                            "/api/v1/associados/campos-personalizados/*/desativacao",
+                            "/api/v1/associados/campos-personalizados/*/exclusao")
+                    .hasAuthority(Permissao.ASSOCIADOS_CONFIGURAR_CAMPOS.autoridade());
+            auth.requestMatchers(HttpMethod.PUT, "/api/v1/associados/campos-personalizados/*")
+                    .hasAuthority(Permissao.ASSOCIADOS_CONFIGURAR_CAMPOS.autoridade());
             // A tag nasce no formulário de cadastro ou de edição.
             auth.requestMatchers(HttpMethod.POST, "/api/v1/associados/tags")
                     .hasAnyAuthority(

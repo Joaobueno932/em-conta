@@ -35,6 +35,7 @@ public class CadastroAssociados {
     private final HistoricoCadastro historico;
     private final EquipeAssociado equipes;
     private final TagsAssociado tags;
+    private final CamposPersonalizados campos;
     private final Clock clock;
 
     CadastroAssociados(
@@ -44,6 +45,7 @@ public class CadastroAssociados {
             HistoricoCadastro historico,
             EquipeAssociado equipes,
             TagsAssociado tags,
+            CamposPersonalizados campos,
             Clock clock) {
         this.associados = associados;
         this.contatos = contatos;
@@ -51,7 +53,14 @@ public class CadastroAssociados {
         this.historico = historico;
         this.equipes = equipes;
         this.tags = tags;
+        this.campos = campos;
         this.clock = clock;
+    }
+
+    /** O que se atribui ao associado além dos próprios dados: equipe, tags e valores dos campos personalizados. */
+    public record Atribuicoes(Equipe equipe, List<Long> tagIds, Map<Long, String> camposPersonalizados) {
+
+        public static final Atribuicoes VAZIAS = new Atribuicoes(Equipe.VAZIA, List.of(), Map.of());
     }
 
     public record NovoAssociado(
@@ -60,8 +69,7 @@ public class CadastroAssociados {
             String nome,
             String nomeFantasia,
             Complemento complemento,
-            Equipe equipe,
-            List<Long> tagIds,
+            Atribuicoes atribuicoes,
             List<DadosContato> contatos) {}
 
     public record Ficha(
@@ -69,7 +77,8 @@ public class CadastroAssociados {
             List<Contato> contatos,
             long quantidadeUcs,
             Equipe equipe,
-            List<TagsAssociado.Tag> tags) {}
+            List<TagsAssociado.Tag> tags,
+            List<CamposPersonalizados.Valor> camposPersonalizados) {}
 
     @Transactional
     public Ficha cadastrar(long autor, NovoAssociado novo) {
@@ -89,8 +98,10 @@ public class CadastroAssociados {
         Instant agora = clock.instant();
         Associado associado = Associado.novo(
                 novo.tipo(), documento, novo.nome(), novo.nomeFantasia(), novo.complemento(), autor, agora);
-        Equipe equipe = equipes.validar(novo.equipe(), Equipe.VAZIA);
-        List<Long> tagIds = tags.validar(novo.tagIds());
+        Atribuicoes informadas = novo.atribuicoes() == null ? Atribuicoes.VAZIAS : novo.atribuicoes();
+        Equipe equipe = equipes.validar(informadas.equipe(), Equipe.VAZIA);
+        List<Long> tagIds = tags.validar(informadas.tagIds());
+        Map<Long, String> valores = campos.validarValores(informadas.camposPersonalizados());
         // Valida todos os contatos antes de gravar, para o erro apontar o contato certo.
         List<Contato> novosContatos = new ArrayList<>();
         for (int i = 0; i < dadosContatos.size(); i++) {
@@ -119,9 +130,10 @@ public class CadastroAssociados {
                                 .comparar("nome", null, associado.getNome())
                                 .comparar("nomeFantasia", null, associado.getNomeFantasia()),
                         Map.of(),
-                        retrato(associado, equipe, tagIds)));
+                        retrato(associado, equipe, tagIds, valores)));
         equipes.gravar(associado.getId(), equipe);
         tags.gravar(associado.getId(), tagIds);
+        campos.gravarValores(associado.getId(), valores);
         List<Contato> gravados = new ArrayList<>();
         for (int i = 0; i < dadosContatos.size(); i++) {
             Contato contato = contatos.save(Contato.novo(associado.getId(), "", dadosContatos.get(i), agora));
@@ -139,8 +151,8 @@ public class CadastroAssociados {
     }
 
     /**
-     * Substitui dados, complemento, equipe e tags. Mudar só a equipe ou as tags também gera nova versão do
-     * associado.
+     * Substitui dados, complemento e atribuições (equipe, tags e valores dos campos personalizados ativos).
+     * Mudar só as atribuições também gera nova versão do associado.
      */
     @Transactional
     public Ficha alterar(
@@ -150,20 +162,22 @@ public class CadastroAssociados {
             String nome,
             String nomeFantasia,
             Complemento complemento,
-            Equipe equipeInformada,
-            List<Long> tagIdsInformados) {
+            Atribuicoes atribuicoes) {
         Associado associado = associados.findById(id).orElseThrow(CadastroAssociados::associadoNaoEncontrado);
         conferirVersao(associado.getVersao(), versao);
+        Atribuicoes informadas = atribuicoes == null ? Atribuicoes.VAZIAS : atribuicoes;
         String nomeAntes = associado.getNome();
         String fantasiaAntes = associado.getNomeFantasia();
         Equipe equipeAntes = equipes.doAssociado(id);
         List<Long> tagIdsAntes =
                 tags.doAssociado(id).stream().map(TagsAssociado.Tag::id).toList();
-        Map<String, String> retratoAntes = retrato(associado, equipeAntes, tagIdsAntes);
+        Map<Long, String> valoresAntes = campos.valoresAtivos(id);
+        Map<String, String> retratoAntes = retrato(associado, equipeAntes, tagIdsAntes, valoresAntes);
         Instant agora = clock.instant();
         associado.alterarDados(nome, nomeFantasia, complemento, autor, agora);
-        Equipe equipe = equipes.validar(equipeInformada, equipeAntes);
-        List<Long> tagIds = tags.validar(tagIdsInformados);
+        Equipe equipe = equipes.validar(informadas.equipe(), equipeAntes);
+        List<Long> tagIds = tags.validar(informadas.tagIds());
+        Map<Long, String> valores = campos.validarValores(informadas.camposPersonalizados());
         if (!equipeAntes.mesmaComposicao(equipe)) {
             equipes.gravar(id, equipe);
             associado.tocar(autor, agora);
@@ -172,12 +186,16 @@ public class CadastroAssociados {
             tags.gravar(id, tagIds);
             associado.tocar(autor, agora);
         }
+        if (!valoresAntes.equals(valores)) {
+            campos.gravarValores(id, valores);
+            associado.tocar(autor, agora);
+        }
         Diferencas diferencas = compararCampos(
                 new Diferencas()
                         .comparar("nome", nomeAntes, associado.getNome())
                         .comparar("nomeFantasia", fantasiaAntes, associado.getNomeFantasia()),
                 retratoAntes,
-                retrato(associado, equipe, tagIds));
+                retrato(associado, equipe, tagIds, valores));
         associados.flush();
         if (!diferencas.vazia()) {
             historico.registrar(id, null, null, null, AcaoHistorico.ASSOCIADO_ALTERADO, autor, diferencas);
@@ -188,14 +206,21 @@ public class CadastroAssociados {
     private Ficha ficha(Associado associado, List<Contato> contatosAtivos) {
         long id = associado.getId();
         return new Ficha(
-                associado, contatosAtivos, ucs.countByAssociadoId(id), equipes.doAssociado(id), tags.doAssociado(id));
+                associado,
+                contatosAtivos,
+                ucs.countByAssociadoId(id),
+                equipes.doAssociado(id),
+                tags.doAssociado(id),
+                campos.doAssociado(id));
     }
 
-    /** Campos comparados no histórico além de nome e nome fantasia: complemento, equipe e tags. */
-    private Map<String, String> retrato(Associado associado, Equipe equipe, List<Long> tagIds) {
+    /** Campos comparados no histórico além de nome e nome fantasia: complemento e atribuições. */
+    private Map<String, String> retrato(
+            Associado associado, Equipe equipe, List<Long> tagIds, Map<Long, String> valoresCampos) {
         Map<String, String> valores = new LinkedHashMap<>(associado.complementoParaHistorico());
         valores.putAll(equipes.paraHistorico(equipe));
         valores.put("tags", tags.paraHistorico(tagIds));
+        valores.putAll(campos.paraHistorico(valoresCampos));
         return valores;
     }
 
@@ -320,13 +345,16 @@ public class CadastroAssociados {
     }
 
     /**
-     * Acrescenta as diferenças entre dois retratos de campos (complemento, equipe). Endereço e dados pessoais
-     * entram sem valores; no cadastro, {@code antes} é vazio e os booleanos falsos não são registrados.
+     * Acrescenta as diferenças entre dois retratos de campos (complemento e atribuições). Endereço e dados
+     * pessoais entram sem valores; no cadastro, {@code antes} é vazio e preferências desligadas não são
+     * registradas.
      */
     private static Diferencas compararCampos(
             Diferencas diferencas, Map<String, String> antes, Map<String, String> depois) {
         depois.forEach((campo, valor) -> {
-            String anterior = antes.isEmpty() && "Não".equals(valor) ? valor : antes.get(campo);
+            boolean preferenciaDesligadaNoCadastro =
+                    antes.isEmpty() && Associado.PREFERENCIAS.contains(campo) && "Não".equals(valor);
+            String anterior = preferenciaDesligadaNoCadastro ? valor : antes.get(campo);
             if (Associado.CAMPOS_SEM_VALORES.contains(campo)) {
                 diferencas.compararSemValores(campo, anterior, valor);
             } else {

@@ -746,6 +746,44 @@
         }
       }
     },
+    "/api/v1/associados/campos-personalizados/{campoId}" : {
+      "put" : {
+        "tags" : [ "Associados" ],
+        "summary" : "Edita nome, descrição, obrigatoriedade e, sem valores gravados, o tipo (associados:configurar-campos)",
+        "operationId" : "editarCampoPersonalizado",
+        "parameters" : [ {
+          "name" : "campoId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EdicaoCampoPersonalizadoRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "409" : {
+            "description" : "CONFLITO_CONCORRENTE, CAMPO_JA_CADASTRADO ou CAMPO_COM_VALORES",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CampoPersonalizado"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/usuarios" : {
       "get" : {
         "tags" : [ "Usuários" ],
@@ -3002,6 +3040,172 @@
         }
       }
     },
+    "/api/v1/associados/campos-personalizados" : {
+      "get" : {
+        "tags" : [ "Associados" ],
+        "summary" : "Campos personalizados ativos e inativos, na ordem do catálogo (associados:consultar)",
+        "operationId" : "listarCamposPersonalizados",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/CampoPersonalizado"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "Associados" ],
+        "summary" : "Cria campo ativo (associados:configurar-campos)",
+        "operationId" : "criarCampoPersonalizado",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CampoPersonalizadoRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Campo criado",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CampoPersonalizado"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "CAMPO_JA_CADASTRADO: mesmo nome entre os não excluídos",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CampoPersonalizado"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/associados/campos-personalizados/{campoId}/exclusao" : {
+      "post" : {
+        "tags" : [ "Associados" ],
+        "summary" : "Exclusão lógica: sai do catálogo e da ficha; os valores ficam no banco (associados:configurar-campos)",
+        "operationId" : "excluirCampoPersonalizado",
+        "parameters" : [ {
+          "name" : "campoId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/VersaoRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "Campo excluído"
+          }
+        }
+      }
+    },
+    "/api/v1/associados/campos-personalizados/{campoId}/desativacao" : {
+      "post" : {
+        "tags" : [ "Associados" ],
+        "summary" : "Sai do formulário; os valores gravados ficam (associados:configurar-campos)",
+        "operationId" : "desativarCampoPersonalizado",
+        "parameters" : [ {
+          "name" : "campoId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/VersaoRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CampoPersonalizado"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/associados/campos-personalizados/{campoId}/ativacao" : {
+      "post" : {
+        "tags" : [ "Associados" ],
+        "summary" : "Volta ao formulário (associados:configurar-campos)",
+        "operationId" : "ativarCampoPersonalizado",
+        "parameters" : [ {
+          "name" : "campoId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/VersaoRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CampoPersonalizado"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/usuarios/{id}" : {
       "get" : {
         "tags" : [ "Usuários" ],
@@ -4909,6 +5113,15 @@
             },
             "maxItems" : 50,
             "minItems" : 0
+          },
+          "camposPersonalizados" : {
+            "type" : "array",
+            "description" : "Valores dos campos personalizados ativos; os de campos inativos não mudam",
+            "items" : {
+              "$ref" : "#/components/schemas/ValorCampoPersonalizadoRequest"
+            },
+            "maxItems" : 100,
+            "minItems" : 0
           }
         },
         "required" : [ "nome", "versao" ]
@@ -4955,6 +5168,22 @@
             "minLength" : 0
           }
         }
+      },
+      "ValorCampoPersonalizadoRequest" : {
+        "type" : "object",
+        "properties" : {
+          "campoId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "valor" : {
+            "type" : "string",
+            "description" : "Texto, data AAAA-MM-DD ou SIM/NAO, conforme o tipo; vazio limpa",
+            "maxLength" : 1000,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "campoId" ]
       },
       "Associado" : {
         "type" : "object",
@@ -5030,6 +5259,12 @@
               "$ref" : "#/components/schemas/TagAssociado"
             }
           },
+          "camposPersonalizados" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ValorCampoPersonalizado"
+            }
+          },
           "criadoEm" : {
             "type" : "string",
             "format" : "date-time"
@@ -5050,7 +5285,7 @@
             "description" : "Enviar de volta nas edições"
           }
         },
-        "required" : [ "atualizadoEm", "atualizadoPor", "compartilhadoCom", "comunicacao", "contatos", "criadoEm", "criadoPor", "documento", "endereco", "id", "nome", "quantidadeUcs", "responsaveis", "tags", "tipo", "versao" ]
+        "required" : [ "atualizadoEm", "atualizadoPor", "camposPersonalizados", "compartilhadoCom", "comunicacao", "contatos", "criadoEm", "criadoPor", "documento", "endereco", "id", "nome", "quantidadeUcs", "responsaveis", "tags", "tipo", "versao" ]
       },
       "Autor" : {
         "type" : "object",
@@ -5116,6 +5351,32 @@
           }
         },
         "required" : [ "id", "nome" ]
+      },
+      "ValorCampoPersonalizado" : {
+        "type" : "object",
+        "description" : "Valor do associado num campo não excluído",
+        "properties" : {
+          "campoId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "nome" : {
+            "type" : "string"
+          },
+          "tipo" : {
+            "type" : "string",
+            "enum" : [ "TEXTO_CURTO", "DATA", "SIM_NAO" ]
+          },
+          "ativo" : {
+            "type" : "boolean",
+            "description" : "Campo inativo: o valor fica, mas sai do formulário"
+          },
+          "valor" : {
+            "type" : "string",
+            "description" : "Texto, data AAAA-MM-DD ou SIM/NAO"
+          }
+        },
+        "required" : [ "ativo", "campoId", "nome", "tipo", "valor" ]
       },
       "EdicaoUcRequest" : {
         "type" : "object",
@@ -5205,6 +5466,70 @@
           }
         },
         "required" : [ "nome", "versao" ]
+      },
+      "EdicaoCampoPersonalizadoRequest" : {
+        "type" : "object",
+        "description" : "O tipo só muda enquanto não há valores",
+        "properties" : {
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "nome" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          },
+          "tipo" : {
+            "type" : "string",
+            "enum" : [ "TEXTO_CURTO", "DATA", "SIM_NAO" ]
+          },
+          "descricao" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          },
+          "obrigatorio" : {
+            "type" : "boolean",
+            "description" : "Ausente: não obrigatório"
+          }
+        },
+        "required" : [ "nome", "tipo", "versao" ]
+      },
+      "CampoPersonalizado" : {
+        "type" : "object",
+        "description" : "Campo do catálogo (excluídos não aparecem)",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "nome" : {
+            "type" : "string"
+          },
+          "tipo" : {
+            "type" : "string",
+            "enum" : [ "TEXTO_CURTO", "DATA", "SIM_NAO" ]
+          },
+          "descricao" : {
+            "type" : "string"
+          },
+          "obrigatorio" : {
+            "type" : "boolean"
+          },
+          "ativo" : {
+            "type" : "boolean"
+          },
+          "ordem" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "ativo", "id", "nome", "obrigatorio", "ordem", "tipo", "versao" ]
       },
       "ConviteRequest" : {
         "type" : "object",
@@ -5815,6 +6140,15 @@
             },
             "maxItems" : 50,
             "minItems" : 0
+          },
+          "camposPersonalizados" : {
+            "type" : "array",
+            "description" : "Valores dos campos personalizados ativos",
+            "items" : {
+              "$ref" : "#/components/schemas/ValorCampoPersonalizadoRequest"
+            },
+            "maxItems" : 100,
+            "minItems" : 0
           }
         },
         "required" : [ "documento", "nome", "tipo" ]
@@ -6208,6 +6542,30 @@
           }
         },
         "required" : [ "nome" ]
+      },
+      "CampoPersonalizadoRequest" : {
+        "type" : "object",
+        "properties" : {
+          "nome" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          },
+          "tipo" : {
+            "type" : "string",
+            "enum" : [ "TEXTO_CURTO", "DATA", "SIM_NAO" ]
+          },
+          "descricao" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          },
+          "obrigatorio" : {
+            "type" : "boolean",
+            "description" : "Ausente: não obrigatório"
+          }
+        },
+        "required" : [ "nome", "tipo" ]
       },
       "EdicaoUsuarioRequest" : {
         "type" : "object",
