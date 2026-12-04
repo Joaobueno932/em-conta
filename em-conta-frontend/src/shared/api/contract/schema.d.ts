@@ -188,7 +188,7 @@ export interface paths {
         };
         /** Ficha cadastral com contatos (associados:consultar) */
         get: operations["obterAssociado"];
-        /** Edita nome/razão social e nome fantasia; tipo e documento não mudam (associados:editar) */
+        /** Edita nome/razão social, nome fantasia e o complemento cadastral; tipo e documento não mudam (associados:editar) */
         put: operations["editarAssociado"];
         post?: never;
         delete?: never;
@@ -225,6 +225,23 @@ export interface paths {
         get?: never;
         /** Edita contato (associados:editar) */
         put: operations["editarContato"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/associados/campos-personalizados/{campoId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Edita nome, descrição, obrigatoriedade e, sem valores gravados, o tipo (associados:configurar-campos) */
+        put: operations["editarCampoPersonalizado"];
         post?: never;
         delete?: never;
         options?: never;
@@ -824,7 +841,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Lista paginada; busca por nome, razão social, nome fantasia ou CPF/CNPJ (associados:consultar) */
+        /** Lista paginada; busca por nome, razão social, nome fantasia ou CPF/CNPJ e filtro por responsável (associados:consultar) */
         get: operations["listarAssociados"];
         put?: never;
         /** Cadastra associado PF ou PJ e contatos (associados:cadastrar) */
@@ -847,6 +864,24 @@ export interface paths {
         put?: never;
         /** Cadastra UC vinculada ao associado (ucs:cadastrar) */
         post: operations["cadastrarUc"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/associados/{id}/notas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Notas do associado, da mais recente para a mais antiga (associados:consultar-historico) */
+        get: operations["listarNotasAssociado"];
+        put?: never;
+        /** Registra nota com menções (associados:anotar) */
+        post: operations["registrarNotaAssociado"];
         delete?: never;
         options?: never;
         head?: never;
@@ -955,6 +990,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/associados/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Catálogo de tags, por nome (associados:consultar) */
+        get: operations["listarTagsAssociado"];
+        put?: never;
+        /** Cria tag no catálogo, a partir do formulário (associados:cadastrar ou associados:editar) */
+        post: operations["criarTagAssociado"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/associados/campos-personalizados": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Campos personalizados ativos e inativos, na ordem do catálogo (associados:consultar) */
+        get: operations["listarCamposPersonalizados"];
+        put?: never;
+        /** Cria campo ativo (associados:configurar-campos) */
+        post: operations["criarCampoPersonalizado"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/associados/campos-personalizados/{campoId}/exclusao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Exclusão lógica: sai do catálogo e da ficha; os valores ficam no banco (associados:configurar-campos) */
+        post: operations["excluirCampoPersonalizado"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/associados/campos-personalizados/{campoId}/desativacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sai do formulário; os valores gravados ficam (associados:configurar-campos) */
+        post: operations["desativarCampoPersonalizado"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/associados/campos-personalizados/{campoId}/ativacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Volta ao formulário (associados:configurar-campos) */
+        post: operations["ativarCampoPersonalizado"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/usuarios/{id}": {
         parameters: {
             query?: never;
@@ -1050,6 +1172,23 @@ export interface paths {
         };
         /** Histórico da fazenda (usinas:consultar-historico) */
         get: operations["historicoFazenda"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/equipe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Usuários ativos para atribuir a associados e mencionar em notas, sem e-mail (equipe:consultar) */
+        get: operations["listarEquipe"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1683,6 +1822,25 @@ export interface components {
             /** @description Obrigatório ao alterar ou remover um vínculo existente */
             motivo?: string;
         };
+        /** @description Preferências de comunicação (só a escolha registrada) */
+        ComunicacaoAssociado: {
+            relatorioEmail: boolean;
+            relatorioWhatsapp: boolean;
+            acessoPortal: boolean;
+        };
+        /** @description Somente PF; fora da listagem e do histórico com valores */
+        DadosPessoaisAssociado: {
+            /** Format: date */
+            nascimento?: string;
+            /** @enum {string} */
+            genero?: "FEMININO" | "MASCULINO" | "OUTRO" | "NAO_INFORMADO";
+            /** @enum {string} */
+            estadoCivil?: "SOLTEIRO" | "CASADO" | "DIVORCIADO" | "VIUVO" | "UNIAO_ESTAVEL";
+            /** @enum {string} */
+            nacionalidade?: "BRASILEIRA" | "ESTRANGEIRA";
+            naturalidade?: string;
+        };
+        /** @description Substitui os dados e o complemento: campo ausente fica vazio */
         EdicaoAssociadoRequest: {
             /**
              * Format: int64
@@ -1691,6 +1849,46 @@ export interface components {
             versao: number;
             nome: string;
             nomeFantasia?: string;
+            numeroCliente?: string;
+            /** @enum {string} */
+            origem?: "PROSPECCAO_COMERCIAL" | "WHATSAPP" | "LP_NOVO" | "INDICACAO" | "OUTRO";
+            /**
+             * @description Concessionária da sede
+             * @enum {string}
+             */
+            concessionaria?: "ENERGISA_MS";
+            endereco?: components["schemas"]["EnderecoAssociado"];
+            dadosPessoais?: components["schemas"]["DadosPessoaisAssociado"];
+            comunicacao?: components["schemas"]["ComunicacaoAssociado"];
+            /**
+             * Format: int64
+             * @description Usuário ativo (GET /equipe)
+             */
+            vendedorId?: number;
+            responsaveisIds?: number[];
+            compartilhadoComIds?: number[];
+            /** @description Tags do catálogo (GET /associados/tags) */
+            tagIds?: number[];
+            /** @description Valores dos campos personalizados ativos; os de campos inativos não mudam */
+            camposPersonalizados?: components["schemas"]["ValorCampoPersonalizadoRequest"][];
+        };
+        /** @description Endereço da sede (PJ) ou residencial (PF) */
+        EnderecoAssociado: {
+            /** @description Na resposta, só os 8 dígitos */
+            cep?: string;
+            logradouro?: string;
+            numero?: string;
+            complemento?: string;
+            bairro?: string;
+            cidade?: string;
+            /** @example MS */
+            uf?: string;
+        };
+        ValorCampoPersonalizadoRequest: {
+            /** Format: int64 */
+            campoId: number;
+            /** @description Texto, data AAAA-MM-DD ou SIM/NAO, conforme o tipo; vazio limpa */
+            valor?: string;
         };
         /** @description Ficha cadastral completa, para usuários com associados:consultar */
         Associado: {
@@ -1705,6 +1903,20 @@ export interface components {
             contatos: components["schemas"]["Contato"][];
             /** Format: int64 */
             quantidadeUcs: number;
+            numeroCliente?: string;
+            /** @enum {string} */
+            origem?: "PROSPECCAO_COMERCIAL" | "WHATSAPP" | "LP_NOVO" | "INDICACAO" | "OUTRO";
+            /** @enum {string} */
+            concessionaria?: "ENERGISA_MS";
+            endereco: components["schemas"]["EnderecoAssociado"];
+            /** @description Somente PF; nulo para PJ */
+            dadosPessoais?: components["schemas"]["DadosPessoaisAssociado"];
+            comunicacao: components["schemas"]["ComunicacaoAssociado"];
+            vendedor?: components["schemas"]["UsuarioReferencia"];
+            responsaveis: components["schemas"]["UsuarioReferencia"][];
+            compartilhadoCom: components["schemas"]["UsuarioReferencia"][];
+            tags: components["schemas"]["TagAssociado"][];
+            camposPersonalizados: components["schemas"]["ValorCampoPersonalizado"][];
             /** Format: date-time */
             criadoEm: string;
             criadoPor: components["schemas"]["Autor"];
@@ -1732,6 +1944,29 @@ export interface components {
             telefone?: string;
             /** Format: int64 */
             versao: number;
+        };
+        TagAssociado: {
+            /** Format: int64 */
+            id: number;
+            nome: string;
+        };
+        /** @description Usuário interno citado no cadastro (equipe, menções) */
+        UsuarioReferencia: {
+            /** Format: int64 */
+            id: number;
+            nome: string;
+        };
+        /** @description Valor do associado num campo não excluído */
+        ValorCampoPersonalizado: {
+            /** Format: int64 */
+            campoId: number;
+            nome: string;
+            /** @enum {string} */
+            tipo: "TEXTO_CURTO" | "DATA" | "SIM_NAO";
+            /** @description Campo inativo: o valor fica, mas sai do formulário */
+            ativo: boolean;
+            /** @description Texto, data AAAA-MM-DD ou SIM/NAO */
+            valor: string;
         };
         EdicaoUcRequest: {
             /** Format: int64 */
@@ -1765,6 +2000,32 @@ export interface components {
             nome: string;
             email?: string;
             telefone?: string;
+        };
+        /** @description O tipo só muda enquanto não há valores */
+        EdicaoCampoPersonalizadoRequest: {
+            /** Format: int64 */
+            versao: number;
+            nome: string;
+            /** @enum {string} */
+            tipo: "TEXTO_CURTO" | "DATA" | "SIM_NAO";
+            descricao?: string;
+            /** @description Ausente: não obrigatório */
+            obrigatorio?: boolean;
+        };
+        /** @description Campo do catálogo (excluídos não aparecem) */
+        CampoPersonalizado: {
+            /** Format: int64 */
+            id: number;
+            nome: string;
+            /** @enum {string} */
+            tipo: "TEXTO_CURTO" | "DATA" | "SIM_NAO";
+            descricao?: string;
+            obrigatorio: boolean;
+            ativo: boolean;
+            /** Format: int32 */
+            ordem: number;
+            /** Format: int64 */
+            versao: number;
         };
         ConviteRequest: {
             nome: string;
@@ -1965,6 +2226,28 @@ export interface components {
             /** @description Somente PJ */
             nomeFantasia?: string;
             contatos?: components["schemas"]["ContatoRequest"][];
+            numeroCliente?: string;
+            /** @enum {string} */
+            origem?: "PROSPECCAO_COMERCIAL" | "WHATSAPP" | "LP_NOVO" | "INDICACAO" | "OUTRO";
+            /**
+             * @description Concessionária da sede
+             * @enum {string}
+             */
+            concessionaria?: "ENERGISA_MS";
+            endereco?: components["schemas"]["EnderecoAssociado"];
+            dadosPessoais?: components["schemas"]["DadosPessoaisAssociado"];
+            comunicacao?: components["schemas"]["ComunicacaoAssociado"];
+            /**
+             * Format: int64
+             * @description Usuário ativo (GET /equipe)
+             */
+            vendedorId?: number;
+            responsaveisIds?: number[];
+            compartilhadoComIds?: number[];
+            /** @description Tags do catálogo (GET /associados/tags) */
+            tagIds?: number[];
+            /** @description Valores dos campos personalizados ativos */
+            camposPersonalizados?: components["schemas"]["ValorCampoPersonalizadoRequest"][];
         };
         NovaUcRequest: {
             /** @enum {string} */
@@ -1973,6 +2256,21 @@ export interface components {
             numero: string;
             denominacao?: string;
             endereco?: string;
+        };
+        NovaNotaRequest: {
+            /** @description Até 2000 caracteres; quebras de linha mantidas */
+            texto: string;
+            /** @description Usuários ativos mencionados (GET /equipe) */
+            mencoes?: number[];
+        };
+        NotaAssociado: {
+            /** Format: int64 */
+            id: number;
+            texto: string;
+            autor: components["schemas"]["UsuarioReferencia"];
+            /** Format: date-time */
+            criadoEm: string;
+            mencoes: components["schemas"]["UsuarioReferencia"][];
         };
         VersaoRequest: {
             /** Format: int64 */
@@ -2135,6 +2433,17 @@ export interface components {
             /** @description Energia compensada (kWh); ausente quando não consta (não é zero) */
             energiaCompensadaKwh?: number;
         };
+        NovaTagRequest: {
+            nome: string;
+        };
+        CampoPersonalizadoRequest: {
+            nome: string;
+            /** @enum {string} */
+            tipo: "TEXTO_CURTO" | "DATA" | "SIM_NAO";
+            descricao?: string;
+            /** @description Ausente: não obrigatório */
+            obrigatorio?: boolean;
+        };
         /** @description Somente o nome é editável nesta etapa */
         EdicaoUsuarioRequest: {
             nome: string;
@@ -2282,6 +2591,14 @@ export interface components {
             totalItens: number;
             /** Format: int32 */
             totalPaginas: number;
+        };
+        /** @description Usuário ativo da equipe; sem e-mail nem dados administrativos */
+        MembroEquipe: {
+            /** Format: int64 */
+            id: number;
+            nome: string;
+            /** @description Nomes dos perfis, para o papel exibido na seleção */
+            perfis: string[];
         };
         Csrf: {
             /** @example X-XSRF-TOKEN */
@@ -2518,11 +2835,23 @@ export interface components {
             nomeFantasia?: string;
             /** Format: int64 */
             quantidadeUcs: number;
+            responsaveis: components["schemas"]["UsuarioReferencia"][];
             /** Format: date-time */
             criadoEm: string;
         };
         PaginaAssociados: {
             itens: components["schemas"]["AssociadoResumo"][];
+            /** Format: int32 */
+            pagina: number;
+            /** Format: int32 */
+            tamanho: number;
+            /** Format: int64 */
+            totalItens: number;
+            /** Format: int32 */
+            totalPaginas: number;
+        };
+        PaginaNotas: {
+            itens: components["schemas"]["NotaAssociado"][];
             /** Format: int32 */
             pagina: number;
             /** Format: int32 */
@@ -3139,6 +3468,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Contato"];
+                };
+            };
+        };
+    };
+    editarCampoPersonalizado: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campoId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EdicaoCampoPersonalizadoRequest"];
+            };
+        };
+        responses: {
+            /** @description CONFLITO_CONCORRENTE, CAMPO_JA_CADASTRADO ou CAMPO_COM_VALORES */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampoPersonalizado"];
                 };
             };
         };
@@ -4389,6 +4744,7 @@ export interface operations {
             query?: {
                 busca?: string;
                 tipo?: "PF" | "PJ";
+                responsavelId?: number;
                 ordenacao?: "NOME" | "CADASTRO_RECENTE";
                 pagina?: number;
                 tamanho?: number;
@@ -4496,6 +4852,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UnidadeConsumidora"];
+                };
+            };
+        };
+    };
+    listarNotasAssociado: {
+        parameters: {
+            query?: {
+                pagina?: number;
+                tamanho?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaNotas"];
+                };
+            };
+        };
+    };
+    registrarNotaAssociado: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NovaNotaRequest"];
+            };
+        };
+        responses: {
+            /** @description Nota registrada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotaAssociado"];
                 };
             };
         };
@@ -4746,6 +5153,188 @@ export interface operations {
             };
         };
     };
+    listarTagsAssociado: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagAssociado"][];
+                };
+            };
+        };
+    };
+    criarTagAssociado: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NovaTagRequest"];
+            };
+        };
+        responses: {
+            /** @description Tag criada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagAssociado"];
+                };
+            };
+            /** @description TAG_JA_CADASTRADA: mesmo nome, sem diferenciar caixa e acentos */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagAssociado"];
+                };
+            };
+        };
+    };
+    listarCamposPersonalizados: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampoPersonalizado"][];
+                };
+            };
+        };
+    };
+    criarCampoPersonalizado: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CampoPersonalizadoRequest"];
+            };
+        };
+        responses: {
+            /** @description Campo criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampoPersonalizado"];
+                };
+            };
+            /** @description CAMPO_JA_CADASTRADO: mesmo nome entre os não excluídos */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampoPersonalizado"];
+                };
+            };
+        };
+    };
+    excluirCampoPersonalizado: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campoId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersaoRequest"];
+            };
+        };
+        responses: {
+            /** @description Campo excluído */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    desativarCampoPersonalizado: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campoId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersaoRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampoPersonalizado"];
+                };
+            };
+        };
+    };
+    ativarCampoPersonalizado: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campoId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersaoRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampoPersonalizado"];
+                };
+            };
+        };
+    };
     obterUsuario: {
         parameters: {
             query?: never;
@@ -4912,6 +5501,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaginaHistoricoUsinas"];
+                };
+            };
+        };
+    };
+    listarEquipe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MembroEquipe"][];
                 };
             };
         };

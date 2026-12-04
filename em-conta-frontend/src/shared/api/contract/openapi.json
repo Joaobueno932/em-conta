@@ -623,7 +623,7 @@
         "tags": [
           "Associados"
         ],
-        "summary": "Edita nome/razão social e nome fantasia; tipo e documento não mudam (associados:editar)",
+        "summary": "Edita nome/razão social, nome fantasia e o complemento cadastral; tipo e documento não mudam (associados:editar)",
         "operationId": "editarAssociado",
         "parameters": [
           {
@@ -824,6 +824,48 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Contato"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/associados/campos-personalizados/{campoId}": {
+      "put": {
+        "tags": [
+          "Associados"
+        ],
+        "summary": "Edita nome, descrição, obrigatoriedade e, sem valores gravados, o tipo (associados:configurar-campos)",
+        "operationId": "editarCampoPersonalizado",
+        "parameters": [
+          {
+            "name": "campoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EdicaoCampoPersonalizadoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "409": {
+            "description": "CONFLITO_CONCORRENTE, CAMPO_JA_CADASTRADO ou CAMPO_COM_VALORES",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampoPersonalizado"
                 }
               }
             }
@@ -2638,7 +2680,7 @@
         "tags": [
           "Associados"
         ],
-        "summary": "Lista paginada; busca por nome, razão social, nome fantasia ou CPF/CNPJ (associados:consultar)",
+        "summary": "Lista paginada; busca por nome, razão social, nome fantasia ou CPF/CNPJ e filtro por responsável (associados:consultar)",
         "operationId": "listarAssociados",
         "parameters": [
           {
@@ -2661,6 +2703,15 @@
                 "PF",
                 "PJ"
               ]
+            }
+          },
+          {
+            "name": "responsavelId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
             }
           },
           {
@@ -2832,6 +2883,102 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UnidadeConsumidora"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/associados/{id}/notas": {
+      "get": {
+        "tags": [
+          "Associados"
+        ],
+        "summary": "Notas do associado, da mais recente para a mais antiga (associados:consultar-historico)",
+        "operationId": "listarNotasAssociado",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0,
+              "maximum": 100000,
+              "minimum": 0
+            }
+          },
+          {
+            "name": "tamanho",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20,
+              "maximum": 50,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginaNotas"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Associados"
+        ],
+        "summary": "Registra nota com menções (associados:anotar)",
+        "operationId": "registrarNotaAssociado",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NovaNotaRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Nota registrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotaAssociado"
                 }
               }
             }
@@ -3254,6 +3401,251 @@
         }
       }
     },
+    "/api/v1/associados/tags": {
+      "get": {
+        "tags": [
+          "Associados"
+        ],
+        "summary": "Catálogo de tags, por nome (associados:consultar)",
+        "operationId": "listarTagsAssociado",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TagAssociado"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Associados"
+        ],
+        "summary": "Cria tag no catálogo, a partir do formulário (associados:cadastrar ou associados:editar)",
+        "operationId": "criarTagAssociado",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NovaTagRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Tag criada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TagAssociado"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "TAG_JA_CADASTRADA: mesmo nome, sem diferenciar caixa e acentos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TagAssociado"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/associados/campos-personalizados": {
+      "get": {
+        "tags": [
+          "Associados"
+        ],
+        "summary": "Campos personalizados ativos e inativos, na ordem do catálogo (associados:consultar)",
+        "operationId": "listarCamposPersonalizados",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CampoPersonalizado"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Associados"
+        ],
+        "summary": "Cria campo ativo (associados:configurar-campos)",
+        "operationId": "criarCampoPersonalizado",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampoPersonalizadoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Campo criado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampoPersonalizado"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CAMPO_JA_CADASTRADO: mesmo nome entre os não excluídos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampoPersonalizado"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/associados/campos-personalizados/{campoId}/exclusao": {
+      "post": {
+        "tags": [
+          "Associados"
+        ],
+        "summary": "Exclusão lógica: sai do catálogo e da ficha; os valores ficam no banco (associados:configurar-campos)",
+        "operationId": "excluirCampoPersonalizado",
+        "parameters": [
+          {
+            "name": "campoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VersaoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Campo excluído"
+          }
+        }
+      }
+    },
+    "/api/v1/associados/campos-personalizados/{campoId}/desativacao": {
+      "post": {
+        "tags": [
+          "Associados"
+        ],
+        "summary": "Sai do formulário; os valores gravados ficam (associados:configurar-campos)",
+        "operationId": "desativarCampoPersonalizado",
+        "parameters": [
+          {
+            "name": "campoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VersaoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampoPersonalizado"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/associados/campos-personalizados/{campoId}/ativacao": {
+      "post": {
+        "tags": [
+          "Associados"
+        ],
+        "summary": "Volta ao formulário (associados:configurar-campos)",
+        "operationId": "ativarCampoPersonalizado",
+        "parameters": [
+          {
+            "name": "campoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VersaoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampoPersonalizado"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/usuarios/{id}": {
       "get": {
         "tags": [
@@ -3534,6 +3926,30 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PaginaHistoricoUsinas"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/equipe": {
+      "get": {
+        "tags": [
+          "Usuários"
+        ],
+        "summary": "Usuários ativos para atribuir a associados e mencionar em notas, sem e-mail (equipe:consultar)",
+        "operationId": "listarEquipe",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MembroEquipe"
+                  }
                 }
               }
             }
@@ -5293,8 +5709,70 @@
           "versaoConversa"
         ]
       },
+      "ComunicacaoAssociado": {
+        "type": "object",
+        "description": "Preferências de comunicação (só a escolha registrada)",
+        "properties": {
+          "relatorioEmail": {
+            "type": "boolean"
+          },
+          "relatorioWhatsapp": {
+            "type": "boolean"
+          },
+          "acessoPortal": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "acessoPortal",
+          "relatorioEmail",
+          "relatorioWhatsapp"
+        ]
+      },
+      "DadosPessoaisAssociado": {
+        "type": "object",
+        "description": "Somente PF; fora da listagem e do histórico com valores",
+        "properties": {
+          "nascimento": {
+            "type": "string",
+            "format": "date"
+          },
+          "genero": {
+            "type": "string",
+            "enum": [
+              "FEMININO",
+              "MASCULINO",
+              "OUTRO",
+              "NAO_INFORMADO"
+            ]
+          },
+          "estadoCivil": {
+            "type": "string",
+            "enum": [
+              "SOLTEIRO",
+              "CASADO",
+              "DIVORCIADO",
+              "VIUVO",
+              "UNIAO_ESTAVEL"
+            ]
+          },
+          "nacionalidade": {
+            "type": "string",
+            "enum": [
+              "BRASILEIRA",
+              "ESTRANGEIRA"
+            ]
+          },
+          "naturalidade": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 0
+          }
+        }
+      },
       "EdicaoAssociadoRequest": {
         "type": "object",
+        "description": "Substitui os dados e o complemento: campo ausente fica vazio",
         "properties": {
           "versao": {
             "type": "integer",
@@ -5310,11 +5788,145 @@
             "type": "string",
             "maxLength": 1000,
             "minLength": 0
+          },
+          "numeroCliente": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 0
+          },
+          "origem": {
+            "type": "string",
+            "enum": [
+              "PROSPECCAO_COMERCIAL",
+              "WHATSAPP",
+              "LP_NOVO",
+              "INDICACAO",
+              "OUTRO"
+            ]
+          },
+          "concessionaria": {
+            "type": "string",
+            "description": "Concessionária da sede",
+            "enum": [
+              "ENERGISA_MS"
+            ]
+          },
+          "endereco": {
+            "$ref": "#/components/schemas/EnderecoAssociado"
+          },
+          "dadosPessoais": {
+            "$ref": "#/components/schemas/DadosPessoaisAssociado"
+          },
+          "comunicacao": {
+            "$ref": "#/components/schemas/ComunicacaoAssociado"
+          },
+          "vendedorId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Usuário ativo (GET /equipe)"
+          },
+          "responsaveisIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "maxItems": 50,
+            "minItems": 0
+          },
+          "compartilhadoComIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "maxItems": 50,
+            "minItems": 0
+          },
+          "tagIds": {
+            "type": "array",
+            "description": "Tags do catálogo (GET /associados/tags)",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "maxItems": 50,
+            "minItems": 0
+          },
+          "camposPersonalizados": {
+            "type": "array",
+            "description": "Valores dos campos personalizados ativos; os de campos inativos não mudam",
+            "items": {
+              "$ref": "#/components/schemas/ValorCampoPersonalizadoRequest"
+            },
+            "maxItems": 100,
+            "minItems": 0
           }
         },
         "required": [
           "nome",
           "versao"
+        ]
+      },
+      "EnderecoAssociado": {
+        "type": "object",
+        "description": "Endereço da sede (PJ) ou residencial (PF)",
+        "properties": {
+          "cep": {
+            "type": "string",
+            "description": "Na resposta, só os 8 dígitos",
+            "maxLength": 1000,
+            "minLength": 0
+          },
+          "logradouro": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 0
+          },
+          "numero": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 0
+          },
+          "complemento": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 0
+          },
+          "bairro": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 0
+          },
+          "cidade": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 0
+          },
+          "uf": {
+            "type": "string",
+            "example": "MS",
+            "maxLength": 1000,
+            "minLength": 0
+          }
+        }
+      },
+      "ValorCampoPersonalizadoRequest": {
+        "type": "object",
+        "properties": {
+          "campoId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "valor": {
+            "type": "string",
+            "description": "Texto, data AAAA-MM-DD ou SIM/NAO, conforme o tipo; vazio limpa",
+            "maxLength": 1000,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "campoId"
         ]
       },
       "Associado": {
@@ -5352,6 +5964,62 @@
             "type": "integer",
             "format": "int64"
           },
+          "numeroCliente": {
+            "type": "string"
+          },
+          "origem": {
+            "type": "string",
+            "enum": [
+              "PROSPECCAO_COMERCIAL",
+              "WHATSAPP",
+              "LP_NOVO",
+              "INDICACAO",
+              "OUTRO"
+            ]
+          },
+          "concessionaria": {
+            "type": "string",
+            "enum": [
+              "ENERGISA_MS"
+            ]
+          },
+          "endereco": {
+            "$ref": "#/components/schemas/EnderecoAssociado"
+          },
+          "dadosPessoais": {
+            "$ref": "#/components/schemas/DadosPessoaisAssociado",
+            "description": "Somente PF; nulo para PJ"
+          },
+          "comunicacao": {
+            "$ref": "#/components/schemas/ComunicacaoAssociado"
+          },
+          "vendedor": {
+            "$ref": "#/components/schemas/UsuarioReferencia"
+          },
+          "responsaveis": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UsuarioReferencia"
+            }
+          },
+          "compartilhadoCom": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UsuarioReferencia"
+            }
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TagAssociado"
+            }
+          },
+          "camposPersonalizados": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ValorCampoPersonalizado"
+            }
+          },
           "criadoEm": {
             "type": "string",
             "format": "date-time"
@@ -5375,13 +6043,19 @@
         "required": [
           "atualizadoEm",
           "atualizadoPor",
+          "camposPersonalizados",
+          "compartilhadoCom",
+          "comunicacao",
           "contatos",
           "criadoEm",
           "criadoPor",
           "documento",
+          "endereco",
           "id",
           "nome",
           "quantidadeUcs",
+          "responsaveis",
+          "tags",
           "tipo",
           "versao"
         ]
@@ -5429,6 +6103,75 @@
           "id",
           "nome",
           "versao"
+        ]
+      },
+      "TagAssociado": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nome": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "nome"
+        ]
+      },
+      "UsuarioReferencia": {
+        "type": "object",
+        "description": "Usuário interno citado no cadastro (equipe, menções)",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nome": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "nome"
+        ]
+      },
+      "ValorCampoPersonalizado": {
+        "type": "object",
+        "description": "Valor do associado num campo não excluído",
+        "properties": {
+          "campoId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nome": {
+            "type": "string"
+          },
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "TEXTO_CURTO",
+              "DATA",
+              "SIM_NAO"
+            ]
+          },
+          "ativo": {
+            "type": "boolean",
+            "description": "Campo inativo: o valor fica, mas sai do formulário"
+          },
+          "valor": {
+            "type": "string",
+            "description": "Texto, data AAAA-MM-DD ou SIM/NAO"
+          }
+        },
+        "required": [
+          "ativo",
+          "campoId",
+          "nome",
+          "tipo",
+          "valor"
         ]
       },
       "EdicaoUcRequest": {
@@ -5533,6 +6276,90 @@
         },
         "required": [
           "nome",
+          "versao"
+        ]
+      },
+      "EdicaoCampoPersonalizadoRequest": {
+        "type": "object",
+        "description": "O tipo só muda enquanto não há valores",
+        "properties": {
+          "versao": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nome": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 0
+          },
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "TEXTO_CURTO",
+              "DATA",
+              "SIM_NAO"
+            ]
+          },
+          "descricao": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 0
+          },
+          "obrigatorio": {
+            "type": "boolean",
+            "description": "Ausente: não obrigatório"
+          }
+        },
+        "required": [
+          "nome",
+          "tipo",
+          "versao"
+        ]
+      },
+      "CampoPersonalizado": {
+        "type": "object",
+        "description": "Campo do catálogo (excluídos não aparecem)",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nome": {
+            "type": "string"
+          },
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "TEXTO_CURTO",
+              "DATA",
+              "SIM_NAO"
+            ]
+          },
+          "descricao": {
+            "type": "string"
+          },
+          "obrigatorio": {
+            "type": "boolean"
+          },
+          "ativo": {
+            "type": "boolean"
+          },
+          "ordem": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "versao": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "ativo",
+          "id",
+          "nome",
+          "obrigatorio",
+          "ordem",
+          "tipo",
           "versao"
         ]
       },
@@ -6190,6 +7017,79 @@
             },
             "maxItems": 50,
             "minItems": 0
+          },
+          "numeroCliente": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 0
+          },
+          "origem": {
+            "type": "string",
+            "enum": [
+              "PROSPECCAO_COMERCIAL",
+              "WHATSAPP",
+              "LP_NOVO",
+              "INDICACAO",
+              "OUTRO"
+            ]
+          },
+          "concessionaria": {
+            "type": "string",
+            "description": "Concessionária da sede",
+            "enum": [
+              "ENERGISA_MS"
+            ]
+          },
+          "endereco": {
+            "$ref": "#/components/schemas/EnderecoAssociado"
+          },
+          "dadosPessoais": {
+            "$ref": "#/components/schemas/DadosPessoaisAssociado"
+          },
+          "comunicacao": {
+            "$ref": "#/components/schemas/ComunicacaoAssociado"
+          },
+          "vendedorId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Usuário ativo (GET /equipe)"
+          },
+          "responsaveisIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "maxItems": 50,
+            "minItems": 0
+          },
+          "compartilhadoComIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "maxItems": 50,
+            "minItems": 0
+          },
+          "tagIds": {
+            "type": "array",
+            "description": "Tags do catálogo (GET /associados/tags)",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "maxItems": 50,
+            "minItems": 0
+          },
+          "camposPersonalizados": {
+            "type": "array",
+            "description": "Valores dos campos personalizados ativos",
+            "items": {
+              "$ref": "#/components/schemas/ValorCampoPersonalizadoRequest"
+            },
+            "maxItems": 100,
+            "minItems": 0
           }
         },
         "required": [
@@ -6227,6 +7127,62 @@
         "required": [
           "concessionaria",
           "numero"
+        ]
+      },
+      "NovaNotaRequest": {
+        "type": "object",
+        "properties": {
+          "texto": {
+            "type": "string",
+            "description": "Até 2000 caracteres; quebras de linha mantidas",
+            "maxLength": 4000,
+            "minLength": 0
+          },
+          "mencoes": {
+            "type": "array",
+            "description": "Usuários ativos mencionados (GET /equipe)",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "maxItems": 50,
+            "minItems": 0
+          }
+        },
+        "required": [
+          "texto"
+        ]
+      },
+      "NotaAssociado": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "texto": {
+            "type": "string"
+          },
+          "autor": {
+            "$ref": "#/components/schemas/UsuarioReferencia"
+          },
+          "criadoEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "mencoes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UsuarioReferencia"
+            }
+          }
+        },
+        "required": [
+          "autor",
+          "criadoEm",
+          "id",
+          "mencoes",
+          "texto"
         ]
       },
       "VersaoRequest": {
@@ -6660,6 +7616,50 @@
           "versao"
         ]
       },
+      "NovaTagRequest": {
+        "type": "object",
+        "properties": {
+          "nome": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "nome"
+        ]
+      },
+      "CampoPersonalizadoRequest": {
+        "type": "object",
+        "properties": {
+          "nome": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 0
+          },
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "TEXTO_CURTO",
+              "DATA",
+              "SIM_NAO"
+            ]
+          },
+          "descricao": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 0
+          },
+          "obrigatorio": {
+            "type": "boolean",
+            "description": "Ausente: não obrigatório"
+          }
+        },
+        "required": [
+          "nome",
+          "tipo"
+        ]
+      },
       "EdicaoUsuarioRequest": {
         "type": "object",
         "description": "Somente o nome é editável nesta etapa",
@@ -7088,6 +8088,31 @@
           "tamanho",
           "totalItens",
           "totalPaginas"
+        ]
+      },
+      "MembroEquipe": {
+        "type": "object",
+        "description": "Usuário ativo da equipe; sem e-mail nem dados administrativos",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nome": {
+            "type": "string"
+          },
+          "perfis": {
+            "type": "array",
+            "description": "Nomes dos perfis, para o papel exibido na seleção",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "nome",
+          "perfis"
         ]
       },
       "Csrf": {
@@ -7743,6 +8768,12 @@
             "type": "integer",
             "format": "int64"
           },
+          "responsaveis": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UsuarioReferencia"
+            }
+          },
           "criadoEm": {
             "type": "string",
             "format": "date-time"
@@ -7754,6 +8785,7 @@
           "id",
           "nome",
           "quantidadeUcs",
+          "responsaveis",
           "tipo"
         ]
       },
@@ -7764,6 +8796,40 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/AssociadoResumo"
+            }
+          },
+          "pagina": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tamanho": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalItens": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalPaginas": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "required": [
+          "itens",
+          "pagina",
+          "tamanho",
+          "totalItens",
+          "totalPaginas"
+        ]
+      },
+      "PaginaNotas": {
+        "type": "object",
+        "properties": {
+          "itens": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotaAssociado"
             }
           },
           "pagina": {
