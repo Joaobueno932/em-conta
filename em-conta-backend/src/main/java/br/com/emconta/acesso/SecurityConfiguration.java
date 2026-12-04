@@ -127,6 +127,12 @@ class SecurityConfiguration {
             auth.requestMatchers(HttpMethod.PUT, "/api/v1/associados/*/ucs/*")
                     .hasAuthority(Permissao.UCS_EDITAR.autoridade());
 
+            // Notas da linha do tempo: a leitura acompanha o histórico do associado.
+            auth.requestMatchers(HttpMethod.GET, "/api/v1/associados/*/notas")
+                    .hasAuthority(Permissao.ASSOCIADOS_CONSULTAR_HISTORICO.autoridade());
+            auth.requestMatchers(HttpMethod.POST, "/api/v1/associados/*/notas")
+                    .hasAuthority(Permissao.ASSOCIADOS_ANOTAR.autoridade());
+
             // Vínculos de usina vistos pela ficha do associado (rota do módulo de usinas).
             auth.requestMatchers(HttpMethod.GET, "/api/v1/associados/*/vinculos-usina")
                     .hasAuthority(Permissao.VINCULOS_USINA_CONSULTAR.autoridade());

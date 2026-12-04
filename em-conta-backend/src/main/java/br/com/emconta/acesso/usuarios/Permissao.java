@@ -23,6 +23,8 @@ public enum Permissao {
     ASSOCIADOS_CONSULTAR_HISTORICO("associados:consultar-historico"),
     /** Catálogo de campos personalizados do cadastro: criar, editar, ativar, desativar e excluir. */
     ASSOCIADOS_CONFIGURAR_CAMPOS("associados:configurar-campos"),
+    /** Registrar notas na linha do tempo do associado, com menções (a leitura acompanha o histórico). */
+    ASSOCIADOS_ANOTAR("associados:anotar"),
     UCS_CONSULTAR("ucs:consultar"),
     UCS_CADASTRAR("ucs:cadastrar"),
     UCS_EDITAR("ucs:editar"),

@@ -244,6 +244,32 @@ final class AssociadosApi {
             @Schema(requiredMode = REQUIRED) long id,
             @Schema(requiredMode = REQUIRED) String nome) {}
 
+    @Schema(name = "NovaNotaRequest")
+    record NovaNotaRequest(
+            @Schema(requiredMode = REQUIRED, description = "Até 2000 caracteres; quebras de linha mantidas")
+            @NotNull
+            @Size(max = 4000)
+            String texto,
+
+            @Schema(description = "Usuários ativos mencionados (GET /equipe)") @Size(max = 50)
+            List<@NotNull Long> mencoes) {}
+
+    @Schema(name = "NotaAssociado")
+    record NotaResponse(
+            @Schema(requiredMode = REQUIRED) long id,
+            @Schema(requiredMode = REQUIRED) String texto,
+            @Schema(requiredMode = REQUIRED) UsuarioReferenciaResponse autor,
+            @Schema(requiredMode = REQUIRED) Instant criadoEm,
+            @Schema(requiredMode = REQUIRED) List<UsuarioReferenciaResponse> mencoes) {}
+
+    @Schema(name = "PaginaNotas")
+    record PaginaNotasResponse(
+            @Schema(requiredMode = REQUIRED) List<NotaResponse> itens,
+            @Schema(requiredMode = REQUIRED) int pagina,
+            @Schema(requiredMode = REQUIRED) int tamanho,
+            @Schema(requiredMode = REQUIRED) long totalItens,
+            @Schema(requiredMode = REQUIRED) int totalPaginas) {}
+
     @Schema(name = "TagAssociado")
     record TagResponse(
             @Schema(requiredMode = REQUIRED) long id,
@@ -283,7 +309,9 @@ final class AssociadosApi {
 
             @Schema(requiredMode = REQUIRED) @NotNull CamposPersonalizados.Tipo tipo,
             @Size(max = BRUTO) String descricao,
-            @Schema(description = "Ausente: não obrigatório") Boolean obrigatorio) {
+
+            @Schema(description = "Ausente: não obrigatório")
+            Boolean obrigatorio) {
 
         CamposPersonalizados.DadosCampo dados() {
             return new CamposPersonalizados.DadosCampo(nome, tipo, descricao, Boolean.TRUE.equals(obrigatorio));
@@ -299,7 +327,9 @@ final class AssociadosApi {
 
             @Schema(requiredMode = REQUIRED) @NotNull CamposPersonalizados.Tipo tipo,
             @Size(max = BRUTO) String descricao,
-            @Schema(description = "Ausente: não obrigatório") Boolean obrigatorio) {
+
+            @Schema(description = "Ausente: não obrigatório")
+            Boolean obrigatorio) {
 
         CamposPersonalizados.DadosCampo dados() {
             return new CamposPersonalizados.DadosCampo(nome, tipo, descricao, Boolean.TRUE.equals(obrigatorio));
