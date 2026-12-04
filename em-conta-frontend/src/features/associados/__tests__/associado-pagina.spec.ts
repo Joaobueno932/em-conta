@@ -14,6 +14,8 @@ const PERMISSOES = [
   'associados:editar',
   'associados:consultar-historico',
   'associados:anotar',
+  'associados:consultar-documentos',
+  'associados:enviar-documentos',
   'equipe:consultar',
   'ucs:consultar',
   'ucs:cadastrar',
@@ -104,6 +106,7 @@ function api(extra: Rotas = {}) {
     'GET /api/v1/associados/7/ucs': () => jsonResponse(UCS),
     'GET /api/v1/associados/7/historico': vazia,
     'GET /api/v1/associados/7/notas': vazia,
+    'GET /api/v1/associados/7/documentos': () => jsonResponse([]),
     'GET /api/v1/equipe': () => jsonResponse(EQUIPE),
     'GET /api/v1/associados/tags': () => jsonResponse([{ id: 5, nome: 'Agronegócio' }]),
     'GET /api/v1/associados/campos-personalizados': () =>
@@ -200,6 +203,69 @@ describe('página do associado — pranchas AD e OV-D', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Aplicar filtros' }))
     expect(await screen.findByText('Mostrando 1 de 3 UCs · 16 colunas')).toBeInTheDocument()
     expect(screen.getByText('Status: Em contratação')).toBeInTheDocument()
+  })
+
+  it('anexa, lista e remove arquivos pela API de documentos (AD-01)', async () => {
+    const documentos: Record<string, unknown>[] = [
+      {
+        id: 31,
+        tipo: 'IDENTIFICACAO',
+        tipoRotulo: 'Documento de identificação com foto',
+        descricao: 'do representante',
+        nomeArquivo: 'cnh.pdf',
+        formato: 'PDF',
+        tamanho: 296960,
+        enviadoEm: '2026-10-18T12:00:00Z',
+        enviadoPor: autor,
+        versao: 0,
+      },
+    ]
+    let enviado: FormData | null = null
+    const { fetchFn, chamadas } = api({
+      'GET /api/v1/associados/7/documentos': () => jsonResponse(documentos),
+      'POST /api/v1/associados/7/documentos': (init) => {
+        enviado = init?.body as FormData
+        const novo = {
+          id: 32,
+          tipo: 'OUTRO',
+          tipoRotulo: 'Outro',
+          nomeArquivo: 'conta-energisa.pdf',
+          formato: 'PDF',
+          tamanho: 2048,
+          enviadoEm: '2026-10-19T12:00:00Z',
+          enviadoPor: autor,
+          versao: 0,
+        }
+        documentos.push(novo)
+        return jsonResponse(novo, 201)
+      },
+      'POST /api/v1/associados/7/documentos/32/remocao': () => {
+        documentos.pop()
+        return new Response(null, { status: 204 })
+      },
+    })
+    await montarApp(fetchFn, '/associados/7')
+    const arquivos = await screen.findByRole('region', { name: 'Arquivos' })
+
+    await fireEvent.click(within(arquivos).getByRole('tab', { name: 'Documentos' }))
+    expect(
+      await within(arquivos).findByText('Documento de identificação com foto'),
+    ).toBeInTheDocument()
+
+    await fireEvent.click(within(arquivos).getByRole('tab', { name: 'Anexos' }))
+    const entrada = arquivos.querySelector<HTMLInputElement>('input[type=file]')!
+    await fireEvent.change(entrada, {
+      target: {
+        files: [new File(['%PDF-1.4'], 'conta-energisa.pdf', { type: 'application/pdf' })],
+      },
+    })
+    expect(await screen.findByText('conta-energisa.pdf anexado ao cadastro.')).toBeInTheDocument()
+    expect(enviado!.get('tipo')).toBe('OUTRO')
+    expect(await within(arquivos).findByText('conta-energisa.pdf')).toBeInTheDocument()
+
+    await fireEvent.click(within(arquivos).getByRole('button', { name: /Remover/ }))
+    expect(await screen.findByText('conta-energisa.pdf removido do cadastro.')).toBeInTheDocument()
+    expect(chamadas).toContain('POST /api/v1/associados/7/documentos/32/remocao')
   })
 
   it('aba Contratos lista os contratos do associado no módulo Contratos (AD-03)', async () => {

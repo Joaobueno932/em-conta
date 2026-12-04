@@ -8,11 +8,16 @@ import { reiniciarHistoricoDemo } from '../historico/historico.mock'
 import { reiniciarPendenciasDemo } from '../pendencias/pendencias.mock'
 import { reiniciarRevisoesDemo } from '../pendencias/revisao.mock'
 
-// Pendências ainda não têm endpoint: a tela lê pendencias.mock.ts e só a sessão vem da API.
+// Pendências ainda não têm endpoint: a tela lê pendencias.mock.ts; a sessão e o histórico geral
+// (aberto pelo menu da linha) vêm da API.
 const api = () =>
   apiFalsa({
     'GET /api/v1/auth/sessao': () =>
-      jsonResponse(usuarioAtual('adm@x.br', ['associados:consultar'])),
+      jsonResponse(
+        usuarioAtual('adm@x.br', ['associados:consultar', 'associados:consultar-historico']),
+      ),
+    'GET /api/v1/historico': () =>
+      jsonResponse({ itens: [], pagina: 0, tamanho: 9, totalItens: 0, totalPaginas: 0 }),
   })
 
 beforeEach(() => {
@@ -112,9 +117,12 @@ describe('Pendências cadastrais', () => {
     )
     await fireEvent.click(screen.getByRole('menuitem', { name: 'Ver histórico do associado' }))
 
+    // As pendências de demonstração não têm id de associado: o histórico abre buscando pelo nome.
     await waitFor(() => expect(router.currentRoute.value.name).toBe('historico-alteracoes'))
-    expect(router.currentRoute.value.query.associado).toBe('Maria Eduarda Lopes')
-    expect(await screen.findByText('Associado: Maria Eduarda Lopes')).toBeInTheDocument()
+    expect(router.currentRoute.value.query.busca).toBe('Maria Eduarda Lopes')
+    expect(await screen.findByRole('searchbox', { name: 'Buscar no histórico' })).toHaveValue(
+      'Maria Eduarda Lopes',
+    )
   })
 
   it('exporta as duas situações com o total de registros', async () => {
