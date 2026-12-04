@@ -9,7 +9,8 @@
  * com usina, rateio e faturamento não fazem parte deste módulo nesta entrega.
  *
  * <p>Depende do módulo de acesso apenas pela API pública {@code br.com.emconta.acesso.Autoria}
- * (usuário autenticado e nomes de autores).
+ * (usuário autenticado, nomes de autores e usuários ativos) e de {@code integracoes} pelo
+ * {@code ArmazenamentoObjetos} (arquivos dos documentos do associado).
  */
 @ApplicationModule(displayName = "Associados")
 package br.com.emconta.associados;

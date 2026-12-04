@@ -12,6 +12,7 @@ import br.com.emconta.associados.cadastro.ConsultaAssociados;
 import br.com.emconta.associados.cadastro.Contato;
 import br.com.emconta.associados.cadastro.DadosContato;
 import br.com.emconta.associados.cadastro.Documentos;
+import br.com.emconta.associados.cadastro.DocumentosAssociado;
 import br.com.emconta.associados.cadastro.EquipeAssociado.Equipe;
 import br.com.emconta.associados.cadastro.EstadoCivil;
 import br.com.emconta.associados.cadastro.Genero;
@@ -19,6 +20,7 @@ import br.com.emconta.associados.cadastro.HistoricoCadastro;
 import br.com.emconta.associados.cadastro.Nacionalidade;
 import br.com.emconta.associados.cadastro.OrigemContato;
 import br.com.emconta.associados.cadastro.TagsAssociado;
+import br.com.emconta.associados.cadastro.TipoDocumento;
 import br.com.emconta.associados.cadastro.TipoPessoa;
 import br.com.emconta.associados.cadastro.UnidadeConsumidora;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -284,6 +286,66 @@ final class AssociadosApi {
     record NovaTagRequest(
             @Schema(requiredMode = REQUIRED) @NotNull @Size(max = BRUTO)
             String nome) {}
+
+    @Schema(name = "DocumentoAssociado", description = "Arquivo do cadastro (removidos não aparecem)")
+    record DocumentoResponse(
+            @Schema(requiredMode = REQUIRED) long id,
+            @Schema(requiredMode = REQUIRED) TipoDocumento tipo,
+            @Schema(requiredMode = REQUIRED) String tipoRotulo,
+            String descricao,
+
+            @Schema(description = "Só na conta de energia e no comprovante de titularidade")
+            Long ucId,
+
+            String ucNumero,
+
+            @Schema(requiredMode = REQUIRED, description = "Nome higienizado")
+            String nomeArquivo,
+
+            @Schema(requiredMode = REQUIRED) DocumentosAssociado.Formato formato,
+
+            @Schema(requiredMode = REQUIRED, description = "Bytes")
+            long tamanho,
+
+            @Schema(requiredMode = REQUIRED) Instant enviadoEm,
+            @Schema(requiredMode = REQUIRED) UsuarioReferenciaResponse enviadoPor,
+
+            @Schema(requiredMode = REQUIRED, description = "Enviar de volta na remoção")
+            long versao) {}
+
+    @Schema(name = "AssociadoReferencia")
+    record AssociadoReferenciaResponse(
+            @Schema(requiredMode = REQUIRED) long id,
+            @Schema(requiredMode = REQUIRED) String nome,
+            @Schema(requiredMode = REQUIRED) TipoPessoa tipo) {}
+
+    @Schema(name = "RegistroHistoricoGeral", description = "Registro do histórico com o associado a que se refere")
+    record RegistroHistoricoGeralResponse(
+            @Schema(requiredMode = REQUIRED) long id,
+
+            @Schema(requiredMode = REQUIRED, example = "EVT-000123")
+            String evento,
+
+            @Schema(requiredMode = REQUIRED) Instant ocorridoEm,
+            @Schema(requiredMode = REQUIRED) AssociadoReferenciaResponse associado,
+            @Schema(requiredMode = REQUIRED) AcaoHistorico acao,
+            @Schema(requiredMode = REQUIRED) CategoriaHistorico categoria,
+            Long ucId,
+            Long contatoId,
+
+            @Schema(description = "Contato, UC ou tipo de documento afetados")
+            String referencia,
+
+            @Schema(requiredMode = REQUIRED) AutorResponse autor,
+            @Schema(requiredMode = REQUIRED) List<AlteracaoResponse> alteracoes) {}
+
+    @Schema(name = "PaginaHistoricoGeral")
+    record PaginaHistoricoGeralResponse(
+            @Schema(requiredMode = REQUIRED) List<RegistroHistoricoGeralResponse> itens,
+            @Schema(requiredMode = REQUIRED) int pagina,
+            @Schema(requiredMode = REQUIRED) int tamanho,
+            @Schema(requiredMode = REQUIRED) long totalItens,
+            @Schema(requiredMode = REQUIRED) int totalPaginas) {}
 
     @Schema(name = "CampoPersonalizado", description = "Campo do catálogo (excluídos não aparecem)")
     record CampoPersonalizadoResponse(

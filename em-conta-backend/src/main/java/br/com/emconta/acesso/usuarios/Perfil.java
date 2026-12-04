@@ -29,6 +29,8 @@ public enum Perfil {
                     Permissao.ASSOCIADOS_CONSULTAR_HISTORICO,
                     Permissao.ASSOCIADOS_CONFIGURAR_CAMPOS,
                     Permissao.ASSOCIADOS_ANOTAR,
+                    Permissao.ASSOCIADOS_CONSULTAR_DOCUMENTOS,
+                    Permissao.ASSOCIADOS_ENVIAR_DOCUMENTOS,
                     Permissao.UCS_CONSULTAR,
                     Permissao.UCS_CADASTRAR,
                     Permissao.UCS_EDITAR,

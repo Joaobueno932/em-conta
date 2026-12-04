@@ -8,7 +8,9 @@ public enum AcaoHistorico {
     CONTATO_ALTERADO(CategoriaHistorico.CONTATOS),
     CONTATO_REMOVIDO(CategoriaHistorico.CONTATOS),
     UC_CADASTRADA(CategoriaHistorico.UNIDADES_CONSUMIDORAS),
-    UC_ALTERADA(CategoriaHistorico.UNIDADES_CONSUMIDORAS);
+    UC_ALTERADA(CategoriaHistorico.UNIDADES_CONSUMIDORAS),
+    DOCUMENTO_ENVIADO(CategoriaHistorico.DOCUMENTOS),
+    DOCUMENTO_REMOVIDO(CategoriaHistorico.DOCUMENTOS);
 
     private final CategoriaHistorico categoria;
 
@@ -23,6 +25,7 @@ public enum AcaoHistorico {
     public enum CategoriaHistorico {
         CADASTRO,
         CONTATOS,
-        UNIDADES_CONSUMIDORAS
+        UNIDADES_CONSUMIDORAS,
+        DOCUMENTOS
     }
 }

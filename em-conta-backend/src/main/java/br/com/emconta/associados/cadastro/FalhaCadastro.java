@@ -72,6 +72,20 @@ public class FalhaCadastro extends RuntimeException {
         return new FalhaCadastro(HttpStatus.NOT_FOUND, codigo, null, mensagem, null);
     }
 
+    /** Arquivo enviado recusado (formato, extensão ou vazio), no campo {@code arquivo}. */
+    public static FalhaCadastro arquivoInvalido(String mensagem) {
+        return new FalhaCadastro(HttpStatus.BAD_REQUEST, "ARQUIVO_INVALIDO", "arquivo", mensagem, null);
+    }
+
+    public static FalhaCadastro arquivoMuitoGrande(String mensagem) {
+        return new FalhaCadastro(HttpStatus.CONTENT_TOO_LARGE, "ARQUIVO_MUITO_GRANDE", "arquivo", mensagem, null);
+    }
+
+    /** Recurso de infraestrutura indisponível (armazenamento de arquivos); nada foi registrado. */
+    public static FalhaCadastro indisponivel(String codigo, String mensagem) {
+        return new FalhaCadastro(HttpStatus.SERVICE_UNAVAILABLE, codigo, null, mensagem, null);
+    }
+
     public HttpStatus status() {
         return status;
     }

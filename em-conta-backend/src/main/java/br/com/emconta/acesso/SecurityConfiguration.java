@@ -137,6 +137,22 @@ class SecurityConfiguration {
             auth.requestMatchers(HttpMethod.GET, "/api/v1/associados/*/vinculos-usina")
                     .hasAuthority(Permissao.VINCULOS_USINA_CONSULTAR.autoridade());
 
+            // Documentos do associado: o conteúdo acompanha a consulta; a remoção, o envio.
+            auth.requestMatchers(
+                            HttpMethod.GET,
+                            "/api/v1/associados/*/documentos",
+                            "/api/v1/associados/*/documentos/*/conteudo")
+                    .hasAuthority(Permissao.ASSOCIADOS_CONSULTAR_DOCUMENTOS.autoridade());
+            auth.requestMatchers(
+                            HttpMethod.POST,
+                            "/api/v1/associados/*/documentos",
+                            "/api/v1/associados/*/documentos/*/remocao")
+                    .hasAuthority(Permissao.ASSOCIADOS_ENVIAR_DOCUMENTOS.autoridade());
+
+            // Histórico de alterações entre associados (rota do módulo de associados).
+            auth.requestMatchers(HttpMethod.GET, "/api/v1/historico", "/api/v1/historico/*")
+                    .hasAuthority(Permissao.ASSOCIADOS_CONSULTAR_HISTORICO.autoridade());
+
             // Faturas da concessionária da UC (rotas do módulo de faturamento).
             auth.requestMatchers(
                             HttpMethod.GET,

@@ -2686,6 +2686,174 @@
         }
       }
     },
+    "/api/v1/associados/{id}/documentos" : {
+      "get" : {
+        "tags" : [ "Associados" ],
+        "summary" : "Documentos do associado, do mais recente ao mais antigo (associados:consultar-documentos)",
+        "operationId" : "listarDocumentosAssociado",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/DocumentoAssociado"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "Associados" ],
+        "summary" : "Envia PDF, JPG ou PNG até 10 MB, de um tipo da lista (associados:enviar-documentos)",
+        "operationId" : "enviarDocumentoAssociado",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "arquivo" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  },
+                  "tipo" : {
+                    "type" : "string",
+                    "enum" : [ "IDENTIFICACAO", "COMPROVANTE_ENDERECO", "CONTRATO_SOCIAL", "CARTAO_CNPJ", "PROCURACAO", "CONTA_ENERGIA", "COMPROVANTE_TITULARIDADE_UC", "OUTRO" ]
+                  },
+                  "descricao" : {
+                    "type" : "string",
+                    "maxLength" : 1000,
+                    "minLength" : 0
+                  },
+                  "ucId" : {
+                    "type" : "integer",
+                    "format" : "int64"
+                  }
+                },
+                "required" : [ "arquivo", "tipo" ]
+              }
+            }
+          }
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Documento registrado",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DocumentoAssociado"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "DADOS_INVALIDOS ou ARQUIVO_INVALIDO (formato, extensão, vazio)",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DocumentoAssociado"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "ASSOCIADO_NAO_ENCONTRADO ou UC_NAO_ENCONTRADA",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DocumentoAssociado"
+                }
+              }
+            }
+          },
+          "413" : {
+            "description" : "ARQUIVO_MUITO_GRANDE",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DocumentoAssociado"
+                }
+              }
+            }
+          },
+          "503" : {
+            "description" : "ARMAZENAMENTO_NAO_CONFIGURADO ou ARMAZENAMENTO_INDISPONIVEL",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DocumentoAssociado"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/associados/{id}/documentos/{documentoId}/remocao" : {
+      "post" : {
+        "tags" : [ "Associados" ],
+        "summary" : "Remove da lista; o registro e o arquivo continuam guardados (associados:enviar-documentos)",
+        "operationId" : "removerDocumentoAssociado",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "documentoId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/VersaoRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "Documento removido"
+          },
+          "409" : {
+            "description" : "CONFLITO_CONCORRENTE: versão desatualizada"
+          }
+        }
+      }
+    },
     "/api/v1/associados/{id}/contatos" : {
       "post" : {
         "tags" : [ "Associados" ],
@@ -3500,6 +3668,147 @@
         }
       }
     },
+    "/api/v1/historico" : {
+      "get" : {
+        "tags" : [ "Associados" ],
+        "summary" : "Alterações de todos os associados, com busca, filtros e período em instantes UTC (associados:consultar-historico)",
+        "operationId" : "consultarHistoricoGeral",
+        "parameters" : [ {
+          "name" : "busca",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          }
+        }, {
+          "name" : "categoria",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "CADASTRO", "CONTATOS", "UNIDADES_CONSUMIDORAS", "DOCUMENTOS" ]
+          }
+        }, {
+          "name" : "acao",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "ASSOCIADO_CADASTRADO", "ASSOCIADO_ALTERADO", "CONTATO_ADICIONADO", "CONTATO_ALTERADO", "CONTATO_REMOVIDO", "UC_CADASTRADA", "UC_ALTERADA", "DOCUMENTO_ENVIADO", "DOCUMENTO_REMOVIDO" ]
+            },
+            "maxItems" : 20,
+            "minItems" : 0
+          }
+        }, {
+          "name" : "associadoId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "autorId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "desde",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }, {
+          "name" : "ate",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }, {
+          "name" : "ordem",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "RECENTES",
+            "enum" : [ "RECENTES", "ANTIGOS" ]
+          }
+        }, {
+          "name" : "pagina",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0,
+            "maximum" : 100000,
+            "minimum" : 0
+          }
+        }, {
+          "name" : "tamanho",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20,
+            "maximum" : 100,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaginaHistoricoGeral"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/historico/{registroId}" : {
+      "get" : {
+        "tags" : [ "Associados" ],
+        "summary" : "Um registro do histórico, para o detalhe (associados:consultar-historico)",
+        "operationId" : "obterRegistroHistorico",
+        "parameters" : [ {
+          "name" : "registroId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "404" : {
+            "description" : "REGISTRO_NAO_ENCONTRADO",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RegistroHistoricoGeral"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/fazendas/{id}/historico" : {
       "get" : {
         "tags" : [ "Usinas" ],
@@ -4266,7 +4575,7 @@
           "required" : false,
           "schema" : {
             "type" : "string",
-            "enum" : [ "CADASTRO", "CONTATOS", "UNIDADES_CONSUMIDORAS" ]
+            "enum" : [ "CADASTRO", "CONTATOS", "UNIDADES_CONSUMIDORAS", "DOCUMENTOS" ]
           }
         }, {
           "name" : "pagina",
@@ -4301,6 +4610,54 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/associados/{id}/documentos/{documentoId}/conteudo" : {
+      "get" : {
+        "tags" : [ "Associados" ],
+        "summary" : "Arquivo do documento (associados:consultar-documentos)",
+        "operationId" : "conteudoDocumentoAssociado",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "documentoId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "download",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "DOCUMENTO_NAO_ENCONTRADO ou ARQUIVO_NAO_ENCONTRADO"
           }
         }
       }
@@ -6313,6 +6670,60 @@
         },
         "required" : [ "autor", "criadoEm", "id", "mencoes", "texto" ]
       },
+      "DocumentoAssociado" : {
+        "type" : "object",
+        "description" : "Arquivo do cadastro (removidos não aparecem)",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "tipo" : {
+            "type" : "string",
+            "enum" : [ "IDENTIFICACAO", "COMPROVANTE_ENDERECO", "CONTRATO_SOCIAL", "CARTAO_CNPJ", "PROCURACAO", "CONTA_ENERGIA", "COMPROVANTE_TITULARIDADE_UC", "OUTRO" ]
+          },
+          "tipoRotulo" : {
+            "type" : "string"
+          },
+          "descricao" : {
+            "type" : "string"
+          },
+          "ucId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Só na conta de energia e no comprovante de titularidade"
+          },
+          "ucNumero" : {
+            "type" : "string"
+          },
+          "nomeArquivo" : {
+            "type" : "string",
+            "description" : "Nome higienizado"
+          },
+          "formato" : {
+            "type" : "string",
+            "enum" : [ "PDF", "JPG", "PNG" ]
+          },
+          "tamanho" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Bytes"
+          },
+          "enviadoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "enviadoPor" : {
+            "$ref" : "#/components/schemas/UsuarioReferencia"
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Enviar de volta na remoção"
+          }
+        },
+        "required" : [ "enviadoEm", "enviadoPor", "formato", "id", "nomeArquivo", "tamanho", "tipo", "tipoRotulo", "versao" ]
+      },
       "VersaoRequest" : {
         "type" : "object",
         "properties" : {
@@ -6994,6 +7405,118 @@
         },
         "required" : [ "codigo", "nome", "permissoes" ]
       },
+      "AlteracaoHistorico" : {
+        "type" : "object",
+        "description" : "Valores nulos: vazio ou não exibido (dado pessoal)",
+        "properties" : {
+          "campo" : {
+            "type" : "string"
+          },
+          "antes" : {
+            "type" : "string"
+          },
+          "depois" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "campo" ]
+      },
+      "AssociadoReferencia" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "nome" : {
+            "type" : "string"
+          },
+          "tipo" : {
+            "type" : "string",
+            "enum" : [ "PF", "PJ" ]
+          }
+        },
+        "required" : [ "id", "nome", "tipo" ]
+      },
+      "PaginaHistoricoGeral" : {
+        "type" : "object",
+        "properties" : {
+          "itens" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RegistroHistoricoGeral"
+            }
+          },
+          "pagina" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "tamanho" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalItens" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPaginas" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "itens", "pagina", "tamanho", "totalItens", "totalPaginas" ]
+      },
+      "RegistroHistoricoGeral" : {
+        "type" : "object",
+        "description" : "Registro do histórico com o associado a que se refere",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "evento" : {
+            "type" : "string",
+            "example" : "EVT-000123"
+          },
+          "ocorridoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "associado" : {
+            "$ref" : "#/components/schemas/AssociadoReferencia"
+          },
+          "acao" : {
+            "type" : "string",
+            "enum" : [ "ASSOCIADO_CADASTRADO", "ASSOCIADO_ALTERADO", "CONTATO_ADICIONADO", "CONTATO_ALTERADO", "CONTATO_REMOVIDO", "UC_CADASTRADA", "UC_ALTERADA", "DOCUMENTO_ENVIADO", "DOCUMENTO_REMOVIDO" ]
+          },
+          "categoria" : {
+            "type" : "string",
+            "enum" : [ "CADASTRO", "CONTATOS", "UNIDADES_CONSUMIDORAS", "DOCUMENTOS" ]
+          },
+          "ucId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "contatoId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "referencia" : {
+            "type" : "string",
+            "description" : "Contato, UC ou tipo de documento afetados"
+          },
+          "autor" : {
+            "$ref" : "#/components/schemas/Autor"
+          },
+          "alteracoes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AlteracaoHistorico"
+            }
+          }
+        },
+        "required" : [ "acao", "alteracoes", "associado", "autor", "categoria", "evento", "id", "ocorridoEm" ]
+      },
       "FazendaResumo" : {
         "type" : "object",
         "properties" : {
@@ -7658,22 +8181,6 @@
         },
         "required" : [ "itens", "pagina", "tamanho", "totalItens", "totalPaginas" ]
       },
-      "AlteracaoHistorico" : {
-        "type" : "object",
-        "description" : "Valores nulos: vazio ou não exibido (dado pessoal)",
-        "properties" : {
-          "campo" : {
-            "type" : "string"
-          },
-          "antes" : {
-            "type" : "string"
-          },
-          "depois" : {
-            "type" : "string"
-          }
-        },
-        "required" : [ "campo" ]
-      },
       "PaginaHistorico" : {
         "type" : "object",
         "properties" : {
@@ -7715,11 +8222,11 @@
           },
           "acao" : {
             "type" : "string",
-            "enum" : [ "ASSOCIADO_CADASTRADO", "ASSOCIADO_ALTERADO", "CONTATO_ADICIONADO", "CONTATO_ALTERADO", "CONTATO_REMOVIDO", "UC_CADASTRADA", "UC_ALTERADA" ]
+            "enum" : [ "ASSOCIADO_CADASTRADO", "ASSOCIADO_ALTERADO", "CONTATO_ADICIONADO", "CONTATO_ALTERADO", "CONTATO_REMOVIDO", "UC_CADASTRADA", "UC_ALTERADA", "DOCUMENTO_ENVIADO", "DOCUMENTO_REMOVIDO" ]
           },
           "categoria" : {
             "type" : "string",
-            "enum" : [ "CADASTRO", "CONTATOS", "UNIDADES_CONSUMIDORAS" ]
+            "enum" : [ "CADASTRO", "CONTATOS", "UNIDADES_CONSUMIDORAS", "DOCUMENTOS" ]
           },
           "ucId" : {
             "type" : "integer",

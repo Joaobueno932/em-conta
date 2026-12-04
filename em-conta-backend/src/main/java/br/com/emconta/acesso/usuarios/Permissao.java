@@ -25,6 +25,10 @@ public enum Permissao {
     ASSOCIADOS_CONFIGURAR_CAMPOS("associados:configurar-campos"),
     /** Registrar notas na linha do tempo do associado, com menções (a leitura acompanha o histórico). */
     ASSOCIADOS_ANOTAR("associados:anotar"),
+    /** Lista e conteúdo dos documentos do associado. */
+    ASSOCIADOS_CONSULTAR_DOCUMENTOS("associados:consultar-documentos"),
+    /** Enviar e remover documentos do associado. */
+    ASSOCIADOS_ENVIAR_DOCUMENTOS("associados:enviar-documentos"),
     UCS_CONSULTAR("ucs:consultar"),
     UCS_CADASTRAR("ucs:cadastrar"),
     UCS_EDITAR("ucs:editar"),
