@@ -212,21 +212,41 @@ Atendimento; "contratos para assinatura" vem do mock de Contratos.
 | Últimas faturas                           | 2:613  | `GET /api/v1/cobrancas?ordem=-vencimento&tamanho=4`  | `cliente`, `referencia`, `vencimento`, `valor`, `situacao` (PAGO, PENDENTE, VENCIDA); "Ver todas" e o menu levam à página "Em breve" de Cobranças |
 | Atendimento · prévia                      | 2:673  | `ultimaMensagem` (texto curto) no resumo da fila     | hoje a segunda linha mostra a situação da conversa                                                                                                |
 
-## Usinas (`usinas/usinas-complemento.mock.ts`)
+## Usinas (`usinas/usinas-api.ts`)
 
-A listagem, o detalhe, os vínculos e o histórico já vêm da API. O que as pranchas mostram e a API não
-guarda fica no complemento demonstrativo, em memória e por usina: começa vazio (as telas mostram "—")
-e é preenchido no cadastro ou na aba Informações. Nenhum valor é inventado para usinas reais.
+Desde o M3 tudo vem da API e o `usinas-complemento.mock.ts` foi apagado: complemento da usina
+(responsável, tags, coordenadas, potência, inversores, "recebe novos clientes" e estimativa mensal
+com fonte, autor e data), filtros da listagem e da aba de UCs e o cadastro de instituições
+(`/instituicoes`).
 
-| Quadro                               | nodeId                                     | Endpoint necessário                                                                                         | Campos                                                                                                                                                                                 |
-| ------------------------------------ | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| UL-01, UV-01, UI-01 · dados da usina | 199:41695, 199:43851, 199:46990            | campos novos em `Usina`/`UsinaResumo` e em `UsinaRequest`                                                   | `responsavel` (usuário interno), `tags`, `coordenadas`, `instituicao`, `potenciaKwp`, `marcaInversores`, `quantidadeInversores`, `recebeNovosClientes`, `estimativasMensais[12]` (kWh) |
-| OV-U01, OV-U02 · filtros             | 200:45557, 200:45611                       | parâmetros `cidade`, `responsavelId` e `comUcs` (com, sem) em `GET /api/v1/usinas`; UFs e cidades distintas | hoje só UF filtra; cidade, responsável e UCs vinculadas ficam desabilitados                                                                                                            |
-| OV-U04, OV-U14 · exportar            | 200:45653, 200:46273                       | `POST /api/v1/usinas/exportacao` e `POST /api/v1/usinas/{id}/vinculos/exportacao` (formato, escopo)         | o toast avisa que o arquivo é demonstrativo                                                                                                                                            |
-| OV-U08 · possível duplicidade        | 200:45925                                  | `existentes[]` do erro `NOME_POSSIVEL_DUPLICIDADE` com `cidade` e `uf`                                      | hoje o aviso mostra nome e identificador                                                                                                                                               |
-| UU-01 a UU-04 · UCs da usina         | 199:45232, 199:45756, 199:46107, 199:46641 | `GET /api/v1/usinas/{id}/vinculos` com `busca`, `concessionaria`, `inicioDesde` e os dados da UC            | situação da UC (faturando, contratada, vínculo cadastral), novo nº, endereço, tipo, modalidade, conexão, média de consumo, desconto, início do contrato, economia, vencimento, saldo   |
-| OV-U03 · filtros de UCs              | 200:45617                                  | os parâmetros acima                                                                                         | cidade da UC fica desabilitada; busca, concessionária e período filtram no navegador sobre até 100 vínculos                                                                            |
-| OV-U09 a OV-U11 · vincular UC        | 200:46027, 200:46095, 200:46149            | `UcCandidata` com cidade da UC, autor do vínculo vigente e a situação do associado                          | a conferência mostra o associado sem "aguardando 1ª fatura"; o conflito mostra a data sem o autor                                                                                      |
+**Instituição (regra de 04/12/2026).** A instituição (investidor) pertence à fazenda; as usinas da
+fazenda a herdam, e a usina sem fazenda tem a própria (o banco garante "fazenda ou instituição" por
+CHECK). No cadastro da usina, com fazenda a instituição aparece só para leitura; sem fazenda é
+obrigatória (a obrigatoriedade é da tela: a API ainda aceita usina sem nenhuma das duas, por causa
+dos dados antigos). Fazenda pode ficar "Sem instituição", com filtro próprio na lista de fazendas.
+Trocar a instituição é recusado (409 `TROCA_DE_INSTITUICAO_BLOQUEADA`) se alguma usina afetada já
+teve UC vinculada; mandar `instituicaoId` com `fazendaId` dá 422; inativar instituição com fazenda ou
+usina dá 409 `INSTITUICAO_EM_USO`. As três mensagens aparecem nas telas.
+
+| Quadro                               | nodeId                                     | Endpoint necessário                                                                                                                                                       | Campos                                                                                                                                                                                                                       |
+| ------------------------------------ | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| UL-01, UV-01, UI-01 · dados da usina | 199:41695, 199:43851, 199:46990            | ~~campos novos em `Usina`/`UsinaResumo` e em `UsinaRequest`~~ (resolvido)                                                                                                 | ~~`responsavel`, `tags`, `coordenadas`, `instituicao`, `potenciaKwp`, `marcaInversores`, `quantidadeInversores`, `recebeNovosClientes`, estimativa mensal~~ (resolvido; a estimativa só aceita a fonte lançamento manual) |
+| OV-U01, OV-U02 · filtros             | 200:45557, 200:45611                       | ~~`cidade`, `responsavelId`, `ucsVinculadas` (COM, SEM) e `instituicaoId` em `GET /api/v1/usinas`; UFs e cidades distintas~~ (resolvido: `GET /api/v1/usinas/localidades`) | —                                                                                                                                                                                                                            |
+| OV-U04, OV-U14 · exportar            | 200:45653, 200:46273                       | `POST /api/v1/usinas/exportacao` e `POST /api/v1/usinas/{id}/vinculos/exportacao` (formato, escopo)                                                                       | o toast avisa que o arquivo é demonstrativo                                                                                                                                                                                  |
+| OV-U08 · possível duplicidade        | 200:45925                                  | `existentes[]` do erro `NOME_POSSIVEL_DUPLICIDADE` com `cidade` e `uf`                                                                                                    | hoje o aviso mostra nome e identificador                                                                                                                                                                                     |
+| UU-01 a UU-04 · UCs da usina         | 199:45232, 199:45756, 199:46107, 199:46641 | ~~`busca`, `concessionaria`, `inicioDesde` em `GET /api/v1/usinas/{id}/vinculos`~~ (resolvido, com paginação no servidor); faltam os dados da UC                           | situação da UC (faturando, contratada, vínculo cadastral), novo nº, endereço, tipo, modalidade, conexão, média de consumo, desconto, início do contrato, economia, vencimento, saldo                                         |
+| OV-U03 · filtros de UCs              | 200:45617                                  | ~~os parâmetros acima~~ (resolvido)                                                                                                                                       | cidade da UC continua desabilitada (a UC não tem cidade própria)                                                                                                                                                             |
+| OV-U09 a OV-U11 · vincular UC        | 200:46027, 200:46095, 200:46149            | `UcCandidata` com cidade da UC e a situação do associado; ~~autor do vínculo vigente~~ (resolvido)                                                                        | a conferência mostra o associado sem "aguardando 1ª fatura"                                                                                                                                                                  |
+
+Pendências de backend que ficam registradas:
+
+- **Fazenda sem instituição.** `fazenda.instituicao_id` é opcional enquanto houver fazendas sem
+  investidor. Quando todas tiverem, uma migration futura torna a coluna `NOT NULL` (conferindo antes
+  que nenhuma ficou sem) e endurece o CHECK da usina para "exatamente um de fazenda ou instituição";
+  aí a obrigatoriedade deixa de ser só da tela.
+- **Usina sem cidade.** Cidade e UF da usina continuam opcionais; usina sem cidade não aparece no
+  filtro de cidade e mostra "—" na localização.
+- **Exportações** de usinas e de vínculos (linha acima).
 
 O encerramento de vínculo existe na API e não tem quadro: fica no fim do painel da UC (OV-U12). Os
 números de UC aparecem como a API devolve (o protótipo os mascara).
