@@ -28,10 +28,28 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Dados e contagens de vínculos da usina (usinas:consultar) */
+        /** Dados, complemento cadastral e contagens de vínculos da usina (usinas:consultar) */
         get: operations["obterUsina"];
         /** Edita a usina (usinas:editar) */
         put: operations["editarUsina"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/instituicoes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dados da instituição (instituicoes:consultar) */
+        get: operations["obterInstituicao"];
+        /** Renomeia a instituição (instituicoes:editar) */
+        put: operations["editarInstituicao"];
         post?: never;
         delete?: never;
         options?: never;
@@ -325,7 +343,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Lista paginada; busca por nome, fazenda ou código USN; filtros fazenda e UF (usinas:consultar) */
+        /** Lista paginada; busca por nome, fazenda ou código USN; filtros de fazenda, UF, cidade, responsável, instituição efetiva e UCs vinculadas (usinas:consultar) */
         get: operations["listarUsinas"];
         put?: never;
         /** Cadastra usina (usinas:cadastrar) */
@@ -343,7 +361,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Vínculos da usina, vigentes primeiro (vinculos-usina:consultar) */
+        /** Vínculos da usina, vigentes primeiro; busca por número da UC, titular ou CPF/CNPJ, filtros de concessionária e início (vinculos-usina:consultar) */
         get: operations["listarVinculosUsina"];
         put?: never;
         /** Vincula uma UC existente à usina (vinculos-usina:criar) */
@@ -371,6 +389,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/instituicoes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lista paginada; busca por nome ou código INS; ativas por padrão (instituicoes:consultar) */
+        get: operations["listarInstituicoes"];
+        put?: never;
+        /** Cadastra instituição (instituicoes:cadastrar) */
+        post: operations["cadastrarInstituicao"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/instituicoes/{id}/reativacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reativa a instituição (instituicoes:alterar-situacao) */
+        post: operations["reativarInstituicao"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/instituicoes/{id}/inativacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Inativa a instituição sem fazenda nem usina ligada (instituicoes:alterar-situacao) */
+        post: operations["inativarInstituicao"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/fazendas": {
         parameters: {
             query?: never;
@@ -378,7 +448,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Lista paginada; busca por nome ou código FZD (usinas:consultar) */
+        /** Lista paginada; busca por nome ou código FZD; filtro por instituição ou sem instituição (usinas:consultar) */
         get: operations["listarFazendas"];
         put?: never;
         /** Cadastra fazenda (usinas:cadastrar) */
@@ -1137,7 +1207,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Busca UCs existentes por número, titular ou CPF/CNPJ, com o vínculo vigente de cada uma (vinculos-usina:criar) */
+        /** Busca UCs existentes por número, titular ou CPF/CNPJ, com o vínculo vigente de cada uma e quem o registrou (vinculos-usina:criar) */
         get: operations["buscarUcsParaVinculo"];
         put?: never;
         post?: never;
@@ -1156,6 +1226,23 @@ export interface paths {
         };
         /** Histórico da usina e dos seus vínculos (usinas:consultar-historico) */
         get: operations["historicoUsina"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/usinas/localidades": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** UFs e cidades distintas das usinas cadastradas, para os filtros (usinas:consultar) */
+        get: operations["localidadesUsinas"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1190,6 +1277,23 @@ export interface paths {
         };
         /** Perfis atribuíveis e suas permissões (usuarios:consultar) */
         get: operations["listarPerfis"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/instituicoes/{id}/historico": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cadastro, edição e situação da instituição (usinas:consultar-historico) */
+        get: operations["historicoInstituicao"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1663,24 +1767,74 @@ export interface components {
             /** Format: date-time */
             desativadoEm?: string;
         };
+        /** @description Graus decimais (WGS 84), arredondados a 6 casas */
+        CoordenadasUsina: {
+            /** @example -20.4697 */
+            latitude: number;
+            /** @example -54.6201 */
+            longitude: number;
+        };
+        /** @description Substitui os dados e o complemento inteiros */
         EdicaoUsinaRequest: {
             /** Format: int64 */
             versao: number;
             nome: string;
             /** Format: int64 */
             fazendaId?: number;
+            /**
+             * Format: int64
+             * @description Só para usina sem fazenda; com fazendaId, 422 INSTITUICAO_DEFINIDA_PELA_FAZENDA; trocar exige usina sem UC vinculada
+             */
+            instituicaoId?: number;
             cep?: string;
             endereco?: string;
             cidade?: string;
             uf?: string;
             observacoes?: string;
+            /** Format: int64 */
+            responsavelId?: number;
+            coordenadas?: components["schemas"]["CoordenadasUsina"];
+            potenciaKwp?: number;
+            marcaInversores?: string;
+            /** Format: int32 */
+            quantidadeInversores?: number;
+            recebeNovosClientes?: boolean;
+            tags?: string[];
+            estimativaMensal?: components["schemas"]["EnergiaMesUsina"][];
             confirmarNomeRepetido?: boolean;
+        };
+        /** @description Energia estimada de um mês do ano */
+        EnergiaMesUsina: {
+            /** Format: int32 */
+            mes: number;
+            /** @description kWh, de zero em diante, até 3 casas decimais */
+            energiaKwh: number;
         };
         /** @description Usuário interno que realizou a operação */
         AutorUsinas: {
             /** Format: int64 */
             id: number;
             nome: string;
+        };
+        /** @description Estimativa cadastral de geração; não é geração medida */
+        EstimativaMensalUsina: {
+            /** @enum {string} */
+            fonte: "LANCAMENTO_MANUAL";
+            /** @example Lançamento manual */
+            fonteRotulo: string;
+            /** Format: date-time */
+            registradaEm: string;
+            registradaPor: components["schemas"]["AutorUsinas"];
+            meses: components["schemas"]["EnergiaMesUsina"][];
+        };
+        /** @description Instituição (investidor); inativa continua com o nome */
+        InstituicaoReferencia: {
+            /** Format: int64 */
+            id: number;
+            /** @example INS-0001 */
+            codigo: string;
+            nome: string;
+            ativa: boolean;
         };
         /** @description Fazenda ou usina referenciada */
         ReferenciaCadastro: {
@@ -1697,12 +1851,25 @@ export interface components {
             codigo: string;
             nome: string;
             fazenda?: components["schemas"]["ReferenciaCadastro"];
+            /** @description Instituição efetiva: a da fazenda ou, sem fazenda, a própria */
+            instituicao?: components["schemas"]["InstituicaoReferencia"];
+            /** @description true quando a instituição vem da fazenda */
+            instituicaoPelaFazenda: boolean;
             /** @example 79000-000 */
             cep?: string;
             endereco?: string;
             cidade?: string;
             uf?: string;
             observacoes?: string;
+            responsavel?: components["schemas"]["AutorUsinas"];
+            coordenadas?: components["schemas"]["CoordenadasUsina"];
+            potenciaKwp?: number;
+            marcaInversores?: string;
+            /** Format: int32 */
+            quantidadeInversores?: number;
+            recebeNovosClientes: boolean;
+            tags: string[];
+            estimativaMensal?: components["schemas"]["EstimativaMensalUsina"];
             /**
              * Format: int64
              * @description UCs com vínculo cadastral vigente
@@ -1724,6 +1891,27 @@ export interface components {
             /** Format: int64 */
             versao: number;
         };
+        EdicaoInstituicaoRequest: {
+            /** Format: int64 */
+            versao: number;
+            nome: string;
+        };
+        Instituicao: {
+            /** Format: int64 */
+            id: number;
+            /** @example INS-0001 */
+            codigo: string;
+            nome: string;
+            ativa: boolean;
+            /** Format: date-time */
+            criadoEm: string;
+            criadoPor: components["schemas"]["AutorUsinas"];
+            /** Format: date-time */
+            atualizadoEm: string;
+            atualizadoPor: components["schemas"]["AutorUsinas"];
+            /** Format: int64 */
+            versao: number;
+        };
         EdicaoFazendaRequest: {
             /** Format: int64 */
             versao: number;
@@ -1731,6 +1919,11 @@ export interface components {
             cidade?: string;
             uf?: string;
             observacoes?: string;
+            /**
+             * Format: int64
+             * @description Instituição (investidor) da fazenda; as usinas dela a herdam. Opcional enquanto houver fazendas sem; trocar exige usinas sem UC vinculada
+             */
+            instituicaoId?: number;
             confirmarNomeRepetido?: boolean;
         };
         Fazenda: {
@@ -1742,6 +1935,8 @@ export interface components {
             cidade?: string;
             uf?: string;
             observacoes?: string;
+            /** @description Ausente: fazenda ainda sem instituição */
+            instituicao?: components["schemas"]["InstituicaoReferencia"];
             /** Format: date-time */
             criadoEm: string;
             criadoPor: components["schemas"]["AutorUsinas"];
@@ -2131,11 +2326,32 @@ export interface components {
             nome: string;
             /** Format: int64 */
             fazendaId?: number;
+            /**
+             * Format: int64
+             * @description Só para usina sem fazenda; com fazendaId, 422 INSTITUICAO_DEFINIDA_PELA_FAZENDA
+             */
+            instituicaoId?: number;
             cep?: string;
             endereco?: string;
             cidade?: string;
             uf?: string;
             observacoes?: string;
+            /**
+             * Format: int64
+             * @description Usuário ativo (GET /api/v1/equipe)
+             */
+            responsavelId?: number;
+            coordenadas?: components["schemas"]["CoordenadasUsina"];
+            /** @description Potência instalada em kWp, até 3 casas decimais */
+            potenciaKwp?: number;
+            marcaInversores?: string;
+            /** Format: int32 */
+            quantidadeInversores?: number;
+            /** @description Disponível para novos vínculos cadastrais; ausente vale true */
+            recebeNovosClientes?: boolean;
+            tags?: string[];
+            /** @description Estimativa cadastral (não é geração medida); meses ausentes ficam sem valor */
+            estimativaMensal?: components["schemas"]["EnergiaMesUsina"][];
             /** @description true para salvar mesmo com aviso NOME_POSSIVEL_DUPLICIDADE */
             confirmarNomeRepetido?: boolean;
         };
@@ -2192,11 +2408,23 @@ export interface components {
             fim: string;
             motivo: string;
         };
+        InstituicaoRequest: {
+            nome: string;
+        };
+        SituacaoInstituicaoRequest: {
+            /** Format: int64 */
+            versao: number;
+        };
         FazendaRequest: {
             nome: string;
             cidade?: string;
             uf?: string;
             observacoes?: string;
+            /**
+             * Format: int64
+             * @description Instituição (investidor) da fazenda; as usinas dela a herdam. Opcional enquanto houver fazendas sem
+             */
+            instituicaoId?: number;
             /** @description true para salvar mesmo com aviso NOME_POSSIVEL_DUPLICIDADE */
             confirmarNomeRepetido?: boolean;
         };
@@ -2577,6 +2805,9 @@ export interface components {
             usina: components["schemas"]["ReferenciaCadastro"];
             /** Format: date */
             inicio: string;
+            /** Format: date-time */
+            criadoEm: string;
+            criadoPor: components["schemas"]["AutorUsinas"];
         };
         PaginaUsuarios: {
             itens: components["schemas"]["Usuario"][];
@@ -2608,6 +2839,14 @@ export interface components {
             fazendaNome?: string;
             cidade?: string;
             uf?: string;
+            /** @description Instituição efetiva */
+            instituicao?: components["schemas"]["InstituicaoReferencia"];
+            responsavel?: components["schemas"]["AutorUsinas"];
+            potenciaKwp?: number;
+            marcaInversores?: string;
+            /** Format: int32 */
+            quantidadeInversores?: number;
+            recebeNovosClientes: boolean;
             /** Format: int64 */
             ucsVinculadas: number;
             /** Format: int64 */
@@ -2648,13 +2887,18 @@ export interface components {
             /** Format: date-time */
             ocorridoEm: string;
             /** @enum {string} */
-            acao: "FAZENDA_CADASTRADA" | "FAZENDA_ALTERADA" | "USINA_CADASTRADA" | "USINA_ALTERADA" | "VINCULO_CRIADO" | "VINCULO_ENCERRADO";
+            acao: "FAZENDA_CADASTRADA" | "FAZENDA_ALTERADA" | "USINA_CADASTRADA" | "USINA_ALTERADA" | "VINCULO_CRIADO" | "VINCULO_ENCERRADO" | "INSTITUICAO_CADASTRADA" | "INSTITUICAO_ALTERADA" | "INSTITUICAO_INATIVADA" | "INSTITUICAO_REATIVADA";
             /** Format: int64 */
             vinculoId?: number;
             referencia?: string;
             motivo?: string;
             autor: components["schemas"]["AutorUsinas"];
             alteracoes: components["schemas"]["AlteracaoHistoricoUsinas"][];
+        };
+        /** @description UF e cidade de usinas cadastradas */
+        LocalidadeUsina: {
+            uf?: string;
+            cidade?: string;
         };
         SystemStatus: {
             /**
@@ -2688,6 +2932,31 @@ export interface components {
             codigo: "ADMINISTRADOR";
             nome: string;
             permissoes: string[];
+        };
+        InstituicaoResumo: {
+            /** Format: int64 */
+            id: number;
+            codigo: string;
+            nome: string;
+            ativa: boolean;
+            /** Format: int64 */
+            fazendas: number;
+            /**
+             * Format: int64
+             * @description Usinas das fazendas e usinas sem fazenda da instituição
+             */
+            usinas: number;
+        };
+        PaginaInstituicoes: {
+            itens: components["schemas"]["InstituicaoResumo"][];
+            /** Format: int32 */
+            pagina: number;
+            /** Format: int32 */
+            tamanho: number;
+            /** Format: int64 */
+            totalItens: number;
+            /** Format: int32 */
+            totalPaginas: number;
         };
         /** @description Valores nulos: vazio ou não exibido (dado pessoal) */
         AlteracaoHistorico: {
@@ -2742,6 +3011,7 @@ export interface components {
             nome: string;
             cidade?: string;
             uf?: string;
+            instituicao?: components["schemas"]["InstituicaoReferencia"];
             /** Format: int64 */
             usinas: number;
         };
@@ -3151,13 +3421,70 @@ export interface operations {
                     "application/json": components["schemas"]["Usina"];
                 };
             };
-            /** @description CONFLITO_CONCORRENTE ou NOME_POSSIVEL_DUPLICIDADE */
+            /** @description CONFLITO_CONCORRENTE, NOME_POSSIVEL_DUPLICIDADE ou TROCA_DE_INSTITUICAO_BLOQUEADA (usina com UC vinculada) */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["Usina"];
+                };
+            };
+            /** @description INSTITUICAO_DEFINIDA_PELA_FAZENDA: fazendaId e instituicaoId juntos */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Usina"];
+                };
+            };
+        };
+    };
+    obterInstituicao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Instituicao"];
+                };
+            };
+        };
+    };
+    editarInstituicao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EdicaoInstituicaoRequest"];
+            };
+        };
+        responses: {
+            /** @description CONFLITO_CONCORRENTE ou INSTITUICAO_JA_CADASTRADA */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Instituicao"];
                 };
             };
         };
@@ -3208,7 +3535,7 @@ export interface operations {
                     "application/json": components["schemas"]["Fazenda"];
                 };
             };
-            /** @description CONFLITO_CONCORRENTE ou NOME_POSSIVEL_DUPLICIDADE */
+            /** @description CONFLITO_CONCORRENTE, NOME_POSSIVEL_DUPLICIDADE ou TROCA_DE_INSTITUICAO_BLOQUEADA (usinas da fazenda com UC vinculada) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3793,6 +4120,10 @@ export interface operations {
                 busca?: string;
                 fazendaId?: number;
                 uf?: string;
+                cidade?: string;
+                responsavelId?: number;
+                instituicaoId?: number;
+                ucsVinculadas?: "COM" | "SEM";
                 ordenacao?: "NOME" | "CADASTRO_RECENTE" | "UCS_VINCULADAS";
                 pagina?: number;
                 tamanho?: number;
@@ -3845,12 +4176,24 @@ export interface operations {
                     "application/json": components["schemas"]["Usina"];
                 };
             };
+            /** @description INSTITUICAO_DEFINIDA_PELA_FAZENDA: fazendaId e instituicaoId juntos */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Usina"];
+                };
+            };
         };
     };
     listarVinculosUsina: {
         parameters: {
             query?: {
                 situacao?: "VIGENTES" | "ENCERRADOS" | "TODOS";
+                busca?: string;
+                concessionaria?: string;
+                inicioDesde?: string;
                 pagina?: number;
                 tamanho?: number;
             };
@@ -3944,10 +4287,122 @@ export interface operations {
             };
         };
     };
+    listarInstituicoes: {
+        parameters: {
+            query?: {
+                busca?: string;
+                situacao?: "ATIVAS" | "INATIVAS" | "TODAS";
+                pagina?: number;
+                tamanho?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaInstituicoes"];
+                };
+            };
+        };
+    };
+    cadastrarInstituicao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InstituicaoRequest"];
+            };
+        };
+        responses: {
+            /** @description Instituição cadastrada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Instituicao"];
+                };
+            };
+            /** @description INSTITUICAO_JA_CADASTRADA */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Instituicao"];
+                };
+            };
+        };
+    };
+    reativarInstituicao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SituacaoInstituicaoRequest"];
+            };
+        };
+        responses: {
+            /** @description CONFLITO_CONCORRENTE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Instituicao"];
+                };
+            };
+        };
+    };
+    inativarInstituicao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SituacaoInstituicaoRequest"];
+            };
+        };
+        responses: {
+            /** @description CONFLITO_CONCORRENTE ou INSTITUICAO_EM_USO (com fazendas e usinasSemFazenda) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Instituicao"];
+                };
+            };
+        };
+    };
     listarFazendas: {
         parameters: {
             query?: {
                 busca?: string;
+                instituicaoId?: number;
+                semInstituicao?: boolean;
                 pagina?: number;
                 tamanho?: number;
             };
@@ -5713,6 +6168,26 @@ export interface operations {
             };
         };
     };
+    localidadesUsinas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalidadeUsina"][];
+                };
+            };
+        };
+    };
     getSystemStatus: {
         parameters: {
             query?: never;
@@ -5758,6 +6233,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PerfilDisponivel"][];
+                };
+            };
+        };
+    };
+    historicoInstituicao: {
+        parameters: {
+            query?: {
+                pagina?: number;
+                tamanho?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaHistoricoUsinas"];
                 };
             };
         };
