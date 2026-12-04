@@ -888,6 +888,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/associados/{id}/documentos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Documentos do associado, do mais recente ao mais antigo (associados:consultar-documentos) */
+        get: operations["listarDocumentosAssociado"];
+        put?: never;
+        /** Envia PDF, JPG ou PNG até 10 MB, de um tipo da lista (associados:enviar-documentos) */
+        post: operations["enviarDocumentoAssociado"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/associados/{id}/documentos/{documentoId}/remocao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Remove da lista; o registro e o arquivo continuam guardados (associados:enviar-documentos) */
+        post: operations["removerDocumentoAssociado"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/associados/{id}/contatos": {
         parameters: {
             query?: never;
@@ -1155,6 +1190,40 @@ export interface paths {
         };
         /** Perfis atribuíveis e suas permissões (usuarios:consultar) */
         get: operations["listarPerfis"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/historico": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Alterações de todos os associados, com busca, filtros e período em instantes UTC (associados:consultar-historico) */
+        get: operations["consultarHistoricoGeral"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/historico/{registroId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Um registro do histórico, para o detalhe (associados:consultar-historico) */
+        get: operations["obterRegistroHistorico"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1478,6 +1547,23 @@ export interface paths {
         };
         /** Histórico do associado, contatos e UCs, mais recente primeiro (associados:consultar-historico) */
         get: operations["consultarHistorico"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/associados/{id}/documentos/{documentoId}/conteudo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Arquivo do documento (associados:consultar-documentos) */
+        get: operations["conteudoDocumentoAssociado"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2272,6 +2358,38 @@ export interface components {
             criadoEm: string;
             mencoes: components["schemas"]["UsuarioReferencia"][];
         };
+        /** @description Arquivo do cadastro (removidos não aparecem) */
+        DocumentoAssociado: {
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            tipo: "IDENTIFICACAO" | "COMPROVANTE_ENDERECO" | "CONTRATO_SOCIAL" | "CARTAO_CNPJ" | "PROCURACAO" | "CONTA_ENERGIA" | "COMPROVANTE_TITULARIDADE_UC" | "OUTRO";
+            tipoRotulo: string;
+            descricao?: string;
+            /**
+             * Format: int64
+             * @description Só na conta de energia e no comprovante de titularidade
+             */
+            ucId?: number;
+            ucNumero?: string;
+            /** @description Nome higienizado */
+            nomeArquivo: string;
+            /** @enum {string} */
+            formato: "PDF" | "JPG" | "PNG";
+            /**
+             * Format: int64
+             * @description Bytes
+             */
+            tamanho: number;
+            /** Format: date-time */
+            enviadoEm: string;
+            enviadoPor: components["schemas"]["UsuarioReferencia"];
+            /**
+             * Format: int64
+             * @description Enviar de volta na remoção
+             */
+            versao: number;
+        };
         VersaoRequest: {
             /** Format: int64 */
             versao: number;
@@ -2571,6 +2689,52 @@ export interface components {
             nome: string;
             permissoes: string[];
         };
+        /** @description Valores nulos: vazio ou não exibido (dado pessoal) */
+        AlteracaoHistorico: {
+            campo: string;
+            antes?: string;
+            depois?: string;
+        };
+        AssociadoReferencia: {
+            /** Format: int64 */
+            id: number;
+            nome: string;
+            /** @enum {string} */
+            tipo: "PF" | "PJ";
+        };
+        PaginaHistoricoGeral: {
+            itens: components["schemas"]["RegistroHistoricoGeral"][];
+            /** Format: int32 */
+            pagina: number;
+            /** Format: int32 */
+            tamanho: number;
+            /** Format: int64 */
+            totalItens: number;
+            /** Format: int32 */
+            totalPaginas: number;
+        };
+        /** @description Registro do histórico com o associado a que se refere */
+        RegistroHistoricoGeral: {
+            /** Format: int64 */
+            id: number;
+            /** @example EVT-000123 */
+            evento: string;
+            /** Format: date-time */
+            ocorridoEm: string;
+            associado: components["schemas"]["AssociadoReferencia"];
+            /** @enum {string} */
+            acao: "ASSOCIADO_CADASTRADO" | "ASSOCIADO_ALTERADO" | "CONTATO_ADICIONADO" | "CONTATO_ALTERADO" | "CONTATO_REMOVIDO" | "UC_CADASTRADA" | "UC_ALTERADA" | "DOCUMENTO_ENVIADO" | "DOCUMENTO_REMOVIDO";
+            /** @enum {string} */
+            categoria: "CADASTRO" | "CONTATOS" | "UNIDADES_CONSUMIDORAS" | "DOCUMENTOS";
+            /** Format: int64 */
+            ucId?: number;
+            /** Format: int64 */
+            contatoId?: number;
+            /** @description Contato, UC ou tipo de documento afetados */
+            referencia?: string;
+            autor: components["schemas"]["Autor"];
+            alteracoes: components["schemas"]["AlteracaoHistorico"][];
+        };
         FazendaResumo: {
             /** Format: int64 */
             id: number;
@@ -2861,12 +3025,6 @@ export interface components {
             /** Format: int32 */
             totalPaginas: number;
         };
-        /** @description Valores nulos: vazio ou não exibido (dado pessoal) */
-        AlteracaoHistorico: {
-            campo: string;
-            antes?: string;
-            depois?: string;
-        };
         PaginaHistorico: {
             itens: components["schemas"]["RegistroHistorico"][];
             /** Format: int32 */
@@ -2884,9 +3042,9 @@ export interface components {
             /** Format: date-time */
             ocorridoEm: string;
             /** @enum {string} */
-            acao: "ASSOCIADO_CADASTRADO" | "ASSOCIADO_ALTERADO" | "CONTATO_ADICIONADO" | "CONTATO_ALTERADO" | "CONTATO_REMOVIDO" | "UC_CADASTRADA" | "UC_ALTERADA";
+            acao: "ASSOCIADO_CADASTRADO" | "ASSOCIADO_ALTERADO" | "CONTATO_ADICIONADO" | "CONTATO_ALTERADO" | "CONTATO_REMOVIDO" | "UC_CADASTRADA" | "UC_ALTERADA" | "DOCUMENTO_ENVIADO" | "DOCUMENTO_REMOVIDO";
             /** @enum {string} */
-            categoria: "CADASTRO" | "CONTATOS" | "UNIDADES_CONSUMIDORAS";
+            categoria: "CADASTRO" | "CONTATOS" | "UNIDADES_CONSUMIDORAS" | "DOCUMENTOS";
             /** Format: int64 */
             ucId?: number;
             /** Format: int64 */
@@ -4907,6 +5065,130 @@ export interface operations {
             };
         };
     };
+    listarDocumentosAssociado: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentoAssociado"][];
+                };
+            };
+        };
+    };
+    enviarDocumentoAssociado: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    arquivo: string;
+                    /** @enum {string} */
+                    tipo: "IDENTIFICACAO" | "COMPROVANTE_ENDERECO" | "CONTRATO_SOCIAL" | "CARTAO_CNPJ" | "PROCURACAO" | "CONTA_ENERGIA" | "COMPROVANTE_TITULARIDADE_UC" | "OUTRO";
+                    descricao?: string;
+                    /** Format: int64 */
+                    ucId?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Documento registrado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentoAssociado"];
+                };
+            };
+            /** @description DADOS_INVALIDOS ou ARQUIVO_INVALIDO (formato, extensão, vazio) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentoAssociado"];
+                };
+            };
+            /** @description ASSOCIADO_NAO_ENCONTRADO ou UC_NAO_ENCONTRADA */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentoAssociado"];
+                };
+            };
+            /** @description ARQUIVO_MUITO_GRANDE */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentoAssociado"];
+                };
+            };
+            /** @description ARMAZENAMENTO_NAO_CONFIGURADO ou ARMAZENAMENTO_INDISPONIVEL */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentoAssociado"];
+                };
+            };
+        };
+    };
+    removerDocumentoAssociado: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                documentoId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersaoRequest"];
+            };
+        };
+        responses: {
+            /** @description Documento removido */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description CONFLITO_CONCORRENTE: versão desatualizada */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     adicionarContato: {
         parameters: {
             query?: never;
@@ -5480,6 +5762,59 @@ export interface operations {
             };
         };
     };
+    consultarHistoricoGeral: {
+        parameters: {
+            query?: {
+                busca?: string;
+                categoria?: "CADASTRO" | "CONTATOS" | "UNIDADES_CONSUMIDORAS" | "DOCUMENTOS";
+                acao?: ("ASSOCIADO_CADASTRADO" | "ASSOCIADO_ALTERADO" | "CONTATO_ADICIONADO" | "CONTATO_ALTERADO" | "CONTATO_REMOVIDO" | "UC_CADASTRADA" | "UC_ALTERADA" | "DOCUMENTO_ENVIADO" | "DOCUMENTO_REMOVIDO")[];
+                associadoId?: number;
+                autorId?: number;
+                desde?: string;
+                ate?: string;
+                ordem?: "RECENTES" | "ANTIGOS";
+                pagina?: number;
+                tamanho?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaHistoricoGeral"];
+                };
+            };
+        };
+    };
+    obterRegistroHistorico: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registroId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description REGISTRO_NAO_ENCONTRADO */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistroHistoricoGeral"];
+                };
+            };
+        };
+    };
     historicoFazenda: {
         parameters: {
             query?: {
@@ -5942,7 +6277,7 @@ export interface operations {
     consultarHistorico: {
         parameters: {
             query?: {
-                categoria?: "CADASTRO" | "CONTATOS" | "UNIDADES_CONSUMIDORAS";
+                categoria?: "CADASTRO" | "CONTATOS" | "UNIDADES_CONSUMIDORAS" | "DOCUMENTOS";
                 pagina?: number;
                 tamanho?: number;
             };
@@ -5962,6 +6297,38 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PaginaHistorico"];
                 };
+            };
+        };
+    };
+    conteudoDocumentoAssociado: {
+        parameters: {
+            query?: {
+                download?: boolean;
+            };
+            header?: never;
+            path: {
+                id: number;
+                documentoId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+            /** @description DOCUMENTO_NAO_ENCONTRADO ou ARQUIVO_NAO_ENCONTRADO */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
