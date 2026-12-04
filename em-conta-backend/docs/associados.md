@@ -25,10 +25,45 @@ Aprovado pelo responsável em 28/10/2026 como **provisório** enquanto DP-01 nã
   sem unicidade de e-mail ou telefone (a mesma pessoa pode atender vários associados).
 - **UC**: concessionária e número (obrigatórios); denominação e endereço da UC (opcionais).
 
-Fora desta entrega (aparecem no Figma, mas dependem de DP-01, DP-08 ou de outros módulos): endereço
-do associado, dados pessoais (nascimento, gênero, estado civil...), número do cliente na
-concessionária, origem do contato, tags, equipe responsável, usina, situação e datas do cliente,
-comunicação e acesso ao portal, campos personalizados, importação e exportação.
+Fora destes campos (aparecem no Figma, mas dependem de DP-08 ou de outros módulos): usina como vínculo
+inicial do formulário, situação e datas do cliente (captação, assinatura, ativação), último acesso ao
+portal, importação e exportação.
+
+### Complemento cadastral (opcional enquanto DP-01 não sai)
+
+Decisão do responsável em 02/12/2026: os campos complementares do protótipo (NA-01 a NA-05, ED-01, AD-01 e
+AD-07) são gravados como **opcionais** até o DP-01 definir os obrigatórios.
+
+| Campo | Regra |
+|---|---|
+| Número do cliente | Texto até 30, sem unicidade |
+| Origem do contato | Lista fixa das pranchas: Prospecção comercial, WhatsApp, LP NOVO, Indicação, mais **Outro** |
+| Concessionária | A da sede (hoje só Energisa MS) |
+| Endereço | CEP com 8 dígitos (aceita ponto e hífen), logradouro, número, complemento, bairro, cidade, UF válida |
+| Dados pessoais (só PF) | Nascimento (entre 1900 e hoje), gênero, estado civil, nacionalidade (listas das pranchas) e naturalidade. Enviar para PJ é recusado |
+| Comunicação | Relatório por e-mail, relatório por WhatsApp e acesso ao portal: só registram a escolha |
+
+O `PUT` substitui o complemento inteiro: campo ausente fica vazio.
+
+### Equipe, tags e campos personalizados
+
+- **Equipe Em Conta**: um vendedor, os responsáveis e os usuários com quem o cadastro é compartilhado. Só
+  registra a atribuição; não muda quem vê o cadastro (DP-16). Novos membros precisam estar ativos; quem já
+  estava no mesmo papel continua aceito depois de desativado. `GET /api/v1/equipe` lista os usuários ativos
+  com nome e perfis, sem e-mail. A listagem traz os responsáveis e filtra por `responsavelId`.
+- **Tags**: catálogo compartilhado, nome único sem diferenciar caixa e acentos, criado a partir do
+  formulário. O protótipo não tem edição nem exclusão de tags.
+- **Campos personalizados**: tipos texto curto (até 200), data (AAAA-MM-DD) e sim/não (SIM/NAO), com
+  descrição e obrigatoriedade. Campo ativo e obrigatório precisa de valor no cadastro e na edição. Desativar
+  tira do formulário e preserva os valores (a edição não os apaga). **Excluir é lógico** (decisão de
+  02/12/2026): o campo sai do catálogo e da ficha, os valores ficam no banco e o nome pode ser reusado. O
+  tipo só muda enquanto nenhum associado tem valor no campo.
+- Mudar só equipe, tags ou valores também gera nova versão do associado e um registro no histórico.
+
+### Notas da linha do tempo
+
+Notas do compositor da aba Histórico (AD-05, AD-10): até 2000 caracteres, quebras de linha mantidas, com
+menções a usuários ativos. Somente inclusão. A notificação da menção depende do módulo de notificações.
 
 ### CPF e CNPJ
 
@@ -65,8 +100,10 @@ são editáveis e não há transferência de titularidade.
 e remoção de contatos, cadastro e edição de UCs: autor (id do usuário, nome resolvido pela API
 pública do módulo de acesso, inclusive de usuários desativados), instante UTC, ação, categoria,
 referência (nome do contato ou número da UC) e os campos alterados. Documento, e-mail e telefone são
-gravados mascarados; endereço registra só que mudou. Nenhum corpo de requisição é copiado. Não há
-motivo obrigatório: nenhuma regra o exige para as operações desta entrega.
+gravados mascarados; endereços e dados pessoais (nascimento, gênero, estado civil, nacionalidade,
+naturalidade) registram só que mudaram. Equipe e tags entram pelos nomes; campos personalizados como
+`campoPersonalizado:<nome>`. Nenhum corpo de requisição é copiado. Não há motivo obrigatório: nenhuma
+regra o exige para as operações desta entrega.
 
 ## Erros (Problem Details, campo `codigo`)
 
@@ -77,6 +114,10 @@ motivo obrigatório: nenhuma regra o exige para as operações desta entrega.
 | `DOCUMENTO_JA_CADASTRADO` | 409 | Documento já existe; `associadoExistenteId` quando localizado |
 | `UC_JA_CADASTRADA` | 409 | Mesmo número na mesma concessionária |
 | `CONFLITO_CONCORRENTE` | 409 | Versão desatualizada |
+| `TAG_JA_CADASTRADA` | 409 | Tag com o mesmo nome (sem diferenciar caixa e acentos) |
+| `CAMPO_JA_CADASTRADO` | 409 | Campo personalizado com o mesmo nome entre os não excluídos |
+| `CAMPO_COM_VALORES` | 409 | Troca de tipo de um campo que já tem valores |
+| `CAMPO_NAO_ENCONTRADO` | 404 | Campo personalizado inexistente ou excluído |
 | `ASSOCIADO_NAO_ENCONTRADO`, `UC_NAO_ENCONTRADA`, `CONTATO_NAO_ENCONTRADO` | 404 | Recurso inexistente ou de outro associado |
 | `NAO_AUTENTICADO` / `SESSAO_EXPIRADA` / `SESSAO_ENCERRADA` | 401 | Sem sessão válida |
 | `ACESSO_NEGADO` | 403 | Sem a permissão da rota |
@@ -85,7 +126,8 @@ Permissões por rota: [seguranca.md](seguranca.md#autorização).
 
 ## Pendências e decisões necessárias
 
-- **DP-01**: campos obrigatórios definitivos de PF/PJ, contatos, UC e documentação.
+- **DP-01**: campos obrigatórios definitivos de PF/PJ, contatos, UC e documentação (o complemento cadastral
+  está gravado como opcional).
 - **DP-08 / DP-18**: situação cadastral do cliente, etapa comercial, situação contratual e situação
   operacional por UC. Nenhum gatilho automático ("Ativo após 1ª fatura" etc.) foi implementado.
 - **DP-16**: matriz de permissões por departamento.

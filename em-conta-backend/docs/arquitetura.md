@@ -74,6 +74,12 @@ juntos sem conflito (verificado localmente).
 - `V19__faturas_concessionaria.sql` cria importações de fatura, faturas da concessionária e eventos.
 - `V20__fatura_extracao_energisa.sql` guarda o campo da UC lido na fatura e as pendências de extração.
 - `V21__fatura_uc_manual.sql` registra a UC informada manualmente, com autor e instante.
+- `V22__associado_complemento.sql` acrescenta ao associado o complemento cadastral (número do cliente,
+  origem, concessionária, endereço, dados pessoais de PF e comunicação).
+- `V23__associado_equipe.sql` cria a equipe do associado (vendedor, responsáveis, compartilhado com).
+- `V24__associado_tags.sql` cria o catálogo de tags e as tags de cada associado.
+- `V25__campos_personalizados.sql` cria o catálogo de campos personalizados e os valores por associado.
+- `V26__associado_notas.sql` cria as notas da linha do tempo e as menções.
 - Convenção: `V<n>__<descricao>.sql`, nunca alterar migration já aplicada.
 - Unicidade por índice único: CPF/CNPJ global (`associado_documento_uk`) e UC por concessionária
   (`uc_concessionaria_numero_uk`). Violação concorrente vira 409 com código estável.

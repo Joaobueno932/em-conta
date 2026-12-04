@@ -96,10 +96,14 @@ e-mails de convite e de recuperação aparecem no Mailpit: http://localhost:8025
 
 | Método e caminho | Permissão | Uso |
 |---|---|---|
-| `GET /api/v1/associados?busca=&tipo=&ordenacao=&pagina=&tamanho=` | `associados:consultar` | listagem paginada (máx. 100), documento mascarado |
-| `POST /api/v1/associados` | `associados:cadastrar` | cadastro PF/PJ com contatos |
-| `GET /api/v1/associados/{id}` | `associados:consultar` | ficha com contatos e `versao` |
-| `PUT /api/v1/associados/{id}` | `associados:editar` | nome/razão social e nome fantasia (com `versao`) |
+| `GET /api/v1/associados?busca=&tipo=&responsavelId=&ordenacao=&pagina=&tamanho=` | `associados:consultar` | listagem paginada (máx. 100), documento mascarado, responsáveis |
+| `POST /api/v1/associados` | `associados:cadastrar` | cadastro PF/PJ com contatos, complemento, equipe, tags e campos personalizados |
+| `GET /api/v1/associados/{id}` | `associados:consultar` | ficha com contatos, complemento, equipe, tags, campos e `versao` |
+| `PUT /api/v1/associados/{id}` | `associados:editar` | substitui dados, complemento, equipe, tags e campos (com `versao`) |
+| `GET /api/v1/equipe` | `equipe:consultar` | usuários ativos para atribuir e mencionar (sem e-mail) |
+| `GET`/`POST /api/v1/associados/tags` | `associados:consultar` / `cadastrar` ou `editar` | catálogo de tags |
+| `GET /api/v1/associados/campos-personalizados`; `POST`, `PUT …/{campoId}`, `POST …/{campoId}/ativacao`, `…/desativacao`, `…/exclusao` | `associados:consultar` / `configurar-campos` | catálogo de campos personalizados |
+| `GET`/`POST /api/v1/associados/{id}/notas` | `associados:consultar-historico` / `anotar` | notas da linha do tempo com menções |
 | `POST …/{id}/contatos`, `PUT …/contatos/{contatoId}`, `POST …/contatos/{contatoId}/remocao` | `associados:editar` | contatos, um a um |
 | `GET /api/v1/associados/{id}/ucs`, `GET …/ucs/{ucId}` | `ucs:consultar` | UCs do associado |
 | `POST /api/v1/associados/{id}/ucs` | `ucs:cadastrar` | cadastro de UC |
