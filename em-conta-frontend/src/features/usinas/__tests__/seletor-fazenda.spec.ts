@@ -32,12 +32,18 @@ function paginaFazendas(url: string) {
   })
 }
 
+const INSTITUICAO = { id: 2, codigo: 'INS-0002', nome: 'Investidor Sul', ativa: true }
+
 function usina(fazenda?: { id: number; codigo: string; nome: string }) {
   return {
     id: 5,
     codigo: 'USN-0005',
     nome: 'Usina Teste',
     fazenda,
+    instituicao: fazenda ? INSTITUICAO : undefined,
+    instituicaoPelaFazenda: !!fazenda,
+    recebeNovosClientes: true,
+    tags: [],
     ucsVinculadas: 0,
     associadosDistintos: 0,
     vinculosEncerrados: 0,
@@ -60,6 +66,14 @@ function api(responderFazendas: (url: string) => Response | Promise<Response> = 
       jsonResponse({ itens: [], pagina: 0, tamanho: 10, totalItens: 0, totalPaginas: 0 }),
     'GET /api/v1/usinas/5': () =>
       jsonResponse(usina({ id: 150, codigo: 'FZD-0150', nome: 'Fazenda Distante' })),
+    'GET /api/v1/instituicoes': () =>
+      jsonResponse({
+        itens: [{ ...INSTITUICAO, fazendas: 1, usinas: 1 }],
+        pagina: 0,
+        tamanho: 100,
+        totalItens: 1,
+        totalPaginas: 1,
+      }),
     'POST /api/v1/usinas': (init) => {
       corpos.push(JSON.parse(String(init?.body)))
       return jsonResponse(usina(), 201)
@@ -119,11 +133,24 @@ describe('seletor de fazendas', () => {
 
     const campo = await screen.findByRole('combobox', { name: 'Fazenda (opcional)' })
     await waitFor(() => expect(campo).toHaveValue('FZD-0150 · Fazenda Distante'))
+    // Com fazenda, a instituição é a dela e só para leitura.
+    expect(screen.getByLabelText(/Instituição \/ investidor/)).toHaveValue('Investidor Sul')
+    expect(screen.getByLabelText(/Instituição \/ investidor/)).toHaveAttribute('readonly')
+
     await fireEvent.click(screen.getByRole('button', { name: /Remover fazenda/ }))
     expect(campo).toHaveValue('')
+    // Sem fazenda, a instituição passa a ser escolhida e é obrigatória.
+    await fireEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }))
+    expect(await screen.findByText('Sem fazenda, informe a instituição.')).toBeInTheDocument()
+    expect(corpos).toHaveLength(0)
+
+    const instituicao = screen.getByLabelText(/Instituição \/ investidor/)
+    await screen.findByRole('option', { name: 'Investidor Sul' })
+    await fireEvent.update(instituicao, '2')
     await fireEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }))
     await waitFor(() => expect(corpos).toHaveLength(1))
     expect(corpos[0]).not.toHaveProperty('fazendaId')
+    expect(corpos[0]).toMatchObject({ instituicaoId: 2 })
   })
 
   it('busca sem resultados e falha de carregamento são avisadas na lista', async () => {

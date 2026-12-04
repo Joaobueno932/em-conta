@@ -14,7 +14,21 @@ const TODAS = [
   'vinculos-usina:encerrar',
   'associados:consultar',
   'ucs:consultar',
+  'instituicoes:consultar',
 ]
+
+const INSTITUICAO = { id: 2, codigo: 'INS-0002', nome: 'Investidor Sul', ativa: true }
+const instituicoes = () =>
+  jsonResponse({
+    itens: [
+      { ...INSTITUICAO, fazendas: 1, usinas: 1 },
+      { id: 3, codigo: 'INS-0003', nome: 'Fundo Antigo', ativa: false, fazendas: 0, usinas: 1 },
+    ],
+    pagina: 0,
+    tamanho: 100,
+    totalItens: 2,
+    totalPaginas: 1,
+  })
 
 const sessao =
   (permissoes = TODAS) =>
@@ -30,6 +44,10 @@ function usina(sobrescrever: Record<string, unknown> = {}) {
     nome: 'Usina Teste',
     cidade: 'Sidrolândia',
     uf: 'MS',
+    instituicao: INSTITUICAO,
+    instituicaoPelaFazenda: false,
+    recebeNovosClientes: true,
+    tags: [],
     ucsVinculadas: 0,
     associadosDistintos: 0,
     vinculosEncerrados: 0,
@@ -141,15 +159,17 @@ describe('listagem de usinas', () => {
 })
 
 describe('listagem de usinas — overlays', () => {
-  const resumo = (id: number, nome: string, cidade: string, uf: string) => ({
+  const resumo = (id: number, nome: string, cidade: string, uf: string, extra = {}) => ({
     id,
     codigo: `USN-000${id}`,
     nome,
     cidade,
     uf,
+    recebeNovosClientes: true,
     ucsVinculadas: 1,
     associadosDistintos: 1,
     criadoEm: '2026-10-29T12:00:00Z',
+    ...extra,
   })
   const pagina = (itens: unknown[]) =>
     jsonResponse({ itens, pagina: 0, tamanho: 10, totalItens: itens.length, totalPaginas: 1 })
@@ -158,27 +178,73 @@ describe('listagem de usinas — overlays', () => {
       'GET /api/v1/auth/sessao': sessao(),
       'GET /api/v1/usinas': () =>
         pagina([
-          resumo(1, 'Fazenda Araras', 'Sidrolândia', 'MS'),
+          resumo(1, 'Fazenda Araras', 'Sidrolândia', 'MS', {
+            instituicao: INSTITUICAO,
+            responsavel: { id: 4, nome: 'Pedro Costa' },
+            potenciaKwp: 1200,
+            marcaInversores: 'Fronius',
+            quantidadeInversores: 4,
+          }),
           resumo(2, 'Trevo', 'Rio Verde', 'GO'),
         ]),
+      'GET /api/v1/usinas/localidades': () =>
+        jsonResponse([
+          { uf: 'GO', cidade: 'Rio Verde' },
+          { uf: 'MS', cidade: 'Sidrolândia' },
+        ]),
+      'GET /api/v1/instituicoes': instituicoes,
     })
 
-  it('o popover filtra pela UF cadastrada e deixa desabilitado o que a API não filtra', async () => {
+  it('mostra os dados do complemento e a instituição efetiva vindos da API', async () => {
+    await montarApp(api().fetchFn, '/usinas')
+    const linha = (await screen.findByRole('link', { name: 'Fazenda Araras' })).closest('tr')!
+    expect(within(linha).getByText('Investidor Sul')).toBeInTheDocument()
+    expect(within(linha).getByText('Pedro Costa')).toBeInTheDocument()
+    expect(within(linha).getByText('1.200 kWp')).toBeInTheDocument()
+    expect(within(linha).getByText('Fronius')).toBeInTheDocument()
+    const outra = screen.getByRole('link', { name: 'Trevo' }).closest('tr')!
+    expect(within(outra).getByText('Sem instituição')).toBeInTheDocument()
+  })
+
+  it('o popover filtra por UF, cidade, instituição e UCs vinculadas pela API', async () => {
     const { fetchFn, chamadas } = api()
     const { router } = await montarApp(fetchFn, '/usinas')
     await screen.findByRole('link', { name: 'Fazenda Araras' })
-    expect(screen.getAllByText('—').length).toBeGreaterThan(0)
 
     await fireEvent.click(screen.getByRole('button', { name: 'Filtros' }))
     const popover = screen.getByRole('dialog', { name: 'Filtros de usinas' })
     await fireEvent.click(await within(popover).findByRole('button', { name: 'GO' }))
-    expect(within(popover).getByRole('button', { name: 'Sidrolândia' })).toBeDisabled()
-    expect(within(popover).getByRole('button', { name: 'Sem UCs vinculadas' })).toBeDisabled()
+    await fireEvent.click(await within(popover).findByRole('button', { name: 'Rio Verde' }))
+    // Cidades acompanham a UF escolhida.
+    expect(within(popover).queryByRole('button', { name: 'Sidrolândia' })).not.toBeInTheDocument()
+    // Instituição inativa continua no filtro, marcada.
+    expect(
+      await within(popover).findByRole('button', { name: 'Fundo Antigo (inativa)' }),
+    ).toBeInTheDocument()
+    await fireEvent.click(within(popover).getByRole('button', { name: 'Investidor Sul' }))
+    await fireEvent.click(within(popover).getByRole('button', { name: 'Sem UCs vinculadas' }))
     await fireEvent.click(within(popover).getByRole('button', { name: 'Aplicar filtros' }))
 
-    await waitFor(() => expect(router.currentRoute.value.query.uf).toBe('GO'))
-    expect(await screen.findByText('UF: GO')).toBeInTheDocument()
-    await waitFor(() => expect(chamadas.some((c) => c.includes('uf=GO'))).toBe(true))
+    await waitFor(() =>
+      expect(router.currentRoute.value.query).toMatchObject({
+        uf: 'GO',
+        cidade: 'Rio Verde',
+        instituicao: '2',
+        ucs: 'SEM',
+      }),
+    )
+    expect(await screen.findByText('Instituição: Investidor Sul')).toBeInTheDocument()
+    await waitFor(() => {
+      const consulta =
+        chamadas.filter((c) => c.startsWith('GET /api/v1/usinas?')).slice(-1)[0] ?? ''
+      expect(consulta).toContain('uf=GO')
+      expect(consulta).toContain('cidade=Rio+Verde')
+      expect(consulta).toContain('instituicaoId=2')
+      expect(consulta).toContain('ucsVinculadas=SEM')
+    })
+
+    await fireEvent.click(screen.getByRole('button', { name: /Remover filtro Instituição/ }))
+    await waitFor(() => expect(router.currentRoute.value.query.instituicao).toBeUndefined())
   })
 
   it('o menu da linha leva à edição e ao vínculo; exportar avisa por toast', async () => {
@@ -207,8 +273,11 @@ describe('listagem de usinas — overlays', () => {
     const janela = await screen.findByRole('dialog', { name: 'Nova usina' })
     await fireEvent.click(within(janela).getByRole('button', { name: 'Salvar usina' }))
 
-    expect(within(janela).getByText('Corrija 1 campo obrigatório para salvar.')).toBeInTheDocument()
+    expect(
+      within(janela).getByText('Corrija 2 campos obrigatórios para salvar.'),
+    ).toBeInTheDocument()
     expect(within(janela).getByText('Informe o nome da usina.')).toBeInTheDocument()
+    expect(within(janela).getByText('Sem fazenda, informe a instituição.')).toBeInTheDocument()
     expect(within(janela).getByLabelText(/Nome da usina/)).toHaveAttribute('aria-invalid', 'true')
     expect(chamadas.some((c) => c.startsWith('POST'))).toBe(false)
   })
@@ -236,6 +305,7 @@ describe('cadastro de usina', () => {
         return jsonResponse(usina({ nome: 'Sao Miguel' }), 201)
       },
       'GET /api/v1/usinas/5': () => jsonResponse(usina({ nome: 'Sao Miguel' })),
+      'GET /api/v1/instituicoes': instituicoes,
     })
     const { router } = await montarApp(fetchFn, '/usinas/nova')
     const janela = await screen.findByRole('dialog', { name: 'Nova usina' })
@@ -243,6 +313,8 @@ describe('cadastro de usina', () => {
 
     await fireEvent.update(within(janela).getByLabelText(/Nome da usina/), 'Sao Miguel')
     await fireEvent.update(within(janela).getByLabelText('Cidade'), 'Maracaju')
+    await within(janela).findByRole('option', { name: 'Investidor Sul' })
+    await fireEvent.update(within(janela).getByLabelText(/Instituição \/ investidor/), '2')
     await fireEvent.click(within(janela).getByRole('button', { name: 'Salvar usina' }))
 
     expect(
@@ -265,6 +337,7 @@ describe('cadastro de usina', () => {
     expect(corpos[1]).toMatchObject({
       nome: 'Sao Miguel',
       cidade: 'Maracaju',
+      instituicaoId: 2,
       confirmarNomeRepetido: true,
     })
   })
@@ -334,6 +407,8 @@ describe('detalhe da usina e vínculos', () => {
               vinculoId: 1,
               usina: { id: 8, codigo: 'USN-0008', nome: 'Outra Usina' },
               inicio: '2026-09-01',
+              criadoEm: '2026-09-01T12:00:00Z',
+              criadoPor: { id: 4, nome: 'Pedro Costa' },
             },
           },
         ]),
@@ -363,6 +438,7 @@ describe('detalhe da usina e vínculos', () => {
       await screen.findByRole('dialog', { name: 'Esta UC já tem vínculo com outra usina' }),
     ).toBeInTheDocument()
     expect(screen.getByText('Outra Usina (USN-0008)')).toBeInTheDocument()
+    expect(screen.getByText('Pedro Costa')).toBeInTheDocument()
     await fireEvent.click(screen.getByRole('button', { name: 'Voltar à busca' }))
 
     await fireEvent.click(await screen.findByRole('button', { name: /UC 0001234/ }))
@@ -382,6 +458,38 @@ describe('detalhe da usina e vínculos', () => {
     expect(
       chamadas.filter((c) => c.startsWith('GET /api/v1/usinas/5/vinculos')).length,
     ).toBeGreaterThan(1)
+  })
+
+  it('a aba de UCs busca, filtra e pagina pela API', async () => {
+    const { fetchFn, chamadas } = apiFalsa({
+      'GET /api/v1/auth/sessao': sessao(),
+      'GET /api/v1/usinas/5': () => jsonResponse(usina({ ucsVinculadas: 25 })),
+      'GET /api/v1/usinas/5/vinculos': () =>
+        jsonResponse({
+          itens: [vinculo()],
+          pagina: 0,
+          tamanho: 10,
+          totalItens: 25,
+          totalPaginas: 3,
+        }),
+    })
+    await montarApp(fetchFn, '/usinas/5?aba=ucs')
+    await screen.findByRole('row', { name: /UC 0001234/ })
+    const ultima = () =>
+      chamadas.filter((c) => c.startsWith('GET /api/v1/usinas/5/vinculos?')).slice(-1)[0] ?? ''
+    expect(ultima()).toContain('pagina=0')
+    expect(ultima()).toContain('tamanho=10')
+
+    const busca = screen.getByRole('searchbox', { name: 'Buscar UCs da usina' })
+    await fireEvent.update(busca, 'Titular')
+    await fireEvent.submit(busca.closest('form')!)
+    await waitFor(() => expect(ultima()).toContain('busca=Titular'))
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Filtros' }))
+    const popover = screen.getByRole('dialog', { name: 'Filtros de UCs da usina' })
+    await fireEvent.click(within(popover).getByRole('button', { name: 'Energisa MS' }))
+    await fireEvent.click(within(popover).getByRole('button', { name: 'Aplicar filtros' }))
+    await waitFor(() => expect(ultima()).toContain('concessionaria=ENERGISA_MS'))
   })
 
   it('encerramento exige confirmação e mostra erro do motivo no campo', async () => {
