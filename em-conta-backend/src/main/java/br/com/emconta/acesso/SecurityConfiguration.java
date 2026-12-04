@@ -171,9 +171,22 @@ class SecurityConfiguration {
             // Qualquer outra rota de associados sem regra acima é negada, mesmo com sessão.
             auth.requestMatchers("/api/v1/associados/**").denyAll();
 
-            // Fazendas, usinas e vínculos. Regras específicas antes das genéricas.
-            auth.requestMatchers(HttpMethod.GET, "/api/v1/fazendas/*/historico", "/api/v1/usinas/*/historico")
+            // Instituições, fazendas, usinas e vínculos. Regras específicas antes das genéricas.
+            auth.requestMatchers(
+                            HttpMethod.GET,
+                            "/api/v1/fazendas/*/historico",
+                            "/api/v1/usinas/*/historico",
+                            "/api/v1/instituicoes/*/historico")
                     .hasAuthority(Permissao.USINAS_CONSULTAR_HISTORICO.autoridade());
+            auth.requestMatchers(HttpMethod.GET, "/api/v1/instituicoes", "/api/v1/instituicoes/*")
+                    .hasAuthority(Permissao.INSTITUICOES_CONSULTAR.autoridade());
+            auth.requestMatchers(HttpMethod.POST, "/api/v1/instituicoes")
+                    .hasAuthority(Permissao.INSTITUICOES_CADASTRAR.autoridade());
+            auth.requestMatchers(HttpMethod.PUT, "/api/v1/instituicoes/*")
+                    .hasAuthority(Permissao.INSTITUICOES_EDITAR.autoridade());
+            auth.requestMatchers(
+                            HttpMethod.POST, "/api/v1/instituicoes/*/inativacao", "/api/v1/instituicoes/*/reativacao")
+                    .hasAuthority(Permissao.INSTITUICOES_ALTERAR_SITUACAO.autoridade());
             auth.requestMatchers(HttpMethod.GET, "/api/v1/usinas/*/vinculos")
                     .hasAuthority(Permissao.VINCULOS_USINA_CONSULTAR.autoridade());
             auth.requestMatchers(HttpMethod.GET, "/api/v1/vinculos-usina/ucs-candidatas")
@@ -193,7 +206,11 @@ class SecurityConfiguration {
                     .hasAuthority(Permissao.USINAS_CADASTRAR.autoridade());
             auth.requestMatchers(HttpMethod.PUT, "/api/v1/fazendas/*", "/api/v1/usinas/*")
                     .hasAuthority(Permissao.USINAS_EDITAR.autoridade());
-            auth.requestMatchers("/api/v1/fazendas/**", "/api/v1/usinas/**", "/api/v1/vinculos-usina/**")
+            auth.requestMatchers(
+                            "/api/v1/fazendas/**",
+                            "/api/v1/usinas/**",
+                            "/api/v1/vinculos-usina/**",
+                            "/api/v1/instituicoes/**")
                     .denyAll();
 
             // Atendimento pelo WhatsApp.

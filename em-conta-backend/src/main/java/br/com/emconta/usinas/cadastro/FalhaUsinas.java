@@ -28,6 +28,11 @@ public class FalhaUsinas extends RuntimeException {
         return new FalhaUsinas(HttpStatus.BAD_REQUEST, "DADOS_INVALIDOS", campo, mensagem, null);
     }
 
+    /** Pedido bem formado que fere uma regra do cadastro (422), ex.: instituição numa usina com fazenda. */
+    static FalhaUsinas regraViolada(String codigo, String campo, String mensagem) {
+        return new FalhaUsinas(HttpStatus.UNPROCESSABLE_CONTENT, codigo, campo, mensagem, null);
+    }
+
     static FalhaUsinas vigenciaInvalida(String campo, String mensagem) {
         return new FalhaUsinas(HttpStatus.BAD_REQUEST, "VIGENCIA_INVALIDA", campo, mensagem, null);
     }

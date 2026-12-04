@@ -28,8 +28,9 @@ import org.springframework.transaction.annotation.Transactional;
  * </ul>
  *
  * <p>Concorrência: a linha da UC é travada primeiro (API pública do módulo de associados), o que
- * serializa criações e encerramentos da mesma UC; em seguida os vínculos da UC são lidos com trava,
- * para as checagens usarem o estado atual. O índice único continua garantindo a cardinalidade.
+ * serializa criações e encerramentos da mesma UC; na criação, a linha da usina também, depois da UC, para não
+ * cruzar com a troca de instituição; em seguida os vínculos da UC são lidos com trava, para as checagens usarem
+ * o estado atual. O índice único continua garantindo a cardinalidade.
  */
 @Service
 public class VinculosUsina {
@@ -64,7 +65,8 @@ public class VinculosUsina {
         ResumoUc uc = ucs.travar(ucId)
                 .orElseThrow(
                         () -> FalhaUsinas.naoEncontrado("UC_NAO_ENCONTRADA", "Unidade consumidora não encontrada."));
-        Usina usina = usinas.findById(usinaId).orElseThrow(CadastroUsinas::usinaNaoEncontrada);
+        // Depois da UC, a usina: espera uma troca de instituição em andamento (que exige usina sem vínculos).
+        Usina usina = usinas.comTrava(usinaId).orElseThrow(CadastroUsinas::usinaNaoEncontrada);
         if (inicio == null) {
             throw FalhaUsinas.vigenciaInvalida("inicio", "Informe a data de início do vínculo.");
         }

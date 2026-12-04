@@ -6,8 +6,10 @@ import br.com.emconta.associados.cadastro.TipoPessoa;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Pattern;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -112,6 +114,44 @@ public class UnidadesConsumidoras {
                 .param("limite", limite)
                 .query(UnidadesConsumidoras::resumo)
                 .list();
+    }
+
+    /**
+     * Das UCs informadas, as que correspondem à busca (número da UC ou nome do titular, em trecho; CPF/CNPJ,
+     * pelo início, a partir de 3 caracteres) e à concessionária (código, ex.: {@code ENERGISA_MS}). Termo ou
+     * concessionária vazios não filtram.
+     */
+    @Transactional(readOnly = true)
+    public Set<Long> filtrar(Collection<Long> ids, String termo, String concessionaria) {
+        if (ids.isEmpty()) {
+            return Set.of();
+        }
+        String limpo = termo == null ? "" : termo.strip();
+        StringBuilder sql = new StringBuilder(
+                "select u.id from unidade_consumidora u join associado a on a.id = u.associado_id where u.id in (:ids)");
+        String documento = Documentos.normalizar(limpo);
+        boolean porDocumento = DOCUMENTO_PARCIAL.matcher(documento).matches();
+        if (!limpo.isEmpty()) {
+            sql.append(" and (u.numero like :trechoMaiusculo escape '!' or a.nome like :trecho escape '!'")
+                    .append(porDocumento ? " or a.documento like :documento" : "")
+                    .append(")");
+        }
+        if (concessionaria != null && !concessionaria.isBlank()) {
+            sql.append(" and u.concessionaria = :concessionaria");
+        }
+        String trecho = "%" + limpo.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
+        var consulta = jdbc.sql(sql.toString()).param("ids", ids);
+        if (!limpo.isEmpty()) {
+            consulta = consulta.param("trecho", trecho)
+                    .param("trechoMaiusculo", trecho.toUpperCase(java.util.Locale.ROOT));
+            if (porDocumento) {
+                consulta = consulta.param("documento", documento + "%");
+            }
+        }
+        if (concessionaria != null && !concessionaria.isBlank()) {
+            consulta = consulta.param("concessionaria", concessionaria.strip());
+        }
+        return new HashSet<>(consulta.query(Long.class).list());
     }
 
     private static ResumoUc resumo(ResultSet rs, int linha) throws SQLException {

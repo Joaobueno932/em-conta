@@ -16,7 +16,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Histórico de fazendas, usinas e vínculos (somente inclusão). Guarda autor, instante UTC, ação,
- * referência, motivo (encerramento) e campos alterados; CEP e endereço registram só que mudaram.
+ * referência, motivo (encerramento) e campos alterados; CEP e endereço registram só que mudaram. O
+ * responsável entra pelo nome; tags e estimativa mensal, como texto ("Jan 1200 kWh; Fev 1100 kWh").
  */
 @Component
 public class HistoricoUsinas {
@@ -27,7 +28,11 @@ public class HistoricoUsinas {
         USINA_CADASTRADA,
         USINA_ALTERADA,
         VINCULO_CRIADO,
-        VINCULO_ENCERRADO
+        VINCULO_ENCERRADO,
+        INSTITUICAO_CADASTRADA,
+        INSTITUICAO_ALTERADA,
+        INSTITUICAO_INATIVADA,
+        INSTITUICAO_REATIVADA
     }
 
     public record Alteracao(String campo, String antes, String depois) {}
@@ -51,6 +56,14 @@ public class HistoricoUsinas {
             String d = depois == null ? null : depois.toString();
             if (!Objects.equals(a, d)) {
                 itens.add(new Alteracao(campo, a, d));
+            }
+            return this;
+        }
+
+        /** Compara pelas chaves (ex.: id do usuário) e registra os rótulos (o nome). */
+        Diferencas compararPorChave(String campo, Object chaveAntes, Object chaveDepois, String antes, String depois) {
+            if (!Objects.equals(chaveAntes, chaveDepois)) {
+                itens.add(new Alteracao(campo, antes, depois));
             }
             return this;
         }
@@ -90,9 +103,27 @@ public class HistoricoUsinas {
             String motivo,
             long autor,
             Diferencas diferencas) {
-        jdbc.sql("insert into historico_usinas (fazenda_id, usina_id, vinculo_id, ocorrido_em, autor_usuario_id, acao,"
-                        + " referencia, motivo, alteracoes) values (:fazenda, :usina, :vinculo, :agora, :autor, :acao,"
-                        + " :referencia, :motivo, :alteracoes)")
+        inserir(null, fazendaId, usinaId, vinculoId, acao, referencia, motivo, autor, diferencas);
+    }
+
+    void registrarInstituicao(long instituicaoId, Acao acao, String referencia, long autor, Diferencas diferencas) {
+        inserir(instituicaoId, null, null, null, acao, referencia, null, autor, diferencas);
+    }
+
+    private void inserir(
+            Long instituicaoId,
+            Long fazendaId,
+            Long usinaId,
+            Long vinculoId,
+            Acao acao,
+            String referencia,
+            String motivo,
+            long autor,
+            Diferencas diferencas) {
+        jdbc.sql("insert into historico_usinas (instituicao_id, fazenda_id, usina_id, vinculo_id, ocorrido_em,"
+                        + " autor_usuario_id, acao, referencia, motivo, alteracoes) values (:instituicao, :fazenda,"
+                        + " :usina, :vinculo, :agora, :autor, :acao, :referencia, :motivo, :alteracoes)")
+                .param("instituicao", instituicaoId)
                 .param("fazenda", fazendaId)
                 .param("usina", usinaId)
                 .param("vinculo", vinculoId)
@@ -111,6 +142,10 @@ public class HistoricoUsinas {
 
     public Page<Registro> daFazenda(long fazendaId, int pagina, int tamanho) {
         return consultar("fazenda_id", fazendaId, pagina, tamanho);
+    }
+
+    public Page<Registro> daInstituicao(long instituicaoId, int pagina, int tamanho) {
+        return consultar("instituicao_id", instituicaoId, pagina, tamanho);
     }
 
     private Page<Registro> consultar(String coluna, long id, int pagina, int tamanho) {

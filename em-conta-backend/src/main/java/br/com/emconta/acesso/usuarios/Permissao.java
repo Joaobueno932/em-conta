@@ -36,8 +36,13 @@ public enum Permissao {
     USINAS_CONSULTAR("usinas:consultar"),
     USINAS_CADASTRAR("usinas:cadastrar"),
     USINAS_EDITAR("usinas:editar"),
-    /** Histórico de usinas e fazendas, inclusive dos vínculos. */
+    /** Histórico de usinas, fazendas e instituições, inclusive dos vínculos. */
     USINAS_CONSULTAR_HISTORICO("usinas:consultar-historico"),
+    /** Instituições (investidores donos das fazendas): consultar, cadastrar, renomear, inativar e reativar. */
+    INSTITUICOES_CONSULTAR("instituicoes:consultar"),
+    INSTITUICOES_CADASTRAR("instituicoes:cadastrar"),
+    INSTITUICOES_EDITAR("instituicoes:editar"),
+    INSTITUICOES_ALTERAR_SITUACAO("instituicoes:alterar-situacao"),
     /** Vínculos cadastrais UC → usina (pela usina e pela ficha do associado). */
     VINCULOS_USINA_CONSULTAR("vinculos-usina:consultar"),
     VINCULOS_USINA_CRIAR("vinculos-usina:criar"),

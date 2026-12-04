@@ -10,8 +10,9 @@ import jakarta.persistence.Version;
 import java.time.Instant;
 
 /**
- * Fazenda: agrupa uma ou mais usinas (1:N, decisão do responsável em 29/10/2026). Identificada pelo
- * código gerado ({@code FZD-0001}); nome repetido gera aviso, não bloqueio. Sem exclusão.
+ * Fazenda: agrupa uma ou mais usinas (1:N, decisão do responsável em 29/10/2026) e pertence a uma instituição
+ * (regra de 04/12/2026), que as usinas dela herdam. A instituição ainda é opcional: as fazendas anteriores não
+ * têm. Identificada pelo código gerado ({@code FZD-0001}); nome repetido gera aviso, não bloqueio. Sem exclusão.
  */
 @Entity
 @Table(name = "fazenda")
@@ -37,6 +38,9 @@ public class Fazenda {
 
     @Column(length = 500)
     private String observacoes;
+
+    @Column(name = "instituicao_id")
+    private Long instituicaoId;
 
     @Column(name = "criado_em", nullable = false)
     private Instant criadoEm;
@@ -77,6 +81,7 @@ public class Fazenda {
         cidade = Campos.opcional("cidade", dados.cidade(), 100);
         uf = Campos.uf(dados.uf());
         observacoes = Campos.opcional("observacoes", dados.observacoes(), 500);
+        instituicaoId = dados.instituicaoId();
     }
 
     public static String codigo(long id) {
@@ -109,6 +114,10 @@ public class Fazenda {
 
     public String getObservacoes() {
         return observacoes;
+    }
+
+    public Long getInstituicaoId() {
+        return instituicaoId;
     }
 
     public Instant getCriadoEm() {

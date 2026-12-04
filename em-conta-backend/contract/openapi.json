@@ -71,7 +71,7 @@
     "/api/v1/usinas/{id}" : {
       "get" : {
         "tags" : [ "Usinas" ],
-        "summary" : "Dados e contagens de vínculos da usina (usinas:consultar)",
+        "summary" : "Dados, complemento cadastral e contagens de vínculos da usina (usinas:consultar)",
         "operationId" : "obterUsina",
         "parameters" : [ {
           "name" : "id",
@@ -130,11 +130,85 @@
             }
           },
           "409" : {
-            "description" : "CONFLITO_CONCORRENTE ou NOME_POSSIVEL_DUPLICIDADE",
+            "description" : "CONFLITO_CONCORRENTE, NOME_POSSIVEL_DUPLICIDADE ou TROCA_DE_INSTITUICAO_BLOQUEADA (usina com UC vinculada)",
             "content" : {
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/Usina"
+                }
+              }
+            }
+          },
+          "422" : {
+            "description" : "INSTITUICAO_DEFINIDA_PELA_FAZENDA: fazendaId e instituicaoId juntos",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Usina"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/instituicoes/{id}" : {
+      "get" : {
+        "tags" : [ "Usinas" ],
+        "summary" : "Dados da instituição (instituicoes:consultar)",
+        "operationId" : "obterInstituicao",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Instituicao"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "Usinas" ],
+        "summary" : "Renomeia a instituição (instituicoes:editar)",
+        "operationId" : "editarInstituicao",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EdicaoInstituicaoRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "409" : {
+            "description" : "CONFLITO_CONCORRENTE ou INSTITUICAO_JA_CADASTRADA",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Instituicao"
                 }
               }
             }
@@ -204,7 +278,7 @@
             }
           },
           "409" : {
-            "description" : "CONFLITO_CONCORRENTE ou NOME_POSSIVEL_DUPLICIDADE",
+            "description" : "CONFLITO_CONCORRENTE, NOME_POSSIVEL_DUPLICIDADE ou TROCA_DE_INSTITUICAO_BLOQUEADA (usinas da fazenda com UC vinculada)",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -959,7 +1033,7 @@
     "/api/v1/usinas" : {
       "get" : {
         "tags" : [ "Usinas" ],
-        "summary" : "Lista paginada; busca por nome, fazenda ou código USN; filtros fazenda e UF (usinas:consultar)",
+        "summary" : "Lista paginada; busca por nome, fazenda ou código USN; filtros de fazenda, UF, cidade, responsável, instituição efetiva e UCs vinculadas (usinas:consultar)",
         "operationId" : "listarUsinas",
         "parameters" : [ {
           "name" : "busca",
@@ -986,6 +1060,39 @@
             "type" : "string",
             "maxLength" : 2,
             "minLength" : 0
+          }
+        }, {
+          "name" : "cidade",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          }
+        }, {
+          "name" : "responsavelId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "instituicaoId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "ucsVinculadas",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "COM", "SEM" ]
           }
         }, {
           "name" : "ordenacao",
@@ -1066,6 +1173,16 @@
                 }
               }
             }
+          },
+          "422" : {
+            "description" : "INSTITUICAO_DEFINIDA_PELA_FAZENDA: fazendaId e instituicaoId juntos",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Usina"
+                }
+              }
+            }
           }
         }
       }
@@ -1073,7 +1190,7 @@
     "/api/v1/usinas/{id}/vinculos" : {
       "get" : {
         "tags" : [ "Usinas" ],
-        "summary" : "Vínculos da usina, vigentes primeiro (vinculos-usina:consultar)",
+        "summary" : "Vínculos da usina, vigentes primeiro; busca por número da UC, titular ou CPF/CNPJ, filtros de concessionária e início (vinculos-usina:consultar)",
         "operationId" : "listarVinculosUsina",
         "parameters" : [ {
           "name" : "id",
@@ -1091,6 +1208,31 @@
             "type" : "string",
             "default" : "VIGENTES",
             "enum" : [ "VIGENTES", "ENCERRADOS", "TODOS" ]
+          }
+        }, {
+          "name" : "busca",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          }
+        }, {
+          "name" : "concessionaria",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "pattern" : "[A-Z0-9_]{1,40}"
+          }
+        }, {
+          "name" : "inicioDesde",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
           }
         }, {
           "name" : "pagina",
@@ -1231,10 +1373,183 @@
         }
       }
     },
+    "/api/v1/instituicoes" : {
+      "get" : {
+        "tags" : [ "Usinas" ],
+        "summary" : "Lista paginada; busca por nome ou código INS; ativas por padrão (instituicoes:consultar)",
+        "operationId" : "listarInstituicoes",
+        "parameters" : [ {
+          "name" : "busca",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          }
+        }, {
+          "name" : "situacao",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "ATIVAS",
+            "enum" : [ "ATIVAS", "INATIVAS", "TODAS" ]
+          }
+        }, {
+          "name" : "pagina",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0,
+            "maximum" : 100000,
+            "minimum" : 0
+          }
+        }, {
+          "name" : "tamanho",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20,
+            "maximum" : 100,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaginaInstituicoes"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "Usinas" ],
+        "summary" : "Cadastra instituição (instituicoes:cadastrar)",
+        "operationId" : "cadastrarInstituicao",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/InstituicaoRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Instituição cadastrada",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Instituicao"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "INSTITUICAO_JA_CADASTRADA",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Instituicao"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/instituicoes/{id}/reativacao" : {
+      "post" : {
+        "tags" : [ "Usinas" ],
+        "summary" : "Reativa a instituição (instituicoes:alterar-situacao)",
+        "operationId" : "reativarInstituicao",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SituacaoInstituicaoRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "409" : {
+            "description" : "CONFLITO_CONCORRENTE",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Instituicao"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/instituicoes/{id}/inativacao" : {
+      "post" : {
+        "tags" : [ "Usinas" ],
+        "summary" : "Inativa a instituição sem fazenda nem usina ligada (instituicoes:alterar-situacao)",
+        "operationId" : "inativarInstituicao",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SituacaoInstituicaoRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "409" : {
+            "description" : "CONFLITO_CONCORRENTE ou INSTITUICAO_EM_USO (com fazendas e usinasSemFazenda)",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Instituicao"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/fazendas" : {
       "get" : {
         "tags" : [ "Usinas" ],
-        "summary" : "Lista paginada; busca por nome ou código FZD (usinas:consultar)",
+        "summary" : "Lista paginada; busca por nome ou código FZD; filtro por instituição ou sem instituição (usinas:consultar)",
         "operationId" : "listarFazendas",
         "parameters" : [ {
           "name" : "busca",
@@ -1244,6 +1559,22 @@
             "type" : "string",
             "maxLength" : 100,
             "minLength" : 0
+          }
+        }, {
+          "name" : "instituicaoId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "semInstituicao",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
           }
         }, {
           "name" : "pagina",
@@ -3527,7 +3858,7 @@
     "/api/v1/vinculos-usina/ucs-candidatas" : {
       "get" : {
         "tags" : [ "Usinas" ],
-        "summary" : "Busca UCs existentes por número, titular ou CPF/CNPJ, com o vínculo vigente de cada uma (vinculos-usina:criar)",
+        "summary" : "Busca UCs existentes por número, titular ou CPF/CNPJ, com o vínculo vigente de cada uma e quem o registrou (vinculos-usina:criar)",
         "operationId" : "buscarUcsParaVinculo",
         "parameters" : [ {
           "name" : "busca",
@@ -3617,6 +3948,28 @@
         }
       }
     },
+    "/api/v1/usinas/localidades" : {
+      "get" : {
+        "tags" : [ "Usinas" ],
+        "summary" : "UFs e cidades distintas das usinas cadastradas, para os filtros (usinas:consultar)",
+        "operationId" : "localidadesUsinas",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/LocalidadeUsina"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/system/status" : {
       "get" : {
         "tags" : [ "Sistema" ],
@@ -3661,6 +4014,56 @@
                   "items" : {
                     "$ref" : "#/components/schemas/PerfilDisponivel"
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/instituicoes/{id}/historico" : {
+      "get" : {
+        "tags" : [ "Usinas" ],
+        "summary" : "Cadastro, edição e situação da instituição (usinas:consultar-historico)",
+        "operationId" : "historicoInstituicao",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "pagina",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0,
+            "maximum" : 100000,
+            "minimum" : 0
+          }
+        }, {
+          "name" : "tamanho",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20,
+            "maximum" : 50,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaginaHistoricoUsinas"
                 }
               }
             }
@@ -4886,8 +5289,24 @@
         },
         "required" : [ "criadoEm", "email", "id", "nome", "perfis", "situacao" ]
       },
+      "CoordenadasUsina" : {
+        "type" : "object",
+        "description" : "Graus decimais (WGS 84), arredondados a 6 casas",
+        "properties" : {
+          "latitude" : {
+            "type" : "number",
+            "example" : -20.4697
+          },
+          "longitude" : {
+            "type" : "number",
+            "example" : -54.6201
+          }
+        },
+        "required" : [ "latitude", "longitude" ]
+      },
       "EdicaoUsinaRequest" : {
         "type" : "object",
+        "description" : "Substitui os dados e o complemento inteiros",
         "properties" : {
           "versao" : {
             "type" : "integer",
@@ -4901,6 +5320,11 @@
           "fazendaId" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "instituicaoId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Só para usina sem fazenda; com fazendaId, 422 INSTITUICAO_DEFINIDA_PELA_FAZENDA; trocar exige usina sem UC vinculada"
           },
           "cep" : {
             "type" : "string",
@@ -4927,11 +5351,68 @@
             "maxLength" : 1000,
             "minLength" : 0
           },
+          "responsavelId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "coordenadas" : {
+            "$ref" : "#/components/schemas/CoordenadasUsina"
+          },
+          "potenciaKwp" : {
+            "type" : "number"
+          },
+          "marcaInversores" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          },
+          "quantidadeInversores" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "recebeNovosClientes" : {
+            "type" : "boolean"
+          },
+          "tags" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "maxLength" : 1000,
+              "minLength" : 0
+            },
+            "maxItems" : 100,
+            "minItems" : 0
+          },
+          "estimativaMensal" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EnergiaMesUsina"
+            },
+            "maxItems" : 12,
+            "minItems" : 0
+          },
           "confirmarNomeRepetido" : {
             "type" : "boolean"
           }
         },
         "required" : [ "nome", "versao" ]
+      },
+      "EnergiaMesUsina" : {
+        "type" : "object",
+        "description" : "Energia estimada de um mês do ano",
+        "properties" : {
+          "mes" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 12,
+            "minimum" : 1
+          },
+          "energiaKwh" : {
+            "type" : "number",
+            "description" : "kWh, de zero em diante, até 3 casas decimais"
+          }
+        },
+        "required" : [ "energiaKwh", "mes" ]
       },
       "AutorUsinas" : {
         "type" : "object",
@@ -4946,6 +5427,55 @@
           }
         },
         "required" : [ "id", "nome" ]
+      },
+      "EstimativaMensalUsina" : {
+        "type" : "object",
+        "description" : "Estimativa cadastral de geração; não é geração medida",
+        "properties" : {
+          "fonte" : {
+            "type" : "string",
+            "enum" : [ "LANCAMENTO_MANUAL" ]
+          },
+          "fonteRotulo" : {
+            "type" : "string",
+            "example" : "Lançamento manual"
+          },
+          "registradaEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "registradaPor" : {
+            "$ref" : "#/components/schemas/AutorUsinas"
+          },
+          "meses" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EnergiaMesUsina"
+            }
+          }
+        },
+        "required" : [ "fonte", "fonteRotulo", "meses", "registradaEm", "registradaPor" ]
+      },
+      "InstituicaoReferencia" : {
+        "type" : "object",
+        "description" : "Instituição (investidor); inativa continua com o nome",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "codigo" : {
+            "type" : "string",
+            "example" : "INS-0001"
+          },
+          "nome" : {
+            "type" : "string"
+          },
+          "ativa" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "ativa", "codigo", "id", "nome" ]
       },
       "ReferenciaCadastro" : {
         "type" : "object",
@@ -4982,6 +5512,14 @@
           "fazenda" : {
             "$ref" : "#/components/schemas/ReferenciaCadastro"
           },
+          "instituicao" : {
+            "$ref" : "#/components/schemas/InstituicaoReferencia",
+            "description" : "Instituição efetiva: a da fazenda ou, sem fazenda, a própria"
+          },
+          "instituicaoPelaFazenda" : {
+            "type" : "boolean",
+            "description" : "true quando a instituição vem da fazenda"
+          },
           "cep" : {
             "type" : "string",
             "example" : "79000-000"
@@ -4997,6 +5535,34 @@
           },
           "observacoes" : {
             "type" : "string"
+          },
+          "responsavel" : {
+            "$ref" : "#/components/schemas/AutorUsinas"
+          },
+          "coordenadas" : {
+            "$ref" : "#/components/schemas/CoordenadasUsina"
+          },
+          "potenciaKwp" : {
+            "type" : "number"
+          },
+          "marcaInversores" : {
+            "type" : "string"
+          },
+          "quantidadeInversores" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "recebeNovosClientes" : {
+            "type" : "boolean"
+          },
+          "tags" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "estimativaMensal" : {
+            "$ref" : "#/components/schemas/EstimativaMensalUsina"
           },
           "ucsVinculadas" : {
             "type" : "integer",
@@ -5031,7 +5597,60 @@
             "format" : "int64"
           }
         },
-        "required" : [ "associadosDistintos", "atualizadoEm", "atualizadoPor", "codigo", "criadoEm", "criadoPor", "id", "nome", "ucsVinculadas", "versao", "vinculosEncerrados" ]
+        "required" : [ "associadosDistintos", "atualizadoEm", "atualizadoPor", "codigo", "criadoEm", "criadoPor", "id", "instituicaoPelaFazenda", "nome", "recebeNovosClientes", "tags", "ucsVinculadas", "versao", "vinculosEncerrados" ]
+      },
+      "EdicaoInstituicaoRequest" : {
+        "type" : "object",
+        "properties" : {
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "nome" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "nome", "versao" ]
+      },
+      "Instituicao" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "codigo" : {
+            "type" : "string",
+            "example" : "INS-0001"
+          },
+          "nome" : {
+            "type" : "string"
+          },
+          "ativa" : {
+            "type" : "boolean"
+          },
+          "criadoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "criadoPor" : {
+            "$ref" : "#/components/schemas/AutorUsinas"
+          },
+          "atualizadoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "atualizadoPor" : {
+            "$ref" : "#/components/schemas/AutorUsinas"
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "ativa", "atualizadoEm", "atualizadoPor", "codigo", "criadoEm", "criadoPor", "id", "nome", "versao" ]
       },
       "EdicaoFazendaRequest" : {
         "type" : "object",
@@ -5059,6 +5678,11 @@
             "type" : "string",
             "maxLength" : 1000,
             "minLength" : 0
+          },
+          "instituicaoId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Instituição (investidor) da fazenda; as usinas dela a herdam. Opcional enquanto houver fazendas sem; trocar exige usinas sem UC vinculada"
           },
           "confirmarNomeRepetido" : {
             "type" : "boolean"
@@ -5088,6 +5712,10 @@
           },
           "observacoes" : {
             "type" : "string"
+          },
+          "instituicao" : {
+            "$ref" : "#/components/schemas/InstituicaoReferencia",
+            "description" : "Ausente: fazenda ainda sem instituição"
           },
           "criadoEm" : {
             "type" : "string",
@@ -6033,6 +6661,11 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "instituicaoId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Só para usina sem fazenda; com fazendaId, 422 INSTITUICAO_DEFINIDA_PELA_FAZENDA"
+          },
           "cep" : {
             "type" : "string",
             "maxLength" : 20,
@@ -6057,6 +6690,50 @@
             "type" : "string",
             "maxLength" : 1000,
             "minLength" : 0
+          },
+          "responsavelId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Usuário ativo (GET /api/v1/equipe)"
+          },
+          "coordenadas" : {
+            "$ref" : "#/components/schemas/CoordenadasUsina"
+          },
+          "potenciaKwp" : {
+            "type" : "number",
+            "description" : "Potência instalada em kWp, até 3 casas decimais"
+          },
+          "marcaInversores" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          },
+          "quantidadeInversores" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "recebeNovosClientes" : {
+            "type" : "boolean",
+            "description" : "Disponível para novos vínculos cadastrais; ausente vale true"
+          },
+          "tags" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "maxLength" : 1000,
+              "minLength" : 0
+            },
+            "maxItems" : 100,
+            "minItems" : 0
+          },
+          "estimativaMensal" : {
+            "type" : "array",
+            "description" : "Estimativa cadastral (não é geração medida); meses ausentes ficam sem valor",
+            "items" : {
+              "$ref" : "#/components/schemas/EnergiaMesUsina"
+            },
+            "maxItems" : 12,
+            "minItems" : 0
           },
           "confirmarNomeRepetido" : {
             "type" : "boolean",
@@ -6182,6 +6859,27 @@
         },
         "required" : [ "fim", "motivo", "versao" ]
       },
+      "InstituicaoRequest" : {
+        "type" : "object",
+        "properties" : {
+          "nome" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "nome" ]
+      },
+      "SituacaoInstituicaoRequest" : {
+        "type" : "object",
+        "properties" : {
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "versao" ]
+      },
       "FazendaRequest" : {
         "type" : "object",
         "properties" : {
@@ -6204,6 +6902,11 @@
             "type" : "string",
             "maxLength" : 1000,
             "minLength" : 0
+          },
+          "instituicaoId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Instituição (investidor) da fazenda; as usinas dela a herdam. Opcional enquanto houver fazendas sem"
           },
           "confirmarNomeRepetido" : {
             "type" : "boolean",
@@ -7150,9 +7853,16 @@
           "inicio" : {
             "type" : "string",
             "format" : "date"
+          },
+          "criadoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "criadoPor" : {
+            "$ref" : "#/components/schemas/AutorUsinas"
           }
         },
-        "required" : [ "inicio", "usina", "vinculoId" ]
+        "required" : [ "criadoEm", "criadoPor", "inicio", "usina", "vinculoId" ]
       },
       "PaginaUsuarios" : {
         "type" : "object",
@@ -7232,6 +7942,26 @@
           "uf" : {
             "type" : "string"
           },
+          "instituicao" : {
+            "$ref" : "#/components/schemas/InstituicaoReferencia",
+            "description" : "Instituição efetiva"
+          },
+          "responsavel" : {
+            "$ref" : "#/components/schemas/AutorUsinas"
+          },
+          "potenciaKwp" : {
+            "type" : "number"
+          },
+          "marcaInversores" : {
+            "type" : "string"
+          },
+          "quantidadeInversores" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "recebeNovosClientes" : {
+            "type" : "boolean"
+          },
           "ucsVinculadas" : {
             "type" : "integer",
             "format" : "int64"
@@ -7245,7 +7975,7 @@
             "format" : "date-time"
           }
         },
-        "required" : [ "associadosDistintos", "codigo", "criadoEm", "id", "nome", "ucsVinculadas" ]
+        "required" : [ "associadosDistintos", "codigo", "criadoEm", "id", "nome", "recebeNovosClientes", "ucsVinculadas" ]
       },
       "PaginaVinculosUsina" : {
         "type" : "object",
@@ -7331,7 +8061,7 @@
           },
           "acao" : {
             "type" : "string",
-            "enum" : [ "FAZENDA_CADASTRADA", "FAZENDA_ALTERADA", "USINA_CADASTRADA", "USINA_ALTERADA", "VINCULO_CRIADO", "VINCULO_ENCERRADO" ]
+            "enum" : [ "FAZENDA_CADASTRADA", "FAZENDA_ALTERADA", "USINA_CADASTRADA", "USINA_ALTERADA", "VINCULO_CRIADO", "VINCULO_ENCERRADO", "INSTITUICAO_CADASTRADA", "INSTITUICAO_ALTERADA", "INSTITUICAO_INATIVADA", "INSTITUICAO_REATIVADA" ]
           },
           "vinculoId" : {
             "type" : "integer",
@@ -7354,6 +8084,18 @@
           }
         },
         "required" : [ "acao", "alteracoes", "autor", "id", "ocorridoEm" ]
+      },
+      "LocalidadeUsina" : {
+        "type" : "object",
+        "description" : "UF e cidade de usinas cadastradas",
+        "properties" : {
+          "uf" : {
+            "type" : "string"
+          },
+          "cidade" : {
+            "type" : "string"
+          }
+        }
       },
       "SystemStatus" : {
         "type" : "object",
@@ -7404,6 +8146,62 @@
           }
         },
         "required" : [ "codigo", "nome", "permissoes" ]
+      },
+      "InstituicaoResumo" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "codigo" : {
+            "type" : "string"
+          },
+          "nome" : {
+            "type" : "string"
+          },
+          "ativa" : {
+            "type" : "boolean"
+          },
+          "fazendas" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "usinas" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Usinas das fazendas e usinas sem fazenda da instituição"
+          }
+        },
+        "required" : [ "ativa", "codigo", "fazendas", "id", "nome", "usinas" ]
+      },
+      "PaginaInstituicoes" : {
+        "type" : "object",
+        "properties" : {
+          "itens" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/InstituicaoResumo"
+            }
+          },
+          "pagina" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "tamanho" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalItens" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPaginas" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "itens", "pagina", "tamanho", "totalItens", "totalPaginas" ]
       },
       "AlteracaoHistorico" : {
         "type" : "object",
@@ -7535,6 +8333,9 @@
           },
           "uf" : {
             "type" : "string"
+          },
+          "instituicao" : {
+            "$ref" : "#/components/schemas/InstituicaoReferencia"
           },
           "usinas" : {
             "type" : "integer",

@@ -3,23 +3,35 @@ package br.com.emconta.usinas.web;
 import br.com.emconta.acesso.Autoria;
 import br.com.emconta.associados.UnidadesConsumidoras;
 import br.com.emconta.associados.UnidadesConsumidoras.ResumoUc;
+import br.com.emconta.usinas.cadastro.CadastroInstituicoes;
 import br.com.emconta.usinas.cadastro.CadastroUsinas;
+import br.com.emconta.usinas.cadastro.ComplementoUsinas;
 import br.com.emconta.usinas.cadastro.ConsultaUsinas;
+import br.com.emconta.usinas.cadastro.ConsultaUsinas.FiltroFazendas;
+import br.com.emconta.usinas.cadastro.ConsultaUsinas.FiltroVinculos;
 import br.com.emconta.usinas.cadastro.ConsultaUsinas.Ordenacao;
+import br.com.emconta.usinas.cadastro.ConsultaUsinas.ReferenciaInstituicao;
 import br.com.emconta.usinas.cadastro.ConsultaUsinas.SituacaoVinculo;
+import br.com.emconta.usinas.cadastro.ConsultaUsinas.UcsVinculadas;
 import br.com.emconta.usinas.cadastro.Fazenda;
 import br.com.emconta.usinas.cadastro.HistoricoUsinas;
+import br.com.emconta.usinas.cadastro.Instituicao;
 import br.com.emconta.usinas.cadastro.Usina;
 import br.com.emconta.usinas.cadastro.VinculoUc;
 import br.com.emconta.usinas.cadastro.VinculosUsina;
 import br.com.emconta.usinas.web.UsinasApi.AlteracaoResponse;
 import br.com.emconta.usinas.web.UsinasApi.AutorResponse;
+import br.com.emconta.usinas.web.UsinasApi.CoordenadasDto;
 import br.com.emconta.usinas.web.UsinasApi.EdicaoFazendaRequest;
 import br.com.emconta.usinas.web.UsinasApi.EdicaoUsinaRequest;
 import br.com.emconta.usinas.web.UsinasApi.EncerramentoVinculoRequest;
+import br.com.emconta.usinas.web.UsinasApi.EnergiaMesDto;
+import br.com.emconta.usinas.web.UsinasApi.EstimativaMensalResponse;
 import br.com.emconta.usinas.web.UsinasApi.FazendaRequest;
 import br.com.emconta.usinas.web.UsinasApi.FazendaResponse;
 import br.com.emconta.usinas.web.UsinasApi.FazendaResumoResponse;
+import br.com.emconta.usinas.web.UsinasApi.InstituicaoReferenciaResponse;
+import br.com.emconta.usinas.web.UsinasApi.LocalidadeResponse;
 import br.com.emconta.usinas.web.UsinasApi.NovoVinculoRequest;
 import br.com.emconta.usinas.web.UsinasApi.PaginaFazendasResponse;
 import br.com.emconta.usinas.web.UsinasApi.PaginaHistoricoResponse;
@@ -40,11 +52,15 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -72,7 +88,9 @@ import org.springframework.web.bind.annotation.RestController;
 class UsinasController {
 
     private final CadastroUsinas cadastro;
+    private final CadastroInstituicoes instituicoes;
     private final ConsultaUsinas consulta;
+    private final ComplementoUsinas complementos;
     private final VinculosUsina vinculos;
     private final HistoricoUsinas historico;
     private final UnidadesConsumidoras ucs;
@@ -80,13 +98,17 @@ class UsinasController {
 
     UsinasController(
             CadastroUsinas cadastro,
+            CadastroInstituicoes instituicoes,
             ConsultaUsinas consulta,
+            ComplementoUsinas complementos,
             VinculosUsina vinculos,
             HistoricoUsinas historico,
             UnidadesConsumidoras ucs,
             Autoria autoria) {
         this.cadastro = cadastro;
+        this.instituicoes = instituicoes;
         this.consulta = consulta;
+        this.complementos = complementos;
         this.vinculos = vinculos;
         this.historico = historico;
         this.ucs = ucs;
@@ -98,16 +120,26 @@ class UsinasController {
     @GetMapping("/fazendas")
     @Operation(
             operationId = "listarFazendas",
-            summary = "Lista paginada; busca por nome ou código FZD (usinas:consultar)")
+            summary = "Lista paginada; busca por nome ou código FZD; filtro por instituição ou sem instituição"
+                    + " (usinas:consultar)")
     PaginaFazendasResponse fazendas(
             @RequestParam(required = false) @Size(max = 100) String busca,
+            @RequestParam(required = false) Long instituicaoId,
+            @RequestParam(defaultValue = "false") boolean semInstituicao,
             @RequestParam(defaultValue = "0") @Min(0) @Max(100_000) int pagina,
             @RequestParam(defaultValue = "20") @Min(1) @Max(ConsultaUsinas.TAMANHO_MAXIMO_PAGINA) int tamanho) {
-        Page<ConsultaUsinas.ResumoFazenda> page = consulta.fazendas(busca, pagina, tamanho);
+        Page<ConsultaUsinas.ResumoFazenda> page =
+                consulta.fazendas(new FiltroFazendas(busca, instituicaoId, semInstituicao, pagina, tamanho));
         return new PaginaFazendasResponse(
                 page.getContent().stream()
                         .map(f -> new FazendaResumoResponse(
-                                f.id(), Fazenda.codigo(f.id()), f.nome(), f.cidade(), f.uf(), f.usinas()))
+                                f.id(),
+                                Fazenda.codigo(f.id()),
+                                f.nome(),
+                                f.cidade(),
+                                f.uf(),
+                                InstituicaoReferenciaResponse.de(f.instituicao()),
+                                f.usinas()))
                         .toList(),
                 page.getNumber(),
                 page.getSize(),
@@ -134,7 +166,10 @@ class UsinasController {
     @PutMapping(path = "/fazendas/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
     @Operation(operationId = "editarFazenda", summary = "Edita a fazenda (usinas:editar)")
     @ApiResponse(responseCode = "200", description = "Fazenda atualizada, com a nova versão")
-    @ApiResponse(responseCode = "409", description = "CONFLITO_CONCORRENTE ou NOME_POSSIVEL_DUPLICIDADE")
+    @ApiResponse(
+            responseCode = "409",
+            description = "CONFLITO_CONCORRENTE, NOME_POSSIVEL_DUPLICIDADE ou TROCA_DE_INSTITUICAO_BLOQUEADA (usinas"
+                    + " da fazenda com UC vinculada)")
     FazendaResponse editarFazenda(@PathVariable long id, @Valid @RequestBody EdicaoFazendaRequest corpo) {
         return resposta(cadastro.alterarFazenda(
                 autoria.usuarioAtual(),
@@ -159,16 +194,34 @@ class UsinasController {
     @GetMapping("/usinas")
     @Operation(
             operationId = "listarUsinas",
-            summary = "Lista paginada; busca por nome, fazenda ou código USN; filtros fazenda e UF (usinas:consultar)")
+            summary = "Lista paginada; busca por nome, fazenda ou código USN; filtros de fazenda, UF, cidade,"
+                    + " responsável, instituição efetiva e UCs vinculadas (usinas:consultar)")
     PaginaUsinasResponse usinas(
             @RequestParam(required = false) @Size(max = 100) String busca,
             @RequestParam(required = false) Long fazendaId,
             @RequestParam(required = false) @Size(max = 2) String uf,
+            @RequestParam(required = false) @Size(max = 100) String cidade,
+            @RequestParam(required = false) Long responsavelId,
+            @RequestParam(required = false) Long instituicaoId,
+            @RequestParam(required = false) UcsVinculadas ucsVinculadas,
             @RequestParam(defaultValue = "NOME") Ordenacao ordenacao,
             @RequestParam(defaultValue = "0") @Min(0) @Max(100_000) int pagina,
             @RequestParam(defaultValue = "20") @Min(1) @Max(ConsultaUsinas.TAMANHO_MAXIMO_PAGINA) int tamanho) {
         Page<ConsultaUsinas.ResumoUsina> page = consulta.usinas(new ConsultaUsinas.FiltroUsinas(
-                busca, fazendaId, uf == null || uf.isBlank() ? null : uf, ordenacao, pagina, tamanho));
+                busca,
+                fazendaId,
+                uf == null || uf.isBlank() ? null : uf,
+                cidade,
+                responsavelId,
+                instituicaoId,
+                ucsVinculadas,
+                ordenacao,
+                pagina,
+                tamanho));
+        Map<Long, String> nomes = autoria.nomes(page.getContent().stream()
+                .map(ConsultaUsinas.ResumoUsina::responsavelId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet()));
         return new PaginaUsinasResponse(
                 page.getContent().stream()
                         .map(u -> new UsinaResumoResponse(
@@ -178,6 +231,12 @@ class UsinasController {
                                 u.fazendaNome(),
                                 u.cidade(),
                                 u.uf(),
+                                InstituicaoReferenciaResponse.de(u.instituicao()),
+                                u.responsavelId() == null ? null : autor(u.responsavelId(), nomes),
+                                u.potenciaKwp(),
+                                u.marcaInversores(),
+                                u.quantidadeInversores(),
+                                u.recebeNovosClientes(),
                                 u.ucsVinculadas(),
                                 u.associadosDistintos(),
                                 u.criadoEm()))
@@ -188,18 +247,36 @@ class UsinasController {
                 page.getTotalPages());
     }
 
+    @GetMapping("/usinas/localidades")
+    @Operation(
+            operationId = "localidadesUsinas",
+            summary = "UFs e cidades distintas das usinas cadastradas, para os filtros (usinas:consultar)")
+    List<LocalidadeResponse> localidades() {
+        return consulta.localidades().stream()
+                .map(l -> new LocalidadeResponse(l.uf(), l.cidade()))
+                .toList();
+    }
+
     @PostMapping(path = "/usinas", consumes = MediaType.APPLICATION_JSON_VALUE)
     @Operation(operationId = "cadastrarUsina", summary = "Cadastra usina (usinas:cadastrar)")
     @ApiResponse(responseCode = "201", description = "Usina cadastrada")
     @ApiResponse(responseCode = "409", description = "NOME_POSSIVEL_DUPLICIDADE (com existentes); reenviar confirmando")
+    @ApiResponse(
+            responseCode = "422",
+            description = "INSTITUICAO_DEFINIDA_PELA_FAZENDA: fazendaId e instituicaoId juntos")
     ResponseEntity<UsinaResponse> cadastrarUsina(@Valid @RequestBody UsinaRequest corpo) {
         Usina usina = cadastro.cadastrarUsina(
-                autoria.usuarioAtual(), corpo.dados(), Boolean.TRUE.equals(corpo.confirmarNomeRepetido()));
+                autoria.usuarioAtual(),
+                corpo.dados(),
+                corpo.complemento(),
+                Boolean.TRUE.equals(corpo.confirmarNomeRepetido()));
         return ResponseEntity.status(HttpStatus.CREATED).body(resposta(usina));
     }
 
     @GetMapping("/usinas/{id}")
-    @Operation(operationId = "obterUsina", summary = "Dados e contagens de vínculos da usina (usinas:consultar)")
+    @Operation(
+            operationId = "obterUsina",
+            summary = "Dados, complemento cadastral e contagens de vínculos da usina (usinas:consultar)")
     UsinaResponse usina(@PathVariable long id) {
         return resposta(cadastro.usina(id));
     }
@@ -207,13 +284,20 @@ class UsinasController {
     @PutMapping(path = "/usinas/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
     @Operation(operationId = "editarUsina", summary = "Edita a usina (usinas:editar)")
     @ApiResponse(responseCode = "200", description = "Usina atualizada, com a nova versão")
-    @ApiResponse(responseCode = "409", description = "CONFLITO_CONCORRENTE ou NOME_POSSIVEL_DUPLICIDADE")
+    @ApiResponse(
+            responseCode = "409",
+            description = "CONFLITO_CONCORRENTE, NOME_POSSIVEL_DUPLICIDADE ou TROCA_DE_INSTITUICAO_BLOQUEADA (usina com"
+                    + " UC vinculada)")
+    @ApiResponse(
+            responseCode = "422",
+            description = "INSTITUICAO_DEFINIDA_PELA_FAZENDA: fazendaId e instituicaoId juntos")
     UsinaResponse editarUsina(@PathVariable long id, @Valid @RequestBody EdicaoUsinaRequest corpo) {
         return resposta(cadastro.alterarUsina(
                 autoria.usuarioAtual(),
                 id,
                 corpo.versao(),
                 corpo.dados(),
+                corpo.complemento(),
                 Boolean.TRUE.equals(corpo.confirmarNomeRepetido())));
     }
 
@@ -234,14 +318,19 @@ class UsinasController {
     @GetMapping("/usinas/{id}/vinculos")
     @Operation(
             operationId = "listarVinculosUsina",
-            summary = "Vínculos da usina, vigentes primeiro (vinculos-usina:consultar)")
+            summary = "Vínculos da usina, vigentes primeiro; busca por número da UC, titular ou CPF/CNPJ, filtros de"
+                    + " concessionária e início (vinculos-usina:consultar)")
     PaginaVinculosResponse vinculosDaUsina(
             @PathVariable long id,
             @RequestParam(defaultValue = "VIGENTES") SituacaoVinculo situacao,
+            @RequestParam(required = false) @Size(max = 100) String busca,
+            @RequestParam(required = false) @Pattern(regexp = "[A-Z0-9_]{1,40}") String concessionaria,
+            @RequestParam(required = false) LocalDate inicioDesde,
             @RequestParam(defaultValue = "0") @Min(0) @Max(100_000) int pagina,
             @RequestParam(defaultValue = "20") @Min(1) @Max(ConsultaUsinas.TAMANHO_MAXIMO_PAGINA) int tamanho) {
         Usina usina = cadastro.usina(id);
-        Page<ConsultaUsinas.LinhaVinculo> page = consulta.vinculos(id, situacao, pagina, tamanho);
+        Page<ConsultaUsinas.LinhaVinculo> page = consulta.vinculos(
+                id, new FiltroVinculos(situacao, busca, concessionaria, inicioDesde, pagina, tamanho));
         Map<Long, ResumoUc> porUc = indexar(ucs.porIds(page.getContent().stream()
                 .map(ConsultaUsinas.LinhaVinculo::ucId)
                 .toList()));
@@ -279,22 +368,30 @@ class UsinasController {
     @GetMapping("/vinculos-usina/ucs-candidatas")
     @Operation(
             operationId = "buscarUcsParaVinculo",
-            summary = "Busca UCs existentes por número, titular ou CPF/CNPJ, com o vínculo vigente de cada uma"
-                    + " (vinculos-usina:criar)")
+            summary = "Busca UCs existentes por número, titular ou CPF/CNPJ, com o vínculo vigente de cada uma e quem"
+                    + " o registrou (vinculos-usina:criar)")
     List<UcCandidataResponse> ucsCandidatas(
             @RequestParam @Size(min = 2, max = 100) String busca,
             @RequestParam(defaultValue = "20") @Min(1) @Max(50) int limite) {
         var candidatas = vinculos.candidatas(busca, limite);
         Map<Long, ConsultaUsinas.ReferenciaUsina> usinas = consulta.referencias(candidatas.values().stream()
-                .flatMap(java.util.Optional::stream)
+                .flatMap(Optional::stream)
                 .map(VinculoUc::getUsinaId)
+                .collect(Collectors.toSet()));
+        Map<Long, String> nomes = autoria.nomes(candidatas.values().stream()
+                .flatMap(Optional::stream)
+                .map(VinculoUc::getCriadoPor)
                 .collect(Collectors.toSet()));
         return candidatas.entrySet().stream()
                 .map(e -> new UcCandidataResponse(
                         UcResponse.de(e.getKey()),
                         e.getValue()
                                 .map(v -> new VinculoVigenteResponse(
-                                        v.getId(), referencia(usinas.get(v.getUsinaId())), v.getInicio()))
+                                        v.getId(),
+                                        referencia(usinas.get(v.getUsinaId())),
+                                        v.getInicio(),
+                                        v.getCriadoEm(),
+                                        autor(v.getCriadoPor(), nomes)))
                                 .orElse(null)))
                 .toList();
     }
@@ -374,6 +471,11 @@ class UsinasController {
 
     private FazendaResponse resposta(Fazenda f) {
         Map<Long, String> nomes = autoria.nomes(List.of(f.getCriadoPor(), f.getAtualizadoPor()));
+        InstituicaoReferenciaResponse instituicao = null;
+        if (f.getInstituicaoId() != null) {
+            Instituicao i = instituicoes.instituicao(f.getInstituicaoId());
+            instituicao = new InstituicaoReferenciaResponse(i.getId(), i.codigo(), i.getNome(), i.isAtiva());
+        }
         return new FazendaResponse(
                 f.getId(),
                 f.codigo(),
@@ -381,6 +483,7 @@ class UsinasController {
                 f.getCidade(),
                 f.getUf(),
                 f.getObservacoes(),
+                instituicao,
                 f.getCriadoEm(),
                 autor(f.getCriadoPor(), nomes),
                 f.getAtualizadoEm(),
@@ -389,18 +492,28 @@ class UsinasController {
     }
 
     private UsinaResponse resposta(Usina u) {
-        Map<Long, String> nomes = autoria.nomes(List.of(u.getCriadoPor(), u.getAtualizadoPor()));
+        Optional<ComplementoUsinas.Estimativa> estimativa = complementos.estimativa(u.getId());
+        Set<Long> usuarios = new HashSet<>(List.of(u.getCriadoPor(), u.getAtualizadoPor()));
+        if (u.getResponsavelId() != null) {
+            usuarios.add(u.getResponsavelId());
+        }
+        estimativa.ifPresent(e -> usuarios.add(e.registradaPor()));
+        Map<Long, String> nomes = autoria.nomes(usuarios);
         ReferenciaResponse fazenda = null;
         if (u.getFazendaId() != null) {
             Fazenda f = cadastro.fazenda(u.getFazendaId());
             fazenda = new ReferenciaResponse(f.getId(), f.codigo(), f.getNome());
         }
+        ReferenciaInstituicao instituicao =
+                consulta.instituicaoEfetiva(u.getId()).orElse(null);
         ConsultaUsinas.Contagens contagens = consulta.contagens(u.getId());
         return new UsinaResponse(
                 u.getId(),
                 u.codigo(),
                 u.getNome(),
                 fazenda,
+                InstituicaoReferenciaResponse.de(instituicao),
+                instituicao != null && u.getFazendaId() != null,
                 u.getCep() == null
                         ? null
                         : u.getCep().substring(0, 5) + "-" + u.getCep().substring(5),
@@ -408,6 +521,23 @@ class UsinasController {
                 u.getCidade(),
                 u.getUf(),
                 u.getObservacoes(),
+                u.getResponsavelId() == null ? null : autor(u.getResponsavelId(), nomes),
+                u.getLatitude() == null ? null : new CoordenadasDto(u.getLatitude(), u.getLongitude()),
+                u.getPotenciaKwp(),
+                u.getMarcaInversores(),
+                u.getQuantidadeInversores(),
+                u.isRecebeNovosClientes(),
+                complementos.tags(u.getId()),
+                estimativa
+                        .map(e -> new EstimativaMensalResponse(
+                                e.fonte(),
+                                e.fonte().rotulo(),
+                                e.registradaEm(),
+                                autor(e.registradaPor(), nomes),
+                                e.meses().entrySet().stream()
+                                        .map(m -> new EnergiaMesDto(m.getKey(), m.getValue()))
+                                        .toList()))
+                        .orElse(null),
                 contagens.ucsVinculadas(),
                 contagens.associadosDistintos(),
                 contagens.vinculosEncerrados(),
@@ -419,6 +549,10 @@ class UsinasController {
     }
 
     private PaginaHistoricoResponse historico(Page<HistoricoUsinas.Registro> page) {
+        return UsinasController.paginaHistorico(page, autoria);
+    }
+
+    static PaginaHistoricoResponse paginaHistorico(Page<HistoricoUsinas.Registro> page, Autoria autoria) {
         Set<Long> autores = new HashSet<>();
         page.forEach(r -> autores.add(r.autorId()));
         Map<Long, String> nomes = autoria.nomes(autores);
@@ -442,7 +576,7 @@ class UsinasController {
                 page.getTotalPages());
     }
 
-    private static AutorResponse autor(long id, Map<Long, String> nomes) {
+    static AutorResponse autor(long id, Map<Long, String> nomes) {
         return new AutorResponse(id, nomes.getOrDefault(id, "Usuário #" + id));
     }
 }
