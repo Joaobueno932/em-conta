@@ -23,6 +23,7 @@ lógicos**: cada pacote direto de `br.com.emconta` é um módulo do Spring Modul
 Os demais módulos funcionais têm apenas o descritor: nenhuma entidade, controller ou service foi
 criado sem requisito. `associados` depende de `acesso` somente pela API pública
 `br.com.emconta.acesso.Autoria` (usuário autenticado e nomes de autores); não lê tabelas do acesso.
+`associados` também depende de `integracoes` (`ArmazenamentoObjetos`, para os documentos do associado).
 `usinas` depende de `associados` pela API pública `br.com.emconta.associados.UnidadesConsumidoras`
 e de `acesso` pela `Autoria`; `associados` não depende de `usinas` (sem ciclo). `faturamento` depende
 de `associados` (`UnidadesConsumidoras`), de `acesso` (`Autoria`) e de `integracoes`
@@ -80,6 +81,8 @@ juntos sem conflito (verificado localmente).
 - `V24__associado_tags.sql` cria o catálogo de tags e as tags de cada associado.
 - `V25__campos_personalizados.sql` cria o catálogo de campos personalizados e os valores por associado.
 - `V26__associado_notas.sql` cria as notas da linha do tempo e as menções.
+- `V27__associado_documentos.sql` cria os documentos do associado (tipo, formato, SHA-256, chave do objeto e
+  remoção lógica).
 - Convenção: `V<n>__<descricao>.sql`, nunca alterar migration já aplicada.
 - Unicidade por índice único: CPF/CNPJ global (`associado_documento_uk`) e UC por concessionária
   (`uc_concessionaria_numero_uk`). Violação concorrente vira 409 com código estável.

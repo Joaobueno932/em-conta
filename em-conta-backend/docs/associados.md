@@ -65,6 +65,30 @@ O `PUT` substitui o complemento inteiro: campo ausente fica vazio.
 Notas do compositor da aba Histórico (AD-05, AD-10): até 2000 caracteres, quebras de linha mantidas, com
 menções a usuários ativos. Somente inclusão. A notificação da menção depende do módulo de notificações.
 
+### Documentos do associado
+
+Documentos e anexos do cadastro (AD-01, AT-11/AT-12, NC-04, RV-D), em `/api/v1/associados/{id}/documentos`.
+Decisões do responsável em 04/12/2026:
+
+| Regra | Valor |
+|---|---|
+| Tipos (lista fixa das pranchas) | `IDENTIFICACAO`, `COMPROVANTE_ENDERECO`, `CONTRATO_SOCIAL`, `CARTAO_CNPJ`, `PROCURACAO`, `CONTA_ENERGIA`, `COMPROVANTE_TITULARIDADE_UC` e `OUTRO` |
+| Descrição | Opcional, até 120 caracteres |
+| UC | Opcional, só em `CONTA_ENERGIA` e `COMPROVANTE_TITULARIDADE_UC`; precisa ser do mesmo associado |
+| Formatos e limite | PDF, JPG ou PNG até 10 MB por arquivo. O formato é conferido pelos primeiros bytes; a extensão precisa corresponder a ele |
+| Nome do arquivo | Sem diretórios, caracteres de controle ou reservados, até 120; serve só para exibir e baixar |
+
+- O arquivo vai para o armazenamento de objetos (`ArmazenamentoObjetos`, de `integracoes`) com a chave
+  `associados-documentos/<associado>/<uuid>`, nunca derivada do nome, e o SHA-256 fica no registro. Se o registro
+  falhar, o objeto é removido.
+- O conteúdo sai em streaming com o tipo conferido no envio, `X-Content-Type-Options: nosniff`, CSP restritiva,
+  `Cache-Control: private, no-store` e `Content-Disposition` com o nome higienizado (`inline`, ou `attachment`
+  com `?download=true`).
+- **Remoção lógica** (exige `versao`): o documento sai da lista, e o registro e o arquivo continuam guardados.
+- Envio e remoção entram no histórico do associado (`DOCUMENTO_ENVIADO`, `DOCUMENTO_REMOVIDO`, categoria
+  `DOCUMENTOS`) com o rótulo do tipo, sem o nome do arquivo.
+- Sem armazenamento configurado, o envio responde 503 e nada é gravado.
+
 ### CPF e CNPJ
 
 - **Validação estrutural** pelo módulo 11. CNPJ segue o formato alfanumérico da Receita Federal
@@ -97,13 +121,21 @@ são editáveis e não há transferência de titularidade.
 ## Histórico
 
 `historico_cadastro` (somente inclusão) registra cadastro e edição do associado, inclusão, edição
-e remoção de contatos, cadastro e edição de UCs: autor (id do usuário, nome resolvido pela API
+e remoção de contatos, cadastro e edição de UCs, envio e remoção de documentos: autor (id do usuário, nome resolvido pela API
 pública do módulo de acesso, inclusive de usuários desativados), instante UTC, ação, categoria,
 referência (nome do contato ou número da UC) e os campos alterados. Documento, e-mail e telefone são
 gravados mascarados; endereços e dados pessoais (nascimento, gênero, estado civil, nacionalidade,
 naturalidade) registram só que mudaram. Equipe e tags entram pelos nomes; campos personalizados como
 `campoPersonalizado:<nome>`. Nenhum corpo de requisição é copiado. Não há motivo obrigatório: nenhuma
 regra o exige para as operações desta entrega.
+
+**Histórico geral** (HA-01 a HA-08, DT-01 a DT-11): `GET /api/v1/historico` consulta os mesmos registros entre
+associados, somente leitura. Filtros: `busca` (nome, razão social, nome fantasia ou início do CPF/CNPJ com ao menos
+3 caracteres), `categoria`, `acao` (repetível), `associadoId`, `autorId`, `desde` e `ate` (instantes UTC; a
+tela converte o dia local), `ordem` (`RECENTES` ou `ANTIGOS`), `pagina` e `tamanho` (máximo 100). Cada item traz
+o código do evento (`EVT-000123`) e o associado (id, nome e tipo). `GET /api/v1/historico/{id}` devolve um
+registro. Ainda não existem a origem (automática, integração, importação), a categoria de contratos, a ligação
+com pendências e a exportação.
 
 ## Erros (Problem Details, campo `codigo`)
 
@@ -118,6 +150,12 @@ regra o exige para as operações desta entrega.
 | `CAMPO_JA_CADASTRADO` | 409 | Campo personalizado com o mesmo nome entre os não excluídos |
 | `CAMPO_COM_VALORES` | 409 | Troca de tipo de um campo que já tem valores |
 | `CAMPO_NAO_ENCONTRADO` | 404 | Campo personalizado inexistente ou excluído |
+| `ARQUIVO_INVALIDO` | 400 | Arquivo vazio, fora de PDF/JPG/PNG ou com extensão diferente do conteúdo |
+| `ARQUIVO_MUITO_GRANDE` | 413 | Arquivo acima de 10 MB |
+| `DOCUMENTO_NAO_ENCONTRADO` | 404 | Documento inexistente, removido ou de outro associado |
+| `ARQUIVO_NAO_ENCONTRADO` | 404 | Registro existe, mas o objeto não está no armazenamento |
+| `REGISTRO_NAO_ENCONTRADO` | 404 | Registro inexistente no histórico geral |
+| `ARMAZENAMENTO_NAO_CONFIGURADO` / `ARMAZENAMENTO_INDISPONIVEL` | 503 | Envio sem armazenamento de objetos |
 | `ASSOCIADO_NAO_ENCONTRADO`, `UC_NAO_ENCONTRADA`, `CONTATO_NAO_ENCONTRADO` | 404 | Recurso inexistente ou de outro associado |
 | `NAO_AUTENTICADO` / `SESSAO_EXPIRADA` / `SESSAO_ENCERRADA` | 401 | Sem sessão válida |
 | `ACESSO_NEGADO` | 403 | Sem a permissão da rota |
@@ -136,4 +174,6 @@ Permissões por rota: [seguranca.md](seguranca.md#autorização).
   [usinas.md](usinas.md).)
 - Figma OV-D05 ("Vincular unidade consumidora") seleciona UCs existentes "sem associado"; esta
   entrega exige que toda UC pertença a um associado, então a UC é cadastrada a partir da ficha.
-- Pendências cadastrais (US-CLI-06), importação e exportação.
+- Pendências cadastrais (US-CLI-06), importação e exportação (inclusive a do histórico geral).
+- Documentos: o termo de adesão vem com Contratos; o anexo de uma nota da linha do tempo precisa ligar o
+  documento à nota; DOCX (citado no painel de anexos do protótipo) não é aceito.

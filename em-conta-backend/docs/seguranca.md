@@ -233,7 +233,9 @@ envia autoridades: o `Ator` de cada operação é montado das permissões calcul
 | `associados:consultar` | `GET /api/v1/associados`, `GET /api/v1/associados/{id}`, `GET /api/v1/associados/tags`, `GET /api/v1/associados/campos-personalizados` |
 | `associados:cadastrar` | `POST /api/v1/associados` (com contatos, complemento, equipe, tags e campos personalizados), `POST /api/v1/associados/tags` |
 | `associados:editar` | `PUT /api/v1/associados/{id}`, `POST …/contatos`, `PUT …/contatos/{contatoId}`, `POST …/contatos/{contatoId}/remocao`, `POST /api/v1/associados/tags` |
-| `associados:consultar-historico` | `GET /api/v1/associados/{id}/historico`, `GET /api/v1/associados/{id}/notas` |
+| `associados:consultar-historico` | `GET /api/v1/associados/{id}/historico`, `GET /api/v1/associados/{id}/notas`, `GET /api/v1/historico` e `GET /api/v1/historico/{id}` (histórico geral) |
+| `associados:consultar-documentos` | `GET /api/v1/associados/{id}/documentos`, `GET …/documentos/{documentoId}/conteudo` (só documento do associado da rota) |
+| `associados:enviar-documentos` | `POST /api/v1/associados/{id}/documentos` (multipart, com CSRF), `POST …/documentos/{documentoId}/remocao` (exige `versao`) |
 | `associados:configurar-campos` | `POST /api/v1/associados/campos-personalizados`, `PUT …/{campoId}`, `POST …/{campoId}/ativacao`, `…/desativacao` e `…/exclusao` |
 | `associados:anotar` | `POST /api/v1/associados/{id}/notas` |
 | `ucs:consultar` | `GET /api/v1/associados/{id}/ucs`, `GET /api/v1/associados/{id}/ucs/{ucId}` |

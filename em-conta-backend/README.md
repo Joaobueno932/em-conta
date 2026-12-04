@@ -109,6 +109,8 @@ e-mails de convite e de recuperação aparecem no Mailpit: http://localhost:8025
 | `POST /api/v1/associados/{id}/ucs` | `ucs:cadastrar` | cadastro de UC |
 | `PUT /api/v1/associados/{id}/ucs/{ucId}` | `ucs:editar` | denominação e endereço (com `versao`) |
 | `GET /api/v1/associados/{id}/historico?categoria=&pagina=&tamanho=` | `associados:consultar-historico` | histórico paginado |
+| `GET /api/v1/historico?busca=&categoria=&acao=&associadoId=&autorId=&desde=&ate=&ordem=&pagina=&tamanho=`, `GET /api/v1/historico/{id}` | `associados:consultar-historico` | histórico geral entre associados |
+| `GET`/`POST /api/v1/associados/{id}/documentos`, `GET …/{documentoId}/conteudo`, `POST …/{documentoId}/remocao` | `associados:consultar-documentos` / `enviar-documentos` | documentos e anexos (PDF, JPG ou PNG até 10 MB) |
 
 ### Endpoints de fazendas, usinas e vínculos
 
