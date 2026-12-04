@@ -25,14 +25,19 @@ import solar18 from '@/shared/assets/figma/solar-18-destaque-forte.svg'
 
 import JanelaNovaUsina from './JanelaNovaUsina.vue'
 import MenuUsina from './MenuUsina.vue'
-import { complementoDa, potenciaFormatada, RESPONSAVEIS_DEMO } from './usinas-complemento.mock'
 import {
   chavesUsinas,
+  listarEquipe,
+  listarInstituicoes,
+  listarLocalidades,
   listarUsinas,
   localizacao,
+  nomeInstituicao,
+  potenciaFormatada,
   UFS,
   type FiltroUsinas,
   type OrdenacaoUsinas,
+  type UcsVinculadasFiltro,
 } from './usinas-api'
 
 const http = useHttpClient()
@@ -45,11 +50,10 @@ const TAMANHO_PADRAO = 10
 
 /**
  * Listagem (prancha "⚡ Usinas — Listagem", UL-01 a UL-05, com os overlays OV-U01, OV-U02, OV-U04
- * a OV-U08 e OV-U14, lidos pelo MCP figma). A tabela de 1740 px rola na horizontal dentro do cartão
+ * a OV-U08 e OV-U14, lidos pelo MCP figma). A tabela rola na horizontal dentro do cartão
  * (arrastando ou com Shift + rolagem). Filtro na URL: ao abrir uma usina e voltar, a lista reaparece
- * igual. A API filtra por busca e UF; cidade, responsável e UCs vinculadas ficam desabilitados no
- * popover. Responsável, potência e inversores vêm do complemento demonstrativo da usina ("—" até
- * serem preenchidos). `?nova=1` (ou /usinas/nova) abre a janela "Nova usina".
+ * igual. A API filtra por busca, UF, cidade, responsável, instituição (a efetiva: da fazenda ou da
+ * própria usina) e UCs vinculadas. `?nova=1` (ou /usinas/nova) abre a janela "Nova usina".
  */
 function filtroDaUrl(query: LocationQuery): FiltroUsinas {
   const texto = (valor: unknown) => (typeof valor === 'string' ? valor : '')
@@ -57,12 +61,21 @@ function filtroDaUrl(query: LocationQuery): FiltroUsinas {
     const n = Number(texto(valor))
     return Number.isInteger(n) && n >= 0 ? n : padrao
   }
+  const id = (valor: unknown) => {
+    const n = inteiro(valor, 0)
+    return n > 0 ? n : null
+  }
   const ordenacao = texto(query.ordenacao)
   const tamanho = inteiro(query.tamanho, TAMANHO_PADRAO)
   const uf = texto(query.uf)
+  const ucs = texto(query.ucs)
   return {
     busca: texto(query.busca).slice(0, 100),
     uf: (UFS as readonly string[]).includes(uf) ? uf : '',
+    cidade: texto(query.cidade).slice(0, 100),
+    responsavelId: id(query.responsavel),
+    instituicaoId: id(query.instituicao),
+    ucsVinculadas: ucs === 'COM' || ucs === 'SEM' ? ucs : '',
     ordenacao: (['NOME', 'CADASTRO_RECENTE', 'UCS_VINCULADAS'] as const).includes(
       ordenacao as OrdenacaoUsinas,
     )
@@ -86,6 +99,10 @@ function aplicar(mudancas: Partial<FiltroUsinas>) {
     query: {
       ...(novo.busca ? { busca: novo.busca } : {}),
       ...(novo.uf ? { uf: novo.uf } : {}),
+      ...(novo.cidade ? { cidade: novo.cidade } : {}),
+      ...(novo.responsavelId ? { responsavel: String(novo.responsavelId) } : {}),
+      ...(novo.instituicaoId ? { instituicao: String(novo.instituicaoId) } : {}),
+      ...(novo.ucsVinculadas ? { ucs: novo.ucsVinculadas } : {}),
       ...(novo.ordenacao !== 'NOME' ? { ordenacao: novo.ordenacao } : {}),
       ...(novo.pagina ? { pagina: String(novo.pagina) } : {}),
       ...(novo.tamanho !== TAMANHO_PADRAO ? { tamanho: String(novo.tamanho) } : {}),
@@ -102,43 +119,138 @@ const lista = useQuery({
 const podeCadastrar = computed(() => temPermissao(sessao.value, 'usinas:cadastrar'))
 const podeEditar = computed(() => temPermissao(sessao.value, 'usinas:editar'))
 const podeVincular = computed(() => temPermissao(sessao.value, 'vinculos-usina:criar'))
-const temFiltro = computed(() => !!(filtro.value.busca || filtro.value.uf))
+const podeVerEquipe = computed(() => temPermissao(sessao.value, 'equipe:consultar'))
+const podeVerInstituicoes = computed(() => temPermissao(sessao.value, 'instituicoes:consultar'))
+const temFiltro = computed(() => {
+  const f = filtro.value
+  return !!(f.busca || f.uf || f.cidade || f.responsavelId || f.instituicaoId || f.ucsVinculadas)
+})
 
-// Popover de filtros (OV-U01). As UFs e cidades vêm das usinas cadastradas (até 100).
+// Popover de filtros (OV-U01). UFs e cidades vêm das usinas cadastradas; responsáveis, da equipe;
+// instituições, do cadastro (inclusive inativas, que podem ainda ter usinas).
 const filtrosAbertos = ref(false)
-const ufRascunho = ref('')
-const todas = useQuery({
-  queryKey: computed(() =>
-    chavesUsinas.lista({ busca: '', uf: '', ordenacao: 'NOME', pagina: 0, tamanho: 100 }),
-  ),
-  queryFn: () =>
-    listarUsinas(http, { busca: '', uf: '', ordenacao: 'NOME', pagina: 0, tamanho: 100 }),
+const rascunho = ref({ uf: '', cidade: '', responsavel: '', instituicao: '', ucs: '' })
+const localidades = useQuery({
+  queryKey: chavesUsinas.localidades,
+  queryFn: () => listarLocalidades(http),
   enabled: filtrosAbertos,
+})
+const equipe = useQuery({
+  queryKey: ['equipe'],
+  queryFn: () => listarEquipe(http),
+  enabled: computed(
+    () => podeVerEquipe.value && (filtrosAbertos.value || !!filtro.value.responsavelId),
+  ),
+})
+const instituicoes = useQuery({
+  queryKey: [...chavesUsinas.instituicoes, 'todas'],
+  queryFn: () => listarInstituicoes(http, { situacao: 'TODAS', tamanho: 100 }),
+  enabled: computed(
+    () => podeVerInstituicoes.value && (filtrosAbertos.value || !!filtro.value.instituicaoId),
+  ),
 })
 const distintos = (valores: (string | null | undefined)[]) =>
   [...new Set(valores.filter((v): v is string => !!v))]
     .sort((a, b) => a.localeCompare(b, 'pt-BR'))
     .map((v) => ({ valor: v, rotulo: v }))
 const ufsCadastradas = computed(() => {
-  const ufs = distintos((todas.data.value?.itens ?? []).map((u) => u.uf))
+  const ufs = distintos((localidades.data.value ?? []).map((l) => l.uf))
   return filtro.value.uf && !ufs.some((u) => u.valor === filtro.value.uf)
     ? [{ valor: filtro.value.uf, rotulo: filtro.value.uf }, ...ufs]
     : ufs
 })
+/** Cidades da UF escolhida no rascunho (todas, sem UF). */
 const cidadesCadastradas = computed(() =>
-  distintos((todas.data.value?.itens ?? []).map((u) => u.cidade)),
+  distintos(
+    (localidades.data.value ?? [])
+      .filter((l) => !rascunho.value.uf || l.uf === rascunho.value.uf)
+      .map((l) => l.cidade),
+  ),
 )
-const RESPONSAVEIS = RESPONSAVEIS_DEMO.map((n) => ({ valor: n, rotulo: n }))
+const RESPONSAVEIS = computed(() =>
+  (equipe.data.value ?? []).map((m) => ({ valor: String(m.id), rotulo: m.nome })),
+)
+const INSTITUICOES = computed(() =>
+  (instituicoes.data.value?.itens ?? []).map((i) => ({
+    valor: String(i.id),
+    rotulo: i.ativa ? i.nome : `${i.nome} (inativa)`,
+  })),
+)
 const VINCULOS = [
-  { valor: 'com', rotulo: 'Com UCs vinculadas' },
-  { valor: 'sem', rotulo: 'Sem UCs vinculadas' },
+  { valor: 'COM', rotulo: 'Com UCs vinculadas' },
+  { valor: 'SEM', rotulo: 'Sem UCs vinculadas' },
 ]
-const abrirFiltros = () => (ufRascunho.value = filtro.value.uf)
-const aplicarFiltros = () => aplicar({ uf: ufRascunho.value })
-const limparFiltros = () => aplicar({ busca: '', uf: '' })
-const filtrosAtivos = computed(() =>
-  filtro.value.uf ? [{ chave: 'uf', rotulo: `UF: ${filtro.value.uf}` }] : [],
-)
+function abrirFiltros() {
+  const f = filtro.value
+  rascunho.value = {
+    uf: f.uf,
+    cidade: f.cidade ?? '',
+    responsavel: f.responsavelId ? String(f.responsavelId) : '',
+    instituicao: f.instituicaoId ? String(f.instituicaoId) : '',
+    ucs: f.ucsVinculadas ?? '',
+  }
+}
+function aplicarFiltros() {
+  const r = rascunho.value
+  aplicar({
+    uf: r.uf,
+    cidade: r.cidade,
+    responsavelId: r.responsavel ? Number(r.responsavel) : null,
+    instituicaoId: r.instituicao ? Number(r.instituicao) : null,
+    ucsVinculadas: r.ucs as UcsVinculadasFiltro,
+  })
+}
+const SEM_FILTROS: Partial<FiltroUsinas> = {
+  uf: '',
+  cidade: '',
+  responsavelId: null,
+  instituicaoId: null,
+  ucsVinculadas: '',
+}
+const limparFiltros = () => aplicar({ busca: '', ...SEM_FILTROS })
+const filtrosAtivos = computed(() => {
+  const f = filtro.value
+  const nomeDe = (opcoes: { valor: string; rotulo: string }[], id: number) =>
+    opcoes.find((o) => o.valor === String(id))?.rotulo ?? `#${id}`
+  return [
+    ...(f.uf ? [{ chave: 'uf', rotulo: `UF: ${f.uf}` }] : []),
+    ...(f.cidade ? [{ chave: 'cidade', rotulo: `Cidade: ${f.cidade}` }] : []),
+    ...(f.responsavelId
+      ? [
+          {
+            chave: 'responsavel',
+            rotulo: `Responsável: ${nomeDe(RESPONSAVEIS.value, f.responsavelId)}`,
+          },
+        ]
+      : []),
+    ...(f.instituicaoId
+      ? [
+          {
+            chave: 'instituicao',
+            rotulo: `Instituição: ${nomeDe(INSTITUICOES.value, f.instituicaoId)}`,
+          },
+        ]
+      : []),
+    ...(f.ucsVinculadas
+      ? [
+          {
+            chave: 'ucs',
+            rotulo: f.ucsVinculadas === 'COM' ? 'Com UCs vinculadas' : 'Sem UCs vinculadas',
+          },
+        ]
+      : []),
+  ]
+})
+function removerFiltro(chave: string) {
+  const mudanca: Record<string, Partial<FiltroUsinas>> = {
+    uf: { uf: '' },
+    cidade: { cidade: '' },
+    responsavel: { responsavelId: null },
+    instituicao: { instituicaoId: null },
+    ucs: { ucsVinculadas: '' },
+  }
+  aplicar(mudanca[chave] ?? {})
+}
 
 // Menu da linha (OV-U05), exportação (OV-U04, OV-U14) e "Nova usina" (OV-U06 a OV-U08).
 const menuAberto = ref<number | null>(null)
@@ -187,6 +299,9 @@ const soltar = () => (arraste = null)
       subtitulo="Cadastro e consulta das usinas e de seus vínculos cadastrais com unidades consumidoras."
     >
       <template #acoes>
+        <BotaoAcao v-if="podeVerInstituicoes" :para="{ name: 'instituicoes' }">
+          Instituições
+        </BotaoAcao>
         <BotaoAcao :para="{ name: 'fazendas' }">Fazendas</BotaoAcao>
         <BotaoAcao
           v-if="podeCadastrar"
@@ -221,15 +336,21 @@ const soltar = () => (arraste = null)
           @aplicar="aplicarFiltros"
           @limpar="limparFiltros"
         >
-          <ChipsFiltro v-model="ufRascunho" rotulo="UF" :opcoes="ufsCadastradas" />
-          <ChipsFiltro model-value="" rotulo="Cidade" :opcoes="cidadesCadastradas" desabilitado />
-          <ChipsFiltro model-value="" rotulo="Responsável" :opcoes="RESPONSAVEIS" desabilitado />
+          <ChipsFiltro v-model="rascunho.uf" rotulo="UF" :opcoes="ufsCadastradas" />
+          <ChipsFiltro v-model="rascunho.cidade" rotulo="Cidade" :opcoes="cidadesCadastradas" />
           <ChipsFiltro
-            model-value=""
-            rotulo="Unidades consumidoras"
-            :opcoes="VINCULOS"
-            desabilitado
+            v-if="podeVerEquipe"
+            v-model="rascunho.responsavel"
+            rotulo="Responsável"
+            :opcoes="RESPONSAVEIS"
           />
+          <ChipsFiltro
+            v-if="podeVerInstituicoes"
+            v-model="rascunho.instituicao"
+            rotulo="Instituição"
+            :opcoes="INSTITUICOES"
+          />
+          <ChipsFiltro v-model="rascunho.ucs" rotulo="Unidades consumidoras" :opcoes="VINCULOS" />
         </PopoverFiltros>
         <BotaoAcao :icone="planilha19" @click="abrirExportacao">Exportar</BotaoAcao>
       </div>
@@ -237,7 +358,7 @@ const soltar = () => (arraste = null)
       <FiltrosAplicados
         v-if="filtrosAtivos.length"
         :filtros="filtrosAtivos"
-        @remover="aplicar({ uf: '' })"
+        @remover="removerFiltro"
         @limpar="limparFiltros"
       />
 
@@ -259,6 +380,7 @@ const soltar = () => (arraste = null)
               <col style="width: 300px" />
               <col style="width: 120px" />
               <col style="width: 210px" />
+              <col style="width: 200px" />
               <col style="width: 190px" />
               <col style="width: 140px" />
               <col style="width: 170px" />
@@ -272,6 +394,7 @@ const soltar = () => (arraste = null)
                 <th scope="col">Usina</th>
                 <th scope="col">Identificador</th>
                 <th scope="col">Localização</th>
+                <th scope="col">Instituição</th>
                 <th scope="col">Responsável</th>
                 <th scope="col">UCs vinculadas</th>
                 <th scope="col">Associados distintos</th>
@@ -283,7 +406,7 @@ const soltar = () => (arraste = null)
             </thead>
             <tbody v-if="lista.isPending.value" aria-hidden="true">
               <tr v-for="n in 7" :key="n" class="esqueleto-linha">
-                <td colspan="10">
+                <td colspan="11">
                   <span
                     v-for="(largura, i) in [180, 40, 130, 60, 110, 150, 120, 110]"
                     :key="i"
@@ -304,12 +427,15 @@ const soltar = () => (arraste = null)
                 </td>
                 <td class="secundario">{{ usina.codigo }}</td>
                 <td>{{ localizacao(usina.cidade, usina.uf) }}</td>
-                <td>{{ complementoDa(usina.id).responsavel || '—' }}</td>
+                <td :class="{ secundario: !usina.instituicao }">
+                  {{ nomeInstituicao(usina.instituicao) }}
+                </td>
+                <td>{{ usina.responsavel?.nome ?? '—' }}</td>
                 <td class="forte">{{ usina.ucsVinculadas }}</td>
                 <td>{{ usina.associadosDistintos }}</td>
-                <td>{{ potenciaFormatada(complementoDa(usina.id)) }}</td>
-                <td>{{ complementoDa(usina.id).marcaInversores || '—' }}</td>
-                <td>{{ complementoDa(usina.id).quantidadeInversores || '—' }}</td>
+                <td>{{ potenciaFormatada(usina.potenciaKwp) }}</td>
+                <td>{{ usina.marcaInversores || '—' }}</td>
+                <td>{{ usina.quantidadeInversores ?? '—' }}</td>
                 <td class="col-acoes">
                   <span class="acoes">
                     <RouterLink
@@ -456,7 +582,7 @@ const soltar = () => (arraste = null)
 }
 
 .tabela-usinas {
-  width: 1740px;
+  width: 1940px;
   border-collapse: separate;
   border-spacing: 0;
   table-layout: fixed;

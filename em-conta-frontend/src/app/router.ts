@@ -32,6 +32,7 @@ import PreferenciasNotificacoesPage from '@/features/configuracoes/PreferenciasN
 import AcessoNegadoPage from '@/features/auth/AcessoNegadoPage.vue'
 import FazendaFormPage from '@/features/usinas/FazendaFormPage.vue'
 import FazendasPage from '@/features/usinas/FazendasPage.vue'
+import InstituicoesPage from '@/features/usinas/InstituicoesPage.vue'
 import UsinaPage from '@/features/usinas/UsinaPage.vue'
 import UsinasPage from '@/features/usinas/UsinasPage.vue'
 import AlterarSenhaPage from '@/features/auth/AlterarSenhaPage.vue'
@@ -250,6 +251,12 @@ export const routes: RouteRecordRaw[] = [
         component: FazendaFormPage,
         props: true,
         meta: { permissao: 'usinas:editar' },
+      },
+      {
+        path: 'instituicoes',
+        name: 'instituicoes',
+        component: InstituicoesPage,
+        meta: { permissao: 'instituicoes:consultar' },
       },
       {
         path: 'atendimento',

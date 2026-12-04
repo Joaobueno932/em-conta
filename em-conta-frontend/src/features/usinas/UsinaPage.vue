@@ -17,7 +17,6 @@ import solar24 from '@/shared/assets/figma/solar-24-branco.svg'
 
 import InformacoesUsina from './InformacoesUsina.vue'
 import UsinaUcsAba from './UsinaUcsAba.vue'
-import { complementoDa } from './usinas-complemento.mock'
 import { chavesUsinas, localizacao, obterUsina } from './usinas-api'
 import VisaoGeralUsina from './VisaoGeralUsina.vue'
 
@@ -74,7 +73,7 @@ const naoEncontrada = computed(
 const subtitulo = computed(() => {
   const u = usina.data.value
   if (!u) return ''
-  const responsavel = complementoDa(u.id).responsavel || '—'
+  const responsavel = u.responsavel?.nome ?? '—'
   return `${u.codigo} · ${localizacao(u.cidade, u.uf)} · Responsável: ${responsavel}`
 })
 </script>

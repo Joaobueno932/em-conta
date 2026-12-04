@@ -12,13 +12,14 @@ import casaRaio26 from '@/shared/assets/figma/casa-raio-26-destaque.svg'
 import editar15 from '@/shared/assets/figma/editar-15-texto2.svg'
 import informacao17 from '@/shared/assets/figma/informacao-17-info.svg'
 
-import { complementoDa, potenciaFormatada } from './usinas-complemento.mock'
 import {
   chavesUsinas,
   formatarDataNegocio,
   historicoUsina,
   listarVinculos,
   localizacao,
+  nomeInstituicao,
+  potenciaFormatada,
   ROTULO_CAMPO_USINAS,
   type RegistroHistoricoUsinas,
   type Usina,
@@ -28,8 +29,7 @@ import {
  * Aba "Visão geral" da usina (UV-01 a UV-03, lidos pelo MCP figma): quatro cartões de número, o
  * aviso de que são dados cadastrais, as cinco primeiras UCs vinculadas e, na coluna de 400 px,
  * as informações principais e os três últimos registros do histórico. Concessionárias e último
- * vínculo saem dos vínculos vigentes (até 100); responsável e potência, do complemento
- * demonstrativo.
+ * vínculo saem dos vínculos vigentes (até 100).
  */
 const props = defineProps<{
   usina: Usina
@@ -59,14 +59,13 @@ const concessionarias = computed(() => [
 const ultimo = computed(
   () => [...itens.value].sort((a, b) => b.inicio.localeCompare(a.inicio) || b.id - a.id)[0],
 )
-const complemento = computed(() => complementoDa(props.usina.id))
 const potencia = computed(() => {
-  const c = complemento.value
-  const base = potenciaFormatada(c)
-  if (base === '—') return 'Não informado'
+  const u = props.usina
+  if (u.potenciaKwp == null) return 'Não informado'
+  const base = potenciaFormatada(u.potenciaKwp)
   const inversores = [
-    c.quantidadeInversores && `${c.quantidadeInversores} inversores`,
-    c.marcaInversores,
+    u.quantidadeInversores != null && `${u.quantidadeInversores} inversores`,
+    u.marcaInversores,
   ]
     .filter(Boolean)
     .join(' ')
@@ -211,8 +210,14 @@ function textoDoRegistro(r: RegistroHistoricoUsinas): string {
             </div>
             <div>
               <dt>Responsável</dt>
-              <dd :class="{ 'sem-valor': !complemento.responsavel }">
-                {{ complemento.responsavel || '—' }}
+              <dd :class="{ 'sem-valor': !usina.responsavel }">
+                {{ usina.responsavel?.nome ?? '—' }}
+              </dd>
+            </div>
+            <div>
+              <dt>Instituição</dt>
+              <dd :class="{ 'sem-valor': !usina.instituicao }">
+                {{ nomeInstituicao(usina.instituicao) }}
               </dd>
             </div>
             <div>

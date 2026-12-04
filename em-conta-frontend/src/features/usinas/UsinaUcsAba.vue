@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { useQuery } from '@tanstack/vue-query'
+import { keepPreviousData, useQuery } from '@tanstack/vue-query'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { useHttpClient } from '@/app/injection'
 import { temPermissao, useSessao } from '@/features/auth/auth-api'
-import { normalizar } from '@/features/associados/simulacao.mock'
+import { CONCESSIONARIAS } from '@/features/associados/associados-api'
 import { describeApiError } from '@/shared/api/errors'
 import AlertaMensagem from '@/shared/components/AlertaMensagem.vue'
 import BotaoAcao from '@/shared/components/BotaoAcao.vue'
@@ -35,8 +35,8 @@ import {
 
 /**
  * Aba "Unidades consumidoras" da usina (UU-01 a UU-04 com OV-U03, OV-U09 a OV-U12 e OV-U14, lidos
- * pelo MCP figma). Os vínculos vêm da API (até 100 por situação); busca, filtros e paginação
- * correm no navegador. A tabela de 2564 px rola na horizontal; das 17 colunas, a API tem situação
+ * pelo MCP figma). Os vínculos vêm da API, que faz a busca (número da UC ou associado), os
+ * filtros (situação, concessionária, início desde) e a paginação. A tabela de 2564 px rola na horizontal; das 17 colunas, a API tem situação
  * do vínculo, número, associado, usina e concessionária — as demais (endereço, tipo, modalidade,
  * consumo, desconto, contrato, economia, fatura e saldo) ficam "—" (docs/lacunas-backend.md).
  * Clicar na linha abre o detalhe da UC (`?uc=`). A situação do vínculo (vigentes, encerrados) entra
@@ -63,33 +63,34 @@ const periodo = ref<'' | '30' | '90'>('')
 const pagina = ref(0)
 const tamanho = ref(10)
 
-const vinculos = useQuery({
-  queryKey: computed(() => [...chavesUsinas.vinculos(props.usina.id), situacao.value, 0, 100]),
-  queryFn: () => listarVinculos(http, props.usina.id, situacao.value, 0, 100),
-})
-
 function diasAtras(dias: number) {
   const d = new Date(`${hojeIso()}T12:00:00`)
   d.setDate(d.getDate() - dias)
   return d.toISOString().slice(0, 10)
 }
 
-const filtrados = computed(() => {
-  const termo = normalizar(buscaAplicada.value)
-  const desde = periodo.value ? diasAtras(Number(periodo.value)) : ''
-  return (vinculos.data.value?.itens ?? []).filter(
-    (v) =>
-      (!termo ||
-        normalizar(v.uc.numero).includes(termo) ||
-        normalizar(v.uc.associadoNome).includes(termo)) &&
-      (!concessionaria.value || v.uc.concessionariaNome === concessionaria.value) &&
-      (!desde || v.inicio >= desde),
-  )
+const vinculos = useQuery({
+  queryKey: computed(() => [
+    ...chavesUsinas.vinculos(props.usina.id),
+    situacao.value,
+    buscaAplicada.value,
+    concessionaria.value,
+    periodo.value,
+    pagina.value,
+    tamanho.value,
+  ]),
+  queryFn: () =>
+    listarVinculos(http, props.usina.id, situacao.value, pagina.value, tamanho.value, {
+      busca: buscaAplicada.value,
+      concessionaria: concessionaria.value,
+      inicioDesde: periodo.value ? diasAtras(Number(periodo.value)) : undefined,
+    }),
+  placeholderData: keepPreviousData,
 })
-const totalPaginas = computed(() => Math.max(1, Math.ceil(filtrados.value.length / tamanho.value)))
-const visiveis = computed(() =>
-  filtrados.value.slice(pagina.value * tamanho.value, (pagina.value + 1) * tamanho.value),
-)
+const itens = computed(() => vinculos.data.value?.itens ?? [])
+const totalItens = computed(() => vinculos.data.value?.totalItens ?? 0)
+const totalPaginas = computed(() => Math.max(1, vinculos.data.value?.totalPaginas ?? 1))
+const comFiltro = computed(() => !!(buscaAplicada.value || concessionaria.value || periodo.value))
 watch([buscaAplicada, concessionaria, periodo, situacao, tamanho], () => (pagina.value = 0))
 
 // Popover de filtros (OV-U03).
@@ -105,11 +106,7 @@ const PERIODOS = [
   { valor: '90', rotulo: 'Últimos 90 dias' },
   { valor: 'todo', rotulo: 'Todo o período' },
 ]
-const concessionarias = computed(() =>
-  [...new Set((vinculos.data.value?.itens ?? []).map((v) => v.uc.concessionariaNome))]
-    .filter(Boolean)
-    .map((c) => ({ valor: c, rotulo: c })),
-)
+const concessionarias = CONCESSIONARIAS
 function abrirFiltros() {
   rascunho.value = {
     situacao: situacao.value,
@@ -139,7 +136,12 @@ const filtrosAtivos = computed(() => [
       ]
     : []),
   ...(concessionaria.value
-    ? [{ chave: 'concessionaria', rotulo: `Concessionária: ${concessionaria.value}` }]
+    ? [
+        {
+          chave: 'concessionaria',
+          rotulo: `Concessionária: ${CONCESSIONARIAS.find((c) => c.valor === concessionaria.value)?.rotulo ?? concessionaria.value}`,
+        },
+      ]
     : []),
   ...(periodo.value ? [{ chave: 'periodo', rotulo: `Desde: últimos ${periodo.value} dias` }] : []),
 ])
@@ -152,7 +154,7 @@ function removerFiltro(chave: string) {
 // Detalhe da UC (`?uc=`), vínculo e exportação.
 const ucAberta = computed<VinculoUsina | null>(() => {
   const id = Number(route.query.uc)
-  return (vinculos.data.value?.itens ?? []).find((v) => v.id === id) ?? null
+  return itens.value.find((v) => v.id === id) ?? null
 })
 function abrirUc(v: VinculoUsina) {
   void router.replace({ query: { ...route.query, uc: String(v.id) } })
@@ -275,7 +277,7 @@ const soltar = () => (arraste = null)
       <p v-else-if="vinculos.isPending.value" class="carregando" role="status">
         Carregando vínculos…
       </p>
-      <div v-else-if="!vinculos.data.value?.itens.length" class="vazio">
+      <div v-else-if="!totalItens && !comFiltro" class="vazio">
         <EstadoSemResultados
           :titulo="
             situacao === 'VIGENTES'
@@ -289,7 +291,7 @@ const soltar = () => (arraste = null)
           @acao="vincularAberta = true"
         />
       </div>
-      <div v-else-if="!filtrados.length" class="vazio">
+      <div v-else-if="!totalItens" class="vazio">
         <EstadoSemResultados
           titulo="Nenhuma UC encontrada"
           :texto="
@@ -327,7 +329,7 @@ const soltar = () => (arraste = null)
             </thead>
             <tbody>
               <tr
-                v-for="v in visiveis"
+                v-for="v in itens"
                 :key="v.id"
                 tabindex="0"
                 :aria-label="`UC ${v.uc.numero} — ${v.uc.associadoNome}`"
@@ -351,8 +353,8 @@ const soltar = () => (arraste = null)
         <PaginacaoTabela
           :pagina
           :total-paginas
-          :total-itens="filtrados.length"
-          :itens-na-pagina="visiveis.length"
+          :total-itens="totalItens"
+          :itens-na-pagina="itens.length"
           :tamanho
           :tamanhos="TAMANHOS"
           rotulo="UCs"

@@ -1,16 +1,18 @@
 <script setup lang="ts">
-import { useMutation, useQueryClient } from '@tanstack/vue-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, reactive, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import { useHttpClient } from '@/app/injection'
 import { formatarData } from '@/features/associados/associados-api'
+import { temPermissao, useSessao } from '@/features/auth/auth-api'
 import { camposDoErro } from '@/shared/api/campos'
 import { codigoDoErro } from '@/shared/api/errors'
 import { ApiError } from '@/shared/api/http-client'
 import AvisoCaixa from '@/shared/components/AvisoCaixa.vue'
 import BotaoAcao from '@/shared/components/BotaoAcao.vue'
 import CampoEntrada from '@/shared/components/CampoEntrada.vue'
+import CampoEscolhaFiltro from '@/shared/components/CampoEscolhaFiltro.vue'
 import JanelaDescarte from '@/shared/components/JanelaDescarte.vue'
 import { useAlteracoesPendentes } from '@/shared/components/use-alteracoes-pendentes'
 import { avisar } from '@/shared/components/use-avisos'
@@ -22,22 +24,28 @@ import informacao16 from '@/shared/assets/figma/informacao-16-texto.svg'
 
 import CampoCidadeUf from './CampoCidadeUf.vue'
 import CampoFazenda, { type FazendaSelecionada } from './CampoFazenda.vue'
+import CampoInstituicaoUsina from './CampoInstituicaoUsina.vue'
 import HistoricoUsina from './HistoricoUsina.vue'
 import {
-  complementoDa,
+  chavesUsinas,
+  editarUsina,
+  listarEquipe,
+  localizacao,
+  MENSAGEM_ERRO_INSTITUICAO,
+  nomeInstituicao,
   potenciaFormatada,
-  salvarComplemento,
-  type ComplementoUsina,
-} from './usinas-complemento.mock'
-import { chavesUsinas, editarUsina, localizacao, type Usina } from './usinas-api'
+  separarTags,
+  type EnergiaMesUsina,
+  type Usina,
+} from './usinas-api'
 
 /**
  * Aba "Informações" da usina (UI-01 a UI-05 com OV-U13, lidos pelo MCP figma): grupos de 646 px
  * lado a lado (identificação, localização, responsáveis, dados técnicos), a faixa de disponibilidade
  * com as estimativas mensais e "Demais informações". "Editar" (ou `?editar=1`) troca as linhas pelos
- * campos e põe Cancelar e "Salvar alterações" no fim; sair com alterações pergunta antes. Nome,
- * fazenda, CEP, endereço, cidade, UF e observações vão para a API; o resto fica no complemento
- * demonstrativo (usinas-complemento.mock.ts). Abaixo, o histórico completo da usina.
+ * campos e põe Cancelar e "Salvar alterações" no fim; sair com alterações pergunta antes. Tudo vai
+ * para a API; a instituição vem da fazenda (só leitura) ou, sem fazenda, é escolhida e obrigatória.
+ * Abaixo, o histórico completo da usina.
  */
 const props = defineProps<{ usina: Usina; podeEditar: boolean; podeHistorico: boolean }>()
 
@@ -45,30 +53,64 @@ const http = useHttpClient()
 const route = useRoute()
 const router = useRouter()
 const queryClient = useQueryClient()
+const { data: sessao } = useSessao()
 
 const editando = computed(() => props.podeEditar && route.query.editar === '1')
-const complemento = computed(() => complementoDa(props.usina.id))
 
 const MESES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez']
-const numero = (texto: string) => Number(texto.replace(/\./g, '').replace(',', '.'))
-function totalAnual(estimativas: string[]) {
-  const valores = estimativas.filter((e) => e.trim()).map(numero)
-  if (!valores.length || valores.some((v) => !Number.isFinite(v))) return '—'
-  return `${valores.reduce((a, b) => a + b, 0).toLocaleString('pt-BR')} kWh`
+/** Número digitado em pt-BR ("1.234,5") ou com ponto decimal; vazio vira null, inválido NaN. */
+function numero(texto: string): number | null {
+  const t = texto.trim()
+  if (!t) return null
+  const normalizado = t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t
+  return /^-?\d+(\.\d+)?$/.test(normalizado) ? Number(normalizado) : NaN
 }
-const kwh = (texto: string) =>
-  texto.trim() && Number.isFinite(numero(texto))
-    ? `${numero(texto).toLocaleString('pt-BR')} kWh`
-    : '—'
+const kwh = (valor: number | null | undefined) =>
+  valor == null ? '—' : `${valor.toLocaleString('pt-BR')} kWh`
+function totalAnual(valores: (number | null | undefined)[]) {
+  const preenchidos = valores.filter((v): v is number => v != null && Number.isFinite(v))
+  return preenchidos.length ? kwh(preenchidos.reduce((a, b) => a + b, 0)) : '—'
+}
+const estimativaSalva = computed(() => {
+  const meses = props.usina.estimativaMensal?.meses ?? []
+  return MESES.map((_, i) => meses.find((m) => m.mes === i + 1)?.energiaKwh ?? null)
+})
+const coordenadasSalvas = computed(() => {
+  const c = props.usina.coordenadas
+  return c ? `${c.latitude.toLocaleString('pt-BR')}, ${c.longitude.toLocaleString('pt-BR')}` : ''
+})
+
+const equipe = useQuery({
+  queryKey: ['equipe'],
+  queryFn: () => listarEquipe(http),
+  enabled: computed(() => editando.value && temPermissao(sessao.value, 'equipe:consultar')),
+})
+const RESPONSAVEIS = computed(() => {
+  const lista = (equipe.data.value ?? []).map((m) => ({ valor: String(m.id), rotulo: m.nome }))
+  const atual = props.usina.responsavel
+  if (atual && !lista.some((o) => o.valor === String(atual.id)))
+    lista.unshift({ valor: String(atual.id), rotulo: atual.nome })
+  return lista
+})
 
 // Formulário (UI-02): começa com o que está salvo e só recarrega ao entrar na edição.
-interface Formulario extends ComplementoUsina {
+interface Formulario {
   nome: string
   fazenda: FazendaSelecionada | null
+  instituicao: string
+  responsavel: string
+  tags: string
   cep: string
   endereco: string
   cidade: string
   uf: string
+  latitude: string
+  longitude: string
+  potenciaKwp: string
+  marcaInversores: string
+  quantidadeInversores: string
+  recebeNovosClientes: boolean
+  estimativas: string[]
   observacoes: string
 }
 const formulario = reactive({} as Formulario)
@@ -76,21 +118,36 @@ const original = ref('')
 const tentou = ref(false)
 const versao = ref(0)
 
+const texto = (v: number | null | undefined) => (v == null ? '' : String(v).replace('.', ','))
+
 function preencher() {
   const u = props.usina
   Object.assign(formulario, {
-    ...complementoDa(u.id),
-    estimativas: [...complementoDa(u.id).estimativas],
     nome: u.nome,
     fazenda: u.fazenda
-      ? { id: u.fazenda.id, codigo: u.fazenda.codigo, nome: u.fazenda.nome }
+      ? {
+          id: u.fazenda.id,
+          codigo: u.fazenda.codigo,
+          nome: u.fazenda.nome,
+          instituicao: u.instituicaoPelaFazenda ? u.instituicao : null,
+        }
       : null,
+    instituicao: !u.instituicaoPelaFazenda && u.instituicao ? String(u.instituicao.id) : '',
+    responsavel: u.responsavel ? String(u.responsavel.id) : '',
+    tags: u.tags.join(', '),
     cep: u.cep ?? '',
     endereco: u.endereco ?? '',
     cidade: u.cidade ?? '',
     uf: u.uf ?? '',
+    latitude: texto(u.coordenadas?.latitude),
+    longitude: texto(u.coordenadas?.longitude),
+    potenciaKwp: texto(u.potenciaKwp),
+    marcaInversores: u.marcaInversores ?? '',
+    quantidadeInversores: u.quantidadeInversores == null ? '' : String(u.quantidadeInversores),
+    recebeNovosClientes: u.recebeNovosClientes,
+    estimativas: estimativaSalva.value.map(texto),
     observacoes: u.observacoes ?? '',
-  })
+  } satisfies Formulario)
   versao.value = u.versao
   original.value = JSON.stringify(formulario)
   tentou.value = false
@@ -119,42 +176,77 @@ async function cancelar() {
   }
 }
 
+/** Erros que o navegador já detecta: obrigatórios e números mal digitados. */
+const errosLocais = computed(() => {
+  const e: Record<string, string> = {}
+  if (!tentou.value) return e
+  if (!formulario.nome.trim()) e.nome = 'Informe o nome da usina.'
+  if (!formulario.fazenda && !formulario.instituicao)
+    e.instituicaoId = 'Sem fazenda, informe a instituição.'
+  const lat = numero(formulario.latitude)
+  const lng = numero(formulario.longitude)
+  if (Number.isNaN(lat)) e.latitude = 'Latitude inválida.'
+  if (Number.isNaN(lng)) e.longitude = 'Longitude inválida.'
+  if ((lat == null) !== (lng == null)) e.coordenadas = 'Informe latitude e longitude juntas.'
+  if (Number.isNaN(numero(formulario.potenciaKwp))) e.potenciaKwp = 'Potência inválida.'
+  if (
+    formulario.quantidadeInversores.trim() &&
+    !/^\d+$/.test(formulario.quantidadeInversores.trim())
+  )
+    e.quantidadeInversores = 'Informe um número inteiro.'
+  formulario.estimativas.forEach((v, i) => {
+    if (Number.isNaN(numero(v))) e[`estimativaMensal.${i + 1}`] = 'Valor inválido.'
+  })
+  return e
+})
+
 const salvar = useMutation({
   mutationFn: (confirmarNomeRepetido: boolean) => {
-    const texto = (v: string) => (v.trim() ? v.trim() : undefined)
+    const opcional = (v: string) => (v.trim() ? v.trim() : undefined)
+    const lat = numero(formulario.latitude)
+    const lng = numero(formulario.longitude)
+    const estimativaMensal: EnergiaMesUsina[] = formulario.estimativas.flatMap((v, i) => {
+      const energiaKwh = numero(v)
+      return energiaKwh == null ? [] : [{ mes: i + 1, energiaKwh }]
+    })
     return editarUsina(
       http,
       props.usina.id,
       {
         nome: formulario.nome.trim(),
         fazendaId: formulario.fazenda?.id,
-        cep: texto(formulario.cep),
-        endereco: texto(formulario.endereco),
-        cidade: texto(formulario.cidade),
-        uf: texto(formulario.uf),
-        observacoes: texto(formulario.observacoes),
+        instituicaoId:
+          !formulario.fazenda && formulario.instituicao
+            ? Number(formulario.instituicao)
+            : undefined,
+        responsavelId: formulario.responsavel ? Number(formulario.responsavel) : undefined,
+        tags: separarTags(formulario.tags),
+        cep: opcional(formulario.cep),
+        endereco: opcional(formulario.endereco),
+        cidade: opcional(formulario.cidade),
+        uf: opcional(formulario.uf),
+        coordenadas: lat != null && lng != null ? { latitude: lat, longitude: lng } : undefined,
+        potenciaKwp: numero(formulario.potenciaKwp) ?? undefined,
+        marcaInversores: opcional(formulario.marcaInversores),
+        quantidadeInversores: formulario.quantidadeInversores.trim()
+          ? Number(formulario.quantidadeInversores)
+          : undefined,
+        recebeNovosClientes: formulario.recebeNovosClientes,
+        estimativaMensal,
+        observacoes: opcional(formulario.observacoes),
         versao: versao.value,
       },
       confirmarNomeRepetido,
     )
   },
   onSuccess: async (usina) => {
-    salvarComplemento(usina.id, {
-      responsavel: formulario.responsavel.trim(),
-      tags: formulario.tags.trim(),
-      coordenadas: formulario.coordenadas.trim(),
-      instituicao: formulario.instituicao.trim(),
-      potenciaKwp: formulario.potenciaKwp.trim(),
-      marcaInversores: formulario.marcaInversores.trim(),
-      quantidadeInversores: formulario.quantidadeInversores.trim(),
-      recebeNovosClientes: formulario.recebeNovosClientes,
-      estimativas: formulario.estimativas.map((e) => e.trim()),
-    })
     original.value = JSON.stringify(formulario)
     queryClient.setQueryData(chavesUsinas.usina(usina.id), usina)
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: chavesUsinas.listas }),
       queryClient.invalidateQueries({ queryKey: chavesUsinas.historico(usina.id) }),
+      queryClient.invalidateQueries({ queryKey: chavesUsinas.localidades }),
+      queryClient.invalidateQueries({ queryKey: chavesUsinas.instituicoes }),
     ])
     sairDaEdicao()
     avisar('Informações salvas', 'Alteração registrada no histórico com autor e data.')
@@ -165,23 +257,21 @@ const salvar = useMutation({
 watch(editando, (valor) => valor && preencher(), { immediate: true })
 
 const codigo = computed(() => codigoDoErro(salvar.error.value))
-const erros = computed(() => camposDoErro(salvar.error.value))
+const erros = computed(() => ({ ...camposDoErro(salvar.error.value), ...errosLocais.value }))
 const semelhantes = computed(() => {
   const erro = salvar.error.value
   if (!(erro instanceof ApiError) || codigo.value !== 'NOME_POSSIVEL_DUPLICIDADE') return []
   const lista = erro.problem?.existentes
   return Array.isArray(lista) ? (lista as { id: number; codigo: string; nome: string }[]) : []
 })
-const erroNome = computed(() =>
-  tentou.value && !formulario.nome.trim()
-    ? 'Informe o nome da usina.'
-    : semelhantes.value.length
-      ? undefined
-      : erros.value.nome,
-)
+const erroNome = computed(() => (semelhantes.value.length ? undefined : erros.value.nome))
 const aviso = computed<{ tom: 'erro' | 'alerta'; texto: string } | null>(() => {
-  if (tentou.value && !formulario.nome.trim())
-    return { tom: 'erro', texto: 'Corrija 1 campo obrigatório para salvar.' }
+  const locais = Object.keys(errosLocais.value).length
+  if (locais)
+    return {
+      tom: 'erro',
+      texto: `Corrija ${locais} ${locais === 1 ? 'campo' : 'campos'} para salvar.`,
+    }
   if (!salvar.isError.value) return null
   if (semelhantes.value.length)
     return {
@@ -193,6 +283,8 @@ const aviso = computed<{ tom: 'erro' | 'alerta'; texto: string } | null>(() => {
       tom: 'alerta',
       texto: 'Esta usina foi alterada por outra pessoa. O que você digitou foi mantido.',
     }
+  if (codigo.value && MENSAGEM_ERRO_INSTITUICAO[codigo.value])
+    return { tom: 'erro', texto: MENSAGEM_ERRO_INSTITUICAO[codigo.value]! }
   const quantos = Object.keys(erros.value).length
   if (quantos)
     return {
@@ -207,7 +299,7 @@ const aviso = computed<{ tom: 'erro' | 'alerta'; texto: string } | null>(() => {
 
 function enviar(confirmar = false) {
   tentou.value = true
-  if (!formulario.nome.trim() || salvar.isPending.value) return
+  if (Object.keys(errosLocais.value).length || salvar.isPending.value) return
   salvar.mutate(confirmar)
 }
 
@@ -234,7 +326,7 @@ const comEdicao = computed(() => ({ query: { ...route.query, editar: '1' } }))
       <p>
         {{
           editando
-            ? 'Edite os campos cadastrais. Obrigatoriedade dos campos ainda em definição (DP-01).'
+            ? 'Edite os campos cadastrais. Obrigatórios: o nome e, sem fazenda, a instituição.'
             : 'Campos cadastrais da usina. Itens com cadeado são do sistema.'
         }}
       </p>
@@ -260,7 +352,13 @@ const comEdicao = computed(() => ({ query: { ...route.query, editar: '1' } }))
           <span class="valor">{{ usina.codigo }} (gerado pelo sistema)</span>
         </div>
         <CampoFazenda v-model="formulario.fazenda" :erro="erros.fazendaId" />
-        <CampoEntrada v-model="formulario.tags" rotulo="Tags" :maximo="200" />
+        <CampoEntrada
+          v-model="formulario.tags"
+          rotulo="Tags"
+          ajuda="Separe por vírgula."
+          :maximo="900"
+          :erro="erros.tags"
+        />
       </section>
       <section class="grupo">
         <h2>Localização</h2>
@@ -278,33 +376,59 @@ const comEdicao = computed(() => ({ query: { ...route.query, editar: '1' } }))
           :erro-uf="erros.uf"
           entrada
         />
-        <CampoEntrada
-          v-model="formulario.coordenadas"
-          rotulo="Coordenadas (opcional)"
-          :maximo="60"
-        />
+        <div class="par">
+          <CampoEntrada
+            v-model="formulario.latitude"
+            rotulo="Latitude (opcional)"
+            placeholder="-20,4697"
+            :maximo="12"
+            :erro="erros.latitude ?? erros.coordenadas"
+          />
+          <CampoEntrada
+            v-model="formulario.longitude"
+            rotulo="Longitude (opcional)"
+            placeholder="-54,6201"
+            :maximo="13"
+            :erro="erros.longitude"
+          />
+        </div>
       </section>
       <section class="grupo">
         <h2>Responsáveis e relacionamentos</h2>
-        <CampoEntrada v-model="formulario.responsavel" rotulo="Responsável interno" :maximo="120" />
-        <CampoEntrada
+        <CampoEscolhaFiltro
+          v-model="formulario.responsavel"
+          rotulo="Responsável interno"
+          :opcoes="RESPONSAVEIS"
+          placeholder="Sem responsável"
+          entrada
+        />
+        <p v-if="erros.responsavelId" class="erro-campo">{{ erros.responsavelId }}</p>
+        <CampoInstituicaoUsina
           v-model="formulario.instituicao"
-          rotulo="Instituição / investidor (quando aplicável)"
-          :maximo="120"
+          :fazenda="formulario.fazenda"
+          :atual="usina.instituicaoPelaFazenda ? null : usina.instituicao"
+          :erro="erros.instituicaoId"
         />
       </section>
       <section class="grupo">
         <h2>Dados técnicos</h2>
-        <CampoEntrada v-model="formulario.potenciaKwp" rotulo="Potência instalada" :maximo="20" />
+        <CampoEntrada
+          v-model="formulario.potenciaKwp"
+          rotulo="Potência instalada (kWp)"
+          :maximo="16"
+          :erro="erros.potenciaKwp"
+        />
         <CampoEntrada
           v-model="formulario.marcaInversores"
           rotulo="Marca dos inversores"
-          :maximo="60"
+          :maximo="100"
+          :erro="erros.marcaInversores"
         />
         <CampoEntrada
           v-model="formulario.quantidadeInversores"
           rotulo="Quantidade de inversores"
           :maximo="6"
+          :erro="erros.quantidadeInversores"
         />
       </section>
       <section class="grupo grupo--largo">
@@ -335,7 +459,7 @@ const comEdicao = computed(() => ({ query: { ...route.query, editar: '1' } }))
         <div class="cabecalho-estimativas">
           <strong>Estimativa de geração mensal (kWh)</strong>
           <span class="espaco" />
-          <span>Total anual estimado: {{ totalAnual(formulario.estimativas) }}</span>
+          <span> Total anual estimado: {{ totalAnual(formulario.estimativas.map(numero)) }} </span>
         </div>
         <div class="meses">
           <CampoEntrada
@@ -343,13 +467,15 @@ const comEdicao = computed(() => ({ query: { ...route.query, editar: '1' } }))
             :key="mes"
             :model-value="formulario.estimativas[i] ?? ''"
             :rotulo="`${mes} (kWh)`"
-            :maximo="12"
+            :maximo="16"
+            :erro="erros[`estimativaMensal.${i + 1}`]"
             @update:model-value="formulario.estimativas[i] = $event"
           />
         </div>
+        <p v-if="erros.estimativaMensal" class="erro-campo">{{ erros.estimativaMensal }}</p>
         <AvisoCaixa tom="info" suave :icone="informacao16" class="aviso-estimativa">
-          Estimativa cadastral informada pela Em Conta — não é geração medida. A fonte e o uso no
-          rateio dependem do módulo de geração (R3).
+          Estimativa cadastral informada pela Em Conta (lançamento manual) — não é geração medida. O
+          uso no rateio depende do módulo de geração (R3).
         </AvisoCaixa>
       </section>
       <section class="grupo">
@@ -390,8 +516,8 @@ const comEdicao = computed(() => ({ query: { ...route.query, editar: '1' } }))
         </div>
         <div class="linha">
           <span class="rotulo">Tags</span>
-          <span class="valor" :class="{ 'sem-valor': !complemento.tags }">
-            {{ complemento.tags || '—' }}
+          <span class="valor" :class="{ 'sem-valor': !usina.tags.length }">
+            {{ usina.tags.join(', ') || '—' }}
           </span>
         </div>
       </section>
@@ -413,8 +539,8 @@ const comEdicao = computed(() => ({ query: { ...route.query, editar: '1' } }))
         </div>
         <div class="linha">
           <span class="rotulo">Coordenadas (opcional)</span>
-          <span class="valor" :class="{ 'sem-valor': !complemento.coordenadas }">
-            {{ complemento.coordenadas || '—' }}
+          <span class="valor" :class="{ 'sem-valor': !coordenadasSalvas }">
+            {{ coordenadasSalvas || '—' }}
           </span>
         </div>
       </section>
@@ -422,14 +548,15 @@ const comEdicao = computed(() => ({ query: { ...route.query, editar: '1' } }))
         <h2>Responsáveis e relacionamentos</h2>
         <div class="linha">
           <span class="rotulo">Responsável interno</span>
-          <span class="valor" :class="{ 'sem-valor': !complemento.responsavel }">
-            {{ complemento.responsavel || '—' }}
+          <span class="valor" :class="{ 'sem-valor': !usina.responsavel }">
+            {{ usina.responsavel?.nome ?? '—' }}
           </span>
         </div>
         <div class="linha">
-          <span class="rotulo">Instituição / investidor (quando aplicável)</span>
-          <span class="valor" :class="{ 'sem-valor': !complemento.instituicao }">
-            {{ complemento.instituicao || '—' }}
+          <span class="rotulo">Instituição / investidor</span>
+          <span class="valor" :class="{ 'sem-valor': !usina.instituicao }">
+            {{ nomeInstituicao(usina.instituicao) }}
+            <small v-if="usina.instituicaoPelaFazenda" class="origem">(pela fazenda)</small>
           </span>
         </div>
       </section>
@@ -437,20 +564,20 @@ const comEdicao = computed(() => ({ query: { ...route.query, editar: '1' } }))
         <h2>Dados técnicos</h2>
         <div class="linha linha--topo">
           <span class="rotulo">Potência instalada</span>
-          <span class="valor" :class="{ 'sem-valor': !complemento.potenciaKwp }">
-            {{ potenciaFormatada(complemento) }}
+          <span class="valor" :class="{ 'sem-valor': usina.potenciaKwp == null }">
+            {{ potenciaFormatada(usina.potenciaKwp) }}
           </span>
         </div>
         <div class="linha linha--topo">
           <span class="rotulo">Marca dos inversores</span>
-          <span class="valor" :class="{ 'sem-valor': !complemento.marcaInversores }">
-            {{ complemento.marcaInversores || '—' }}
+          <span class="valor" :class="{ 'sem-valor': !usina.marcaInversores }">
+            {{ usina.marcaInversores || '—' }}
           </span>
         </div>
         <div class="linha linha--topo">
           <span class="rotulo">Quantidade de inversores</span>
-          <span class="valor" :class="{ 'sem-valor': !complemento.quantidadeInversores }">
-            {{ complemento.quantidadeInversores || '—' }}
+          <span class="valor" :class="{ 'sem-valor': usina.quantidadeInversores == null }">
+            {{ usina.quantidadeInversores ?? '—' }}
           </span>
         </div>
       </section>
@@ -464,27 +591,32 @@ const comEdicao = computed(() => ({ query: { ...route.query, editar: '1' } }))
               disponibilidade energética apurada nem rateio.
             </span>
           </span>
-          <span class="estado" :class="{ nao: !complemento.recebeNovosClientes }">
-            {{ complemento.recebeNovosClientes ? 'Sim' : 'Não' }}
+          <span class="estado" :class="{ nao: !usina.recebeNovosClientes }">
+            {{ usina.recebeNovosClientes ? 'Sim' : 'Não' }}
           </span>
-          <span class="chave" :class="{ desligada: !complemento.recebeNovosClientes }">
+          <span class="chave" :class="{ desligada: !usina.recebeNovosClientes }">
             <img :src="chave66" alt="" />
           </span>
         </div>
         <div class="cabecalho-estimativas">
           <strong>Estimativa de geração mensal (kWh)</strong>
           <span class="espaco" />
-          <span>Total anual estimado: {{ totalAnual(complemento.estimativas) }}</span>
+          <span>Total anual estimado: {{ totalAnual(estimativaSalva) }}</span>
         </div>
         <div class="meses">
           <div v-for="(mes, i) in MESES" :key="mes" class="mes">
             <span>{{ mes }}</span>
-            <strong>{{ kwh(complemento.estimativas[i] ?? '') }}</strong>
+            <strong>{{ kwh(estimativaSalva[i]) }}</strong>
           </div>
         </div>
         <AvisoCaixa tom="info" suave :icone="informacao16" class="aviso-estimativa">
-          Estimativa cadastral informada pela Em Conta — não é geração medida. A fonte e o uso no
-          rateio dependem do módulo de geração (R3).
+          Estimativa cadastral — não é geração medida.
+          <template v-if="usina.estimativaMensal">
+            Fonte: {{ usina.estimativaMensal.fonteRotulo }}, por
+            {{ usina.estimativaMensal.registradaPor.nome }} em
+            {{ formatarData(usina.estimativaMensal.registradaEm) }}.
+          </template>
+          O uso no rateio depende do módulo de geração (R3).
         </AvisoCaixa>
       </section>
       <section class="grupo grupo--leitura">
@@ -780,5 +912,25 @@ span.chave {
 
 .historico {
   padding: 20px;
+}
+
+.par {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  align-items: start;
+}
+
+.erro-campo {
+  margin: -6px 0 0;
+  color: var(--cor-erro-icone);
+  font-size: 12px;
+}
+
+.origem {
+  margin-left: 4px;
+  color: var(--cor-texto-2);
+  font-size: 12px;
+  font-weight: 400;
 }
 </style>

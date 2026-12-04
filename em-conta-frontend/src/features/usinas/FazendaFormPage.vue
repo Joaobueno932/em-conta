@@ -11,7 +11,15 @@ import AlertaMensagem from '@/shared/components/AlertaMensagem.vue'
 import CampoTexto from '@/shared/components/CampoTexto.vue'
 import { useAlteracoesPendentes } from '@/shared/components/use-alteracoes-pendentes'
 
-import { cadastrarFazenda, chavesUsinas, editarFazenda, obterFazenda, UFS } from './usinas-api'
+import CampoInstituicao from './CampoInstituicao.vue'
+import {
+  cadastrarFazenda,
+  chavesUsinas,
+  editarFazenda,
+  MENSAGEM_ERRO_INSTITUICAO,
+  obterFazenda,
+  UFS,
+} from './usinas-api'
 
 /** Cadastro ou edição de fazenda. Sem frame no Figma: segue o padrão dos formulários existentes. */
 const props = defineProps<{ id?: string }>()
@@ -27,7 +35,13 @@ const existente = useQuery({
   enabled: computed(() => id.value !== null),
 })
 
-const formulario = reactive({ nome: '', cidade: '', uf: '', observacoes: '' })
+const formulario = reactive({
+  nome: '',
+  cidade: '',
+  uf: '',
+  observacoes: '',
+  instituicaoId: null as number | null,
+})
 const versao = ref<number | null>(null)
 const original = ref(JSON.stringify(formulario))
 
@@ -39,6 +53,7 @@ function carregar() {
     cidade: f.cidade ?? '',
     uf: f.uf ?? '',
     observacoes: f.observacoes ?? '',
+    instituicaoId: f.instituicao?.id ?? null,
   })
   versao.value = f.versao
   original.value = JSON.stringify(formulario)
@@ -57,6 +72,7 @@ function dados() {
     cidade: texto(formulario.cidade),
     uf: texto(formulario.uf),
     observacoes: texto(formulario.observacoes),
+    instituicaoId: formulario.instituicaoId ?? undefined,
   }
 }
 
@@ -70,6 +86,8 @@ const salvar = useMutation({
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: chavesUsinas.fazendas }),
       queryClient.invalidateQueries({ queryKey: chavesUsinas.listas }),
+      queryClient.invalidateQueries({ queryKey: chavesUsinas.instituicoes }),
+      queryClient.invalidateQueries({ queryKey: ['usinas', 'usina'] }),
     ])
     await router.push({ name: 'fazendas', query: { salva: '1' } })
   },
@@ -137,6 +155,9 @@ async function recarregar() {
           Recarregar a versão atual (descarta o que foi digitado)
         </button>
       </AlertaMensagem>
+      <AlertaMensagem v-else-if="codigo && MENSAGEM_ERRO_INSTITUICAO[codigo]" tipo="erro">
+        {{ MENSAGEM_ERRO_INSTITUICAO[codigo] }}
+      </AlertaMensagem>
       <AlertaMensagem v-else-if="salvar.isError.value && !Object.keys(erros).length" tipo="erro">
         {{ describeApiError(salvar.error.value) }}
       </AlertaMensagem>
@@ -168,6 +189,13 @@ async function recarregar() {
           </select>
         </div>
       </div>
+      <CampoInstituicao
+        id="fazenda-instituicao"
+        v-model="formulario.instituicaoId"
+        :atual="existente.data.value?.instituicao"
+        :erro="erros.instituicaoId"
+        ajuda="As usinas da fazenda herdam esta instituição. Não pode ser trocada se alguma usina tiver UC vinculada."
+      />
       <CampoTexto
         id="fazenda-observacoes"
         v-model="formulario.observacoes"

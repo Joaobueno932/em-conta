@@ -11,7 +11,14 @@ import CabecalhoPagina from '@/shared/components/CabecalhoPagina.vue'
 import IconeTraco from '@/shared/components/IconeTraco.vue'
 import PaginacaoLista from '@/shared/components/PaginacaoLista.vue'
 
-import { chavesUsinas, listarFazendas, localizacao } from './usinas-api'
+import {
+  chavesUsinas,
+  type FiltroInstituicaoFazendas,
+  listarFazendas,
+  listarInstituicoes,
+  localizacao,
+  nomeInstituicao,
+} from './usinas-api'
 
 /** Fazendas (cadastro simples que agrupa usinas). Sem frame no Figma: segue o padrão das listagens. */
 const http = useHttpClient()
@@ -21,14 +28,33 @@ const { data: sessao } = useSessao()
 const termo = ref('')
 const busca = ref('')
 const pagina = ref(0)
+const instituicao = ref<FiltroInstituicaoFazendas>(null)
 
 const lista = useQuery({
-  queryKey: computed(() => [...chavesUsinas.fazendas, 'pagina', busca.value, pagina.value]),
-  queryFn: () => listarFazendas(http, busca.value, pagina.value, 20),
+  queryKey: computed(() => [
+    ...chavesUsinas.fazendas,
+    'pagina',
+    busca.value,
+    instituicao.value,
+    pagina.value,
+  ]),
+  queryFn: () => listarFazendas(http, busca.value, pagina.value, 20, instituicao.value),
   placeholderData: keepPreviousData,
+})
+/** Todas as instituições, inclusive inativas, para filtrar fazendas que ainda as tenham. */
+const instituicoes = useQuery({
+  queryKey: [...chavesUsinas.instituicoes, 'todas'],
+  queryFn: () => listarInstituicoes(http, { situacao: 'TODAS', tamanho: 100 }),
+  enabled: computed(() => temPermissao(sessao.value, 'instituicoes:consultar')),
 })
 const podeCadastrar = computed(() => temPermissao(sessao.value, 'usinas:cadastrar'))
 const podeEditar = computed(() => temPermissao(sessao.value, 'usinas:editar'))
+const podeVerInstituicoes = computed(() => temPermissao(sessao.value, 'instituicoes:consultar'))
+
+function filtrarInstituicao(valor: string) {
+  instituicao.value = valor === 'SEM' ? 'SEM' : Number(valor) || null
+  pagina.value = 0
+}
 </script>
 
 <template>
@@ -42,6 +68,13 @@ const podeEditar = computed(() => temPermissao(sessao.value, 'usinas:editar'))
         </nav>
       </template>
       <template #acoes>
+        <RouterLink
+          v-if="podeVerInstituicoes"
+          class="botao-contorno"
+          :to="{ name: 'instituicoes' }"
+        >
+          Instituições
+        </RouterLink>
         <RouterLink v-if="podeCadastrar" class="botao-primario" :to="{ name: 'fazenda-nova' }">
           <IconeTraco nome="mais-circulo" :tamanho="18" />
           Nova fazenda
@@ -72,6 +105,18 @@ const podeEditar = computed(() => temPermissao(sessao.value, 'usinas:editar'))
           />
         </div>
         <button type="submit" class="botao-contorno">Buscar</button>
+        <label for="filtro-instituicao" class="visualmente-oculto">Instituição</label>
+        <select
+          id="filtro-instituicao"
+          :value="instituicao ?? ''"
+          @change="filtrarInstituicao(($event.target as HTMLSelectElement).value)"
+        >
+          <option value="">Todas as instituições</option>
+          <option value="SEM">Sem instituição</option>
+          <option v-for="i in instituicoes.data.value?.itens ?? []" :key="i.id" :value="i.id">
+            {{ i.ativa ? i.nome : `${i.nome} (inativa)` }}
+          </option>
+        </select>
       </form>
       <p v-if="lista.isPending.value" role="status">Carregando fazendas…</p>
       <div v-else-if="lista.isError.value">
@@ -84,7 +129,9 @@ const podeEditar = computed(() => temPermissao(sessao.value, 'usinas:editar'))
         <div v-if="lista.data.value.totalItens === 0" class="estado-vazio" role="status">
           <span class="estado-vazio__icone"><IconeTraco nome="busca" :tamanho="24" /></span>
           <strong>{{
-            busca ? 'Nenhuma fazenda encontrada.' : 'Nenhuma fazenda cadastrada ainda.'
+            busca || instituicao
+              ? 'Nenhuma fazenda encontrada.'
+              : 'Nenhuma fazenda cadastrada ainda.'
           }}</strong>
         </div>
         <table v-else class="tabela-dados">
@@ -92,6 +139,7 @@ const podeEditar = computed(() => temPermissao(sessao.value, 'usinas:editar'))
             <tr>
               <th scope="col">Fazenda</th>
               <th scope="col">Identificador</th>
+              <th scope="col">Instituição</th>
               <th scope="col">Localização</th>
               <th scope="col">Usinas</th>
               <th v-if="podeEditar" scope="col"><span class="visualmente-oculto">Ações</span></th>
@@ -103,6 +151,9 @@ const podeEditar = computed(() => temPermissao(sessao.value, 'usinas:editar'))
                 <strong>{{ f.nome }}</strong>
               </td>
               <td>{{ f.codigo }}</td>
+              <td :class="{ 'sem-instituicao': !f.instituicao }">
+                {{ nomeInstituicao(f.instituicao) }}
+              </td>
               <td>{{ localizacao(f.cidade, f.uf) }}</td>
               <td>{{ f.usinas }}</td>
               <td v-if="podeEditar">
@@ -135,5 +186,10 @@ const podeEditar = computed(() => temPermissao(sessao.value, 'usinas:editar'))
 
 .trilha {
   margin-bottom: 4px;
+}
+
+.sem-instituicao {
+  color: var(--texto-secundario, #6b7280);
+  font-style: italic;
 }
 </style>

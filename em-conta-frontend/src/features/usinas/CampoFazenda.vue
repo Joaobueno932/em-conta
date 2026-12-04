@@ -6,12 +6,14 @@ import { useHttpClient } from '@/app/injection'
 import { ApiError } from '@/shared/api/http-client'
 import fechar17 from '@/shared/assets/figma/remover-17-texto2.svg'
 
-import { chavesUsinas, listarFazendas } from './usinas-api'
+import { chavesUsinas, type InstituicaoReferencia, listarFazendas } from './usinas-api'
 
 export interface FazendaSelecionada {
   id: number
   codigo: string
   nome: string
+  /** Instituição da fazenda, que a usina herda. */
+  instituicao?: InstituicaoReferencia | null
 }
 
 /**
@@ -66,7 +68,7 @@ function aoDigitar() {
 }
 
 function escolher(f: FazendaSelecionada) {
-  selecionada.value = { id: f.id, codigo: f.codigo, nome: f.nome }
+  selecionada.value = { id: f.id, codigo: f.codigo, nome: f.nome, instituicao: f.instituicao }
   aberta.value = false
 }
 

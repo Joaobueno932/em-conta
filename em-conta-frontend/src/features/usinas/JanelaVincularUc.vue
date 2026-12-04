@@ -205,6 +205,10 @@ function voltarABusca() {
           <dt>Desde</dt>
           <dd>{{ formatarDataNegocio(escolhida.vinculoVigente?.inicio) }}</dd>
         </div>
+        <div v-if="escolhida.vinculoVigente?.criadoPor">
+          <dt>Registrado por</dt>
+          <dd>{{ escolhida.vinculoVigente.criadoPor.nome }}</dd>
+        </div>
         <div>
           <dt>Usina pretendida</dt>
           <dd>{{ usinaRotulo }}</dd>

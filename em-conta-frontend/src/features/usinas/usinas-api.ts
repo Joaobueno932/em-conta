@@ -16,6 +16,18 @@ export type DadosUsina = Omit<components['schemas']['UsinaRequest'], 'confirmarN
 export type DadosFazenda = Omit<components['schemas']['FazendaRequest'], 'confirmarNomeRepetido'>
 export type OrdenacaoUsinas = 'NOME' | 'CADASTRO_RECENTE' | 'UCS_VINCULADAS'
 export type SituacaoVinculo = 'VIGENTES' | 'ENCERRADOS' | 'TODOS'
+export type Instituicao = components['schemas']['Instituicao']
+export type InstituicaoResumo = components['schemas']['InstituicaoResumo']
+export type InstituicaoReferencia = components['schemas']['InstituicaoReferencia']
+export type PaginaInstituicoes = components['schemas']['PaginaInstituicoes']
+export type SituacaoInstituicoes = 'ATIVAS' | 'INATIVAS' | 'TODAS'
+export type LocalidadeUsina = components['schemas']['LocalidadeUsina']
+export type EnergiaMesUsina = components['schemas']['EnergiaMesUsina']
+export type UcsVinculadasFiltro = '' | 'COM' | 'SEM'
+export interface MembroEquipe {
+  id: number
+  nome: string
+}
 
 /**
  * Chaves do TanStack Query. Vínculos mudam a usina (contagens), a lista de usinas, os vínculos e o
@@ -28,6 +40,9 @@ export const chavesUsinas = {
   vinculos: (id: number) => ['usinas', 'vinculos', id] as const,
   historico: (id: number) => ['usinas', 'historico', id] as const,
   fazendas: ['usinas', 'fazendas'] as const,
+  instituicoes: ['usinas', 'instituicoes'] as const,
+  instituicao: (id: number) => ['usinas', 'instituicoes', id] as const,
+  localidades: ['usinas', 'localidades'] as const,
   fazenda: (id: number) => ['usinas', 'fazendas', id] as const,
   candidatas: (busca: string) => ['usinas', 'candidatas', busca] as const,
   doAssociado: (associadoId: number) => ['associados', 'vinculos-usina', associadoId] as const,
@@ -36,6 +51,10 @@ export const chavesUsinas = {
 export interface FiltroUsinas {
   busca: string
   uf: string
+  cidade?: string
+  responsavelId?: number | null
+  instituicaoId?: number | null
+  ucsVinculadas?: UcsVinculadasFiltro
   ordenacao: OrdenacaoUsinas
   pagina: number
   tamanho: number
@@ -78,6 +97,10 @@ export const ROTULO_ACAO_USINAS: Record<RegistroHistoricoUsinas['acao'], string>
   USINA_ALTERADA: 'Informações da usina atualizadas',
   VINCULO_CRIADO: 'UC vinculada',
   VINCULO_ENCERRADO: 'Vínculo encerrado',
+  INSTITUICAO_CADASTRADA: 'Instituição cadastrada',
+  INSTITUICAO_ALTERADA: 'Instituição atualizada',
+  INSTITUICAO_INATIVADA: 'Instituição inativada',
+  INSTITUICAO_REATIVADA: 'Instituição reativada',
 }
 
 export const ROTULO_CAMPO_USINAS: Record<string, string> = {
@@ -90,6 +113,16 @@ export const ROTULO_CAMPO_USINAS: Record<string, string> = {
   observacoes: 'Observações',
   inicio: 'Início',
   fim: 'Fim',
+  instituicao: 'Instituição',
+  responsavel: 'Responsável',
+  coordenadas: 'Coordenadas',
+  potenciaKwp: 'Potência (kWp)',
+  marcaInversores: 'Marca dos inversores',
+  quantidadeInversores: 'Quantidade de inversores',
+  recebeNovosClientes: 'Recebe novos clientes',
+  tags: 'Tags',
+  estimativaMensal: 'Estimativa mensal',
+  situacao: 'Situação',
 }
 
 export const AVISO_VINCULO_CADASTRAL =
@@ -103,6 +136,10 @@ export function listarUsinas(http: HttpClient, filtro: FiltroUsinas) {
   })
   if (filtro.busca.trim()) params.set('busca', filtro.busca.trim())
   if (filtro.uf) params.set('uf', filtro.uf)
+  if (filtro.cidade) params.set('cidade', filtro.cidade)
+  if (filtro.responsavelId) params.set('responsavelId', String(filtro.responsavelId))
+  if (filtro.instituicaoId) params.set('instituicaoId', String(filtro.instituicaoId))
+  if (filtro.ucsVinculadas) params.set('ucsVinculadas', filtro.ucsVinculadas)
   return http.get<PaginaUsinas>(`/v1/usinas?${params}`)
 }
 
@@ -129,9 +166,20 @@ export function editarUsina(
   })
 }
 
-export function listarFazendas(http: HttpClient, busca = '', pagina = 0, tamanho = 100) {
+/** Filtro de instituição da lista de fazendas: um id, "SEM" (fazendas sem instituição) ou nenhum. */
+export type FiltroInstituicaoFazendas = number | 'SEM' | null
+
+export function listarFazendas(
+  http: HttpClient,
+  busca = '',
+  pagina = 0,
+  tamanho = 100,
+  instituicao: FiltroInstituicaoFazendas = null,
+) {
   const params = new URLSearchParams({ pagina: String(pagina), tamanho: String(tamanho) })
   if (busca.trim()) params.set('busca', busca.trim())
+  if (instituicao === 'SEM') params.set('semInstituicao', 'true')
+  else if (instituicao) params.set('instituicaoId', String(instituicao))
   return http.get<PaginaFazendas>(`/v1/fazendas?${params}`)
 }
 
@@ -166,8 +214,12 @@ export function listarVinculos(
   situacao: SituacaoVinculo,
   pagina: number,
   tamanho = 20,
+  filtro: { busca?: string; concessionaria?: string; inicioDesde?: string } = {},
 ) {
   const params = new URLSearchParams({ situacao, pagina: String(pagina), tamanho: String(tamanho) })
+  if (filtro.busca?.trim()) params.set('busca', filtro.busca.trim())
+  if (filtro.concessionaria) params.set('concessionaria', filtro.concessionaria)
+  if (filtro.inicioDesde) params.set('inicioDesde', filtro.inicioDesde)
   return http.get<PaginaVinculos>(`/v1/usinas/${usinaId}/vinculos?${params}`)
 }
 
@@ -200,6 +252,84 @@ export function historicoUsina(http: HttpClient, usinaId: number, pagina: number
   return http.get<PaginaHistoricoUsinas>(
     `/v1/usinas/${usinaId}/historico?pagina=${pagina}&tamanho=${tamanho}`,
   )
+}
+
+export function listarLocalidades(http: HttpClient) {
+  return http.get<LocalidadeUsina[]>('/v1/usinas/localidades')
+}
+
+/** Equipe interna (GET /v1/equipe), usada para escolher e filtrar o responsável pela usina. */
+export function listarEquipe(http: HttpClient) {
+  return http.get<MembroEquipe[]>('/v1/equipe')
+}
+
+export function listarInstituicoes(
+  http: HttpClient,
+  filtro: {
+    busca?: string
+    situacao?: SituacaoInstituicoes
+    pagina?: number
+    tamanho?: number
+  } = {},
+) {
+  const params = new URLSearchParams({
+    situacao: filtro.situacao ?? 'ATIVAS',
+    pagina: String(filtro.pagina ?? 0),
+    tamanho: String(filtro.tamanho ?? 100),
+  })
+  if (filtro.busca?.trim()) params.set('busca', filtro.busca.trim())
+  return http.get<PaginaInstituicoes>(`/v1/instituicoes?${params}`)
+}
+
+/** Tags digitadas separadas por vírgula, sem vazias. */
+export function separarTags(texto: string): string[] {
+  return texto
+    .split(',')
+    .map((t) => t.trim())
+    .filter(Boolean)
+}
+
+export function obterInstituicao(http: HttpClient, id: number) {
+  return http.get<Instituicao>(`/v1/instituicoes/${id}`)
+}
+
+export function cadastrarInstituicao(http: HttpClient, nome: string) {
+  return http.request<Instituicao>('POST', '/v1/instituicoes', { body: { nome } })
+}
+
+export function renomearInstituicao(http: HttpClient, id: number, nome: string, versao: number) {
+  return http.request<Instituicao>('PUT', `/v1/instituicoes/${id}`, { body: { nome, versao } })
+}
+
+export function alterarSituacaoInstituicao(
+  http: HttpClient,
+  id: number,
+  ativa: boolean,
+  versao: number,
+) {
+  const acao = ativa ? 'reativacao' : 'inativacao'
+  return http.request<Instituicao>('POST', `/v1/instituicoes/${id}/${acao}`, { body: { versao } })
+}
+
+/** Nome da instituição com "(inativa)" quando for o caso; sem instituição, "Sem instituição". */
+export function nomeInstituicao(i: InstituicaoReferencia | null | undefined): string {
+  if (!i) return 'Sem instituição'
+  return i.ativa ? i.nome : `${i.nome} (inativa)`
+}
+
+/** "1.200 kWp"; ausente vira "—". */
+export function potenciaFormatada(kwp: number | null | undefined): string {
+  return kwp == null ? '—' : `${kwp.toLocaleString('pt-BR')} kWp`
+}
+
+/** Mensagens das regras de instituição (409/422) exibidas na tela. */
+export const MENSAGEM_ERRO_INSTITUICAO: Record<string, string> = {
+  TROCA_DE_INSTITUICAO_BLOQUEADA:
+    'A instituição não pode ser trocada: há usina com UC vinculada (vigente ou encerrada).',
+  INSTITUICAO_DEFINIDA_PELA_FAZENDA:
+    'A instituição desta usina vem da fazenda; altere-a no cadastro da fazenda.',
+  INSTITUICAO_EM_USO:
+    'A instituição não pode ser inativada: ainda há fazenda ou usina ligada a ela.',
 }
 
 export function vinculosDoAssociado(http: HttpClient, associadoId: number) {
