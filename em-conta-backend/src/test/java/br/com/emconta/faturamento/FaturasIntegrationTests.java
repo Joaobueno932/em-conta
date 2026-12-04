@@ -2,7 +2,7 @@ package br.com.emconta.faturamento;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import br.com.emconta.ApiIntegracao;
+import br.com.emconta.ArmazenamentoIntegracao;
 import br.com.emconta.acesso.Navegador;
 import br.com.emconta.acesso.usuarios.Permissao;
 import java.math.BigDecimal;
@@ -18,11 +18,6 @@ import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-import org.testcontainers.containers.GenericContainer;
-import org.testcontainers.containers.wait.strategy.Wait;
-import org.testcontainers.utility.DockerImageName;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -30,35 +25,10 @@ import tools.jackson.databind.JsonNode;
  * reais. As faturas são réplicas anonimizadas do layout DANF3E da Energisa MS ({@link PdfTeste}): os
  * campos são extraídos e a UC é conferida pelo campo "Número da UC"; o operador confirma os dados.
  */
-class FaturasIntegrationTests extends ApiIntegracao {
+class FaturasIntegrationTests extends ArmazenamentoIntegracao {
 
-    /** MinIO real (mesma imagem do Docker Compose) só para os arquivos de fatura destes testes. */
-    static final GenericContainer<?> MINIO = new GenericContainer<>(DockerImageName.parse(
-                    "cgr.dev/chainguard/minio@sha256:e70b2b1e74d79457f808710483bd726ff364529ca30736eaa15a6ab547d3a5a7"))
-            .withCommand("server", "/data")
-            .withEnv("MINIO_ROOT_USER", "teste-minio")
-            .withEnv("MINIO_ROOT_PASSWORD", "teste-minio-segredo")
-            .withExposedPorts(9000)
-            .waitingFor(Wait.forHttp("/minio/health/live").forPort(9000));
-
-    static final int LIMITE_KB = 256;
-    static final int MAXIMO_PAGINAS = 3;
-
-    static {
-        MINIO.start();
-    }
-
-    @DynamicPropertySource
-    static void armazenamento(DynamicPropertyRegistry registro) {
-        registro.add(
-                "emconta.armazenamento.endpoint", () -> "http://" + MINIO.getHost() + ":" + MINIO.getMappedPort(9000));
-        registro.add("emconta.armazenamento.bucket", () -> "faturas-teste");
-        registro.add("emconta.armazenamento.chave-acesso", () -> "teste-minio");
-        registro.add("emconta.armazenamento.chave-secreta", () -> "teste-minio-segredo");
-        registro.add("emconta.armazenamento.criar-bucket", () -> "true");
-        registro.add("emconta.faturamento.faturas.limite-arquivo", () -> LIMITE_KB + "KB");
-        registro.add("emconta.faturamento.faturas.maximo-paginas", () -> String.valueOf(MAXIMO_PAGINAS));
-    }
+    static final int LIMITE_KB = LIMITE_FATURA_KB;
+    static final int MAXIMO_PAGINAS = MAXIMO_PAGINAS_FATURA;
 
     /** {@code numero}: como cadastrado; {@code impresso}: como no campo "Número da UC" da fatura. */
     record Uc(long associadoId, long id, String numero, String impresso) {
