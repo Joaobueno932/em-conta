@@ -32,6 +32,12 @@ function associado(sobrescrever: Record<string, unknown> = {}) {
     nomeFantasia: 'Aurora',
     contatos: [{ id: 3, nome: 'Ricardo', email: 'ricardo@aurora.com.br', versao: 0 }],
     quantidadeUcs: 0,
+    endereco: {},
+    comunicacao: { relatorioEmail: false, relatorioWhatsapp: false, acessoPortal: false },
+    responsaveis: [],
+    compartilhadoCom: [],
+    tags: [],
+    camposPersonalizados: [],
     criadoEm: '2026-10-28T12:00:00Z',
     criadoPor: autor,
     atualizadoEm: '2026-10-28T12:00:00Z',
@@ -75,6 +81,7 @@ describe('visão geral de associados (AS-01)', () => {
           documentoMascarado: '654.***.987-00',
           nome: 'Juliana Martins Rocha',
           quantidadeUcs: 1,
+          responsaveis: [],
           criadoEm: '2026-10-17T12:00:00Z',
         }
         return pagina([recente], tipo === 'PF' ? 214 : tipo === 'PJ' ? 426 : 640)
@@ -103,6 +110,7 @@ describe('listagem de associados', () => {
             documentoMascarado: '12.ABC.***/01DE-35',
             nome: 'Agropecuária Aurora Ltda.',
             quantidadeUcs: 2,
+            responsaveis: [{ id: 4, nome: 'Pedro Costa' }],
             criadoEm: '2026-10-28T12:00:00Z',
           },
         ]),
@@ -113,6 +121,7 @@ describe('listagem de associados', () => {
       await screen.findByRole('link', { name: 'Agropecuária Aurora Ltda.' }),
     ).toBeInTheDocument()
     expect(screen.getByText('12.ABC.***/01DE-35')).toBeInTheDocument()
+    expect(screen.getByText('Pedro Costa')).toBeInTheDocument()
     const consulta = chamadas.find((c) => c.startsWith('GET /api/v1/associados?'))
     expect(consulta).toContain('busca=aurora')
     expect(consulta).toContain('tipo=PJ')
@@ -161,6 +170,7 @@ describe('listagem de associados', () => {
             documentoMascarado: '741.***.258-00',
             nome: 'Lúcia Prado Nogueira',
             quantidadeUcs: 0,
+            responsaveis: [],
             criadoEm: '2026-10-28T12:00:00Z',
           },
         ]),
@@ -329,6 +339,7 @@ describe('listagem de associados — overlays', () => {
     documentoMascarado: '12.ABC.***/01DE-35',
     nome: 'Agropecuária Aurora Ltda.',
     quantidadeUcs: 2,
+    responsaveis: [],
     criadoEm: '2026-10-28T12:00:00Z',
   }
   const api = () =>
@@ -355,6 +366,28 @@ describe('listagem de associados — overlays', () => {
     await fireEvent.click(within(popover).getByRole('button', { name: 'Aplicar filtros' }))
     await waitFor(() => expect(router.currentRoute.value.query.tipo).toBe('PJ'))
     expect(await screen.findByText('Tipo: PJ')).toBeInTheDocument()
+  })
+
+  it('filtra por responsável com a equipe da API', async () => {
+    const { fetchFn, chamadas } = apiFalsa({
+      'GET /api/v1/auth/sessao': sessao([...PERMISSOES_ASSOCIADOS, 'equipe:consultar']),
+      'GET /api/v1/associados': () => pagina([resumo], 1),
+      'GET /api/v1/equipe': () =>
+        jsonResponse([{ id: 4, nome: 'Pedro Costa', perfis: ['Administrador'] }]),
+    })
+    const { router } = await montarApp(fetchFn, '/associados')
+    await screen.findByRole('link', { name: 'Agropecuária Aurora Ltda.' })
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Filtros' }))
+    const popover = screen.getByRole('dialog', { name: 'Filtros de associados' })
+    const responsavel = within(popover).getByLabelText('Responsável')
+    await waitFor(() => expect(responsavel).toBeEnabled())
+    await fireEvent.update(responsavel, '4')
+    await fireEvent.click(within(popover).getByRole('button', { name: 'Aplicar filtros' }))
+
+    await waitFor(() => expect(router.currentRoute.value.query.responsavel).toBe('4'))
+    expect(await screen.findByText('Responsável: Pedro Costa')).toBeInTheDocument()
+    await waitFor(() => expect(chamadas.some((c) => c.includes('responsavelId=4'))).toBe(true))
   })
 
   it('o menu da linha leva à ficha, à edição e aos contratos', async () => {

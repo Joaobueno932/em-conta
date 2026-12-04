@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { apiFalsa, csrf, montarApp, usuarioAtual, type Rotas } from '@/test/api-falsa'
 import { jsonResponse } from '@/test/render-with-providers'
 
-import { reiniciarCadastroDemo } from '../cadastro/cadastro-demo.mock'
 import { reiniciarContratosDemo } from '../contratos/contratos.mock'
 import { reiniciarComplementosAssociado } from '../detalhe/associado-demo.mock'
 import { reiniciarLinhaDoTempo } from '../detalhe/linha-do-tempo.mock'
@@ -14,14 +13,21 @@ const PERMISSOES = [
   'associados:cadastrar',
   'associados:editar',
   'associados:consultar-historico',
+  'associados:anotar',
+  'equipe:consultar',
   'ucs:consultar',
   'ucs:cadastrar',
   'ucs:editar',
 ]
 const sessao = () => jsonResponse(usuarioAtual('adm@x.br', PERMISSOES))
 const autor = { id: 1, nome: 'Pedro Costa' }
+const EQUIPE = [
+  { id: 1, nome: 'Pedro Costa', perfis: ['Administrador'] },
+  { id: 2, nome: 'Ana Lima', perfis: ['Administrador'] },
+]
 
-// O associado das pranchas: com o nome dele, a página traz os dados de demonstração.
+// O associado das pranchas: o cadastro vem da API; com o nome dele, situações, caixas e linha do
+// tempo trazem os dados de demonstração.
 function aurora(sobrescrever: Record<string, unknown> = {}) {
   return {
     id: 7,
@@ -38,6 +44,29 @@ function aurora(sobrescrever: Record<string, unknown> = {}) {
       },
     ],
     quantidadeUcs: 3,
+    numeroCliente: '282334417',
+    origem: 'PROSPECCAO_COMERCIAL',
+    concessionaria: 'ENERGISA_MS',
+    endereco: {
+      logradouro: 'Rodovia MS-080, km 12',
+      bairro: 'Zona Rural',
+      cidade: 'Campo Grande',
+      uf: 'MS',
+    },
+    comunicacao: { relatorioEmail: true, relatorioWhatsapp: false, acessoPortal: true },
+    vendedor: autor,
+    responsaveis: [autor],
+    compartilhadoCom: [{ id: 2, nome: 'Ana Lima' }],
+    tags: [{ id: 5, nome: 'Agronegócio' }],
+    camposPersonalizados: [
+      {
+        campoId: 8,
+        nome: 'Segmento',
+        tipo: 'TEXTO_CURTO',
+        ativo: true,
+        valor: 'Agronegócio — grãos',
+      },
+    ],
     criadoEm: '2026-03-12T12:00:00Z',
     criadoPor: autor,
     atualizadoEm: '2026-03-12T12:00:00Z',
@@ -74,6 +103,21 @@ function api(extra: Rotas = {}) {
     'GET /api/v1/associados/7': () => jsonResponse(aurora()),
     'GET /api/v1/associados/7/ucs': () => jsonResponse(UCS),
     'GET /api/v1/associados/7/historico': vazia,
+    'GET /api/v1/associados/7/notas': vazia,
+    'GET /api/v1/equipe': () => jsonResponse(EQUIPE),
+    'GET /api/v1/associados/tags': () => jsonResponse([{ id: 5, nome: 'Agronegócio' }]),
+    'GET /api/v1/associados/campos-personalizados': () =>
+      jsonResponse([
+        {
+          id: 8,
+          nome: 'Segmento',
+          tipo: 'TEXTO_CURTO',
+          obrigatorio: false,
+          ativo: true,
+          ordem: 1,
+          versao: 0,
+        },
+      ]),
     ...extra,
   })
 }
@@ -83,7 +127,6 @@ afterEach(() => {
   reiniciarComplementosAssociado()
   reiniciarLinhaDoTempo()
   reiniciarContratosDemo()
-  reiniciarCadastroDemo()
   vi.restoreAllMocks()
 })
 
@@ -110,6 +153,19 @@ describe('página do associado — pranchas AD e OV-D', () => {
     const ucs = screen.getByRole('region', { name: 'Unidades consumidoras' })
     expect(await within(ucs).findByText('Sede administrativa')).toBeInTheDocument()
     expect(within(ucs).getAllByText('Faturando')).toHaveLength(2)
+
+    // O cadastro complementar vem da API.
+    const resumo = screen.getByRole('region', { name: 'Dados do associado' })
+    expect(within(resumo).getByText('Prospecção comercial')).toBeInTheDocument()
+    expect(within(resumo).getByText('Agronegócio')).toBeInTheDocument()
+    expect(within(resumo).getByText('Segmento: Agronegócio — grãos')).toBeInTheDocument()
+    expect(
+      within(resumo).getByText('Rodovia MS-080, km 12 · Zona Rural · Campo Grande/MS'),
+    ).toBeInTheDocument()
+    expect(
+      within(resumo).getByText('Relatório por e-mail · Portal do associado ativo'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Pedro Costa', { selector: '.vendedor strong' })).toBeInTheDocument()
   })
 
   it('vincula um negócio pela janela e confirma com o toast de OV-D12', async () => {
@@ -158,21 +214,50 @@ describe('página do associado — pranchas AD e OV-D', () => {
     expect(within(cartao).getByText('22/03/2026')).toBeInTheDocument()
   })
 
-  it('adiciona nota com menção no histórico e avisa a pessoa mencionada (AD-11)', async () => {
-    const { fetchFn } = api()
+  it('adiciona nota com menção pela API e mostra na linha do tempo (AD-11)', async () => {
+    const texto = '@Ana Lima, revisar o endereço da sede.'
+    const notas: unknown[] = []
+    let corpo: Record<string, unknown> = {}
+    const { fetchFn } = api({
+      ...csrf(),
+      'GET /api/v1/associados/7/notas': () =>
+        jsonResponse({
+          itens: notas,
+          pagina: 0,
+          tamanho: 50,
+          totalItens: notas.length,
+          totalPaginas: 1,
+        }),
+      'POST /api/v1/associados/7/notas': (init) => {
+        corpo = JSON.parse(String(init?.body))
+        const nota = {
+          id: 11,
+          texto,
+          autor,
+          criadoEm: '2026-10-19T11:50:00Z',
+          mencoes: [{ id: 2, nome: 'Ana Lima' }],
+        }
+        notas.push(nota)
+        return jsonResponse(nota, 201)
+      },
+    })
     await montarApp(fetchFn, '/associados/7?aba=historico')
 
     const campo = await screen.findByLabelText(/Adicione uma nota/)
-    await fireEvent.update(campo, '@Pedro Costa, revisar o endereço da sede.')
+    await fireEvent.update(campo, texto)
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Adicionar nota' })).toBeEnabled(),
+    )
     await fireEvent.click(screen.getByRole('button', { name: 'Adicionar nota' }))
 
     expect(await screen.findByText('Nota adicionada')).toBeInTheDocument()
     expect(
-      screen.getByText('A nota foi registrada no Histórico e @Pedro Costa foi notificado.'),
+      screen.getByText('A nota foi registrada no Histórico e @Ana Lima foi mencionado.'),
     ).toBeInTheDocument()
-    expect(screen.getByText('@Pedro Costa, revisar o endereço da sede.')).toBeInTheDocument()
+    expect(corpo).toEqual({ texto, mencoes: [2] })
+    expect(await screen.findByText(texto)).toBeInTheDocument()
     await fireEvent.click(screen.getByRole('button', { name: 'Notas' }))
-    expect(screen.getAllByText('João Lucas adicionou uma nota')).toHaveLength(2)
+    expect(screen.getAllByText('Pedro Costa adicionou uma nota')).toHaveLength(1)
   })
 })
 
@@ -184,7 +269,10 @@ describe('editar cadastro — ED-01', () => {
       return jsonResponse({ id: 9, nome: 'Financeiro', email: 'fin@aurora.com.br', versao: 0 })
     }
     const { fetchFn, chamadas } = api({
-      'PUT /api/v1/associados/7': () => jsonResponse(aurora({ nome: 'Aurora Agro', versao: 1 })),
+      'PUT /api/v1/associados/7': (init) => {
+        corpos.associado = JSON.parse(String(init?.body))
+        return jsonResponse(aurora({ nome: 'Aurora Agro', versao: 1 }))
+      },
       'PUT /api/v1/associados/7/contatos/3': registrar('principal'),
       'POST /api/v1/associados/7/contatos': registrar('financeiro'),
     })
@@ -200,6 +288,21 @@ describe('editar cadastro — ED-01', () => {
 
     await waitFor(() => expect(router.currentRoute.value.name).toBe('associado'))
     expect(chamadas).toContain('PUT /api/v1/associados/7')
+    // O PUT substitui tudo: o formulário manda o complemento e as atribuições que já existiam.
+    expect(corpos.associado).toMatchObject({
+      versao: 0,
+      nome: 'Aurora Agro',
+      numeroCliente: '282334417',
+      origem: 'PROSPECCAO_COMERCIAL',
+      concessionaria: 'ENERGISA_MS',
+      endereco: { logradouro: 'Rodovia MS-080, km 12', cidade: 'Campo Grande', uf: 'MS' },
+      comunicacao: { relatorioEmail: true, relatorioWhatsapp: false, acessoPortal: true },
+      vendedorId: 1,
+      responsaveisIds: [1],
+      compartilhadoComIds: [2],
+      tagIds: [5],
+      camposPersonalizados: [{ campoId: 8, valor: 'Agronegócio — grãos' }],
+    })
     expect(corpos.principal).toMatchObject({
       nome: 'Ricardo Alves',
       email: 'ricardo@aurora.com.br',
