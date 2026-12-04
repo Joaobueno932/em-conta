@@ -241,10 +241,14 @@ envia autoridades: o `Ator` de cada operação é montado das permissões calcul
 | `ucs:consultar` | `GET /api/v1/associados/{id}/ucs`, `GET /api/v1/associados/{id}/ucs/{ucId}` |
 | `ucs:cadastrar` | `POST /api/v1/associados/{id}/ucs` |
 | `ucs:editar` | `PUT /api/v1/associados/{id}/ucs/{ucId}` |
-| `usinas:consultar` | `GET /api/v1/usinas`, `GET /api/v1/usinas/{id}`, `GET /api/v1/fazendas`, `GET /api/v1/fazendas/{id}` |
+| `usinas:consultar` | `GET /api/v1/usinas`, `GET /api/v1/usinas/localidades`, `GET /api/v1/usinas/{id}`, `GET /api/v1/fazendas`, `GET /api/v1/fazendas/{id}` |
 | `usinas:cadastrar` | `POST /api/v1/usinas`, `POST /api/v1/fazendas` |
 | `usinas:editar` | `PUT /api/v1/usinas/{id}`, `PUT /api/v1/fazendas/{id}` |
-| `usinas:consultar-historico` | `GET /api/v1/usinas/{id}/historico`, `GET /api/v1/fazendas/{id}/historico` |
+| `usinas:consultar-historico` | `GET /api/v1/usinas/{id}/historico`, `GET /api/v1/fazendas/{id}/historico`, `GET /api/v1/instituicoes/{id}/historico` |
+| `instituicoes:consultar` | `GET /api/v1/instituicoes`, `GET /api/v1/instituicoes/{id}` |
+| `instituicoes:cadastrar` | `POST /api/v1/instituicoes` |
+| `instituicoes:editar` | `PUT /api/v1/instituicoes/{id}` (exige `versao`) |
+| `instituicoes:alterar-situacao` | `POST /api/v1/instituicoes/{id}/inativacao` e `…/reativacao` (exigem `versao`) |
 | `vinculos-usina:consultar` | `GET /api/v1/usinas/{id}/vinculos`, `GET /api/v1/associados/{id}/vinculos-usina` |
 | `vinculos-usina:criar` | `GET /api/v1/vinculos-usina/ucs-candidatas`, `POST /api/v1/usinas/{id}/vinculos` |
 | `vinculos-usina:encerrar` | `POST /api/v1/usinas/{id}/vinculos/{vinculoId}/encerramento` |
@@ -272,8 +276,9 @@ envia autoridades: o `Ator` de cada operação é montado das permissões calcul
 | (público, assinatura HMAC) | `GET`/`POST /api/v1/integracoes/whatsapp/webhook` — ver [atendimento.md](atendimento.md#provedor) |
 | (sessão válida) | `GET /api/v1/auth/sessao`, `POST /api/v1/auth/senha/alteracao` |
 
-Qualquer outra rota sob `/api/v1/associados/**` (inclusive as de faturas), `/api/v1/usinas/**`, `/api/v1/fazendas/**` ou
-`/api/v1/vinculos-usina/**` é negada mesmo com sessão.
+Qualquer outra rota sob `/api/v1/associados/**` (inclusive as de faturas), `/api/v1/usinas/**`, `/api/v1/fazendas/**`,
+`/api/v1/instituicoes/**` ou `/api/v1/vinculos-usina/**` é negada mesmo com sessão. Escolher a instituição de uma
+fazenda ou usina não exige permissão extra: vale a de cadastrar ou editar a fazenda ou usina.
 
 **Negação por padrão**: a configuração termina em `anyRequest().denyAll()`. Uma rota nova sem regra
 explícita (e qualquer método HTTP não declarado numa rota existente) é negada, inclusive para o

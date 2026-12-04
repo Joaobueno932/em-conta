@@ -116,11 +116,13 @@ e-mails de convite e de recuperação aparecem no Mailpit: http://localhost:8025
 
 | Método e caminho | Permissão | Uso |
 |---|---|---|
-| `GET /api/v1/usinas?busca=&uf=&fazendaId=&ordenacao=&pagina=&tamanho=` | `usinas:consultar` | listagem (máx. 100) com UCs vinculadas e associados distintos |
-| `POST /api/v1/usinas`, `GET`/`PUT /api/v1/usinas/{id}` | `usinas:cadastrar` / `consultar` / `editar` | cadastro e edição (com `versao`; `confirmarNomeRepetido`) |
-| `GET`/`POST /api/v1/fazendas`, `GET`/`PUT /api/v1/fazendas/{id}` | idem | fazendas |
+| `GET /api/v1/usinas?busca=&uf=&cidade=&fazendaId=&responsavelId=&instituicaoId=&ucsVinculadas=&ordenacao=&pagina=&tamanho=` | `usinas:consultar` | listagem (máx. 100) com UCs vinculadas, associados distintos e instituição efetiva |
+| `GET /api/v1/usinas/localidades` | `usinas:consultar` | UFs e cidades das usinas, para os filtros |
+| `POST /api/v1/usinas`, `GET`/`PUT /api/v1/usinas/{id}` | `usinas:cadastrar` / `consultar` / `editar` | cadastro e edição com complemento e instituição (com `versao`; `confirmarNomeRepetido`) |
+| `GET`/`POST /api/v1/fazendas`, `GET`/`PUT /api/v1/fazendas/{id}` | idem | fazendas, com instituição e filtros `instituicaoId` e `semInstituicao` |
+| `GET`/`POST /api/v1/instituicoes`, `GET`/`PUT …/{id}`, `POST …/{id}/inativacao`, `…/reativacao` | `instituicoes:*` | instituições (investidores donos das fazendas) |
 | `GET /api/v1/usinas/{id}/historico`, `GET /api/v1/fazendas/{id}/historico` | `usinas:consultar-historico` | histórico paginado |
-| `GET /api/v1/usinas/{id}/vinculos?situacao=VIGENTES\|ENCERRADOS\|TODOS` | `vinculos-usina:consultar` | vínculos da usina |
+| `GET /api/v1/usinas/{id}/vinculos?situacao=VIGENTES\|ENCERRADOS\|TODOS&busca=&concessionaria=&inicioDesde=` | `vinculos-usina:consultar` | vínculos da usina |
 | `GET /api/v1/associados/{id}/vinculos-usina` | `vinculos-usina:consultar` | vínculos das UCs do associado |
 | `GET /api/v1/vinculos-usina/ucs-candidatas?busca=` | `vinculos-usina:criar` | busca de UCs existentes com o vínculo vigente |
 | `POST /api/v1/usinas/{id}/vinculos` | `vinculos-usina:criar` | vincula UC (`ucId`, `inicio`) |

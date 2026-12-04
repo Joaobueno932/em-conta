@@ -10,7 +10,7 @@ lógicos**: cada pacote direto de `br.com.emconta` é um módulo do Spring Modul
 |---|---|---|
 | `acesso` | autenticação, sessão, usuários, convites, autorização | implementado para usuários internos (ver seguranca.md) |
 | `associados` | associados PF/PJ, contatos, unidades consumidoras (UCs) e histórico | implementado (ver associados.md) |
-| `usinas` | fazendas, usinas e vínculos cadastrais UC → usina (R1) | implementado (ver usinas.md) |
+| `usinas` | instituições, fazendas, usinas e vínculos cadastrais UC → usina (R1) | implementado (ver usinas.md) |
 | `atendimento` | atendimento ao cliente | descritor |
 | `comercial` | CRM e propostas | descritor |
 | `contratos` | contratos, assinatura, cancelamento | descritor |
@@ -83,6 +83,10 @@ juntos sem conflito (verificado localmente).
 - `V26__associado_notas.sql` cria as notas da linha do tempo e as menções.
 - `V27__associado_documentos.sql` cria os documentos do associado (tipo, formato, SHA-256, chave do objeto e
   remoção lógica).
+- `V28__usina_complemento.sql` acrescenta à usina responsável, coordenadas, potência, inversores e "recebe novos
+  clientes", e cria as tags e a estimativa de geração mensal (com fonte, autor e instante).
+- `V29__instituicoes.sql` cria a instituição, liga a fazenda (e a usina sem fazenda) a ela com o CHECK "fazenda
+  ou instituição", a visão `usina_instituicao_efetiva` e a instituição no histórico de usinas.
 - Convenção: `V<n>__<descricao>.sql`, nunca alterar migration já aplicada.
 - Unicidade por índice único: CPF/CNPJ global (`associado_documento_uk`) e UC por concessionária
   (`uc_concessionaria_numero_uk`). Violação concorrente vira 409 com código estável.
