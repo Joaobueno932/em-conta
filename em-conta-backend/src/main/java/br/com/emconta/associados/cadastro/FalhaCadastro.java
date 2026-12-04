@@ -63,6 +63,11 @@ public class FalhaCadastro extends RuntimeException {
                 null);
     }
 
+    /** Conflito com um cadastro existente (ex.: nome de tag já usado), apontando o campo. */
+    public static FalhaCadastro conflito(String codigo, String campo, String mensagem) {
+        return new FalhaCadastro(HttpStatus.CONFLICT, codigo, campo, mensagem, null);
+    }
+
     public static FalhaCadastro naoEncontrado(String codigo, String mensagem) {
         return new FalhaCadastro(HttpStatus.NOT_FOUND, codigo, null, mensagem, null);
     }

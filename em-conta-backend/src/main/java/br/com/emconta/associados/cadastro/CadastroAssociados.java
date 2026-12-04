@@ -5,8 +5,10 @@ import br.com.emconta.associados.cadastro.HistoricoCadastro.Diferencas;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -32,6 +34,7 @@ public class CadastroAssociados {
     private final UnidadeConsumidoraRepository ucs;
     private final HistoricoCadastro historico;
     private final EquipeAssociado equipes;
+    private final TagsAssociado tags;
     private final Clock clock;
 
     CadastroAssociados(
@@ -40,12 +43,14 @@ public class CadastroAssociados {
             UnidadeConsumidoraRepository ucs,
             HistoricoCadastro historico,
             EquipeAssociado equipes,
+            TagsAssociado tags,
             Clock clock) {
         this.associados = associados;
         this.contatos = contatos;
         this.ucs = ucs;
         this.historico = historico;
         this.equipes = equipes;
+        this.tags = tags;
         this.clock = clock;
     }
 
@@ -56,9 +61,15 @@ public class CadastroAssociados {
             String nomeFantasia,
             Complemento complemento,
             Equipe equipe,
+            List<Long> tagIds,
             List<DadosContato> contatos) {}
 
-    public record Ficha(Associado associado, List<Contato> contatos, long quantidadeUcs, Equipe equipe) {}
+    public record Ficha(
+            Associado associado,
+            List<Contato> contatos,
+            long quantidadeUcs,
+            Equipe equipe,
+            List<TagsAssociado.Tag> tags) {}
 
     @Transactional
     public Ficha cadastrar(long autor, NovoAssociado novo) {
@@ -79,6 +90,7 @@ public class CadastroAssociados {
         Associado associado = Associado.novo(
                 novo.tipo(), documento, novo.nome(), novo.nomeFantasia(), novo.complemento(), autor, agora);
         Equipe equipe = equipes.validar(novo.equipe(), Equipe.VAZIA);
+        List<Long> tagIds = tags.validar(novo.tagIds());
         // Valida todos os contatos antes de gravar, para o erro apontar o contato certo.
         List<Contato> novosContatos = new ArrayList<>();
         for (int i = 0; i < dadosContatos.size(); i++) {
@@ -101,21 +113,15 @@ public class CadastroAssociados {
                 AcaoHistorico.ASSOCIADO_CADASTRADO,
                 autor,
                 compararCampos(
-                        compararCampos(
-                                new Diferencas()
-                                        .comparar(
-                                                "tipo",
-                                                null,
-                                                associado.getTipo().name())
-                                        .comparar(
-                                                "documento", null, Documentos.mascarar(associado.getTipo(), documento))
-                                        .comparar("nome", null, associado.getNome())
-                                        .comparar("nomeFantasia", null, associado.getNomeFantasia()),
-                                Map.of(),
-                                associado.complementoParaHistorico()),
+                        new Diferencas()
+                                .comparar("tipo", null, associado.getTipo().name())
+                                .comparar("documento", null, Documentos.mascarar(associado.getTipo(), documento))
+                                .comparar("nome", null, associado.getNome())
+                                .comparar("nomeFantasia", null, associado.getNomeFantasia()),
                         Map.of(),
-                        equipes.paraHistorico(equipe)));
+                        retrato(associado, equipe, tagIds)));
         equipes.gravar(associado.getId(), equipe);
+        tags.gravar(associado.getId(), tagIds);
         List<Contato> gravados = new ArrayList<>();
         for (int i = 0; i < dadosContatos.size(); i++) {
             Contato contato = contatos.save(Contato.novo(associado.getId(), "", dadosContatos.get(i), agora));
@@ -123,16 +129,19 @@ public class CadastroAssociados {
             gravados.add(contato);
         }
         contatos.flush();
-        return new Ficha(associado, gravados, 0, equipe);
+        return ficha(associado, gravados);
     }
 
     @Transactional(readOnly = true)
     public Ficha obter(long id) {
         Associado associado = associados.findById(id).orElseThrow(CadastroAssociados::associadoNaoEncontrado);
-        return new Ficha(associado, contatos.ativos(id), ucs.countByAssociadoId(id), equipes.doAssociado(id));
+        return ficha(associado, contatos.ativos(id));
     }
 
-    /** Substitui dados, complemento e equipe. Mudar só a equipe também gera nova versão do associado. */
+    /**
+     * Substitui dados, complemento, equipe e tags. Mudar só a equipe ou as tags também gera nova versão do
+     * associado.
+     */
     @Transactional
     public Ficha alterar(
             long autor,
@@ -141,36 +150,53 @@ public class CadastroAssociados {
             String nome,
             String nomeFantasia,
             Complemento complemento,
-            Equipe equipeInformada) {
+            Equipe equipeInformada,
+            List<Long> tagIdsInformados) {
         Associado associado = associados.findById(id).orElseThrow(CadastroAssociados::associadoNaoEncontrado);
         conferirVersao(associado.getVersao(), versao);
         String nomeAntes = associado.getNome();
         String fantasiaAntes = associado.getNomeFantasia();
-        Map<String, String> complementoAntes = associado.complementoParaHistorico();
         Equipe equipeAntes = equipes.doAssociado(id);
+        List<Long> tagIdsAntes =
+                tags.doAssociado(id).stream().map(TagsAssociado.Tag::id).toList();
+        Map<String, String> retratoAntes = retrato(associado, equipeAntes, tagIdsAntes);
         Instant agora = clock.instant();
         associado.alterarDados(nome, nomeFantasia, complemento, autor, agora);
         Equipe equipe = equipes.validar(equipeInformada, equipeAntes);
-        Map<String, String> equipeAntesNoHistorico = equipes.paraHistorico(equipeAntes);
-        Map<String, String> equipeDepoisNoHistorico = equipes.paraHistorico(equipe);
+        List<Long> tagIds = tags.validar(tagIdsInformados);
         if (!equipeAntes.mesmaComposicao(equipe)) {
             equipes.gravar(id, equipe);
             associado.tocar(autor, agora);
         }
+        if (!Set.copyOf(tagIdsAntes).equals(Set.copyOf(tagIds))) {
+            tags.gravar(id, tagIds);
+            associado.tocar(autor, agora);
+        }
         Diferencas diferencas = compararCampos(
-                compararCampos(
-                        new Diferencas()
-                                .comparar("nome", nomeAntes, associado.getNome())
-                                .comparar("nomeFantasia", fantasiaAntes, associado.getNomeFantasia()),
-                        complementoAntes,
-                        associado.complementoParaHistorico()),
-                equipeAntesNoHistorico,
-                equipeDepoisNoHistorico);
+                new Diferencas()
+                        .comparar("nome", nomeAntes, associado.getNome())
+                        .comparar("nomeFantasia", fantasiaAntes, associado.getNomeFantasia()),
+                retratoAntes,
+                retrato(associado, equipe, tagIds));
         associados.flush();
         if (!diferencas.vazia()) {
             historico.registrar(id, null, null, null, AcaoHistorico.ASSOCIADO_ALTERADO, autor, diferencas);
         }
-        return new Ficha(associado, contatos.ativos(id), ucs.countByAssociadoId(id), equipes.doAssociado(id));
+        return ficha(associado, contatos.ativos(id));
+    }
+
+    private Ficha ficha(Associado associado, List<Contato> contatosAtivos) {
+        long id = associado.getId();
+        return new Ficha(
+                associado, contatosAtivos, ucs.countByAssociadoId(id), equipes.doAssociado(id), tags.doAssociado(id));
+    }
+
+    /** Campos comparados no histórico além de nome e nome fantasia: complemento, equipe e tags. */
+    private Map<String, String> retrato(Associado associado, Equipe equipe, List<Long> tagIds) {
+        Map<String, String> valores = new LinkedHashMap<>(associado.complementoParaHistorico());
+        valores.putAll(equipes.paraHistorico(equipe));
+        valores.put("tags", tags.paraHistorico(tagIds));
+        return valores;
     }
 
     @Transactional

@@ -16,6 +16,7 @@ import br.com.emconta.associados.cadastro.Genero;
 import br.com.emconta.associados.cadastro.HistoricoCadastro;
 import br.com.emconta.associados.cadastro.Nacionalidade;
 import br.com.emconta.associados.cadastro.OrigemContato;
+import br.com.emconta.associados.cadastro.TagsAssociado;
 import br.com.emconta.associados.cadastro.TipoPessoa;
 import br.com.emconta.associados.cadastro.UnidadeConsumidora;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -153,7 +154,10 @@ final class AssociadosApi {
             Long vendedorId,
 
             @Size(max = 50) List<@NotNull Long> responsaveisIds,
-            @Size(max = 50) List<@NotNull Long> compartilhadoComIds) {
+            @Size(max = 50) List<@NotNull Long> compartilhadoComIds,
+
+            @Schema(description = "Tags do catálogo (GET /associados/tags)") @Size(max = 50)
+            List<@NotNull Long> tagIds) {
 
         Complemento complemento() {
             return AssociadosApi.complemento(
@@ -187,7 +191,10 @@ final class AssociadosApi {
             Long vendedorId,
 
             @Size(max = 50) List<@NotNull Long> responsaveisIds,
-            @Size(max = 50) List<@NotNull Long> compartilhadoComIds) {
+            @Size(max = 50) List<@NotNull Long> compartilhadoComIds,
+
+            @Schema(description = "Tags do catálogo (GET /associados/tags)") @Size(max = 50)
+            List<@NotNull Long> tagIds) {
 
         Complemento complemento() {
             return AssociadosApi.complemento(
@@ -203,6 +210,21 @@ final class AssociadosApi {
     record UsuarioReferenciaResponse(
             @Schema(requiredMode = REQUIRED) long id,
             @Schema(requiredMode = REQUIRED) String nome) {}
+
+    @Schema(name = "TagAssociado")
+    record TagResponse(
+            @Schema(requiredMode = REQUIRED) long id,
+            @Schema(requiredMode = REQUIRED) String nome) {
+
+        static TagResponse de(TagsAssociado.Tag tag) {
+            return new TagResponse(tag.id(), tag.nome());
+        }
+    }
+
+    @Schema(name = "NovaTagRequest")
+    record NovaTagRequest(
+            @Schema(requiredMode = REQUIRED) @NotNull @Size(max = BRUTO)
+            String nome) {}
 
     @Schema(name = "EdicaoContatoRequest")
     record EdicaoContatoRequest(
@@ -279,6 +301,7 @@ final class AssociadosApi {
             UsuarioReferenciaResponse vendedor,
             @Schema(requiredMode = REQUIRED) List<UsuarioReferenciaResponse> responsaveis,
             @Schema(requiredMode = REQUIRED) List<UsuarioReferenciaResponse> compartilhadoCom,
+            @Schema(requiredMode = REQUIRED) List<TagResponse> tags,
             @Schema(requiredMode = REQUIRED) Instant criadoEm,
             @Schema(requiredMode = REQUIRED) AutorResponse criadoPor,
             @Schema(requiredMode = REQUIRED) Instant atualizadoEm,

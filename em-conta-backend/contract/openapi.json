@@ -2943,6 +2943,65 @@
         }
       }
     },
+    "/api/v1/associados/tags" : {
+      "get" : {
+        "tags" : [ "Associados" ],
+        "summary" : "Catálogo de tags, por nome (associados:consultar)",
+        "operationId" : "listarTagsAssociado",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/TagAssociado"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "Associados" ],
+        "summary" : "Cria tag no catálogo, a partir do formulário (associados:cadastrar ou associados:editar)",
+        "operationId" : "criarTagAssociado",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NovaTagRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Tag criada",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TagAssociado"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "TAG_JA_CADASTRADA: mesmo nome, sem diferenciar caixa e acentos",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TagAssociado"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/usuarios/{id}" : {
       "get" : {
         "tags" : [ "Usuários" ],
@@ -4840,6 +4899,16 @@
             },
             "maxItems" : 50,
             "minItems" : 0
+          },
+          "tagIds" : {
+            "type" : "array",
+            "description" : "Tags do catálogo (GET /associados/tags)",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            },
+            "maxItems" : 50,
+            "minItems" : 0
           }
         },
         "required" : [ "nome", "versao" ]
@@ -4955,6 +5024,12 @@
               "$ref" : "#/components/schemas/UsuarioReferencia"
             }
           },
+          "tags" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TagAssociado"
+            }
+          },
           "criadoEm" : {
             "type" : "string",
             "format" : "date-time"
@@ -4975,7 +5050,7 @@
             "description" : "Enviar de volta nas edições"
           }
         },
-        "required" : [ "atualizadoEm", "atualizadoPor", "compartilhadoCom", "comunicacao", "contatos", "criadoEm", "criadoPor", "documento", "endereco", "id", "nome", "quantidadeUcs", "responsaveis", "tipo", "versao" ]
+        "required" : [ "atualizadoEm", "atualizadoPor", "compartilhadoCom", "comunicacao", "contatos", "criadoEm", "criadoPor", "documento", "endereco", "id", "nome", "quantidadeUcs", "responsaveis", "tags", "tipo", "versao" ]
       },
       "Autor" : {
         "type" : "object",
@@ -5014,6 +5089,19 @@
           }
         },
         "required" : [ "id", "nome", "versao" ]
+      },
+      "TagAssociado" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "nome" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "nome" ]
       },
       "UsuarioReferencia" : {
         "type" : "object",
@@ -5717,6 +5805,16 @@
             },
             "maxItems" : 50,
             "minItems" : 0
+          },
+          "tagIds" : {
+            "type" : "array",
+            "description" : "Tags do catálogo (GET /associados/tags)",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            },
+            "maxItems" : 50,
+            "minItems" : 0
           }
         },
         "required" : [ "documento", "nome", "tipo" ]
@@ -6099,6 +6197,17 @@
           }
         },
         "required" : [ "competencia", "valorConta", "versao" ]
+      },
+      "NovaTagRequest" : {
+        "type" : "object",
+        "properties" : {
+          "nome" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "nome" ]
       },
       "EdicaoUsuarioRequest" : {
         "type" : "object",

@@ -91,6 +91,14 @@ class SecurityConfiguration {
             auth.requestMatchers(HttpMethod.GET, "/api/v1/equipe")
                     .hasAuthority(Permissao.EQUIPE_CONSULTAR.autoridade());
 
+            // Catálogos do cadastro de associados, antes das regras genéricas de "/associados/*".
+            auth.requestMatchers(HttpMethod.GET, "/api/v1/associados/tags")
+                    .hasAuthority(Permissao.ASSOCIADOS_CONSULTAR.autoridade());
+            // A tag nasce no formulário de cadastro ou de edição.
+            auth.requestMatchers(HttpMethod.POST, "/api/v1/associados/tags")
+                    .hasAnyAuthority(
+                            Permissao.ASSOCIADOS_CADASTRAR.autoridade(), Permissao.ASSOCIADOS_EDITAR.autoridade());
+
             // Associados, contatos e UCs. "*" casa um único segmento do caminho.
             auth.requestMatchers(HttpMethod.GET, "/api/v1/associados", "/api/v1/associados/*")
                     .hasAuthority(Permissao.ASSOCIADOS_CONSULTAR.autoridade());
