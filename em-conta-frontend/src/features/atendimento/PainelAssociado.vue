@@ -5,16 +5,25 @@ import { RouterLink, useRouter } from 'vue-router'
 
 import { useHttpClient } from '@/app/injection'
 import { chaves as chavesAssociados, obterAssociado } from '@/features/associados/associados-api'
+import {
+  chavesDocumentos,
+  listarDocumentos,
+  type DocumentoAssociado,
+  type TipoDocumento,
+} from '@/features/associados/documentos-api'
 import { temPermissao, useSessao } from '@/features/auth/auth-api'
 import { codigoDoErro, describeApiError } from '@/shared/api/errors'
+import casa20 from '@/shared/assets/figma/casa-20-texto.svg'
 import documento20 from '@/shared/assets/figma/documento-20-texto2.svg'
 import email20 from '@/shared/assets/figma/email-20-texto.svg'
 import externo24 from '@/shared/assets/figma/externo-24-texto.svg'
 import externo24Texto2 from '@/shared/assets/figma/externo-24-texto2.svg'
 import fechar18 from '@/shared/assets/figma/fechar-18-texto2.svg'
+import identidade20 from '@/shared/assets/figma/identidade-20-texto.svg'
 import mais18 from '@/shared/assets/figma/mais-18-texto2.svg'
 import mais24 from '@/shared/assets/figma/mais-24-texto.svg'
 import pessoa20 from '@/shared/assets/figma/pessoa-20-texto2.svg'
+import prancheta20 from '@/shared/assets/figma/prancheta-20-texto.svg'
 import predio20 from '@/shared/assets/figma/predio-20-texto.svg'
 import setaAbaixo24 from '@/shared/assets/figma/seta-abaixo-24-texto.svg'
 import setaAcima24 from '@/shared/assets/figma/seta-acima-24-texto2.svg'
@@ -41,7 +50,6 @@ import {
   MAXIMO_ETIQUETAS,
   rotuloItem,
 } from './classificacoes-api'
-import { DOCUMENTOS_ASSOCIADO, type DocumentoAssociado } from './documentos-associado.mock'
 import JanelaDocumentoAssociado from './JanelaDocumentoAssociado.vue'
 import MidiaConversa from './MidiaConversa.vue'
 
@@ -87,6 +95,20 @@ const secoes = reactive({ atendimento: true, etiquetas: true, documentos: false,
 const router = useRouter()
 const linkSimulador = computed(() => router.resolve({ name: 'oportunidades' }).href)
 
+// Documentos (AT-11): os do cadastro do associado vinculado, lidos ao abrir a seção.
+const podeVerDocumentos = computed(() =>
+  temPermissao(usuario.value, 'associados:consultar-documentos'),
+)
+const documentos = useQuery({
+  queryKey: computed(() => chavesDocumentos.lista(atual.value?.id ?? 0)),
+  queryFn: () => listarDocumentos(http, atual.value!.id),
+  enabled: computed(() => !!atual.value && secoes.documentos && podeVerDocumentos.value),
+})
+const ICONE_DOCUMENTO: Partial<Record<TipoDocumento, string>> = {
+  IDENTIFICACAO: identidade20,
+  PROCURACAO: identidade20,
+  COMPROVANTE_ENDERECO: casa20,
+}
 const documentoAberto = ref<DocumentoAssociado | null>(null)
 const nomeContatoPainel = computed(() =>
   detalhe.data.value ? nomeContato(detalhe.data.value.resumo) : '',
@@ -492,20 +514,32 @@ function confirmar(associadoId?: number) {
           </button>
         </h3>
         <div v-show="secoes.documentos" id="secao-documentos" class="documentos">
-          <button
-            v-for="d in DOCUMENTOS_ASSOCIADO"
-            :key="d.id"
-            type="button"
-            class="documento"
-            @click="documentoAberto = d"
-          >
-            <img :src="d.icone" alt="" width="20" height="20" />
-            {{ d.titulo }}
-          </button>
-          <p class="ajuda">Dados ilustrativos</p>
+          <p v-if="!atual" class="ajuda">
+            Vincule a conversa a um associado para ver os documentos.
+          </p>
+          <p v-else-if="!podeVerDocumentos" class="ajuda">Sem permissão para ver os documentos.</p>
+          <template v-else>
+            <button
+              v-for="d in documentos.data.value ?? []"
+              :key="d.id"
+              type="button"
+              class="documento"
+              @click="documentoAberto = d"
+            >
+              <img :src="ICONE_DOCUMENTO[d.tipo] ?? prancheta20" alt="" width="20" height="20" />
+              {{ d.tipoRotulo }}
+            </button>
+            <p v-if="documentos.isSuccess.value && !documentos.data.value?.length" class="ajuda">
+              Nenhum documento no cadastro.
+            </p>
+            <p v-if="documentos.isError.value" class="ajuda">
+              {{ describeApiError(documentos.error.value) }}
+            </p>
+          </template>
         </div>
       </section>
       <JanelaDocumentoAssociado
+        :associado-id="atual?.id ?? null"
         :documento="documentoAberto"
         :nome="atual?.nome ?? nomeContatoPainel"
         @fechar="documentoAberto = null"

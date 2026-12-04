@@ -1,6 +1,10 @@
 <script setup lang="ts">
+import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
+
+import { useHttpClient } from '@/app/injection'
+import { describeApiError } from '@/shared/api/errors'
 
 import AvatarIniciais from '@/shared/components/AvatarIniciais.vue'
 import BotaoAcao from '@/shared/components/BotaoAcao.vue'
@@ -38,6 +42,16 @@ import whatsappConversa18 from '@/shared/assets/figma/whatsapp-18-texto2.svg'
 
 import type { Associado, UnidadeConsumidora } from '../associados-api'
 import { formatarTelefone } from '../associados-api'
+import {
+  ACEITOS_DOCUMENTO,
+  chavesDocumentos,
+  enviarDocumento,
+  LIMITE_DOCUMENTO_BYTES,
+  listarDocumentos,
+  removerDocumento,
+  tamanhoLegivel,
+  type DocumentoAssociado,
+} from '../documentos-api'
 import type { ComplementoAssociado } from './associado-demo.mock'
 import { cadastroDe, enderecoResumido } from './cadastro-associado'
 import { situacaoDaUc } from './ucs-demo.mock'
@@ -65,7 +79,12 @@ const props = defineProps<{
   ucs: UnidadeConsumidora[] | undefined
   podeVerUcs: boolean
   podeEditar: boolean
+  podeVerDocumentos: boolean
+  podeEnviarDocumentos: boolean
 }>()
+
+const http = useHttpClient()
+const queryClient = useQueryClient()
 const emit = defineEmits<{ aba: [aba: string]; acao: [acao: AcaoVisaoGeral] }>()
 
 const c = computed(() => props.complemento)
@@ -95,33 +114,63 @@ const ucsVisiveis = computed(() =>
 )
 const totalUcs = computed(() => props.ucs?.length ?? props.associado.quantidadeUcs)
 
+// Arquivos (AD-01): os documentos do associado na API. "Anexos" são os do tipo Outro, enviados por
+// aqui; "Documentos", os demais tipos (identificação, comprovantes, contrato social…).
 type AbaArquivos = 'anexos' | 'documentos'
 const abaArquivos = ref<AbaArquivos>('anexos')
-const documentos = computed(() => c.value.pendencias.filter((p) => p.concluida))
 const entrada = ref<HTMLInputElement | null>(null)
 const arrastando = ref(false)
 
-function tamanhoLegivel(bytes: number): string {
-  return `${Math.max(1, Math.round(bytes / 1024)).toLocaleString('pt-BR')} KB`
-}
+const lista = useQuery({
+  queryKey: computed(() => chavesDocumentos.lista(props.associado.id)),
+  queryFn: () => listarDocumentos(http, props.associado.id),
+  enabled: computed(() => props.podeVerDocumentos),
+})
+const anexos = computed(() => (lista.data.value ?? []).filter((d) => d.tipo === 'OUTRO'))
+const documentos = computed(() => (lista.data.value ?? []).filter((d) => d.tipo !== 'OUTRO'))
+const recarregarDocumentos = () =>
+  queryClient.invalidateQueries({ queryKey: chavesDocumentos.lista(props.associado.id) })
+
+const envio = useMutation({
+  mutationFn: (arquivo: File) => enviarDocumento(http, props.associado.id, arquivo, 'OUTRO'),
+  onSuccess: async (documento) => {
+    await recarregarDocumentos()
+    avisar('Registrado com sucesso', `${documento.nomeArquivo} anexado ao cadastro.`)
+  },
+  onError: (erro, arquivo) =>
+    avisar(`${arquivo.name} não foi anexado`, describeApiError(erro), undefined, 'info'),
+})
 
 function anexar(arquivos: FileList | null | undefined) {
   for (const arquivo of Array.from(arquivos ?? [])) {
-    c.value.anexos.push({ nome: arquivo.name, tamanho: tamanhoLegivel(arquivo.size) })
-    avisar('Registrado com sucesso', `${arquivo.name} anexado ao cadastro.`)
+    if (arquivo.size > LIMITE_DOCUMENTO_BYTES) {
+      avisar(
+        `${arquivo.name} não foi anexado`,
+        'Arquivo acima do limite de 10 MB.',
+        undefined,
+        'info',
+      )
+    } else {
+      envio.mutate(arquivo)
+    }
   }
   if (entrada.value) entrada.value.value = ''
 }
 
 function soltar(evento: DragEvent) {
   arrastando.value = false
-  anexar(evento.dataTransfer?.files)
+  if (props.podeEnviarDocumentos) anexar(evento.dataTransfer?.files)
 }
 
-function removerAnexo(indice: number) {
-  const [removido] = c.value.anexos.splice(indice, 1)
-  if (removido) avisar('Registrado com sucesso', `${removido.nome} removido do cadastro.`)
-}
+const remocao = useMutation({
+  mutationFn: (documento: DocumentoAssociado) =>
+    removerDocumento(http, props.associado.id, documento),
+  onSuccess: async (_, documento) => {
+    await recarregarDocumentos()
+    avisar('Registrado com sucesso', `${documento.nomeArquivo} removido do cadastro.`)
+  },
+  onError: (erro) => avisar('Não foi possível remover', describeApiError(erro), undefined, 'info'),
+})
 
 function desvincularGeradora(indice: number) {
   const [removida] = c.value.geradoras.splice(indice, 1)
@@ -324,6 +373,7 @@ function baixarFatura(referencia: string) {
         </div>
         <template v-if="abaArquivos === 'anexos'">
           <label
+            v-if="podeEnviarDocumentos"
             class="enviar-anexo"
             :class="{ arrastando }"
             @dragover.prevent="arrastando = true"
@@ -334,29 +384,36 @@ function baixarFatura(referencia: string) {
               ref="entrada"
               type="file"
               class="visualmente-oculto"
-              accept=".png,.jpg,.jpeg,.pdf,.docx"
+              :accept="ACEITOS_DOCUMENTO"
               multiple
               @change="anexar(($event.target as HTMLInputElement).files)"
             />
             <img :src="imagem24" alt="" />
             <span class="chamada"><strong>Selecione um arquivo</strong> ou arraste</span>
-            <span class="formatos">PNG, JPG, PDF, DOCX</span>
+            <span class="formatos">PNG, JPG, PDF · até 10 MB</span>
           </label>
           <ItemAnexo
-            v-for="(anexo, i) in c.anexos"
-            :key="`${anexo.nome}-${i}`"
-            :nome="anexo.nome"
-            :tamanho="anexo.tamanho"
-            removivel
-            @remover="removerAnexo(i)"
+            v-for="anexo in anexos"
+            :key="anexo.id"
+            :nome="anexo.nomeArquivo"
+            :tamanho="tamanhoLegivel(anexo.tamanho)"
+            :removivel="podeEnviarDocumentos"
+            @remover="remocao.mutate(anexo)"
           />
+          <p v-if="podeVerDocumentos && lista.isSuccess.value && !anexos.length" class="vazio">
+            Nenhum anexo.
+          </p>
         </template>
         <template v-else>
           <ItemCaixaLateral
             v-for="doc in documentos"
-            :key="doc.documento"
-            :titulo="doc.documento"
-            detalhe="Documento cadastral entregue"
+            :key="doc.id"
+            :titulo="doc.tipoRotulo"
+            :detalhe="
+              [doc.descricao, doc.ucNumero ? `UC ${doc.ucNumero}` : '', doc.nomeArquivo]
+                .filter(Boolean)
+                .join(' · ')
+            "
           />
           <p v-if="!documentos.length" class="vazio">Nenhum documento entregue.</p>
         </template>

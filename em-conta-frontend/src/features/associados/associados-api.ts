@@ -59,12 +59,15 @@ export const ROTULO_ACAO: Record<RegistroHistorico['acao'], string> = {
   CONTATO_REMOVIDO: 'Contato removido',
   UC_CADASTRADA: 'Unidade consumidora cadastrada',
   UC_ALTERADA: 'Unidade consumidora atualizada',
+  DOCUMENTO_ENVIADO: 'Documento enviado',
+  DOCUMENTO_REMOVIDO: 'Documento removido',
 }
 
 export const ROTULO_CATEGORIA: Record<CategoriaHistorico, string> = {
   CADASTRO: 'Cadastro',
   CONTATOS: 'Contatos',
   UNIDADES_CONSUMIDORAS: 'Unidades consumidoras',
+  DOCUMENTOS: 'Documentos',
 }
 
 export const ROTULO_CAMPO: Record<string, string> = {

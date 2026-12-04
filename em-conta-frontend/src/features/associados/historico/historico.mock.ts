@@ -1,84 +1,29 @@
 /**
- * Histórico geral de alterações de demonstração (prancha "🕘 Associados — Histórico de alterações",
- * HA-01 a HA-08, e os detalhes DT-01 a DT-11). O backend só guarda o histórico de cada associado,
- * sem busca geral, filtros nem os campos antes/depois: esta é a fonte da tela até o endpoint
- * existir (docs/lacunas-backend.md). As linhas visíveis nos quadros vêm do protótipo, na mesma
- * ordem; as demais completam os 146 registros do período com cadastros ilustrativos.
+ * Registros de demonstração do histórico geral (prancha "🕘 Associados — Histórico de alterações").
+ * A tela já lê a API (historico-api.ts); este arquivo só continua porque as pendências cadastrais,
+ * ainda demonstrativas, registram aqui as correções e resoluções (HA-07). Sai quando as pendências
+ * tiverem backend (docs/lacunas-backend.md).
  */
-import type { RouteLocationRaw } from 'vue-router'
-
 import { HOJE_DEMO, normalizar, paginar, responder, type Pagina } from '../simulacao.mock'
 
-export type CategoriaHistorico = 'CADASTRO' | 'CONTATOS' | 'UCS' | 'CONTRATOS' | 'DOCUMENTOS'
-export type OrigemHistorico = 'MANUAL' | 'AUTOMATICA' | 'INTEGRACAO' | 'IMPORTACAO'
-export type AcaoHistorico =
-  'CRIACAO' | 'ALTERACAO' | 'SUBSTITUICAO' | 'RESOLUCAO' | 'MUDANCA_SITUACAO'
+import type {
+  AcaoHistorico,
+  CategoriaHistorico,
+  FiltroHistorico,
+  OrigemHistorico,
+  RegistroHistorico,
+} from './historico-tipos'
 
-export interface CampoAlterado {
-  campo: string
-  antes: string
-  depois: string
-  alterado: boolean
-}
-
-export interface ReferenciaHistorico {
-  icone: 'ARQUIVO' | 'LINK' | 'USUARIO' | 'HISTORICO' | 'UPLOAD'
-  texto: string
-  /** Link à direita: `evento` abre outro registro no mesmo painel; `para`, outra tela. */
-  link?: { rotulo: string; para?: RouteLocationRaw; evento?: string }
-}
-
-export interface DetalheAlteracao {
-  registroAfetado: string
-  /** Autor como aparece no painel, quando difere da lista ("Sistema (regra de ativação)"). */
-  autor?: string
-  /** Ação como aparece no painel, quando difere do tipo filtrável ("Criação de pendência"). */
-  acao?: string
-  campos?: CampoAlterado[]
-  dadosIniciais?: { rotulo: string; valor: string }[]
-  motivo?: string
-  referencia?: ReferenciaHistorico
-  aviso?: { tom: 'alerta' | 'info'; texto: string }
-}
-
-export interface RegistroHistorico {
-  id: number
-  /** "EVT-20261019-0842-1187". */
-  evento: string
-  /** "2026-10-19T08:42", horário de Campo Grande. */
-  em: string
-  associado: string
-  /** Iniciais do avatar, quando não são as das duas primeiras palavras do nome. */
-  iniciais?: string
-  tipo: 'PF' | 'PJ'
-  titulo: string
-  complemento: string
-  categoria: CategoriaHistorico
-  autor: string
-  origem: OrigemHistorico
-  acao: AcaoHistorico
-  /** Pendência cadastral ligada ao registro (o "Ver detalhes" das resolvidas destaca estes). */
-  pendencia: number | null
-  detalhe?: DetalheAlteracao
-}
-
-export interface FiltroHistorico {
-  busca: string
-  categoria: CategoriaHistorico | ''
-  associado: string
-  autor: string
-  acao: AcaoHistorico | ''
-  origem: OrigemHistorico | ''
-  /** Período, datas ISO inclusivas. */
-  de: string
-  ate: string
-  /** Coluna da ordenação; com "-" na frente, decrescente. Vazio: mais recentes primeiro. */
-  ordem: string
-  pagina: number
-  tamanho: number
-}
-
-export const TAMANHOS_PAGINA_HISTORICO = [9, 18, 36] as const
+export type {
+  AcaoHistorico,
+  CampoAlterado,
+  CategoriaHistorico,
+  DetalheAlteracao,
+  FiltroHistorico,
+  OrigemHistorico,
+  ReferenciaHistorico,
+  RegistroHistorico,
+} from './historico-tipos'
 export const PERIODO_PADRAO = { de: '2026-10-01', ate: HOJE_DEMO }
 
 type Base = Omit<RegistroHistorico, 'id' | 'evento'> & { numero?: number }

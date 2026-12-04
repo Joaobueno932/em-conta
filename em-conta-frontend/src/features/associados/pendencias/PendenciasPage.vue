@@ -531,7 +531,7 @@ function mensagemPronta(formato: 'csv' | 'xlsx') {
                       </ItemMenu>
                       <ItemMenu
                         :icone="historico18"
-                        :para="{ name: 'historico-alteracoes', query: { associado: p.associado } }"
+                        :para="{ name: 'historico-alteracoes', query: { busca: p.associado } }"
                       >
                         Ver histórico do associado
                       </ItemMenu>

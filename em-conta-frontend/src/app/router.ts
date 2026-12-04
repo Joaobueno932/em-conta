@@ -167,7 +167,7 @@ export const routes: RouteRecordRaw[] = [
         path: 'associados/historico',
         name: 'historico-alteracoes',
         component: HistoricoAlteracoesPage,
-        meta: { permissao: 'associados:consultar' },
+        meta: { permissao: 'associados:consultar-historico' },
       },
       {
         path: 'associados/novo',

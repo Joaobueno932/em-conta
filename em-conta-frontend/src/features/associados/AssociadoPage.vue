@@ -57,6 +57,12 @@ const podeVerUcs = computed(() => temPermissao(sessao.value, 'ucs:consultar'))
 const podeCadastrarUc = computed(() => temPermissao(sessao.value, 'ucs:cadastrar'))
 const podeEditar = computed(() => temPermissao(sessao.value, 'associados:editar'))
 const podeHistorico = computed(() => temPermissao(sessao.value, 'associados:consultar-historico'))
+const podeVerDocumentos = computed(() =>
+  temPermissao(sessao.value, 'associados:consultar-documentos'),
+)
+const podeEnviarDocumentos = computed(() =>
+  temPermissao(sessao.value, 'associados:enviar-documentos'),
+)
 
 const ucs = useQuery({
   queryKey: computed(() => chaves.ucs(id.value)),
@@ -188,6 +194,8 @@ const subtitulo = computed(() => {
           :ucs="ucs.data.value"
           :pode-ver-ucs="podeVerUcs"
           :pode-editar="podeEditar"
+          :pode-ver-documentos="podeVerDocumentos"
+          :pode-enviar-documentos="podeEnviarDocumentos"
           @aba="abrirAba"
           @acao="janela = $event"
         />

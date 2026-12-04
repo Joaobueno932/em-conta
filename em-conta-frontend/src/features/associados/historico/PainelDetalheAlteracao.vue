@@ -14,23 +14,23 @@ import setaDireita14 from '@/shared/assets/figma/seta-direita-14-texto2.svg'
 import upload19 from '@/shared/assets/figma/upload-19-texto2.svg'
 import usuario19 from '@/shared/assets/figma/usuario-19-texto2.svg'
 
+import { useHttpClient } from '@/app/injection'
+
 import { dataCurta } from '../simulacao.mock'
-import {
-  chavesHistorico,
-  idDoEvento,
-  obterRegistro,
-  type ReferenciaHistorico,
-} from './historico.mock'
+import { chavesHistoricoGeral, obterRegistroHistorico } from './historico-api'
+import type { ReferenciaHistorico } from './historico-tipos'
 import { ACOES_HISTORICO, CATEGORIAS_HISTORICO } from './rotulos'
 import SeloOrigem from './SeloOrigem.vue'
 
 /**
  * Painel "Detalhes da alteração" (DT-01 a DT-11, lidos pelo MCP figma): painel lateral de 580 px
  * com os metadados do evento, os campos com antes e depois (ou os dados iniciais de uma criação), o
- * motivo, a referência relacionada e o aviso. Abre com `?detalhe=<id>` e é somente leitura.
+ * motivo, a referência relacionada e o aviso. Abre com `?detalhe=<id>`, lê GET /historico/{id} e é
+ * somente leitura.
  */
 const route = useRoute()
 const router = useRouter()
+const http = useHttpClient()
 
 const id = computed(() => {
   const valor = Number(route.query.detalhe)
@@ -38,10 +38,16 @@ const id = computed(() => {
 })
 
 const consulta = useQuery({
-  queryKey: computed(() => chavesHistorico.detalhe(id.value ?? 0)),
-  queryFn: () => obterRegistro(id.value!),
+  queryKey: computed(() => chavesHistoricoGeral.detalhe(id.value ?? 0)),
+  queryFn: () => obterRegistroHistorico(http, id.value!),
   enabled: computed(() => id.value !== null),
 })
+
+/** "EVT-000123" → 123. */
+function idDoEvento(evento: string): number | null {
+  const valor = Number(evento.replace(/^EVT-/, ''))
+  return Number.isInteger(valor) && valor > 0 ? valor : null
+}
 const registro = computed(() => (id.value === null ? null : (consulta.data.value ?? null)))
 
 const ICONES_REFERENCIA: Record<ReferenciaHistorico['icone'], string> = {
@@ -59,7 +65,7 @@ const metadados = computed(() => {
     { rotulo: 'Evento', valor: r.evento },
     {
       rotulo: 'Data e hora',
-      valor: `${dataCurta(r.em)} ${r.em.slice(11, 16)} · UTC−04:00 (Campo Grande)`,
+      valor: `${dataCurta(r.em)} ${r.em.slice(11, 16)}`,
     },
     { rotulo: 'Associado', valor: `${r.associado} · ${r.tipo}` },
     {

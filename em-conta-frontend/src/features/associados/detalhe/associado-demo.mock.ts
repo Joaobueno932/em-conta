@@ -5,9 +5,9 @@ import { normalizar } from '../simulacao.mock'
 /**
  * O que a página do associado mostra e o backend ainda não guarda (docs/lacunas-backend.md):
  * situações, datas do ciclo, último acesso ao portal, pendências, condições contratadas, atividades,
- * conversas, anexos, geradoras, negócios, produtos, faturas, chamados e automações. O complemento
+ * conversas, geradoras, negócios, produtos, faturas, chamados e automações. O complemento
  * cadastral (número do cliente, origem, equipe, tags, endereço, dados pessoais, comunicação e campos
- * personalizados) já vem da API (cadastro-associado.ts). Os dados ilustrativos são os das pranchas
+ * personalizados) já vem da API (cadastro-associado.ts), assim como os arquivos (documentos-api.ts). Os dados ilustrativos são os das pranchas
  * ("🧾 Associados — Detalhes e cadastro") e só valem para os associados de demonstração,
  * reconhecidos pelo nome; qualquer outro associado começa vazio e a tela mostra "—" ou a lista
  * vazia. Fica em memória: o que se registra nas janelas (OV-D) vale até recarregar a página. Nada
@@ -48,7 +48,6 @@ export interface ComplementoAssociado {
   atividadesAbertas: number
   cobrancaAberta: { valor: string; vencimento: string } | null
   conversas: (ItemLateral & { situacao: string })[]
-  anexos: { nome: string; tamanho: string }[]
   geradoras: ItemLateral[]
   negocios: ItemLateral[]
   produtos: ItemLateral[]
@@ -75,7 +74,6 @@ export function complementoVazio(): ComplementoAssociado {
     atividadesAbertas: 0,
     cobrancaAberta: null,
     conversas: [],
-    anexos: [],
     geradoras: [],
     negocios: [],
     produtos: [],
@@ -136,11 +134,6 @@ function aurora(): ComplementoAssociado {
     cobrancaAberta: { valor: 'R$ 4.380,12', vencimento: '10/11/2026' },
     conversas: [
       { titulo: 'Ricardo Alves', detalhe: '5 mensagens · última há 2 dias', situacao: 'Aberta' },
-    ],
-    anexos: [
-      { nome: 'cnh-representante.pdf', tamanho: '290 KB' },
-      { nome: 'conta-energisa-ago.pdf', tamanho: '1.187 KB' },
-      { nome: 'proposta-comercial.pdf', tamanho: '1.001 KB' },
     ],
     geradoras: [{ titulo: 'Serra Solar', detalhe: 'Potência: 1,2 MWp · vínculo cadastral' }],
     negocios: [{ titulo: 'Expansão — UC Ordenha', detalhe: 'Fase: Contrato · R$ 312,00/mês' }],

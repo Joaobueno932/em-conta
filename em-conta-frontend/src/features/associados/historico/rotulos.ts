@@ -3,7 +3,7 @@ import importacao14 from '@/shared/assets/figma/upload-14-alerta.svg'
 import integracao14 from '@/shared/assets/figma/link-14-info.svg'
 import manual14 from '@/shared/assets/figma/usuario-14-destaque-forte.svg'
 
-import type { AcaoHistorico, CategoriaHistorico, OrigemHistorico } from './historico.mock'
+import type { AcaoHistorico, CategoriaHistorico, OrigemHistorico } from './historico-tipos'
 
 /** Rótulos do histórico (HA-01, OV-H01, lidos pelo MCP figma) e o valor de cada um na URL. */
 export const CATEGORIAS_HISTORICO: Record<CategoriaHistorico, { rotulo: string; slug: string }> = {

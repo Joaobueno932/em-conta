@@ -23,20 +23,26 @@ import informacao16 from '@/shared/assets/figma/informacao-16-texto2.svg'
 import ordenar12 from '@/shared/assets/figma/ordenar-12-texto2.svg'
 import setaDireita17 from '@/shared/assets/figma/seta-direita-17-destaque.svg'
 
-import { dataCurta, HOJE_DEMO } from '../simulacao.mock'
+import { useHttpClient } from '@/app/injection'
+import { temPermissao, useSessao } from '@/features/auth/auth-api'
+
+import { chaves, listarAssociados, type FiltroAssociados } from '../associados-api'
+import { chavesCadastro, listarEquipe } from '../cadastro/cadastro-api'
+import { dataCurta } from '../simulacao.mock'
 import {
-  chavesHistorico,
-  contarParaExportacao,
-  listarHistorico,
-  opcoesDeFiltro,
-  PERIODO_PADRAO,
+  chavesHistoricoGeral,
+  consultarHistoricoGeral,
+  hojeLocal,
+  periodoPadrao,
+} from './historico-api'
+import {
   TAMANHOS_PAGINA_HISTORICO,
   type AcaoHistorico,
   type CategoriaHistorico,
   type FiltroHistorico,
   type OrigemHistorico,
   type RegistroHistorico,
-} from './historico.mock'
+} from './historico-tipos'
 import PainelDetalheAlteracao from './PainelDetalheAlteracao.vue'
 import {
   ACOES_HISTORICO,
@@ -53,12 +59,17 @@ import SeloOrigem from './SeloOrigem.vue'
  * overlays OV-H01 a OV-H05, lidos pelo MCP figma): faixa de rastreabilidade, busca, período,
  * filtros, exportação, categorias em pílulas e a tabela somente leitura. Busca, categoria,
  * filtros, período, ordem, página e o registro aberto (`detalhe`) ficam na URL; `pendencia` destaca
- * os registros de uma pendência resolvida (HA-07). Dados de historico.mock.ts: o backend só guarda
- * o histórico de cada associado (docs/lacunas-backend.md).
+ * os registros de uma pendência resolvida (HA-07, quando as pendências tiverem backend). Os registros
+ * vêm de GET /api/v1/historico (historico-api.ts); a busca procura pelo associado, o período é o dia
+ * local e só a data e hora ordena. A exportação continua demonstrativa (docs/lacunas-backend.md).
  */
 const route = useRoute()
 const router = useRouter()
+const http = useHttpClient()
+const { data: sessao } = useSessao()
 const TAMANHO_PADRAO = 9
+const PERIODO_PADRAO = periodoPadrao()
+const HOJE = hojeLocal()
 
 interface Estado extends FiltroHistorico {
   pendencia: number | null
@@ -141,8 +152,8 @@ function aplicar(mudancas: Partial<Estado>) {
 }
 
 const lista = useQuery({
-  queryKey: computed(() => chavesHistorico.lista(filtro.value)),
-  queryFn: () => listarHistorico(filtro.value),
+  queryKey: computed(() => chavesHistoricoGeral.lista(filtro.value)),
+  queryFn: () => consultarHistoricoGeral(http, filtro.value),
   placeholderData: keepPreviousData,
 })
 
@@ -169,16 +180,39 @@ const rascunho = ref({
   acao: '' as AcaoHistorico | '',
   origem: '' as OrigemHistorico | '',
 })
-const opcoes = computed(() => {
-  const { associados, autores } = opcoesDeFiltro()
-  return {
-    associados: [
-      { valor: '', rotulo: 'Todos os associados' },
-      ...associados.map((a) => ({ valor: a, rotulo: a })),
-    ],
-    autores: [{ valor: '', rotulo: 'Todos' }, ...autores.map((a) => ({ valor: a, rotulo: a }))],
-  }
+// Opções do popover: os associados (os 100 primeiros por nome) e a equipe ativa.
+const FILTRO_ASSOCIADOS: FiltroAssociados = {
+  busca: '',
+  tipo: '',
+  ordenacao: 'NOME',
+  pagina: 0,
+  tamanho: 100,
+}
+const associadosDoFiltro = useQuery({
+  queryKey: chaves.lista(FILTRO_ASSOCIADOS),
+  queryFn: () => listarAssociados(http, FILTRO_ASSOCIADOS),
+  enabled: filtrosAbertos,
 })
+const equipe = useQuery({
+  queryKey: chavesCadastro.equipe,
+  queryFn: () => listarEquipe(http),
+  enabled: computed(() => temPermissao(sessao.value, 'equipe:consultar')),
+})
+const opcoes = computed(() => ({
+  associados: [
+    { valor: '', rotulo: 'Todos os associados' },
+    ...(associadosDoFiltro.data.value?.itens ?? []).map((a) => ({
+      valor: String(a.id),
+      rotulo: a.nome,
+    })),
+  ],
+  autores: [
+    { valor: '', rotulo: 'Todos' },
+    ...(equipe.data.value ?? []).map((m) => ({ valor: String(m.id), rotulo: m.nome })),
+  ],
+}))
+const nomeDaOpcao = (lista: { valor: string; rotulo: string }[], valor: string) =>
+  lista.find((o) => o.valor === valor)?.rotulo ?? `#${valor}`
 
 function abrirFiltros() {
   const e = estado.value
@@ -194,8 +228,17 @@ function abrirFiltros() {
 const filtrosAtivos = computed(() => {
   const e = estado.value
   return [
-    ...(e.associado ? [{ chave: 'associado', rotulo: `Associado: ${e.associado}` }] : []),
-    ...(e.autor ? [{ chave: 'autor', rotulo: `Realizado por: ${e.autor}` }] : []),
+    ...(e.associado
+      ? [
+          {
+            chave: 'associado',
+            rotulo: `Associado: ${nomeDaOpcao(opcoes.value.associados, e.associado)}`,
+          },
+        ]
+      : []),
+    ...(e.autor
+      ? [{ chave: 'autor', rotulo: `Realizado por: ${nomeDaOpcao(opcoes.value.autores, e.autor)}` }]
+      : []),
     ...(e.acao ? [{ chave: 'acao', rotulo: `Ação: ${ACOES_HISTORICO[e.acao].rotulo}` }] : []),
     ...(e.origem
       ? [{ chave: 'origem', rotulo: `Origem: ${ORIGENS_HISTORICO[e.origem].rotulo}` }]
@@ -205,13 +248,14 @@ const filtrosAtivos = computed(() => {
 const removerFiltro = (chave: string) => aplicar({ [chave]: '' })
 const limparFiltros = () => aplicar({ associado: '', autor: '', acao: '', origem: '' })
 
-// A primeira coluna soma os 14 px de respiro da linha aos 160 px da célula.
+// A primeira coluna soma os 14 px de respiro da linha aos 160 px da célula. Só a data e hora ordena
+// (a consulta da API ordena pelo instante).
 const COLUNAS = [
-  { chave: 'em', rotulo: 'Data e hora', largura: 174 },
-  { chave: 'associado', rotulo: 'Associado', largura: 240 },
-  { chave: 'alteracao', rotulo: 'Alteração', largura: 290 },
-  { chave: 'autor', rotulo: 'Realizado por', largura: 200 },
-  { chave: 'origem', rotulo: 'Origem', largura: 140 },
+  { chave: 'em', rotulo: 'Data e hora', largura: 174, ordenavel: true },
+  { chave: 'associado', rotulo: 'Associado', largura: 240, ordenavel: false },
+  { chave: 'alteracao', rotulo: 'Alteração', largura: 290, ordenavel: false },
+  { chave: 'autor', rotulo: 'Realizado por', largura: 200, ordenavel: false },
+  { chave: 'origem', rotulo: 'Origem', largura: 140, ordenavel: false },
 ]
 
 // Sem ordem escolhida, os mais recentes vêm primeiro (a "Data e hora" decrescente).
@@ -250,19 +294,37 @@ function abrir(r: RegistroHistorico) {
   void router.push({ query: { ...route.query, detalhe: String(r.id) } })
 }
 
-// Exportação (OV-H04, OV-H05): os totais vêm do mesmo filtro da tabela.
+// Exportação (OV-H04, OV-H05): os totais vêm da API (o da tabela e o sem filtros); o arquivo ainda
+// é demonstrativo.
 const exportarAberta = ref(false)
 const escopo = ref('atuais')
-const totais = useQuery({
-  queryKey: computed(() => chavesHistorico.exportacao(filtro.value)),
-  queryFn: () => contarParaExportacao(filtro.value),
+const semFiltros = computed<FiltroHistorico>(() => ({
+  busca: '',
+  categoria: '',
+  associado: '',
+  autor: '',
+  acao: '',
+  origem: '',
+  de: '',
+  ate: '',
+  ordem: '',
+  pagina: 0,
+  tamanho: 1,
+}))
+const todos = useQuery({
+  queryKey: computed(() => chavesHistoricoGeral.lista(semFiltros.value)),
+  queryFn: () => consultarHistoricoGeral(http, semFiltros.value),
   enabled: exportarAberta,
 })
+const totais = computed(() => ({
+  atuais: lista.data.value?.totalItens,
+  todos: todos.data.value?.totalItens,
+}))
 const periodoCurto = computed(
   () => `${dataCurta(estado.value.de).slice(0, 5)}–${dataCurta(estado.value.ate)}`,
 )
 const escopos = computed(() => {
-  const n = totais.data.value?.atuais
+  const n = totais.value.atuais
   const quantos = n === undefined ? '…' : `${n} ${n === 1 ? 'registro' : 'registros'}`
   return [
     {
@@ -284,8 +346,8 @@ function abrirExportacao() {
 }
 
 function mensagemPronta(formato: 'csv' | 'xlsx') {
-  const n = (escopo.value === 'todos' ? totais.data.value?.todos : totais.data.value?.atuais) ?? 0
-  const dia = HOJE_DEMO.split('-').reverse().join('-')
+  const n = (escopo.value === 'todos' ? totais.value.todos : totais.value.atuais) ?? 0
+  const dia = HOJE.split('-').reverse().join('-')
   return `“historico-alteracoes-${dia}.${formato}” gerado com ${n} ${n === 1 ? 'registro' : 'registros'}. Download demonstrativo.`
 }
 </script>
@@ -309,7 +371,7 @@ function mensagemPronta(formato: 'csv' | 'xlsx') {
         <CampoBuscaTabela
           v-model="busca"
           rotulo="Buscar no histórico"
-          placeholder="Buscar por associado, usuário ou alteração…"
+          placeholder="Buscar por associado (nome ou CPF/CNPJ)…"
           :largura="560"
           @buscar="aplicar({ busca: $event })"
         />
@@ -317,8 +379,8 @@ function mensagemPronta(formato: 'csv' | 'xlsx') {
         <SeletorPeriodo
           :de="estado.de"
           :ate="estado.ate"
-          :hoje="HOJE_DEMO"
-          nota="Horário de referência: UTC−04:00 (Campo Grande)"
+          :hoje="HOJE"
+          nota="Horário de referência: o do seu navegador"
           @aplicar="aplicar($event)"
         />
         <PopoverFiltros
@@ -390,10 +452,21 @@ function mensagemPronta(formato: 'csv' | 'xlsx') {
           </colgroup>
           <thead>
             <tr>
-              <th v-for="c in COLUNAS" :key="c.chave" scope="col" :aria-sort="ordemDa(c.chave)">
-                <button type="button" class="ordenar" @click="ordenarPor(c.chave)">
+              <th
+                v-for="c in COLUNAS"
+                :key="c.chave"
+                scope="col"
+                :aria-sort="c.ordenavel ? ordemDa(c.chave) : undefined"
+              >
+                <button
+                  v-if="c.ordenavel"
+                  type="button"
+                  class="ordenar"
+                  @click="ordenarPor(c.chave)"
+                >
                   {{ c.rotulo }} <img :src="ordenar12" alt="" />
                 </button>
+                <span v-else class="ordenar">{{ c.rotulo }}</span>
               </th>
               <th scope="col" class="col-acoes">Ações</th>
             </tr>
@@ -512,8 +585,6 @@ function mensagemPronta(formato: 'csv' | 'xlsx') {
       <span
         >As alterações são registradas automaticamente e não podem ser editadas ou apagadas.</span
       >
-      <span class="espaco" />
-      <span class="nota-dados">Dados ilustrativos</span>
     </footer>
 
     <PainelDetalheAlteracao />

@@ -24,12 +24,8 @@ import CabecalhoPagina from '@/shared/components/CabecalhoPagina.vue'
 
 import { chaves, formatarData, listarAssociados, type FiltroAssociados } from './associados-api'
 import { chavesContratos, listarContratos } from './contratos/contratos.mock'
-import {
-  chavesHistorico,
-  listarHistorico,
-  type FiltroHistorico,
-  type RegistroHistorico,
-} from './historico/historico.mock'
+import { chavesHistoricoGeral, consultarHistoricoGeral } from './historico/historico-api'
+import type { FiltroHistorico, RegistroHistorico } from './historico/historico-tipos'
 import { CATEGORIAS } from './pendencias/categoria'
 import {
   chavesPendencias,
@@ -103,16 +99,17 @@ const filtroHistorico: FiltroHistorico = {
   autor: '',
   acao: '',
   origem: '',
-  // O histórico de demonstração sempre filtra por período; aqui vale todo o período.
-  de: '0000-01-01',
-  ate: '9999-12-31',
+  // Os mais recentes, sem limite de período.
+  de: '',
+  ate: '',
   ordem: '',
   pagina: 0,
   tamanho: 4,
 }
 const historico = useQuery({
-  queryKey: chavesHistorico.lista(filtroHistorico),
-  queryFn: () => listarHistorico(filtroHistorico),
+  queryKey: chavesHistoricoGeral.lista(filtroHistorico),
+  queryFn: () => consultarHistoricoGeral(http, filtroHistorico),
+  enabled: computed(() => temPermissao(sessao.value, 'associados:consultar-historico')),
 })
 
 const numero = (n: number | undefined) => (n === undefined ? '—' : n.toLocaleString('pt-BR'))
@@ -336,7 +333,7 @@ function iconeDo(r: RegistroHistorico): string {
     </div>
 
     <p class="nota-dados">
-      Pendências, contratos e histórico: dados ilustrativos. Situação do cliente ainda sem dados.
+      Pendências e contratos: dados ilustrativos. Situação do cliente ainda sem dados.
     </p>
   </main>
 </template>

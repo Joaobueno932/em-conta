@@ -234,6 +234,8 @@ const VERBOS: Record<RegistroHistorico['acao'], string> = {
   CONTATO_REMOVIDO: 'removeu o contato',
   UC_CADASTRADA: 'cadastrou a UC',
   UC_ALTERADA: 'atualizou a UC',
+  DOCUMENTO_ENVIADO: 'enviou o documento',
+  DOCUMENTO_REMOVIDO: 'removeu o documento',
 }
 
 /** Instante UTC da API na hora local da linha do tempo ("2026-10-19T08:50"). */
@@ -256,7 +258,8 @@ export function eventoDaApi(
     tipo: 'ALTERACAO',
     texto: `${r.autor.nome} ${VERBOS[r.acao]}${detalhe}`,
     quando: quandoLocal(r.ocorridoEm),
-    filtros: ['alteracoes'],
+    // Documentos enviados e removidos também aparecem no filtro "Anexos".
+    filtros: r.categoria === 'DOCUMENTOS' ? ['alteracoes', 'anexos'] : ['alteracoes'],
   }
 }
 

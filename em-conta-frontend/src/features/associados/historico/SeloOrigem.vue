@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { OrigemHistorico } from './historico.mock'
+import type { OrigemHistorico } from './historico-tipos'
 import { ORIGENS_HISTORICO } from './rotulos'
 
 /**
