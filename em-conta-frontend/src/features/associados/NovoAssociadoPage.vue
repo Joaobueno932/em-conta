@@ -14,11 +14,13 @@ import { useAlteracoesPendentes } from '@/shared/components/use-alteracoes-pende
 import { avisar } from '@/shared/components/use-avisos'
 
 import { cadastrarAssociado, chaves, obterAssociado } from './associados-api'
+import { chavesCadastro, listarCampos } from './cadastro/cadastro-api'
 import {
+  complementoDoFormulario,
   contatosDoCadastroNovo,
   dadosVazios,
   errosNosCampos,
-  salvarComplementoDoCadastro,
+  salvarUsinaDoCadastro,
   validar,
   type DadosCadastro,
 } from './cadastro/dados-cadastro'
@@ -26,15 +28,17 @@ import FormularioAssociado from './cadastro/FormularioAssociado.vue'
 import { formatarDocumento } from './documento'
 
 /**
- * Novo associado (NA-01 a NA-05, lidos pelo MCP figma). Tipo, documento, nome e os contatos
- * (principal e financeiro) vão para POST /associados; o restante do formulário fica no complemento
- * demonstrativo do associado criado (dados-cadastro.ts). A conferência no navegador marca os campos
- * antes do envio (NA-03); o documento já cadastrado mostra o nome do cadastro existente, buscado na
- * API; a falha sem erro de campo mantém o preenchimento e oferece "Tentar novamente" (NA-05).
+ * Novo associado (NA-01 a NA-05, lidos pelo MCP figma). Tipo, documento, nome, contatos (principal
+ * e financeiro), complemento cadastral, equipe, tags e campos personalizados vão para
+ * POST /associados; só a usina do vínculo inicial fica no complemento demonstrativo
+ * (dados-cadastro.ts). A conferência no navegador marca os campos antes do envio (NA-03); o
+ * documento já cadastrado mostra o nome do cadastro existente, buscado na API; a falha sem erro de
+ * campo mantém o preenchimento e oferece "Tentar novamente" (NA-05).
  */
 const http = useHttpClient()
 const router = useRouter()
 const queryClient = useQueryClient()
+const campos = useQuery({ queryKey: chavesCadastro.campos, queryFn: () => listarCampos(http) })
 
 const dados = ref<DadosCadastro>(dadosVazios('PF'))
 const inicial = JSON.stringify(dados.value)
@@ -63,11 +67,12 @@ const cadastro = useMutation({
       documento: formatarDocumento(d.tipo, d.documento.trim()),
       nome: d.nome.trim(),
       contatos: enviados.map((c) => c.contato),
+      ...complementoDoFormulario(d, campos.data.value ?? []),
     })
   },
   onSuccess: async (criado) => {
     salvo.value = true
-    salvarComplementoDoCadastro(criado.id, criado.nome, dados.value)
+    salvarUsinaDoCadastro(criado.id, criado.nome, dados.value)
     await queryClient.invalidateQueries({ queryKey: chaves.listas })
     // OV-C13 e AS-12: volta para a listagem, com o novo cadastro destacado no topo, e mostra o aviso.
     await router.push({
@@ -116,7 +121,7 @@ const erroGeral = computed(() => {
 
 function salvar() {
   if (cadastro.isPending.value) return
-  errosLocais.value = validar(dados.value, false)
+  errosLocais.value = validar(dados.value, false, campos.data.value ?? [])
   if (Object.keys(errosLocais.value).length) {
     cadastro.reset()
     return

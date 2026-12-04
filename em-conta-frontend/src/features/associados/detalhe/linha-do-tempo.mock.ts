@@ -3,14 +3,16 @@ import { reactive } from 'vue'
 import type { VinculoUsina } from '@/features/usinas/usinas-api'
 
 import type { RegistroHistorico } from '../associados-api'
+import type { NotaAssociado } from '../cadastro/cadastro-api'
 import { normalizar } from '../simulacao.mock'
 
 /**
- * Linha do tempo e atendimentos da aba Histórico do associado (AD-05, AD-10 a AD-19). Só as
- * alterações de cadastro, contatos e UCs vêm da API (GET /associados/{id}/historico); notas,
- * e-mails, mensagens, atividades, cobranças, automações e atendimentos por associado não existem no
- * backend (docs/lacunas-backend.md). Os eventos ilustrativos são os das pranchas, só para a
- * Agropecuária Aurora; o que se registra pelo compositor fica em memória até recarregar.
+ * Linha do tempo e atendimentos da aba Histórico do associado (AD-05, AD-10 a AD-19). As
+ * alterações de cadastro, contatos e UCs (GET /associados/{id}/historico) e as notas
+ * (GET /associados/{id}/notas) vêm da API; e-mails, mensagens, atividades, cobranças, automações e
+ * atendimentos por associado não existem no backend (docs/lacunas-backend.md). Os eventos
+ * ilustrativos são os das pranchas, só para a Agropecuária Aurora; e-mails e mensagens registrados
+ * pelo compositor ficam em memória até recarregar.
  */
 export type TipoEvento =
   'NOTA' | 'ALTERACAO' | 'COBRANCA' | 'AUTOMACAO' | 'ATIVIDADE' | 'WHATSAPP' | 'EMAIL'
@@ -72,10 +74,6 @@ const ev = (
 
 // AD-05 e AD-10: os eventos da Agropecuária Aurora, do mais novo ao mais antigo.
 const EVENTOS_AURORA: EventoLinha[] = [
-  ev('n1', 'NOTA', 'João Lucas adicionou uma nota', '2026-10-19T08:50', ['notas'], {
-    corpo:
-      '@Ana Lima, conferir o contrato social atualizado antes do envio do aditivo da UC Ordenha.',
-  }),
   ev(
     'a1',
     'ATIVIDADE',
@@ -238,6 +236,13 @@ const VERBOS: Record<RegistroHistorico['acao'], string> = {
   UC_ALTERADA: 'atualizou a UC',
 }
 
+/** Instante UTC da API na hora local da linha do tempo ("2026-10-19T08:50"). */
+function quandoLocal(instante: string): string {
+  const local = new Date(instante)
+  const doisDigitos = (n: number) => String(n).padStart(2, '0')
+  return `${local.getFullYear()}-${doisDigitos(local.getMonth() + 1)}-${doisDigitos(local.getDate())}T${doisDigitos(local.getHours())}:${doisDigitos(local.getMinutes())}`
+}
+
 /** Registro do histórico da API na forma de evento da linha do tempo ("Alterações"). */
 export function eventoDaApi(
   r: RegistroHistorico,
@@ -246,15 +251,24 @@ export function eventoDaApi(
   const campos = r.alteracoes.map((a) => rotuloCampo(a.campo)).join(', ')
   const alvo = r.referencia ? ` ${r.referencia}` : ''
   const detalhe = r.acao === 'ASSOCIADO_ALTERADO' && campos ? `: ${campos}` : alvo
-  const local = new Date(r.ocorridoEm)
-  const doisDigitos = (n: number) => String(n).padStart(2, '0')
-  const quando = `${local.getFullYear()}-${doisDigitos(local.getMonth() + 1)}-${doisDigitos(local.getDate())}T${doisDigitos(local.getHours())}:${doisDigitos(local.getMinutes())}`
   return {
     id: `api-${r.id}`,
     tipo: 'ALTERACAO',
     texto: `${r.autor.nome} ${VERBOS[r.acao]}${detalhe}`,
-    quando,
+    quando: quandoLocal(r.ocorridoEm),
     filtros: ['alteracoes'],
+  }
+}
+
+/** Nota da API (GET /associados/{id}/notas) na forma de evento da linha do tempo ("Notas"). */
+export function eventoDaNota(n: NotaAssociado): EventoLinha {
+  return {
+    id: `nota-${n.id}`,
+    tipo: 'NOTA',
+    texto: `${n.autor.nome} adicionou uma nota`,
+    quando: quandoLocal(n.criadoEm),
+    filtros: ['notas'],
+    corpo: n.texto,
   }
 }
 

@@ -12,25 +12,28 @@ import setaDireita30 from '@/shared/assets/figma/seta-direita-30-texto.svg'
 import setaEsquerda30 from '@/shared/assets/figma/seta-esquerda-30-texto.svg'
 
 import { normalizar } from '../simulacao.mock'
-import { EQUIPE_CADASTRO } from './cadastro-demo.mock'
+import { papelDe, type MembroEquipe } from './cadastro-api'
 
 /**
  * "Selecionar Responsáveis" e "Compartilhar com" do formulário de associado (859:79792 e
  * 859:79965, lidos pelo MCP figma): janela de 600 px com a busca por usuário, a fila dos
  * selecionados (avatares de 50 px com o "x" de 20 px, nomes de 12 px, setas de 30 px que rolam a
  * fila) e a lista da equipe com avatar de 40 px, nome de 15 px, papel de 12 px e a caixa de 26 px.
- * A equipe é a da demonstração (cadastro-demo.mock.ts); a escolha só vale ao salvar.
+ * A equipe são os usuários ativos (GET /equipe; o papel são os perfis); a escolha só vale ao salvar.
  */
 const props = defineProps<{
   aberta: boolean
   titulo: string
   botao: string
-  selecionados: string[]
+  equipe: MembroEquipe[]
+  /** Nomes de quem já está escolhido, inclusive quem saiu da equipe ativa. */
+  nomes: Record<number, string>
+  selecionados: number[]
 }>()
-const emit = defineEmits<{ fechar: []; salvar: [nomes: string[]] }>()
+const emit = defineEmits<{ fechar: []; salvar: [ids: number[]] }>()
 
 const busca = ref('')
-const escolha = ref<string[]>([])
+const escolha = ref<number[]>([])
 const fila = ref<HTMLElement | null>(null)
 
 watch(
@@ -45,13 +48,15 @@ watch(
 
 const lista = computed(() => {
   const termo = normalizar(busca.value.trim())
-  return EQUIPE_CADASTRO.filter((u) => !termo || normalizar(u.nome).includes(termo))
+  return props.equipe.filter((u) => !termo || normalizar(u.nome).includes(termo))
 })
+const nomeDe = (id: number) =>
+  props.equipe.find((u) => u.id === id)?.nome ?? props.nomes[id] ?? `Usuário #${id}`
 
-function marcar(nome: string, marcado: boolean) {
+function marcar(id: number, marcado: boolean) {
   escolha.value = marcado
-    ? [...escolha.value.filter((n) => n !== nome), nome]
-    : escolha.value.filter((n) => n !== nome)
+    ? [...escolha.value.filter((n) => n !== id), id]
+    : escolha.value.filter((n) => n !== id)
 }
 
 function rolar(passo: number) {
@@ -69,19 +74,19 @@ function rolar(passo: number) {
         <img :src="setaEsquerda30" alt="" />
       </button>
       <ul ref="fila" class="fila">
-        <li v-for="nome in escolha" :key="nome">
+        <li v-for="id in escolha" :key="id">
           <span class="avatar">
-            <AvatarIniciais :nome :tamanho="50" />
+            <AvatarIniciais :nome="nomeDe(id)" :tamanho="50" />
             <button
               type="button"
               class="remover"
-              :aria-label="`Remover ${nome}`"
-              @click="marcar(nome, false)"
+              :aria-label="`Remover ${nomeDe(id)}`"
+              @click="marcar(id, false)"
             >
               <img :src="fechar14" alt="" />
             </button>
           </span>
-          <span class="nome">{{ nome }}</span>
+          <span class="nome">{{ nomeDe(id) }}</span>
         </li>
       </ul>
       <button type="button" class="seta" aria-label="Rolar para a direita" @click="rolar(1)">
@@ -90,17 +95,17 @@ function rolar(passo: number) {
     </div>
     <hr />
     <ul class="lista">
-      <li v-for="u in lista" :key="u.nome">
+      <li v-for="u in lista" :key="u.id">
         <AvatarIniciais :nome="u.nome" :tamanho="40" />
         <span class="textos">
           <span class="nome-usuario">{{ u.nome }}</span>
-          <span class="papel">{{ u.papel }}</span>
+          <span class="papel">{{ papelDe(u) }}</span>
         </span>
         <CaixaConfirmacao
-          :model-value="escolha.includes(u.nome)"
+          :model-value="escolha.includes(u.id)"
           :rotulo="`Selecionar ${u.nome}`"
           rotulo-oculto
-          @update:model-value="marcar(u.nome, $event)"
+          @update:model-value="marcar(u.id, $event)"
         />
       </li>
       <li v-if="!lista.length" class="vazio">Nenhum usuário encontrado.</li>

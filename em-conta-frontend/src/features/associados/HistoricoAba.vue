@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { useQuery } from '@tanstack/vue-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 
 import { useHttpClient } from '@/app/injection'
+import { temPermissao, useSessao } from '@/features/auth/auth-api'
+import { camposDoErro } from '@/shared/api/campos'
 import { describeApiError } from '@/shared/api/errors'
 import AbasSegmento from '@/shared/components/AbasSegmento.vue'
 import AlertaMensagem from '@/shared/components/AlertaMensagem.vue'
@@ -36,14 +38,21 @@ import {
   chaves,
   consultarHistorico,
   formatarTelefone,
-  ROTULO_CAMPO,
+  rotuloCampo,
   type Associado,
 } from './associados-api'
+import {
+  chavesCadastro,
+  listarEquipe,
+  listarNotas,
+  registrarNota,
+  type MembroEquipe,
+} from './cadastro/cadastro-api'
 import { contatosDoCadastro } from './contatos-cadastro'
-import type { ComplementoAssociado } from './detalhe/associado-demo.mock'
 import {
   atendimentosDoAssociado,
   eventoDaApi,
+  eventoDaNota,
   eventosDemo,
   eventosDoVinculo,
   FILTROS_LINHA,
@@ -59,22 +68,31 @@ import { useVinculosUsina } from './vinculos-usina'
  * Aba Histórico do associado (AD-05 e AD-10 a AD-19, lidos pelo MCP figma): as visões "Linha do
  * tempo" e "Atendimentos" (`?visao=`), o compositor de nota, e-mail ou WhatsApp, o cartão da linha
  * do tempo com os filtros em pílula e os eventos (marcador de 30 px, texto de 14 px, data de 12 px e
- * os cartões de nota, mensagem e e-mail) e "Carregar eventos anteriores". As alterações vêm da API
- * (com `associados:consultar-historico`); os demais eventos e os atendimentos, da demonstração
- * (linha-do-tempo.mock.ts). Notas, e-mails e mensagens registrados aqui ficam só nesta sessão.
+ * os cartões de nota, mensagem e e-mail) e "Carregar eventos anteriores". Alterações e notas vêm da
+ * API (`associados:consultar-historico`; a nota é gravada com `associados:anotar` e menciona quem
+ * for citado como "@Nome" da equipe). E-mails, mensagens, atividades, cobranças, automações e os
+ * atendimentos, da demonstração (linha-do-tempo.mock.ts); e-mails e mensagens enviados aqui ficam
+ * só nesta sessão.
  */
 const props = defineProps<{
   associado: Associado
-  complemento: ComplementoAssociado
   podeHistorico: boolean
 }>()
 
 const http = useHttpClient()
 const route = useRoute()
+const queryClient = useQueryClient()
+const { data: sessao } = useSessao()
+const podeAnotar = computed(() => temPermissao(sessao.value, 'associados:anotar'))
 
 const alteracoes = useQuery({
   queryKey: computed(() => [...chaves.historico(props.associado.id), 'linha-do-tempo']),
   queryFn: () => consultarHistorico(http, props.associado.id, 0, '', 50),
+  enabled: computed(() => props.podeHistorico),
+})
+const notas = useQuery({
+  queryKey: computed(() => chavesCadastro.notas(props.associado.id)),
+  queryFn: () => listarNotas(http, props.associado.id),
   enabled: computed(() => props.podeHistorico),
 })
 
@@ -85,9 +103,8 @@ const { vinculos } = useVinculosUsina(computed(() => props.associado.id))
 const eventos = computed(() =>
   [
     ...eventosDemo(props.associado.id, props.associado.nome),
-    ...(alteracoes.data.value?.itens ?? []).map((r) =>
-      eventoDaApi(r, (campo) => ROTULO_CAMPO[campo] ?? campo),
-    ),
+    ...(notas.data.value?.itens ?? []).map(eventoDaNota),
+    ...(alteracoes.data.value?.itens ?? []).map((r) => eventoDaApi(r, rotuloCampo)),
     ...(vinculos.data.value ?? []).flatMap(eventosDoVinculo),
   ].sort((a, b) => b.quando.localeCompare(a.quando)),
 )
@@ -138,10 +155,8 @@ const anexo = ref<string>('')
 const entradaArquivo = ref<HTMLInputElement | null>(null)
 const campoTexto = ref<HTMLTextAreaElement | null>(null)
 const contatos = computed(() => contatosDoCadastro(props.associado))
-const telefone = computed(
-  () => props.complemento.telefone || formatarTelefone(contatos.value.principal?.telefone),
-)
-const email = computed(() => props.complemento.email || contatos.value.principal?.email || '—')
+const telefone = computed(() => formatarTelefone(contatos.value.principal?.telefone))
+const email = computed(() => contatos.value.principal?.email || '—')
 const MODOS: { id: Modo; rotulo: string; icone: string; ativo: string }[] = [
   { id: 'nota', rotulo: 'Nota interna', icone: nota19, ativo: notaAtiva19 },
   { id: 'email', rotulo: 'E-mail', icone: email19, ativo: email19 },
@@ -164,8 +179,14 @@ const destinoPossivel = computed(() =>
     ? email.value !== '—'
     : modo.value === 'whatsapp'
       ? telefone.value !== '—'
-      : true,
+      : podeAnotar.value && !salvandoNota.value,
 )
+// O anexo da nota depende dos documentos do associado (ainda sem backend); e-mail e WhatsApp
+// continuam demonstrativos.
+const anexoPermitido = computed(() => modo.value !== 'nota')
+watch(modo, () => {
+  if (!anexoPermitido.value) anexo.value = ''
+})
 
 function escolherArquivo(arquivos: FileList | null) {
   anexo.value = arquivos?.[0]?.name ?? ''
@@ -175,42 +196,74 @@ function inserirEmoji() {
   texto.value = `${texto.value}🙂`
 }
 
+/** Membros da equipe citados como "@Nome" no texto (o nome mais longo primeiro). */
+function mencionados(conteudo: string, membros: MembroEquipe[]): MembroEquipe[] {
+  const texto = conteudo.toLocaleLowerCase('pt-BR')
+  return [...membros]
+    .sort((a, b) => b.nome.length - a.nome.length)
+    .filter((m) => texto.includes(`@${m.nome.toLocaleLowerCase('pt-BR')}`))
+}
+
+const podeMencionar = computed(
+  () => podeAnotar.value && temPermissao(sessao.value, 'equipe:consultar'),
+)
+const nota = useMutation({
+  mutationFn: async (conteudo: string) => {
+    const membros = podeMencionar.value
+      ? await queryClient.ensureQueryData({
+          queryKey: chavesCadastro.equipe,
+          queryFn: () => listarEquipe(http),
+        })
+      : []
+    const citados = mencionados(conteudo, membros)
+    return registrarNota(
+      http,
+      props.associado.id,
+      conteudo,
+      citados.map((m) => m.id),
+    )
+  },
+  onSuccess: async (registrada) => {
+    texto.value = ''
+    await queryClient.invalidateQueries({ queryKey: chavesCadastro.notas(props.associado.id) })
+    const [primeiro] = registrada.mencoes
+    avisar(
+      'Nota adicionada',
+      primeiro
+        ? `A nota foi registrada no Histórico e @${primeiro.nome} foi mencionado.`
+        : 'A nota foi registrada no Histórico.',
+    )
+  },
+})
+const salvandoNota = computed(() => nota.isPending.value)
+const erroNota = computed(() => {
+  if (!nota.isError.value) return ''
+  const campos = camposDoErro(nota.error.value)
+  return campos.texto ?? campos.mencoes ?? describeApiError(nota.error.value)
+})
+
 function enviar() {
   const conteudo = texto.value.trim()
   if (!conteudo) {
     campoTexto.value?.focus()
     return
   }
-  const autor = 'João Lucas'
   if (modo.value === 'nota') {
-    registrarEvento(props.associado.id, {
-      tipo: 'NOTA',
-      texto: `${autor} adicionou uma nota`,
-      quando: agoraDemo(),
-      filtros: anexo.value ? ['notas', 'anexos'] : ['notas'],
-      corpo: conteudo,
-      anexo: anexo.value || undefined,
-    })
-    const mencao = /@([A-ZÀ-Ú][\wÀ-ú]+(?: [A-ZÀ-Ú][\wÀ-ú]+)?)/.exec(conteudo)?.[1]
-    avisar(
-      'Nota adicionada',
-      mencao
-        ? `A nota foi registrada no Histórico e @${mencao} foi notificado.`
-        : 'A nota foi registrada no Histórico.',
-    )
-  } else {
-    const whatsapp = modo.value === 'whatsapp'
-    registrarEvento(props.associado.id, {
-      tipo: whatsapp ? 'WHATSAPP' : 'EMAIL',
-      texto: whatsapp ? `${autor} enviou mensagem por WhatsApp` : `${autor} enviou um e-mail`,
-      quando: agoraDemo(),
-      filtros: whatsapp ? ['mensagens'] : anexo.value ? ['emails', 'anexos'] : ['emails'],
-      corpo: conteudo,
-      anexo: anexo.value || undefined,
-      rodape: whatsapp ? { atendimento: true } : { texto: `Enviado para ${email.value}` },
-    })
-    avisar('Registrado com sucesso', 'A alteração foi registrada na linha do tempo do associado.')
+    nota.mutate(conteudo)
+    return
   }
+  const autor = 'João Lucas'
+  const whatsapp = modo.value === 'whatsapp'
+  registrarEvento(props.associado.id, {
+    tipo: whatsapp ? 'WHATSAPP' : 'EMAIL',
+    texto: whatsapp ? `${autor} enviou mensagem por WhatsApp` : `${autor} enviou um e-mail`,
+    quando: agoraDemo(),
+    filtros: whatsapp ? ['mensagens'] : anexo.value ? ['emails', 'anexos'] : ['emails'],
+    corpo: conteudo,
+    anexo: anexo.value || undefined,
+    rodape: whatsapp ? { atendimento: true } : { texto: `Enviado para ${email.value}` },
+  })
+  avisar('Registrado com sucesso', 'A alteração foi registrada na linha do tempo do associado.')
   texto.value = ''
   anexo.value = ''
 }
@@ -237,6 +290,7 @@ function enviar() {
           :aria-label="placeholder"
           rows="1"
         />
+        <p v-if="modo === 'nota' && erroNota" class="erro-nota" role="alert">{{ erroNota }}</p>
         <p v-if="anexo" class="anexo-escolhido">
           <img :src="clipe14" alt="" /> {{ anexo }}
           <button type="button" @click="anexo = ''">Remover</button>
@@ -266,11 +320,19 @@ function enviar() {
           >
             <img :src="microfone22" alt="" />
           </button>
-          <label class="icone" aria-label="Anexar arquivo">
+          <label
+            class="icone"
+            :class="{ desabilitado: !anexoPermitido }"
+            aria-label="Anexar arquivo"
+            :title="
+              anexoPermitido ? undefined : 'Anexo em nota: depende dos documentos do associado'
+            "
+          >
             <input
               ref="entradaArquivo"
               type="file"
               class="visualmente-oculto"
+              :disabled="!anexoPermitido"
               @change="escolherArquivo(($event.target as HTMLInputElement).files)"
             />
             <img :src="clipe22" alt="" />
@@ -302,6 +364,9 @@ function enviar() {
 
         <AlertaMensagem v-if="alteracoes.isError.value" tipo="erro">
           {{ describeApiError(alteracoes.error.value) }}
+        </AlertaMensagem>
+        <AlertaMensagem v-if="notas.isError.value" tipo="erro">
+          {{ describeApiError(notas.error.value) }}
         </AlertaMensagem>
 
         <ol class="eventos">
@@ -533,8 +598,19 @@ textarea::placeholder {
   cursor: pointer;
 }
 
-.icone:disabled {
+.icone:disabled,
+.icone.desabilitado {
   cursor: not-allowed;
+}
+
+.icone.desabilitado img {
+  opacity: 0.4;
+}
+
+.erro-nota {
+  margin: 0;
+  color: var(--cor-erro);
+  font-size: 12px;
 }
 
 .cartao-aba {

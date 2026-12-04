@@ -4,12 +4,14 @@ import { normalizar } from '../simulacao.mock'
 
 /**
  * O que a página do associado mostra e o backend ainda não guarda (docs/lacunas-backend.md):
- * número do cliente, situações, equipe, tags, endereço da sede, datas do ciclo, comunicação,
- * campos personalizados, atividades, conversas, anexos, geradoras, negócios, produtos, faturas,
- * chamados e automações. Os dados ilustrativos são os das pranchas ("🧾 Associados — Detalhes e
- * cadastro") e só valem para os associados de demonstração, reconhecidos pelo nome; qualquer outro
- * associado começa vazio e a tela mostra "—" ou a lista vazia. Fica em memória: o que se registra
- * nas janelas (OV-D) vale até recarregar a página. Nada daqui fala com a API.
+ * situações, datas do ciclo, último acesso ao portal, pendências, condições contratadas, atividades,
+ * conversas, anexos, geradoras, negócios, produtos, faturas, chamados e automações. O complemento
+ * cadastral (número do cliente, origem, equipe, tags, endereço, dados pessoais, comunicação e campos
+ * personalizados) já vem da API (cadastro-associado.ts). Os dados ilustrativos são os das pranchas
+ * ("🧾 Associados — Detalhes e cadastro") e só valem para os associados de demonstração,
+ * reconhecidos pelo nome; qualquer outro associado começa vazio e a tela mostra "—" ou a lista
+ * vazia. Fica em memória: o que se registra nas janelas (OV-D) vale até recarregar a página. Nada
+ * daqui fala com a API.
  */
 export type SituacaoCliente = 'ATIVO' | 'AGUARDANDO_ATIVACAO' | 'EM_CONTRATACAO'
 export type SituacaoContratual = 'ASSINADO' | 'PARCIAL' | 'AGUARDANDO'
@@ -17,16 +19,6 @@ export type SituacaoContratual = 'ASSINADO' | 'PARCIAL' | 'AGUARDANDO'
 export interface ItemLateral {
   titulo: string
   detalhe: string
-}
-
-export interface EnderecoSede {
-  cep: string
-  logradouro: string
-  numero: string
-  complemento: string
-  bairro: string
-  cidade: string
-  uf: string
 }
 
 export interface Contratado {
@@ -40,18 +32,7 @@ export interface Contratado {
   vencimentos: { uc: string; dia: number }[]
 }
 
-export interface DadosPessoais {
-  nascimento: string
-  genero: string
-  estadoCivil: string
-  nacionalidade: string
-  naturalidade: string
-}
-
 export interface ComplementoAssociado {
-  numeroCliente: string
-  /** Só PF (NA-02): dados sensíveis, fora da listagem e da exportação padrão. */
-  pessoais: DadosPessoais
   /** "OP-0412": o cadastro nasceu da conversão de uma oportunidade (AD-20). */
   oportunidade: string
   conversaoEm: string
@@ -60,21 +41,8 @@ export interface ComplementoAssociado {
   contratual: SituacaoContratual | null
   contratualDetalhe: string
   ucsDetalhe: string
-  vendedor: string
-  responsaveis: string[]
-  compartilhadoCom: string[]
-  tags: string[]
-  origem: string
-  representante: string
-  telefone: string
-  email: string
-  emailFinanceiro: string
-  concessionaria: string
-  endereco: EnderecoSede
   datas: { captacao: string; assinatura: string; ativacao: string }
-  comunicacao: { relatorioEmail: boolean; relatorioWhatsapp: boolean; portal: boolean }
   ultimoAcessoPortal: string
-  camposPersonalizados: { nome: string; valor: string }[]
   pendencias: { documento: string; concluida: boolean }[]
   contratado: Contratado | null
   atividadesAbertas: number
@@ -93,8 +61,6 @@ export interface ComplementoAssociado {
 
 export function complementoVazio(): ComplementoAssociado {
   return {
-    numeroCliente: '',
-    pessoais: { nascimento: '', genero: '', estadoCivil: '', nacionalidade: '', naturalidade: '' },
     oportunidade: '',
     conversaoEm: '',
     situacao: null,
@@ -102,29 +68,8 @@ export function complementoVazio(): ComplementoAssociado {
     contratual: null,
     contratualDetalhe: '',
     ucsDetalhe: '',
-    vendedor: '',
-    responsaveis: [],
-    compartilhadoCom: [],
-    tags: [],
-    origem: '',
-    representante: '',
-    telefone: '',
-    email: '',
-    emailFinanceiro: '',
-    concessionaria: '',
-    endereco: {
-      cep: '',
-      logradouro: '',
-      numero: '',
-      complemento: '',
-      bairro: '',
-      cidade: '',
-      uf: '',
-    },
     datas: { captacao: '', assinatura: '', ativacao: '' },
-    comunicacao: { relatorioEmail: false, relatorioWhatsapp: false, portal: false },
     ultimoAcessoPortal: '',
-    camposPersonalizados: [],
     pendencias: [],
     contratado: null,
     atividadesAbertas: 0,
@@ -142,7 +87,7 @@ export function complementoVazio(): ComplementoAssociado {
   }
 }
 
-/** Equipe interna que as pranchas usam (responsáveis, compartilhamento, atividades). */
+/** Equipe das pranchas para a janela de atividade (OV-D06), que ainda não tem backend. */
 export const EQUIPE_DEMO = ['Pedro Costa', 'João Silva', 'Mariana Alves', 'Ana Lima', 'João Lucas']
 
 const AURORA_UCS = [
@@ -164,35 +109,13 @@ const AURORA_UCS = [
 function aurora(): ComplementoAssociado {
   return {
     ...complementoVazio(),
-    numeroCliente: '282334417',
     situacao: 'ATIVO',
     situacaoDetalhe: 'Ativo desde 05/09/2026 — 1ª fatura emitida (R$ 3.987,40). Automático.',
     contratual: 'PARCIAL',
     contratualDetalhe: '2 assinados · Aditivo de UC aguardando 1 de 2 signatários.',
     ucsDetalhe: '8 faturando · 2 contratadas · 1 em contratação · 1 só com vínculo cadastral.',
-    vendedor: 'Pedro Costa',
-    responsaveis: ['Pedro Costa'],
-    compartilhadoCom: ['João Silva', 'Mariana Alves', 'Ana Lima'],
-    tags: ['Agronegócio', 'Alta prioridade'],
-    origem: 'Prospecção comercial',
-    representante: 'Ricardo Alves',
-    telefone: '(67) 9****-4410',
-    email: 'ric***@aurora.com.br',
-    emailFinanceiro: 'fin***@aurora.com.br',
-    concessionaria: 'Energisa MS',
-    endereco: {
-      cep: '79***-000',
-      logradouro: 'Rodovia MS-080, km 12',
-      numero: 's/n',
-      complemento: '',
-      bairro: 'Zona Rural',
-      cidade: 'Campo Grande',
-      uf: 'MS',
-    },
     datas: { captacao: '12/03/2026', assinatura: '25/03/2026', ativacao: '05/09/2026' },
-    comunicacao: { relatorioEmail: true, relatorioWhatsapp: false, portal: true },
     ultimoAcessoPortal: '15/10/2026',
-    camposPersonalizados: [{ nome: 'Segmento', valor: 'Agronegócio — grãos' }],
     pendencias: [
       { documento: 'Comprovante de endereço da sede', concluida: false },
       { documento: 'Contrato social atualizado', concluida: false },
@@ -237,10 +160,9 @@ function aurora(): ComplementoAssociado {
 }
 
 // AD-20 e AD-21: pessoas físicas recém-convertidas pela oportunidade OP-0412.
-function convertido(telefone: string, email: string): ComplementoAssociado {
+function convertido(): ComplementoAssociado {
   return {
     ...complementoVazio(),
-    numeroCliente: '282334590',
     oportunidade: 'OP-0412',
     conversaoEm: '19/10/2026 16:05',
     situacao: 'AGUARDANDO_ATIVACAO',
@@ -249,12 +171,6 @@ function convertido(telefone: string, email: string): ComplementoAssociado {
     contratual: 'ASSINADO',
     contratualDetalhe: 'Termo de Adesão CT-2026-0188 assinado em 19/10/2026.',
     ucsDetalhe: '1 contratada · aguardando primeira fatura.',
-    vendedor: 'Pedro Costa',
-    responsaveis: ['Pedro Costa'],
-    origem: 'WhatsApp · oportunidade OP-0412',
-    telefone,
-    email,
-    concessionaria: 'Energisa MS',
     datas: { captacao: '19/10/2026', assinatura: '19/10/2026', ativacao: '' },
     contratado: {
       proposta: '',
@@ -271,8 +187,8 @@ function convertido(telefone: string, email: string): ComplementoAssociado {
 
 const DEMO: Record<string, () => ComplementoAssociado> = {
   'agropecuaria aurora': aurora,
-  'larissa moreira santos': () => convertido('(67) 9****-7731', 'lar***@email.com'),
-  'fernando almeida': () => convertido('(67) 9****-0000', 'fer***@exemplo.com'),
+  'larissa moreira santos': convertido,
+  'fernando almeida': convertido,
 }
 
 const complementos = reactive(new Map<number, ComplementoAssociado>())
@@ -307,17 +223,6 @@ export const ROTULO_SITUACAO: Record<SituacaoCliente, string> = {
   ATIVO: 'Ativo',
   AGUARDANDO_ATIVACAO: 'Aguardando ativação',
   EM_CONTRATACAO: 'Em contratação',
-}
-
-/** "Campo Grande / MS" ou "—". */
-export function cidadeUf(e: EnderecoSede, separador = ' / '): string {
-  return e.cidade ? `${e.cidade}${e.uf ? `${separador}${e.uf}` : ''}` : '—'
-}
-
-/** "Rodovia MS-080, km 12 · Zona Rural · Campo Grande/MS", só com as partes preenchidas. */
-export function enderecoResumido(e: EnderecoSede): string {
-  const partes = [e.logradouro, e.bairro, e.cidade ? cidadeUf(e, '/') : ''].filter(Boolean)
-  return partes.join(' · ') || '—'
 }
 
 // Opções das janelas de vínculo (OV-D02 a OV-D04): o catálogo ilustrativo das pranchas.

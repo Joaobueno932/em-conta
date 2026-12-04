@@ -32,6 +32,7 @@ import {
   type FiltroAssociados,
   type TipoPessoa,
 } from './associados-api'
+import { chavesCadastro, listarEquipe } from './cadastro/cadastro-api'
 import JanelaImportacao from './importacao/JanelaImportacao.vue'
 import MenuAssociado from './MenuAssociado.vue'
 
@@ -43,11 +44,11 @@ const { data: sessao } = useSessao()
 /**
  * Listagem (prancha "👥 Associados — Visão geral e listagem", AS-02 a AS-12) com os overlays
  * OV-A01 a OV-A10 lidos pelo MCP figma: popover de filtros com a dica, menu da linha, importação e
- * exportação. O filtro vive na URL (`?busca=&tipo=&pagina=`): ao abrir um associado e voltar, a
- * listagem reaparece na mesma página e com os mesmos filtros. Usina (vínculo), situação do cliente,
- * pendências e responsável têm coluna, como nas pranchas, mas a listagem da API não traz esses
- * campos: as células mostram "—" e os grupos do popover aparecem desabilitados. Importar e exportar
- * são demonstrativos (docs/lacunas-backend.md).
+ * exportação. O filtro vive na URL (`?busca=&tipo=&responsavel=&pagina=`): ao abrir um associado e
+ * voltar, a listagem reaparece na mesma página e com os mesmos filtros. Tipo e responsável vêm da
+ * API; usina (vínculo), situação do cliente e pendências têm coluna, como nas pranchas, mas a
+ * listagem da API ainda não traz esses campos: as células mostram "—" e os grupos do popover
+ * aparecem desabilitados. Importar e exportar são demonstrativos (docs/lacunas-backend.md).
  */
 const PADRAO_TAMANHO = TAMANHOS_PAGINA[0]
 
@@ -62,6 +63,7 @@ function filtroDaUrl(query: LocationQuery): FiltroAssociados {
   return {
     busca: texto(query.busca).slice(0, 100),
     tipo: tipo === 'PF' || tipo === 'PJ' ? tipo : '',
+    responsavelId: inteiro(query.responsavel, 0),
     ordenacao: texto(query.ordenacao) === 'CADASTRO_RECENTE' ? 'CADASTRO_RECENTE' : 'NOME',
     pagina: inteiro(query.pagina, 0),
     tamanho: (TAMANHOS_PAGINA as readonly number[]).includes(tamanho) ? tamanho : PADRAO_TAMANHO,
@@ -81,6 +83,7 @@ function aplicar(mudancas: Partial<FiltroAssociados>) {
     query: {
       ...(novo.busca ? { busca: novo.busca } : {}),
       ...(novo.tipo ? { tipo: novo.tipo } : {}),
+      ...(novo.responsavelId ? { responsavel: String(novo.responsavelId) } : {}),
       ...(novo.ordenacao !== 'NOME' ? { ordenacao: novo.ordenacao } : {}),
       ...(novo.pagina ? { pagina: String(novo.pagina) } : {}),
       ...(novo.tamanho !== PADRAO_TAMANHO ? { tamanho: String(novo.tamanho) } : {}),
@@ -107,10 +110,12 @@ function abrir(id: number) {
 
 const podeCadastrar = computed(() => temPermissao(sessao.value, 'associados:cadastrar'))
 const podeEditar = computed(() => temPermissao(sessao.value, 'associados:editar'))
-const temFiltro = computed(() => !!(filtro.value.busca || filtro.value.tipo))
+const temFiltro = computed(
+  () => !!(filtro.value.busca || filtro.value.tipo || filtro.value.responsavelId),
+)
 
-// Popover de filtros (OV-A01). Só o tipo de pessoa existe no backend; os demais grupos ficam
-// desabilitados, em "Todas"/"Todos", até a API ter situação, responsável e pendências.
+// Popover de filtros (OV-A01). Tipo de pessoa e responsável existem no backend; situação e
+// pendências ficam desabilitados, em "Todas", até a API ter esses dados.
 const TIPOS = [
   { valor: 'TODOS', rotulo: 'Todos' },
   { valor: 'PF', rotulo: 'PF' },
@@ -123,20 +128,43 @@ const PENDENCIAS = ['Todas', 'Com pendências', 'Sem pendências'].map((rotulo) 
   valor: rotulo,
   rotulo,
 }))
-const RESPONSAVEIS = [{ valor: '', rotulo: 'Todos' }]
+const equipe = useQuery({
+  queryKey: chavesCadastro.equipe,
+  queryFn: () => listarEquipe(http),
+  enabled: computed(() => temPermissao(sessao.value, 'equipe:consultar')),
+})
+const responsaveis = computed(() => [
+  { valor: '', rotulo: 'Todos' },
+  ...(equipe.data.value ?? []).map((m) => ({ valor: String(m.id), rotulo: m.nome })),
+])
+const nomeResponsavel = (id: number) =>
+  equipe.data.value?.find((m) => m.id === id)?.nome ?? `Usuário #${id}`
 
 const filtrosAbertos = ref(false)
 const tipoRascunho = ref<TipoPessoa | ''>('')
+const responsavelRascunho = ref('')
 const tipoMarcado = computed({
   get: () => tipoRascunho.value || 'TODOS',
   set: (valor: string) => (tipoRascunho.value = valor === 'PF' || valor === 'PJ' ? valor : ''),
 })
-const abrirFiltros = () => (tipoRascunho.value = filtro.value.tipo)
-const aplicarFiltros = () => aplicar({ tipo: tipoRascunho.value })
-const limparFiltros = () => aplicar({ busca: '', tipo: '' })
-const filtrosAtivos = computed(() =>
-  filtro.value.tipo ? [{ chave: 'tipo', rotulo: `Tipo: ${filtro.value.tipo}` }] : [],
-)
+function abrirFiltros() {
+  tipoRascunho.value = filtro.value.tipo
+  responsavelRascunho.value = filtro.value.responsavelId ? String(filtro.value.responsavelId) : ''
+}
+const aplicarFiltros = () =>
+  aplicar({ tipo: tipoRascunho.value, responsavelId: Number(responsavelRascunho.value) || 0 })
+const limparFiltros = () => aplicar({ busca: '', tipo: '', responsavelId: 0 })
+const filtrosAtivos = computed(() => [
+  ...(filtro.value.tipo ? [{ chave: 'tipo', rotulo: `Tipo: ${filtro.value.tipo}` }] : []),
+  ...(filtro.value.responsavelId
+    ? [
+        {
+          chave: 'responsavel',
+          rotulo: `Responsável: ${nomeResponsavel(filtro.value.responsavelId)}`,
+        },
+      ]
+    : []),
+])
 
 // Menu da linha (OV-A03), importação (OV-A04 a OV-A08) e exportação (OV-A09, OV-A10).
 const menuAberto = ref<number | null>(null)
@@ -248,10 +276,10 @@ function alternarOrdenacao() {
             desabilitado
           />
           <CampoEscolhaFiltro
-            model-value=""
+            v-model="responsavelRascunho"
             rotulo="Responsável"
-            :opcoes="RESPONSAVEIS"
-            desabilitado
+            :opcoes="responsaveis"
+            :desabilitado="!equipe.data.value"
           />
           <ChipsFiltro
             model-value="Todas"
@@ -272,7 +300,9 @@ function alternarOrdenacao() {
       <FiltrosAplicados
         v-if="filtrosAtivos.length"
         :filtros="filtrosAtivos"
-        @remover="aplicar({ tipo: '' })"
+        @remover="
+          (chave: string) => aplicar(chave === 'tipo' ? { tipo: '' } : { responsavelId: 0 })
+        "
         @limpar="limparFiltros"
       />
 
@@ -345,7 +375,9 @@ function alternarOrdenacao() {
               <td>—</td>
               <td class="vazio-14">—</td>
               <td class="vazio-14">—</td>
-              <td class="secundario">—</td>
+              <td class="secundario">
+                {{ associado.responsaveis.map((r) => r.nome).join(', ') || '—' }}
+              </td>
               <td class="col-acoes" @click.stop>
                 <MenuAssociado
                   :associado

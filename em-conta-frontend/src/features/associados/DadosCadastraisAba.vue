@@ -15,15 +15,17 @@ import {
   type UnidadeConsumidora,
 } from './associados-api'
 import { contatosDoCadastro } from './contatos-cadastro'
-import { cidadeUf, ROTULO_SITUACAO, type ComplementoAssociado } from './detalhe/associado-demo.mock'
+import { ROTULO_SITUACAO, type ComplementoAssociado } from './detalhe/associado-demo.mock'
+import { cadastroDe, cidadeUf } from './detalhe/cadastro-associado'
 import { useVinculosUsina } from './vinculos-usina'
 
 /**
  * Aba Dados cadastrais (AD-07 e, para cadastros convertidos de oportunidade, AD-20/AD-21; lidas
  * pelo MCP figma): grupos em cartões de 18 × 20 px de respiro, título de 17 px e linhas de 9 px
- * com rótulo de 13 px (190 px; 180 px nos convertidos) e valor de 14 px Medium. Nome, tipo,
- * documento e contatos vêm da API (o contato principal e o financeiro, ver contatos-cadastro.ts);
- * os demais campos, do complemento demonstrativo. Campos com cadeado são do sistema.
+ * com rótulo de 13 px (190 px; 180 px nos convertidos) e valor de 14 px Medium. Os dados
+ * cadastrais, a equipe e os contatos vêm da API (o contato principal e o financeiro, ver
+ * contatos-cadastro.ts); situação, datas, geradoras demonstrativas e condições contratadas, do
+ * complemento demonstrativo. Campos com cadeado são do sistema.
  */
 const props = defineProps<{
   associado: Associado
@@ -38,12 +40,11 @@ interface Linha {
 }
 
 const c = computed(() => props.complemento)
+const cad = computed(() => cadastroDe(props.associado))
 const pj = computed(() => props.associado.tipo === 'PJ')
 const contatos = computed(() => contatosDoCadastro(props.associado))
-const telefone = computed(
-  () => c.value.telefone || formatarTelefone(contatos.value.principal?.telefone),
-)
-const email = computed(() => c.value.email || contatos.value.principal?.email || '—')
+const telefone = computed(() => formatarTelefone(contatos.value.principal?.telefone))
+const email = computed(() => contatos.value.principal?.email || '—')
 const { vinculos } = useVinculosUsina(computed(() => props.associado.id))
 const geradora = computed(() => {
   const nomes = new Set([
@@ -61,8 +62,8 @@ const convertido = computed(() => Boolean(c.value.oportunidade))
 const tipo = computed(() => `${ROTULO_TIPO[props.associado.tipo]} (${props.associado.tipo})`)
 
 const grupos = computed(() => {
-  const e = c.value.endereco
-  const comunicacao = c.value.comunicacao
+  const e = cad.value.endereco
+  const comunicacao = cad.value.comunicacao
   const identificacao: Linha[] = [
     { rotulo: 'Tipo de pessoa', valor: tipo.value },
     { rotulo: pj.value ? 'Razão social' : 'Nome completo', valor: props.associado.nome },
@@ -70,9 +71,9 @@ const grupos = computed(() => {
       ? [{ rotulo: 'Nome fantasia', valor: props.associado.nomeFantasia }]
       : []),
     { rotulo: pj.value ? 'CNPJ' : 'CPF', valor: props.associado.documento },
-    { rotulo: 'Número do cliente', valor: c.value.numeroCliente || '—' },
-    { rotulo: 'Tags', valor: c.value.tags.join(' · ') || '—' },
-    { rotulo: 'Origem do contato', valor: c.value.origem || '—' },
+    { rotulo: 'Número do cliente', valor: cad.value.numeroCliente || '—' },
+    { rotulo: 'Tags', valor: cad.value.tags.join(' · ') || '—' },
+    { rotulo: 'Origem do contato', valor: cad.value.origem || '—' },
   ]
   const contato: Linha[] = [
     { rotulo: 'Telefone (WhatsApp)', valor: telefone.value },
@@ -81,13 +82,13 @@ const grupos = computed(() => {
       ? [
           {
             rotulo: 'Representante legal',
-            valor: c.value.representante || contatos.value.principal?.nome || '—',
+            valor: contatos.value.principal?.nome || '—',
           },
         ]
       : []),
     {
       rotulo: 'E-mail do financeiro',
-      valor: c.value.emailFinanceiro || contatos.value.financeiro?.email || '—',
+      valor: contatos.value.financeiro?.email || '—',
     },
     ...contatos.value.outros.map((o) => ({
       rotulo: 'Outro contato',
@@ -100,9 +101,9 @@ const grupos = computed(() => {
     identificacao,
     contato,
     equipe: [
-      { rotulo: 'Vendedor responsável', valor: c.value.vendedor || '—' },
-      { rotulo: 'Responsáveis', valor: c.value.responsaveis.join(', ') || '—' },
-      { rotulo: 'Compartilhado com', valor: c.value.compartilhadoCom.join(', ') || '—' },
+      { rotulo: 'Vendedor responsável', valor: cad.value.vendedor || '—' },
+      { rotulo: 'Responsáveis', valor: cad.value.responsaveis.join(', ') || '—' },
+      { rotulo: 'Compartilhado com', valor: cad.value.compartilhadoCom.join(', ') || '—' },
     ],
     endereco: [
       { rotulo: 'CEP', valor: e.cep || '—' },
@@ -116,7 +117,7 @@ const grupos = computed(() => {
       { rotulo: 'Geradora (vínculo cadastral)', valor: geradora.value },
       {
         rotulo: 'Concessionária',
-        valor: c.value.concessionaria || props.ucs?.[0]?.concessionariaNome || '—',
+        valor: cad.value.concessionaria || props.ucs?.[0]?.concessionariaNome || '—',
       },
       { rotulo: 'Dados de energia', valor: 'Por unidade consumidora (aba Unidades consumidoras)' },
     ],
@@ -147,7 +148,7 @@ const grupos = computed(() => {
 
 // Só PF: os dados pessoais do formulário (NA-02), quando preenchidos.
 const pessoais = computed<Linha[]>(() => {
-  const p = c.value.pessoais
+  const p = cad.value.pessoais
   return [
     { rotulo: 'Data de nascimento', valor: p.nascimento },
     { rotulo: 'Gênero', valor: p.genero },
@@ -156,7 +157,7 @@ const pessoais = computed<Linha[]>(() => {
     { rotulo: 'Naturalidade', valor: p.naturalidade },
   ].map((l) => ({ ...l, valor: l.valor || '—' }))
 })
-const temPessoais = computed(() => !pj.value && Object.values(c.value.pessoais).some(Boolean))
+const temPessoais = computed(() => !pj.value && Object.values(cad.value.pessoais).some(Boolean))
 
 // AD-20: identificação e contato num grupo só, e o "Contratado" da proposta aceita.
 const identificacaoContato = computed<Linha[]>(() => [
@@ -165,8 +166,8 @@ const identificacaoContato = computed<Linha[]>(() => [
   { rotulo: pj.value ? 'CNPJ' : 'CPF', valor: props.associado.documento },
   { rotulo: 'Telefone (WhatsApp)', valor: telefone.value },
   { rotulo: 'E-mail', valor: email.value },
-  { rotulo: 'Origem do contato', valor: c.value.origem || '—' },
-  { rotulo: 'Vendedor responsável', valor: c.value.vendedor || '—' },
+  { rotulo: 'Origem do contato', valor: cad.value.origem || '—' },
+  { rotulo: 'Vendedor responsável', valor: cad.value.vendedor || '—' },
 ])
 const contratadoConvertido = computed<Linha[]>(() => {
   const k = c.value.contratado

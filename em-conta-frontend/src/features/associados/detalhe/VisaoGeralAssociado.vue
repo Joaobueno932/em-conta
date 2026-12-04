@@ -38,7 +38,8 @@ import whatsappConversa18 from '@/shared/assets/figma/whatsapp-18-texto2.svg'
 
 import type { Associado, UnidadeConsumidora } from '../associados-api'
 import { formatarTelefone } from '../associados-api'
-import { enderecoResumido, type ComplementoAssociado } from './associado-demo.mock'
+import type { ComplementoAssociado } from './associado-demo.mock'
+import { cadastroDe, enderecoResumido } from './cadastro-associado'
 import { situacaoDaUc } from './ucs-demo.mock'
 
 export type AcaoVisaoGeral =
@@ -54,8 +55,9 @@ export type AcaoVisaoGeral =
 /**
  * Aba Visão geral da página do associado (AD-01, lido pelo MCP figma): o cartão "Dados do
  * associado" de 330 px, a coluna de atividade (atividades em aberto, cobrança aguardando pagamento
- * e o acesso ao Histórico) e a coluna de 350 px com as caixas de vínculos. Nome, documento,
- * contatos e UCs vêm da API; o resto vem do complemento demonstrativo (associado-demo.mock.ts).
+ * e o acesso ao Histórico) e a coluna de 350 px com as caixas de vínculos. Os dados cadastrais,
+ * contatos e UCs vêm da API; datas, atividades e as caixas laterais vêm do complemento
+ * demonstrativo (associado-demo.mock.ts).
  */
 const props = defineProps<{
   associado: Associado
@@ -67,17 +69,16 @@ const props = defineProps<{
 const emit = defineEmits<{ aba: [aba: string]; acao: [acao: AcaoVisaoGeral] }>()
 
 const c = computed(() => props.complemento)
+const cad = computed(() => cadastroDe(props.associado))
 const pj = computed(() => props.associado.tipo === 'PJ')
 const contatoPrincipal = computed(() => props.associado.contatos[0])
-const telefone = computed(
-  () => c.value.telefone || formatarTelefone(contatoPrincipal.value?.telefone) || '—',
-)
-const email = computed(() => c.value.email || contatoPrincipal.value?.email || '—')
+const telefone = computed(() => formatarTelefone(contatoPrincipal.value?.telefone))
+const email = computed(() => contatoPrincipal.value?.email || '—')
 const comunicacao = computed(() => {
   const partes: string[] = []
-  if (c.value.comunicacao.relatorioEmail) partes.push('Relatório por e-mail')
-  if (c.value.comunicacao.relatorioWhatsapp) partes.push('Relatório por WhatsApp')
-  if (c.value.comunicacao.portal) partes.push('Portal do associado ativo')
+  if (cad.value.comunicacao.relatorioEmail) partes.push('Relatório por e-mail')
+  if (cad.value.comunicacao.relatorioWhatsapp) partes.push('Relatório por WhatsApp')
+  if (cad.value.comunicacao.portal) partes.push('Portal do associado ativo')
   return partes.join(' · ') || '—'
 })
 const datas = computed(() => [
@@ -170,44 +171,44 @@ function baixarFatura(referencia: string) {
         </div>
         <div v-if="pj" class="dado">
           <dt>Representante legal</dt>
-          <dd>{{ c.representante || contatoPrincipal?.nome || '—' }}</dd>
+          <dd>{{ contatoPrincipal?.nome || '—' }}</dd>
         </div>
         <div class="dado">
           <dt>Concessionária</dt>
-          <dd>{{ c.concessionaria || ucs?.[0]?.concessionariaNome || '—' }}</dd>
+          <dd>{{ cad.concessionaria || ucs?.[0]?.concessionariaNome || '—' }}</dd>
         </div>
         <div class="dado">
           <dt>Vendedor responsável</dt>
-          <dd>{{ c.vendedor || '—' }}</dd>
+          <dd>{{ cad.vendedor || '—' }}</dd>
         </div>
         <div class="dado">
           <dt>Responsáveis</dt>
           <dd class="avatares">
-            <AvatarIniciais v-for="nome in c.responsaveis" :key="nome" :nome="nome" />
-            <template v-if="!c.responsaveis.length">—</template>
+            <AvatarIniciais v-for="nome in cad.responsaveis" :key="nome" :nome="nome" />
+            <template v-if="!cad.responsaveis.length">—</template>
           </dd>
         </div>
         <div class="dado">
           <dt>Compartilhado com</dt>
           <dd class="avatares encavalados">
-            <AvatarIniciais v-for="nome in c.compartilhadoCom" :key="nome" :nome="nome" />
-            <template v-if="!c.compartilhadoCom.length">—</template>
+            <AvatarIniciais v-for="nome in cad.compartilhadoCom" :key="nome" :nome="nome" />
+            <template v-if="!cad.compartilhadoCom.length">—</template>
           </dd>
         </div>
         <div class="dado">
           <dt>Tags</dt>
           <dd class="tags">
-            <span v-for="tag in c.tags" :key="tag" class="tag">{{ tag }}</span>
-            <template v-if="!c.tags.length">—</template>
+            <span v-for="tag in cad.tags" :key="tag" class="tag">{{ tag }}</span>
+            <template v-if="!cad.tags.length">—</template>
           </dd>
         </div>
         <div class="dado">
           <dt>Origem do contato</dt>
-          <dd>{{ c.origem || '—' }}</dd>
+          <dd>{{ cad.origem || '—' }}</dd>
         </div>
         <div class="dado">
           <dt>Endereço da sede</dt>
-          <dd>{{ enderecoResumido(c.endereco) }}</dd>
+          <dd>{{ enderecoResumido(cad.endereco) }}</dd>
         </div>
         <div class="dado">
           <dt>Datas (sistema)</dt>
@@ -226,10 +227,10 @@ function baixarFatura(referencia: string) {
         <div class="dado">
           <dt>Campos personalizados</dt>
           <dd class="personalizados">
-            <span v-for="p in c.camposPersonalizados" :key="p.nome"
+            <span v-for="p in cad.camposPersonalizados" :key="p.nome"
               >{{ p.nome }}: {{ p.valor }}</span
             >
-            <template v-if="!c.camposPersonalizados.length">—</template>
+            <template v-if="!cad.camposPersonalizados.length">—</template>
           </dd>
         </div>
       </dl>

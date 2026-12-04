@@ -120,7 +120,7 @@ const subtitulo = computed(() => {
   return [
     a.tipo,
     `${a.tipo === 'PF' ? 'CPF' : 'CNPJ'} ${a.documento}`,
-    ...(c.numeroCliente ? [`Nº cliente ${c.numeroCliente}`] : []),
+    ...(a.numeroCliente ? [`Nº cliente ${a.numeroCliente}`] : []),
     `Criado em ${formatarData(a.criadoEm)}${c.oportunidade ? ` a partir de ${c.oportunidade}` : ''}`,
   ].join(' · ')
 })
@@ -150,11 +150,11 @@ const subtitulo = computed(() => {
         <div class="identidade">
           <h1>{{ associado.nome }}</h1>
           <p>{{ subtitulo }}</p>
-          <div v-if="complemento.vendedor" class="equipe">
+          <div v-if="associado.vendedor" class="equipe">
             <span class="vendedor">
-              <AvatarIniciais :nome="complemento.vendedor" :tamanho="25" />
+              <AvatarIniciais :nome="associado.vendedor.nome" :tamanho="25" />
               Vendedor responsável:
-              <strong>{{ complemento.vendedor }}</strong>
+              <strong>{{ associado.vendedor.nome }}</strong>
             </span>
           </div>
         </div>
@@ -212,7 +212,7 @@ const subtitulo = computed(() => {
         />
         <ContratosAba v-else-if="aba === 'contratos'" :associado :contratos />
         <PendenciasAba v-else-if="aba === 'pendencias'" :complemento />
-        <HistoricoAba v-else :associado :complemento :pode-historico="podeHistorico" />
+        <HistoricoAba v-else :associado :pode-historico="podeHistorico" />
       </section>
 
       <JanelasAssociado

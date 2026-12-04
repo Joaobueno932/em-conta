@@ -6,52 +6,67 @@ import {
   formatarTelefone,
   removerContato,
   type Associado,
+  type Concessionaria,
   type DadosContato,
   type TipoPessoa,
 } from '../associados-api'
 import { contatosDoCadastro, NOME_CONTATO_FINANCEIRO } from '../contatos-cadastro'
-import {
-  complementoDo,
-  type ComplementoAssociado,
-  type DadosPessoais,
-  type EnderecoSede,
-} from '../detalhe/associado-demo.mock'
+import { complementoDo } from '../detalhe/associado-demo.mock'
 import { cnpjValido, cpfValido } from '../documento'
-import { camposPersonalizados } from './cadastro-demo.mock'
+import {
+  dataBr,
+  dataIso,
+  type CampoPersonalizado,
+  type EstadoCivil,
+  type Genero,
+  type Nacionalidade,
+  type OrigemContato,
+} from './cadastro-api'
 
 /**
- * Estado do formulário de associado (NA-01 a NA-05 e ED-01) e a ponte com a API. Tipo, documento,
- * nome e contatos vão para o backend; o restante (número do cliente, origem, tags, equipe, endereço,
- * dados pessoais, vínculos iniciais, comunicação e campos personalizados) fica no complemento
- * demonstrativo do associado, porque a API ainda não tem esses campos (docs/lacunas-backend.md).
+ * Estado do formulário de associado (NA-01 a NA-05 e ED-01) e a ponte com a API. Dados, complemento
+ * cadastral, equipe, tags e campos personalizados vão no POST/PUT de /associados; os contatos
+ * principal e do financeiro, um a um. Só a usina do vínculo inicial continua demonstrativa
+ * (cadastro-demo.mock.ts): o vínculo com usina é feito por UC.
  */
+export interface DadosPessoaisFormulario {
+  /** DD/MM/AAAA, como digitado. */
+  nascimento: string
+  genero: Genero | ''
+  estadoCivil: EstadoCivil | ''
+  nacionalidade: Nacionalidade | ''
+  naturalidade: string
+}
+
 export interface DadosCadastro {
   tipo: TipoPessoa
   nome: string
   documento: string
   numeroCliente: string
-  origem: string
-  tags: string[]
+  origem: OrigemContato | ''
+  /** Ids do catálogo de tags. */
+  tags: number[]
   telefone: string
   email: string
   representante: string
   emailFinanceiro: string
-  vendedor: string
-  responsaveis: string[]
-  compartilhadoCom: string[]
+  /** Ids de usuários da equipe. */
+  vendedor: number | null
+  responsaveis: number[]
+  compartilhadoCom: number[]
   cep: string
   logradouro: string
   numero: string
   complemento: string
   bairro: string
   cidadeUf: string
-  pessoais: DadosPessoais
+  pessoais: DadosPessoaisFormulario
   usina: string
-  concessionaria: string
+  concessionaria: Concessionaria | ''
   relatorioEmail: boolean
   relatorioWhatsapp: boolean
   portal: boolean
-  /** Valor de cada campo personalizado ativo, pelo id do campo. */
+  /** Valor de cada campo personalizado ativo, pelo id: texto, DD/MM/AAAA ou SIM/NAO. */
   personalizados: Record<number, string>
 }
 
@@ -67,7 +82,7 @@ export function dadosVazios(tipo: TipoPessoa = 'PF'): DadosCadastro {
     email: '',
     representante: '',
     emailFinanceiro: '',
-    vendedor: '',
+    vendedor: null,
     responsaveis: [],
     compartilhadoCom: [],
     cep: '',
@@ -86,49 +101,62 @@ export function dadosVazios(tipo: TipoPessoa = 'PF'): DadosCadastro {
   }
 }
 
-/** ED-01: o formulário preenchido com o cadastro da API e o complemento demonstrativo. */
-export function dadosDoAssociado(a: Associado, c: ComplementoAssociado): DadosCadastro {
+/** ED-01: o formulário preenchido com o cadastro da API (e a usina demonstrativa). */
+export function dadosDoAssociado(a: Associado): DadosCadastro {
   const { principal, financeiro } = contatosDoCadastro(a)
-  const e = c.endereco
+  const e = a.endereco
+  const p = a.dadosPessoais
   const personalizados: Record<number, string> = {}
-  for (const campo of camposPersonalizados()) {
-    const valor = c.camposPersonalizados.find((p) => p.nome === campo.nome)?.valor
-    if (valor) personalizados[campo.id] = valor
+  for (const valor of a.camposPersonalizados) {
+    if (valor.ativo) {
+      personalizados[valor.campoId] = valor.tipo === 'DATA' ? dataBr(valor.valor) : valor.valor
+    }
   }
   return {
     ...dadosVazios(a.tipo),
     nome: a.nome,
     documento: a.documento,
-    numeroCliente: c.numeroCliente,
-    origem: c.origem,
-    tags: [...c.tags],
-    telefone: principal?.telefone ? formatarTelefone(principal.telefone) : c.telefone,
-    email: principal?.email ?? c.email,
-    representante: a.tipo === 'PJ' ? (principal?.nome ?? c.representante) : '',
-    emailFinanceiro: financeiro?.email ?? c.emailFinanceiro,
-    vendedor: c.vendedor,
-    responsaveis: [...c.responsaveis],
-    compartilhadoCom: [...c.compartilhadoCom],
-    cep: e.cep,
-    logradouro: e.logradouro,
-    numero: e.numero,
-    complemento: e.complemento,
-    bairro: e.bairro,
+    numeroCliente: a.numeroCliente ?? '',
+    origem: a.origem ?? '',
+    tags: a.tags.map((t) => t.id),
+    telefone: principal?.telefone ? formatarTelefone(principal.telefone) : '',
+    email: principal?.email ?? '',
+    representante: a.tipo === 'PJ' ? (principal?.nome ?? '') : '',
+    emailFinanceiro: financeiro?.email ?? '',
+    vendedor: a.vendedor?.id ?? null,
+    responsaveis: a.responsaveis.map((u) => u.id),
+    compartilhadoCom: a.compartilhadoCom.map((u) => u.id),
+    cep: e.cep ?? '',
+    logradouro: e.logradouro ?? '',
+    numero: e.numero ?? '',
+    complemento: e.complemento ?? '',
+    bairro: e.bairro ?? '',
     cidadeUf: e.cidade ? `${e.cidade}${e.uf ? ` / ${e.uf}` : ''}` : '',
-    pessoais: { ...c.pessoais },
-    usina: c.geradoras[0]?.titulo ?? '',
-    concessionaria: c.concessionaria,
-    relatorioEmail: c.comunicacao.relatorioEmail,
-    relatorioWhatsapp: c.comunicacao.relatorioWhatsapp,
-    portal: c.comunicacao.portal,
+    pessoais: {
+      nascimento: dataBr(p?.nascimento),
+      genero: p?.genero ?? '',
+      estadoCivil: p?.estadoCivil ?? '',
+      nacionalidade: p?.nacionalidade ?? '',
+      naturalidade: p?.naturalidade ?? '',
+    },
+    usina: complementoDo(a.id, a.nome).geradoras[0]?.titulo ?? '',
+    concessionaria: a.concessionaria ?? '',
+    relatorioEmail: a.comunicacao.relatorioEmail,
+    relatorioWhatsapp: a.comunicacao.relatorioWhatsapp,
+    portal: a.comunicacao.acessoPortal,
     personalizados,
   }
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const CEP = /^\d{5}-?\d{3}$/
 
 /** Conferência no navegador (NA-03); o servidor revalida com as mesmas regras. */
-export function validar(d: DadosCadastro, edicao: boolean): Record<string, string> {
+export function validar(
+  d: DadosCadastro,
+  edicao: boolean,
+  campos: readonly CampoPersonalizado[] = [],
+): Record<string, string> {
   const erros: Record<string, string> = {}
   const pf = d.tipo === 'PF'
   if (!d.nome.trim()) erros.nome = pf ? 'Informe o nome completo.' : 'Informe a razão social.'
@@ -142,15 +170,72 @@ export function validar(d: DadosCadastro, edicao: boolean): Record<string, strin
   if (!pf && d.emailFinanceiro.trim() && !EMAIL.test(d.emailFinanceiro.trim())) {
     erros.emailFinanceiro = 'Formato de e-mail inválido.'
   }
-  for (const campo of camposPersonalizados()) {
-    if (campo.ativo && campo.obrigatorio && !d.personalizados[campo.id]?.trim()) {
+  if (d.cep.trim() && !CEP.test(d.cep.trim())) erros.cep = 'CEP deve ter 8 dígitos.'
+  if (pf && dataIso(d.pessoais.nascimento) === null) {
+    erros.nascimento = 'Informe a data como DD/MM/AAAA.'
+  }
+  for (const campo of campos) {
+    if (!campo.ativo) continue
+    const valor = d.personalizados[campo.id]?.trim() ?? ''
+    if (campo.obrigatorio && !valor) {
       erros[`personalizado-${campo.id}`] = `Informe ${campo.nome.toLowerCase()}.`
+    } else if (campo.tipo === 'DATA' && dataIso(valor) === null) {
+      erros[`personalizado-${campo.id}`] = 'Informe a data como DD/MM/AAAA.'
     }
   }
   return erros
 }
 
 const soDigitos = (valor: string) => valor.replace(/\D/g, '')
+const ouNada = (valor: string) => valor.trim() || undefined
+
+/**
+ * Complemento cadastral e atribuições, comuns ao POST e ao PUT. O PUT substitui tudo: o que não vem
+ * fica vazio no servidor, por isso o formulário manda sempre todos os campos.
+ */
+export function complementoDoFormulario(d: DadosCadastro, campos: readonly CampoPersonalizado[]) {
+  const [cidade = '', uf = ''] = d.cidadeUf.split('/').map((p) => p.trim())
+  const pf = d.tipo === 'PF'
+  const camposPersonalizados = campos
+    .filter((c) => c.ativo && d.personalizados[c.id]?.trim())
+    .map((c) => {
+      const valor = d.personalizados[c.id]?.trim() ?? ''
+      return { campoId: c.id, valor: c.tipo === 'DATA' ? (dataIso(valor) ?? valor) : valor }
+    })
+  return {
+    numeroCliente: ouNada(d.numeroCliente),
+    origem: d.origem || undefined,
+    concessionaria: d.concessionaria || undefined,
+    endereco: {
+      cep: ouNada(d.cep),
+      logradouro: ouNada(d.logradouro),
+      numero: ouNada(d.numero),
+      complemento: ouNada(d.complemento),
+      bairro: ouNada(d.bairro),
+      cidade: ouNada(cidade),
+      uf: ouNada(uf),
+    },
+    dadosPessoais: pf
+      ? {
+          nascimento: dataIso(d.pessoais.nascimento) || undefined,
+          genero: d.pessoais.genero || undefined,
+          estadoCivil: d.pessoais.estadoCivil || undefined,
+          nacionalidade: d.pessoais.nacionalidade || undefined,
+          naturalidade: ouNada(d.pessoais.naturalidade),
+        }
+      : undefined,
+    comunicacao: {
+      relatorioEmail: d.relatorioEmail,
+      relatorioWhatsapp: d.relatorioWhatsapp,
+      acessoPortal: d.portal,
+    },
+    vendedorId: d.vendedor ?? undefined,
+    responsaveisIds: d.responsaveis,
+    compartilhadoComIds: d.compartilhadoCom,
+    tagIds: d.tags,
+    camposPersonalizados,
+  }
+}
 
 function contatoPrincipal(d: DadosCadastro, nomeAssociado: string): DadosContato | null {
   const telefone = soDigitos(d.telefone)
@@ -191,15 +276,41 @@ export function contatosDoCadastroNovo(d: DadosCadastro) {
   return lista
 }
 
-/** Erros do servidor nos campos do formulário (`contatos[i].campo` vira o campo de origem). */
+// Campos do servidor que têm outro nome no formulário.
+const CAMPO_DO_FORMULARIO: Record<string, string> = {
+  'endereco.cep': 'cep',
+  'endereco.logradouro': 'logradouro',
+  'endereco.numero': 'numero',
+  'endereco.complemento': 'complemento',
+  'endereco.bairro': 'bairro',
+  'endereco.cidade': 'cidadeUf',
+  'endereco.uf': 'cidadeUf',
+  dadosPessoais: 'nascimento',
+  'dadosPessoais.nascimento': 'nascimento',
+  'dadosPessoais.naturalidade': 'naturalidade',
+  vendedorId: 'vendedor',
+  responsaveisIds: 'responsaveis',
+  compartilhadoComIds: 'compartilhadoCom',
+  tagIds: 'tags',
+}
+
+/**
+ * Erros do servidor nos campos do formulário: `contatos[i].campo` volta para o campo de origem,
+ * `camposPersonalizados.<id>` para o campo personalizado e os do complemento para o seu campo.
+ */
 export function errosNosCampos(
   erros: Record<string, string>,
   contatos: { campos: Record<string, string> }[],
 ): Record<string, string> {
   const saida: Record<string, string> = {}
   for (const [chave, mensagem] of Object.entries(erros)) {
-    const m = /^contatos\[(\d+)\]\.(\w+)$/.exec(chave)
-    const destino = m ? contatos[Number(m[1])]?.campos[m[2] ?? ''] : chave
+    const contato = /^contatos\[(\d+)\]\.(\w+)$/.exec(chave)
+    const personalizado = /^camposPersonalizados\.(\d+)$/.exec(chave)
+    const destino = contato
+      ? contatos[Number(contato[1])]?.campos[contato[2] ?? '']
+      : personalizado
+        ? `personalizado-${personalizado[1]}`
+        : (CAMPO_DO_FORMULARIO[chave] ?? chave)
     if (destino && !saida[destino]) saida[destino] = mensagem
   }
   return saida
@@ -230,46 +341,10 @@ export async function sincronizarContatos(http: HttpClient, a: Associado, d: Dad
   }
 }
 
-function enderecoDoFormulario(d: DadosCadastro): EnderecoSede {
-  const [cidade = '', uf = ''] = d.cidadeUf.split('/').map((p) => p.trim())
-  return {
-    cep: d.cep.trim(),
-    logradouro: d.logradouro.trim(),
-    numero: d.numero.trim(),
-    complemento: d.complemento.trim(),
-    bairro: d.bairro.trim(),
-    cidade,
-    uf,
-  }
-}
-
-/** Guarda no complemento demonstrativo o que a API não recebe. */
-export function salvarComplementoDoCadastro(id: number, nome: string, d: DadosCadastro) {
+/** A usina do vínculo inicial continua demonstrativa: fica nas geradoras do complemento. */
+export function salvarUsinaDoCadastro(id: number, nome: string, d: DadosCadastro) {
   const c = complementoDo(id, nome)
   const geradoraAtual = c.geradoras[0]
-  Object.assign(c, {
-    numeroCliente: d.numeroCliente.trim(),
-    origem: d.origem,
-    tags: [...d.tags],
-    representante: d.tipo === 'PJ' ? d.representante.trim() : '',
-    emailFinanceiro: d.tipo === 'PJ' ? d.emailFinanceiro.trim() : '',
-    telefone: '',
-    email: '',
-    vendedor: d.vendedor,
-    responsaveis: [...d.responsaveis],
-    compartilhadoCom: [...d.compartilhadoCom],
-    endereco: enderecoDoFormulario(d),
-    pessoais: d.tipo === 'PF' ? { ...d.pessoais } : c.pessoais,
-    concessionaria: d.concessionaria,
-    comunicacao: {
-      relatorioEmail: d.relatorioEmail,
-      relatorioWhatsapp: d.relatorioWhatsapp,
-      portal: d.portal,
-    },
-    camposPersonalizados: camposPersonalizados()
-      .filter((campo) => campo.ativo && d.personalizados[campo.id]?.trim())
-      .map((campo) => ({ nome: campo.nome, valor: d.personalizados[campo.id]?.trim() ?? '' })),
-  })
   if (d.usina && d.usina !== geradoraAtual?.titulo) {
     c.geradoras = [{ titulo: d.usina, detalhe: 'vínculo cadastral' }, ...c.geradoras.slice(1)]
   } else if (!d.usina && geradoraAtual) {

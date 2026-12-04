@@ -34,6 +34,7 @@ import {
   type ComplementoAssociado,
   type ItemLateral,
 } from './associado-demo.mock'
+import { cadastroDe } from './cadastro-associado'
 import { complementoDaUc } from './ucs-demo.mock'
 
 export type JanelaAssociado =
@@ -175,10 +176,15 @@ const ucsChamado = computed(() => [
     return { valor: rotulo, rotulo }
   }),
 ])
+const concessionaria = computed(
+  () =>
+    cadastroDe(props.associado).concessionaria ||
+    props.ucs?.[0]?.concessionariaNome ||
+    'concessionária',
+)
 const canais = computed(() => {
-  const c = props.complemento
-  const email = c.email || props.associado.contatos[0]?.email
-  const telefone = c.telefone || props.associado.contatos[0]?.telefone
+  const email = props.associado.contatos[0]?.email
+  const telefone = props.associado.contatos[0]?.telefone
   return [
     ...(email ? [`E-mail para ${email}`] : []),
     ...(telefone ? [`WhatsApp para ${telefone}`] : []),
@@ -215,7 +221,7 @@ watch(
       tipo: 'Ligação',
       prioridade: 'Média',
       titulo: '',
-      responsavel: props.complemento.vendedor || (EQUIPE_DEMO[0] ?? ''),
+      responsavel: props.associado.vendedor?.nome || (EQUIPE_DEMO[0] ?? ''),
       data: '',
       observacoes: '',
     })
@@ -457,7 +463,7 @@ const erroTitulo = computed(() => (tituloVazio.value ? 'Informe o título.' : nu
     </p>
     <LinhaInterruptor
       v-model="captura"
-      :rotulo="`Capturar faturas da ${complemento.concessionaria || ucs?.[0]?.concessionariaNome || 'concessionária'} automaticamente`"
+      :rotulo="`Capturar faturas da ${concessionaria} automaticamente`"
     />
     <AvisoCaixa tom="info" suave>
       Credenciais de acesso à concessionária não são exibidas nem editadas aqui; ficam em

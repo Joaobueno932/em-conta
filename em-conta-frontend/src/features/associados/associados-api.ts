@@ -9,6 +9,7 @@ export type UnidadeConsumidora = components['schemas']['UnidadeConsumidora']
 export type PaginaHistorico = components['schemas']['PaginaHistorico']
 export type RegistroHistorico = components['schemas']['RegistroHistorico']
 export type NovoAssociado = components['schemas']['NovoAssociadoRequest']
+export type EdicaoAssociado = components['schemas']['EdicaoAssociadoRequest']
 export type DadosContato = components['schemas']['ContatoRequest']
 export type TipoPessoa = Associado['tipo']
 export type Concessionaria = UnidadeConsumidora['concessionaria']
@@ -32,6 +33,8 @@ export const chaves = {
 export interface FiltroAssociados {
   busca: string
   tipo: TipoPessoa | ''
+  /** Id do usuário responsável; ausente ou 0 = todos. */
+  responsavelId?: number
   ordenacao: Ordenacao
   pagina: number
   tamanho: number
@@ -75,6 +78,30 @@ export const ROTULO_CAMPO: Record<string, string> = {
   numero: 'Nº da UC',
   denominacao: 'Denominação',
   endereco: 'Endereço',
+  numeroCliente: 'Número do cliente',
+  origem: 'Origem do contato',
+  nascimento: 'Data de nascimento',
+  genero: 'Gênero',
+  estadoCivil: 'Estado civil',
+  nacionalidade: 'Nacionalidade',
+  naturalidade: 'Naturalidade',
+  relatorioEmail: 'Relatório por e-mail',
+  relatorioWhatsapp: 'Relatório por WhatsApp',
+  acessoPortal: 'Acesso ao portal',
+  vendedor: 'Vendedor responsável',
+  responsaveis: 'Responsáveis',
+  compartilhadoCom: 'Compartilhado com',
+  tags: 'Tags',
+}
+
+const PREFIXO_CAMPO_PERSONALIZADO = 'campoPersonalizado:'
+
+/** Rótulo de um campo do histórico; campos personalizados chegam como "campoPersonalizado:<nome>". */
+export function rotuloCampo(campo: string): string {
+  if (campo.startsWith(PREFIXO_CAMPO_PERSONALIZADO)) {
+    return campo.slice(PREFIXO_CAMPO_PERSONALIZADO.length)
+  }
+  return ROTULO_CAMPO[campo] ?? campo
 }
 
 export function listarAssociados(http: HttpClient, filtro: FiltroAssociados) {
@@ -85,6 +112,7 @@ export function listarAssociados(http: HttpClient, filtro: FiltroAssociados) {
   })
   if (filtro.busca.trim()) params.set('busca', filtro.busca.trim())
   if (filtro.tipo) params.set('tipo', filtro.tipo)
+  if (filtro.responsavelId) params.set('responsavelId', String(filtro.responsavelId))
   return http.get<PaginaAssociados>(`/v1/associados?${params}`)
 }
 
@@ -96,11 +124,8 @@ export function cadastrarAssociado(http: HttpClient, dados: NovoAssociado) {
   return http.request<Associado>('POST', '/v1/associados', { body: dados })
 }
 
-export function editarAssociado(
-  http: HttpClient,
-  id: number,
-  dados: { versao: number; nome: string; nomeFantasia?: string },
-) {
+/** Substitui dados, complemento e atribuições: o que não vier fica vazio. */
+export function editarAssociado(http: HttpClient, id: number, dados: EdicaoAssociado) {
   return http.request<Associado>('PUT', `/v1/associados/${id}`, { body: dados })
 }
 

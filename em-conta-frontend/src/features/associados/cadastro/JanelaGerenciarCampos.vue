@@ -1,11 +1,15 @@
 <script setup lang="ts">
+import { useMutation, useQueryClient } from '@tanstack/vue-query'
 import { computed, ref } from 'vue'
 
+import { useHttpClient } from '@/app/injection'
+import { describeApiError } from '@/shared/api/errors'
 import BotaoAcao from '@/shared/components/BotaoAcao.vue'
 import CampoBuscaTabela from '@/shared/components/CampoBuscaTabela.vue'
 import ItemMenu from '@/shared/components/ItemMenu.vue'
 import JanelaFigma from '@/shared/components/JanelaFigma.vue'
 import PainelFlutuante from '@/shared/components/PainelFlutuante.vue'
+import { avisar } from '@/shared/components/use-avisos'
 import alternar18 from '@/shared/assets/figma/contrato-novo-18-texto.svg'
 import arrastar20 from '@/shared/assets/figma/arrastar-20-texto3.svg'
 import editar20 from '@/shared/assets/figma/editar-20-texto.svg'
@@ -17,28 +21,62 @@ import reticencias20 from '@/shared/assets/figma/reticencias-20-texto.svg'
 
 import { normalizar } from '../simulacao.mock'
 import {
-  alternarCampo,
-  camposPersonalizados,
+  alterarSituacaoCampo,
+  chavesCadastro,
   excluirCampo,
+  ROTULO_TIPO_CAMPO,
   type CampoPersonalizado,
-} from './cadastro-demo.mock'
+} from './cadastro-api'
 
 /**
  * "Gerenciar campos personalizados" (875:73520, com o menu 875:81727, lidos pelo MCP figma):
  * janela de 645 px com a busca, "Campos Cadastrados (n)" e cada campo com a alça de arrastar, nome
  * de 15 px, tipo de 12 px, situação (ponto verde Ativo, vermelho Inativo), editar e o menu com
- * Ativar/Desativar e Excluir campo; "Novo Campo" no rodapé. Catálogo demonstrativo.
+ * Ativar/Desativar e Excluir campo; "Novo Campo" no rodapé. O catálogo é o da API: desativar tira
+ * o campo do formulário e guarda os valores; excluir é lógico (os valores ficam no banco).
  */
-defineProps<{ aberta: boolean }>()
+const props = defineProps<{ aberta: boolean; campos: CampoPersonalizado[] }>()
 const emit = defineEmits<{ fechar: []; novo: []; editar: [campo: CampoPersonalizado] }>()
+
+const http = useHttpClient()
+const queryClient = useQueryClient()
 
 const busca = ref('')
 const buscaAplicada = ref('')
 const menuAberto = ref<number | null>(null)
 const lista = computed(() => {
   const termo = normalizar(buscaAplicada.value.trim() || busca.value.trim())
-  return camposPersonalizados().filter((c) => !termo || normalizar(c.nome).includes(termo))
+  return props.campos.filter((c) => !termo || normalizar(c.nome).includes(termo))
 })
+
+const recarregar = () => queryClient.invalidateQueries({ queryKey: chavesCadastro.campos })
+const falha = (erro: unknown) =>
+  avisar('Não foi possível concluir', describeApiError(erro), undefined, 'info')
+
+const alternar = useMutation({
+  mutationFn: (campo: CampoPersonalizado) => alterarSituacaoCampo(http, campo, !campo.ativo),
+  onSuccess: async (campo) => {
+    await recarregar()
+    avisar(
+      'Registrado com sucesso',
+      `Campo “${campo.nome}” ${campo.ativo ? 'ativado' : 'desativado'}.`,
+    )
+  },
+  onError: falha,
+})
+const excluir = useMutation({
+  mutationFn: (campo: CampoPersonalizado) => excluirCampo(http, campo),
+  onSuccess: async (_, campo) => {
+    await recarregar()
+    avisar('Registrado com sucesso', `Campo “${campo.nome}” excluído.`)
+  },
+  onError: falha,
+})
+
+function acao(executar: () => void) {
+  menuAberto.value = null
+  executar()
+}
 </script>
 
 <template>
@@ -59,14 +97,14 @@ const lista = computed(() => {
         @buscar="buscaAplicada = $event"
       />
     </div>
-    <p class="titulo-lista">Campos Cadastrados ({{ camposPersonalizados().length }})</p>
+    <p class="titulo-lista">Campos Cadastrados ({{ campos.length }})</p>
     <ul class="campos">
       <li v-for="c in lista" :key="c.id">
         <span class="identificacao">
           <img :src="arrastar20" alt="" />
           <span class="textos">
             <span class="nome">{{ c.nome }}</span>
-            <span class="tipo">{{ c.tipo }}</span>
+            <span class="tipo">{{ ROTULO_TIPO_CAMPO[c.tipo] }}</span>
           </span>
         </span>
         <span class="situacao">
@@ -97,10 +135,10 @@ const lista = computed(() => {
                 <img :src="reticencias20" alt="" />
               </button>
             </template>
-            <ItemMenu :icone="alternar18" @click="(alternarCampo(c.id), (menuAberto = null))">
+            <ItemMenu :icone="alternar18" @click="acao(() => alternar.mutate(c))">
               Ativar/Desativar
             </ItemMenu>
-            <ItemMenu :icone="lixeira18" @click="(excluirCampo(c.id), (menuAberto = null))">
+            <ItemMenu :icone="lixeira18" @click="acao(() => excluir.mutate(c))">
               Excluir campo
             </ItemMenu>
           </PainelFlutuante>

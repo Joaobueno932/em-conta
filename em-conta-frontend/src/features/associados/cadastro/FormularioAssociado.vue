@@ -1,7 +1,11 @@
 <script setup lang="ts">
+import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, nextTick, ref, watch } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 
+import { useHttpClient } from '@/app/injection'
+import { temPermissao, useSessao } from '@/features/auth/auth-api'
+import { codigoDoErro, describeApiError } from '@/shared/api/errors'
 import AvatarIniciais from '@/shared/components/AvatarIniciais.vue'
 import AvisoCaixa from '@/shared/components/AvisoCaixa.vue'
 import BotaoAcao from '@/shared/components/BotaoAcao.vue'
@@ -22,18 +26,22 @@ import mais20 from '@/shared/assets/figma/mais-20-branco.svg'
 import usina19 from '@/shared/assets/figma/usina-19-texto2.svg'
 
 import { CONCESSIONARIAS } from '../associados-api'
-import { EQUIPE_DEMO } from '../detalhe/associado-demo.mock'
+import { normalizar } from '../simulacao.mock'
 import {
-  camposPersonalizados,
+  chavesCadastro,
   criarTag,
-  ESTADOS_CIVIS,
-  GENEROS,
-  NACIONALIDADES,
-  ORIGENS_CONTATO,
-  tagsExistentes,
-  USINAS_CADASTRO,
+  listarCampos,
+  listarEquipe,
+  listarTags,
+  opcoesDe,
+  ROTULO_ESTADO_CIVIL,
+  ROTULO_GENERO,
+  ROTULO_NACIONALIDADE,
+  ROTULO_ORIGEM,
   type CampoPersonalizado,
-} from './cadastro-demo.mock'
+  type UsuarioReferencia,
+} from './cadastro-api'
+import { USINAS_CADASTRO } from './cadastro-demo.mock'
 import type { DadosCadastro } from './dados-cadastro'
 import JanelaCampoPersonalizado from './JanelaCampoPersonalizado.vue'
 import JanelaGerenciarCampos from './JanelaGerenciarCampos.vue'
@@ -44,7 +52,8 @@ import JanelaSelecionarUsuarios from './JanelaSelecionarUsuarios.vue'
  * 28 px de respiro e 22 px entre as seções (título de 16 px SemiBold, subtítulo de 13 px, linhas de
  * dois campos a 20 px e a linha divisória a partir de Contato). PF troca o endereço da sede pelo
  * residencial, tira representante e e-mail do financeiro e acrescenta os dados pessoais. Os overlays
- * de equipe, tags e campos personalizados abrem daqui. Na edição, tipo e documento ficam travados.
+ * de equipe, tags e campos personalizados abrem daqui e leem a API (equipe ativa, catálogo de tags e
+ * de campos). Na edição, tipo e documento ficam travados.
  */
 const dados = defineModel<DadosCadastro>({ required: true })
 const props = defineProps<{
@@ -56,35 +65,107 @@ const props = defineProps<{
   salvando: boolean
   cancelarPara: RouteLocationRaw
   situacao: { cliente: string; ativacao: string; captacao: string; assinatura: string }
+  /** Quem já está na equipe do associado (o nome de quem saiu da equipe ativa vem daqui). */
+  pessoas?: UsuarioReferencia[]
 }>()
 const emit = defineEmits<{ salvar: [] }>()
+
+const http = useHttpClient()
+const queryClient = useQueryClient()
+const { data: sessao } = useSessao()
+const podeVerEquipe = computed(() => temPermissao(sessao.value, 'equipe:consultar'))
+const podeConfigurarCampos = computed(() =>
+  temPermissao(sessao.value, 'associados:configurar-campos'),
+)
+
+const equipe = useQuery({
+  queryKey: chavesCadastro.equipe,
+  queryFn: () => listarEquipe(http),
+  enabled: podeVerEquipe,
+})
+const catalogoTags = useQuery({ queryKey: chavesCadastro.tags, queryFn: () => listarTags(http) })
+const catalogoCampos = useQuery({
+  queryKey: chavesCadastro.campos,
+  queryFn: () => listarCampos(http),
+})
 
 const pj = computed(() => dados.value.tipo === 'PJ')
 const opcoes = (lista: readonly string[]) => lista.map((v) => ({ valor: v, rotulo: v }))
 const erro = (campo: string) => props.erros[campo] ?? null
 
-// Tags (859:79724).
+const nomes = computed<Record<number, string>>(() => {
+  const mapa: Record<number, string> = {}
+  for (const p of props.pessoas ?? []) mapa[p.id] = p.nome
+  for (const m of equipe.data.value ?? []) mapa[m.id] = m.nome
+  return mapa
+})
+const nomeDe = (id: number) => nomes.value[id] ?? `Usuário #${id}`
+
+// Vendedor: o <select> trabalha com texto; o id vai como string.
+const vendedor = computed({
+  get: () => (dados.value.vendedor === null ? '' : String(dados.value.vendedor)),
+  set: (valor: string) => (dados.value.vendedor = valor ? Number(valor) : null),
+})
+const opcoesVendedor = computed(() => {
+  const lista = (equipe.data.value ?? []).map((m) => ({ valor: String(m.id), rotulo: m.nome }))
+  const atual = dados.value.vendedor
+  return atual !== null && !lista.some((o) => o.valor === String(atual))
+    ? [...lista, { valor: String(atual), rotulo: nomeDe(atual) }]
+    : lista
+})
+
+// Tags (859:79724): catálogo da API; criar uma tag já a inclui no cadastro.
 const tagsAbertas = ref(false)
 const novaTag = ref('')
-function adicionarTag(tag: string) {
-  if (!dados.value.tags.includes(tag)) dados.value.tags = [...dados.value.tags, tag]
+const nomeTag = (id: number) =>
+  catalogoTags.data.value?.find((t) => t.id === id)?.nome ?? `Tag #${id}`
+function adicionarTag(id: number) {
+  if (!dados.value.tags.includes(id)) dados.value.tags = [...dados.value.tags, id]
 }
+const criacaoTag = useMutation({
+  mutationFn: (nome: string) => criarTag(http, nome),
+  onSuccess: async (tag) => {
+    await queryClient.invalidateQueries({ queryKey: chavesCadastro.tags })
+    adicionarTag(tag.id)
+    novaTag.value = ''
+  },
+  onError: async (falha, nome) => {
+    if (codigoDoErro(falha) !== 'TAG_JA_CADASTRADA') return
+    // Outra pessoa criou a mesma tag: usa a existente.
+    await queryClient.invalidateQueries({ queryKey: chavesCadastro.tags })
+    const existente = catalogoTags.data.value?.find(
+      (t) => normalizar(t.nome) === normalizar(nome.trim()),
+    )
+    if (existente) {
+      adicionarTag(existente.id)
+      novaTag.value = ''
+      criacaoTag.reset()
+    }
+  },
+})
+const erroTag = computed(() =>
+  criacaoTag.isError.value ? describeApiError(criacaoTag.error.value) : null,
+)
 function criarEAdicionar() {
-  const tag = novaTag.value.trim()
-  if (!tag) return
-  criarTag(tag)
-  adicionarTag(tag)
-  novaTag.value = ''
+  const nome = novaTag.value.trim()
+  if (!nome || criacaoTag.isPending.value) return
+  const existente = catalogoTags.data.value?.find((t) => normalizar(t.nome) === normalizar(nome))
+  if (existente) {
+    adicionarTag(existente.id)
+    novaTag.value = ''
+    return
+  }
+  criacaoTag.mutate(nome)
 }
-function removerTag(tag: string) {
-  dados.value.tags = dados.value.tags.filter((t) => t !== tag)
+function removerTag(id: number) {
+  dados.value.tags = dados.value.tags.filter((t) => t !== id)
 }
 
 // Responsáveis e Compartilhar com (859:79792, 859:79965).
 const janelaEquipe = ref<'responsaveis' | 'compartilhar' | null>(null)
-function salvarEquipe(nomes: string[]) {
-  if (janelaEquipe.value === 'responsaveis') dados.value.responsaveis = nomes
-  else dados.value.compartilhadoCom = nomes
+function salvarEquipe(ids: number[]) {
+  if (janelaEquipe.value === 'responsaveis') dados.value.responsaveis = ids
+  else dados.value.compartilhadoCom = ids
   janelaEquipe.value = null
 }
 
@@ -92,7 +173,11 @@ function salvarEquipe(nomes: string[]) {
 const campoEmEdicao = ref<CampoPersonalizado | null>(null)
 const janelaCampo = ref(false)
 const gerenciarAberta = ref(false)
-const ativos = computed(() => camposPersonalizados().filter((c) => c.ativo))
+const ativos = computed(() => (catalogoCampos.data.value ?? []).filter((c) => c.ativo))
+const SIM_NAO = [
+  { valor: 'SIM', rotulo: 'Sim' },
+  { valor: 'NAO', rotulo: 'Não' },
+]
 function abrirCampo(campo: CampoPersonalizado | null) {
   campoEmEdicao.value = campo
   gerenciarAberta.value = false
@@ -193,13 +278,15 @@ watch(
         <CampoEntrada
           v-model="dados.numeroCliente"
           rotulo="Número do cliente"
+          :maximo="30"
           placeholder="Código na concessionária"
           ajuda="Opcional"
+          :erro="erro('numeroCliente')"
         />
         <CampoEscolhaFiltro
           v-model="dados.origem"
           rotulo="Origem do contato"
-          :opcoes="opcoes(ORIGENS_CONTATO)"
+          :opcoes="opcoesDe(ROTULO_ORIGEM)"
           placeholder="Selecione uma opção"
           entrada
         />
@@ -221,10 +308,10 @@ watch(
                   :key="tag"
                   type="button"
                   class="tag"
-                  :title="`Remover ${tag}`"
+                  :title="`Remover ${nomeTag(tag)}`"
                   @click="removerTag(tag)"
                 >
-                  {{ tag }}
+                  {{ nomeTag(tag) }}
                 </button>
                 <button
                   type="button"
@@ -243,6 +330,8 @@ watch(
               <CampoEntrada
                 v-model="novaTag"
                 rotulo="Criar Tag"
+                :maximo="40"
+                :erro="erroTag"
                 @keydown.enter.prevent="criarEAdicionar"
               />
               <button
@@ -257,17 +346,18 @@ watch(
             <p class="rotulo-existentes">Tags Existentes</p>
             <div class="existentes">
               <button
-                v-for="tag in tagsExistentes()"
-                :key="tag"
+                v-for="tag in catalogoTags.data.value ?? []"
+                :key="tag.id"
                 type="button"
                 class="tag-existente"
-                :aria-pressed="dados.tags.includes(tag)"
-                @click="adicionarTag(tag)"
+                :aria-pressed="dados.tags.includes(tag.id)"
+                @click="adicionarTag(tag.id)"
               >
-                {{ tag }} <img :src="mais15" alt="" />
+                {{ tag.nome }} <img :src="mais15" alt="" />
               </button>
             </div>
           </PainelFlutuante>
+          <span v-if="erro('tags')" class="erro-campo" role="alert">{{ erro('tags') }}</span>
         </div>
         <span />
       </div>
@@ -319,25 +409,34 @@ watch(
       <legend class="cabecalho-secao"><span class="titulo-secao">Equipe Em Conta</span></legend>
       <div class="linha">
         <CampoEscolhaFiltro
-          v-model="dados.vendedor"
+          v-model="vendedor"
           rotulo="Vendedor responsável"
-          :opcoes="opcoes(EQUIPE_DEMO)"
+          :opcoes="opcoesVendedor"
           placeholder="Selecione uma opção"
           formulario
         />
         <div class="campo-equipe">
           <span class="rotulo">Responsáveis</span>
           <div class="avatares">
-            <AvatarIniciais v-for="nome in dados.responsaveis" :key="nome" :nome :tamanho="38" />
+            <AvatarIniciais
+              v-for="id in dados.responsaveis"
+              :key="id"
+              :nome="nomeDe(id)"
+              :tamanho="38"
+            />
             <button
               type="button"
               class="adicionar-pessoa"
               aria-label="Selecionar responsáveis"
+              :disabled="!podeVerEquipe"
               @click="janelaEquipe = 'responsaveis'"
             >
               <img :src="mais17" alt="" />
             </button>
           </div>
+          <span v-if="erro('responsaveis')" class="erro-campo" role="alert">
+            {{ erro('responsaveis') }}
+          </span>
         </div>
       </div>
       <div class="linha">
@@ -345,22 +444,27 @@ watch(
           <span class="rotulo">Compartilhado com</span>
           <div class="avatares">
             <AvatarIniciais
-              v-for="nome in dados.compartilhadoCom"
-              :key="nome"
-              :nome
+              v-for="id in dados.compartilhadoCom"
+              :key="id"
+              :nome="nomeDe(id)"
               :tamanho="38"
             />
             <button
               type="button"
               class="adicionar-pessoa"
               aria-label="Compartilhar com"
+              :disabled="!podeVerEquipe"
               @click="janelaEquipe = 'compartilhar'"
             >
               <img :src="mais17" alt="" />
             </button>
           </div>
+          <span v-if="erro('compartilhadoCom')" class="erro-campo" role="alert">
+            {{ erro('compartilhadoCom') }}
+          </span>
         </div>
-        <span />
+        <span v-if="erro('vendedor')" class="erro-campo" role="alert">{{ erro('vendedor') }}</span>
+        <span v-else />
       </div>
     </fieldset>
 
@@ -372,27 +476,50 @@ watch(
         </span>
       </legend>
       <div class="linha">
-        <CampoEntrada v-model="dados.cep" rotulo="CEP" placeholder="00000-000" />
+        <CampoEntrada
+          v-model="dados.cep"
+          rotulo="CEP"
+          :maximo="10"
+          placeholder="00000-000"
+          :erro="erro('cep')"
+        />
         <CampoEntrada
           v-model="dados.logradouro"
           rotulo="Rua / logradouro"
+          :maximo="150"
           placeholder="Escreva aqui…"
+          :erro="erro('logradouro')"
         />
       </div>
       <div class="linha">
-        <CampoEntrada v-model="dados.numero" rotulo="Número" placeholder="Nº" />
+        <CampoEntrada
+          v-model="dados.numero"
+          rotulo="Número"
+          :maximo="20"
+          placeholder="Nº"
+          :erro="erro('numero')"
+        />
         <CampoEntrada
           v-model="dados.complemento"
           rotulo="Complemento"
+          :maximo="80"
           placeholder="Ap, bloco, fundos…"
+          :erro="erro('complemento')"
         />
       </div>
       <div class="linha">
-        <CampoEntrada v-model="dados.bairro" rotulo="Bairro" placeholder="Escreva aqui…" />
+        <CampoEntrada
+          v-model="dados.bairro"
+          rotulo="Bairro"
+          :maximo="80"
+          placeholder="Escreva aqui…"
+          :erro="erro('bairro')"
+        />
         <CampoEntrada
           v-model="dados.cidadeUf"
           rotulo="Cidade / UF"
           placeholder="Digite para buscar"
+          :erro="erro('cidadeUf')"
         />
       </div>
     </fieldset>
@@ -408,12 +535,14 @@ watch(
         <CampoEntrada
           v-model="dados.pessoais.nascimento"
           rotulo="Data de nascimento"
+          :maximo="10"
           placeholder="DD/MM/AAAA"
+          :erro="erro('nascimento')"
         />
         <CampoEscolhaFiltro
           v-model="dados.pessoais.genero"
           rotulo="Gênero"
-          :opcoes="opcoes(GENEROS)"
+          :opcoes="opcoesDe(ROTULO_GENERO)"
           placeholder="Selecione uma opção"
           formulario
         />
@@ -422,14 +551,14 @@ watch(
         <CampoEscolhaFiltro
           v-model="dados.pessoais.estadoCivil"
           rotulo="Estado civil"
-          :opcoes="opcoes(ESTADOS_CIVIS)"
+          :opcoes="opcoesDe(ROTULO_ESTADO_CIVIL)"
           placeholder="Selecione uma opção"
           formulario
         />
         <CampoEscolhaFiltro
           v-model="dados.pessoais.nacionalidade"
           rotulo="Nacionalidade"
-          :opcoes="opcoes(NACIONALIDADES)"
+          :opcoes="opcoesDe(ROTULO_NACIONALIDADE)"
           placeholder="Selecione uma opção"
           formulario
         />
@@ -438,7 +567,9 @@ watch(
         <CampoEntrada
           v-model="dados.pessoais.naturalidade"
           rotulo="Naturalidade"
+          :maximo="100"
           placeholder="Cidade / UF"
+          :erro="erro('naturalidade')"
         />
         <span />
       </div>
@@ -463,7 +594,7 @@ watch(
         <CampoEscolhaFiltro
           v-model="dados.concessionaria"
           rotulo="Concessionária"
-          :opcoes="CONCESSIONARIAS.map((c) => ({ valor: c.rotulo, rotulo: c.rotulo }))"
+          :opcoes="CONCESSIONARIAS"
           placeholder="Selecione uma opção"
           formulario
         />
@@ -532,23 +663,29 @@ watch(
       </legend>
       <div v-if="ativos.length" class="personalizados">
         <template v-for="campo in ativos" :key="campo.id">
-          <CampoEscolhaFiltro
-            v-if="campo.tipo === 'Sim/Não'"
-            :model-value="dados.personalizados[campo.id] ?? ''"
-            :rotulo="campo.nome"
-            :opcoes="opcoes(['Sim', 'Não'])"
-            placeholder="Selecione uma opção"
-            formulario
-            @update:model-value="
-              dados.personalizados = { ...dados.personalizados, [campo.id]: $event }
-            "
-          />
+          <div v-if="campo.tipo === 'SIM_NAO'" class="campo-sim-nao">
+            <CampoEscolhaFiltro
+              :model-value="dados.personalizados[campo.id] ?? ''"
+              :rotulo="campo.nome"
+              :opcoes="SIM_NAO"
+              :obrigatorio="campo.obrigatorio"
+              placeholder="Selecione uma opção"
+              formulario
+              @update:model-value="
+                dados.personalizados = { ...dados.personalizados, [campo.id]: $event }
+              "
+            />
+            <span v-if="erro(`personalizado-${campo.id}`)" class="erro-campo" role="alert">
+              {{ erro(`personalizado-${campo.id}`) }}
+            </span>
+          </div>
           <CampoEntrada
             v-else
             :model-value="dados.personalizados[campo.id] ?? ''"
             :rotulo="campo.nome"
             :obrigatorio="campo.obrigatorio"
-            :placeholder="campo.tipo === 'Data' ? 'DD/MM/AAAA' : campo.descricao || 'Escreva aqui…'"
+            :maximo="campo.tipo === 'DATA' ? 10 : 200"
+            :placeholder="campo.tipo === 'DATA' ? 'DD/MM/AAAA' : campo.descricao || 'Escreva aqui…'"
             :erro="erro(`personalizado-${campo.id}`)"
             @update:model-value="
               dados.personalizados = { ...dados.personalizados, [campo.id]: $event }
@@ -556,7 +693,7 @@ watch(
           />
         </template>
       </div>
-      <div class="links-campos">
+      <div v-if="podeConfigurarCampos" class="links-campos">
         <button type="button" class="link-campo" @click="abrirCampo(null)">
           <img :src="mais18" alt="" /> Criar campo personalizado
         </button>
@@ -582,6 +719,8 @@ watch(
       :aberta="janelaEquipe !== null"
       :titulo="janelaEquipe === 'compartilhar' ? 'Compartilhar com' : 'Selecionar Responsáveis'"
       :botao="janelaEquipe === 'compartilhar' ? 'Salvar compartilhamento' : 'Salvar responsáveis'"
+      :equipe="equipe.data.value ?? []"
+      :nomes
       :selecionados="janelaEquipe === 'compartilhar' ? dados.compartilhadoCom : dados.responsaveis"
       @fechar="janelaEquipe = null"
       @salvar="salvarEquipe"
@@ -594,6 +733,7 @@ watch(
     />
     <JanelaGerenciarCampos
       :aberta="gerenciarAberta"
+      :campos="catalogoCampos.data.value ?? []"
       @fechar="gerenciarAberta = false"
       @novo="abrirCampo(null)"
       @editar="abrirCampo"
@@ -817,6 +957,18 @@ watch(
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 14px 20px;
+}
+
+.campo-sim-nao {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Erro de um campo sem caixa de texto própria (equipe, tags, sim/não): o do CampoEntrada. */
+.erro-campo {
+  color: var(--cor-erro);
+  font-size: 12px;
 }
 
 .links-campos {
