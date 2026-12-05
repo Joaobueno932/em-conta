@@ -1302,6 +1302,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/instituicoes/opcoes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Id, nome e situação das instituições, para escolher (só ativas) ou filtrar (inclusive inativas) (usinas:consultar, usinas:cadastrar, usinas:editar ou instituicoes:consultar) */
+        get: operations["opcoesInstituicoes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/historico": {
         parameters: {
             query?: never;
@@ -1783,7 +1800,7 @@ export interface components {
             fazendaId?: number;
             /**
              * Format: int64
-             * @description Só para usina sem fazenda; com fazendaId, 422 INSTITUICAO_DEFINIDA_PELA_FAZENDA; trocar exige usina sem UC vinculada
+             * @description Obrigatória sem fazendaId (422 INSTITUICAO_OBRIGATORIA); com fazendaId, 422 INSTITUICAO_DEFINIDA_PELA_FAZENDA; trocar exige usina sem UC vinculada
              */
             instituicaoId?: number;
             cep?: string;
@@ -2328,7 +2345,7 @@ export interface components {
             fazendaId?: number;
             /**
              * Format: int64
-             * @description Só para usina sem fazenda; com fazendaId, 422 INSTITUICAO_DEFINIDA_PELA_FAZENDA
+             * @description Obrigatória sem fazendaId (422 INSTITUICAO_OBRIGATORIA); com fazendaId, 422 INSTITUICAO_DEFINIDA_PELA_FAZENDA
              */
             instituicaoId?: number;
             cep?: string;
@@ -2958,6 +2975,13 @@ export interface components {
             /** Format: int32 */
             totalPaginas: number;
         };
+        /** @description Instituição para escolher ou filtrar, sem contagens */
+        OpcaoInstituicao: {
+            /** Format: int64 */
+            id: number;
+            nome: string;
+            ativa: boolean;
+        };
         /** @description Valores nulos: vazio ou não exibido (dado pessoal) */
         AlteracaoHistorico: {
             campo: string;
@@ -3430,7 +3454,7 @@ export interface operations {
                     "application/json": components["schemas"]["Usina"];
                 };
             };
-            /** @description INSTITUICAO_DEFINIDA_PELA_FAZENDA: fazendaId e instituicaoId juntos */
+            /** @description INSTITUICAO_DEFINIDA_PELA_FAZENDA (fazendaId e instituicaoId juntos) ou INSTITUICAO_OBRIGATORIA (sem fazendaId e sem instituicaoId) */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -4176,7 +4200,7 @@ export interface operations {
                     "application/json": components["schemas"]["Usina"];
                 };
             };
-            /** @description INSTITUICAO_DEFINIDA_PELA_FAZENDA: fazendaId e instituicaoId juntos */
+            /** @description INSTITUICAO_DEFINIDA_PELA_FAZENDA (fazendaId e instituicaoId juntos) ou INSTITUICAO_OBRIGATORIA (sem fazendaId e sem instituicaoId) */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -6258,6 +6282,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaginaHistoricoUsinas"];
+                };
+            };
+        };
+    };
+    opcoesInstituicoes: {
+        parameters: {
+            query?: {
+                incluirInativas?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpcaoInstituicao"][];
                 };
             };
         };
