@@ -222,11 +222,14 @@ com fonte, autor e data), filtros da listagem e da aba de UCs e o cadastro de in
 **Instituição (regra de 04/12/2026).** A instituição (investidor) pertence à fazenda; as usinas da
 fazenda a herdam, e a usina sem fazenda tem a própria (o banco garante "fazenda ou instituição" por
 CHECK). No cadastro da usina, com fazenda a instituição aparece só para leitura; sem fazenda é
-obrigatória (a obrigatoriedade é da tela: a API ainda aceita usina sem nenhuma das duas, por causa
-dos dados antigos). Fazenda pode ficar "Sem instituição", com filtro próprio na lista de fazendas.
-Trocar a instituição é recusado (409 `TROCA_DE_INSTITUICAO_BLOQUEADA`) se alguma usina afetada já
-teve UC vinculada; mandar `instituicaoId` com `fazendaId` dá 422; inativar instituição com fazenda ou
-usina dá 409 `INSTITUICAO_EM_USO`. As três mensagens aparecem nas telas.
+obrigatória, na tela e na API (422 `INSTITUICAO_OBRIGATORIA` desde 05/12/2026). Usinas antigas sem
+nenhuma das duas continuam sendo lidas e listadas; a primeira edição pede uma delas. Fazenda pode
+ficar "Sem instituição", com filtro próprio na lista de fazendas. Trocar a instituição efetiva é
+recusado (409 `TROCA_DE_INSTITUICAO_BLOQUEADA`) se alguma usina afetada já teve UC vinculada; mover
+sem mudar a efetiva (entre fazendas da mesma instituição, ou da fazenda de X para X direta) é livre.
+Mandar `instituicaoId` com `fazendaId` dá 422; inativar instituição com fazenda ou usina dá 409
+`INSTITUICAO_EM_USO`. As mensagens aparecem nas telas. Seletores e filtros leem
+`GET /api/v1/instituicoes/opcoes`, liberado a quem trabalha com usinas, sem `instituicoes:consultar`.
 
 | Quadro                               | nodeId                                     | Endpoint necessário                                                                                                                                                       | Campos                                                                                                                                                                                                                       |
 | ------------------------------------ | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -243,7 +246,25 @@ Pendências de backend que ficam registradas:
 - **Fazenda sem instituição.** `fazenda.instituicao_id` é opcional enquanto houver fazendas sem
   investidor. Quando todas tiverem, uma migration futura torna a coluna `NOT NULL` (conferindo antes
   que nenhuma ficou sem) e endurece o CHECK da usina para "exatamente um de fazenda ou instituição";
-  aí a obrigatoriedade deixa de ser só da tela.
+  aí as usinas antigas sem nenhuma das duas precisam estar preenchidas antes.
+- **Bloqueio de troca e módulos futuros.** Hoje a troca de instituição é bloqueada pelos vínculos de UC
+  (vigentes ou encerrados), que cobrem as faturas, pois elas são por UC. Quando os módulos de
+  **cobranças** e **contratos** existirem, a mesma checagem precisa incluí-los (cobrança ou contrato
+  ligado a qualquer usina afetada bloqueia a troca), mesmo que cheguem por outro caminho que não o
+  vínculo.
+- **Decisão de negócio pendente: instituição presa a fazendas com histórico.** Fazenda e usina não têm
+  situação ativa/inativa. Assim, uma instituição cujas fazendas já tiveram UC vinculada não pode ser
+  inativada (tem fazenda ligada) nem desvinculada dessas fazendas (a troca é bloqueada): fica ativa
+  para sempre. Opções, sem implementar:
+  1. **Situação em fazenda e usina** (ativa/encerrada): encerrar uma fazenda sem vínculo vigente a
+     tira da contagem que impede a inativação; a instituição pode ser inativada mantendo o vínculo
+     histórico, e o nome continua visível.
+  2. **Inativação com vínculos apenas históricos**: permitir inativar a instituição quando nenhuma
+     usina dela tem vínculo **vigente** (só encerrados), mantendo fazendas e usinas ligadas a ela,
+     só sem aceitar novas escolhas.
+  3. **Manter como está** e tratar caso a caso por suporte, com registro manual no histórico.
+  A opção 2 é a de menor impacto (não muda o modelo); a 1 resolve também o fim de operação de uma
+  fazenda.
 - **Usina sem cidade.** Cidade e UF da usina continuam opcionais; usina sem cidade não aparece no
   filtro de cidade e mostra "—" na localização.
 - **Exportações** de usinas e de vínculos (linha acima).
