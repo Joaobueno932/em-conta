@@ -121,6 +121,7 @@ e-mails de convite e de recuperação aparecem no Mailpit: http://localhost:8025
 | `POST /api/v1/usinas`, `GET`/`PUT /api/v1/usinas/{id}` | `usinas:cadastrar` / `consultar` / `editar` | cadastro e edição com complemento e instituição (com `versao`; `confirmarNomeRepetido`) |
 | `GET`/`POST /api/v1/fazendas`, `GET`/`PUT /api/v1/fazendas/{id}` | idem | fazendas, com instituição e filtros `instituicaoId` e `semInstituicao` |
 | `GET`/`POST /api/v1/instituicoes`, `GET`/`PUT …/{id}`, `POST …/{id}/inativacao`, `…/reativacao` | `instituicoes:*` | instituições (investidores donos das fazendas) |
+| `GET /api/v1/instituicoes/opcoes` | `usinas:consultar`, `usinas:cadastrar` ou `usinas:editar` | id, nome e situação, para seletores e filtros |
 | `GET /api/v1/usinas/{id}/historico`, `GET /api/v1/fazendas/{id}/historico` | `usinas:consultar-historico` | histórico paginado |
 | `GET /api/v1/usinas/{id}/vinculos?situacao=VIGENTES\|ENCERRADOS\|TODOS&busca=&concessionaria=&inicioDesde=` | `vinculos-usina:consultar` | vínculos da usina |
 | `GET /api/v1/associados/{id}/vinculos-usina` | `vinculos-usina:consultar` | vínculos das UCs do associado |

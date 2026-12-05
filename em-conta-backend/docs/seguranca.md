@@ -246,6 +246,7 @@ envia autoridades: o `Ator` de cada operação é montado das permissões calcul
 | `usinas:editar` | `PUT /api/v1/usinas/{id}`, `PUT /api/v1/fazendas/{id}` |
 | `usinas:consultar-historico` | `GET /api/v1/usinas/{id}/historico`, `GET /api/v1/fazendas/{id}/historico`, `GET /api/v1/instituicoes/{id}/historico` |
 | `instituicoes:consultar` | `GET /api/v1/instituicoes`, `GET /api/v1/instituicoes/{id}` |
+| `usinas:consultar`, `usinas:cadastrar`, `usinas:editar` ou `instituicoes:consultar` (qualquer uma) | `GET /api/v1/instituicoes/opcoes` (id, nome e situação, para seletores e filtros) |
 | `instituicoes:cadastrar` | `POST /api/v1/instituicoes` |
 | `instituicoes:editar` | `PUT /api/v1/instituicoes/{id}` (exige `versao`) |
 | `instituicoes:alterar-situacao` | `POST /api/v1/instituicoes/{id}/inativacao` e `…/reativacao` (exigem `versao`) |
@@ -278,7 +279,8 @@ envia autoridades: o `Ator` de cada operação é montado das permissões calcul
 
 Qualquer outra rota sob `/api/v1/associados/**` (inclusive as de faturas), `/api/v1/usinas/**`, `/api/v1/fazendas/**`,
 `/api/v1/instituicoes/**` ou `/api/v1/vinculos-usina/**` é negada mesmo com sessão. Escolher a instituição de uma
-fazenda ou usina não exige permissão extra: vale a de cadastrar ou editar a fazenda ou usina.
+fazenda ou usina não exige permissão extra: vale a de cadastrar ou editar a fazenda ou usina, e a lista de
+opções (`/instituicoes/opcoes`) é liberada a quem trabalha com usinas.
 
 **Negação por padrão**: a configuração termina em `anyRequest().denyAll()`. Uma rota nova sem regra
 explícita (e qualquer método HTTP não declarado numa rota existente) é negada, inclusive para o

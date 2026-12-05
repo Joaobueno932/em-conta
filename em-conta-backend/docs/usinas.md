@@ -35,9 +35,10 @@ usina sem fazenda tem vínculo direto com a instituição.
 |---|---|
 | Modelo | `fazenda.instituicao_id` e, só na usina sem fazenda, `usina.instituicao_id`. Nada é copiado |
 | Fazenda **ou** instituição na usina | `CHECK (fazenda_id IS NULL OR instituicao_id IS NULL)`, aplicado pelo MySQL 8.4 (desde 8.0.16; erro 3819), e conferido no serviço: `instituicaoId` com `fazendaId` → 422 `INSTITUICAO_DEFINIDA_PELA_FAZENDA` |
+| Usina sem fazenda | Precisa de instituição: criar ou editar sem `fazendaId` e sem `instituicaoId` → 422 `INSTITUICAO_OBRIGATORIA` (regra da API desde 05/12/2026). Usinas antigas sem nenhuma das duas continuam sendo lidas e listadas; a primeira edição pede uma delas. Nada foi migrado |
 | Instituição efetiva | A da fazenda ou, sem fazenda, a própria. Uma visão (`usina_instituicao_efetiva`) é a única fonte das leituras: listagem, filtro `instituicaoId` de `GET /usinas` e contagens da instituição |
 | Preenchimento | As colunas nascem anuláveis (fazendas e usinas anteriores não têm instituição). Definir a primeira instituição é livre. `GET /fazendas?semInstituicao=true` acha as que faltam |
-| Troca | Trocar ou retirar a instituição da fazenda só quando nenhuma usina dela tem UC vinculada, vigente ou encerrada; na usina, mover para fazenda de outra instituição, trocar ou retirar a instituição direta segue a mesma regra. Senão, 409 `TROCA_DE_INSTITUICAO_BLOQUEADA`. Faturas, cobranças e contratos chegam à usina pelos vínculos de UC, então o bloqueio pelos vínculos os cobre; cobranças e contratos ainda não existem |
+| Troca | Compara a instituição **efetiva** antes e depois, não a mudança de fazenda. Trocar ou retirar a instituição da fazenda só quando nenhuma usina dela tem UC vinculada, vigente ou encerrada; na usina, mover para fazenda de outra instituição ou trocar a instituição direta segue a mesma regra. Senão, 409 `TROCA_DE_INSTITUICAO_BLOQUEADA`. Mover entre fazendas da mesma instituição, ou da fazenda de X para "sem fazenda" com X direta (e o inverso), é livre mesmo com UC vinculada. Retirar a instituição de usina sem fazenda não é possível (422 `INSTITUICAO_OBRIGATORIA`). Faturas, cobranças e contratos chegam à usina pelos vínculos de UC, então o bloqueio pelos vínculos os cobre; cobranças e contratos ainda não existem |
 | Histórico | Troca da fazenda: registro na fazenda e em cada usina dela ("Instituição herdada da fazenda …"). Troca da usina: registro na usina, com a instituição efetiva antes e depois, pelo nome |
 | Inativação | Só sem fazenda nem usina sem fazenda ligada (409 `INSTITUICAO_EM_USO`, com as quantidades). Fazendas e usinas ainda não têm situação, então qualquer uma ligada bloqueia. Inativa não pode ser escolhida; o nome continua no histórico |
 | Nome | Único sem acentos e caixa (409 `INSTITUICAO_JA_CADASTRADA`); código `INS-0001` |
@@ -48,6 +49,11 @@ compartilhada, e a inativação com trava exclusiva: as duas operações não se
 
 Migration futura, depois do preenchimento: `fazenda.instituicao_id NOT NULL` e, na usina, exatamente uma das
 duas (`fazenda_id IS NOT NULL OR instituicao_id IS NOT NULL`). Ver `docs/lacunas-backend.md` do frontend.
+
+**Opções para seletores e filtros.** `GET /api/v1/instituicoes/opcoes` devolve só `id`, `nome` e `ativa`, ordenado
+por nome: por padrão as ativas (para escolher); com `incluirInativas=true`, também as inativas (para filtrar
+registros que ainda as usam). Liberado a quem tem `usinas:consultar`, `usinas:cadastrar` ou `usinas:editar`
+(fazendas usam as mesmas permissões), sem conceder `instituicoes:consultar`, que segue só com o administrador.
 
 ## Complemento cadastral da usina
 
@@ -117,6 +123,7 @@ autores.
 | `INSTITUICAO_EM_USO` | 409 | Inativar instituição com fazenda ou usina ligada (`fazendas`, `usinasSemFazenda`) |
 | `INSTITUICAO_JA_CADASTRADA` | 409 | Instituição com o mesmo nome |
 | `INSTITUICAO_DEFINIDA_PELA_FAZENDA` | 422 | `instituicaoId` numa usina com `fazendaId` |
+| `INSTITUICAO_OBRIGATORIA` | 422 | Usina sem `fazendaId` e sem `instituicaoId` (criação ou edição) |
 | `USINA_NAO_ENCONTRADA`, `FAZENDA_NAO_ENCONTRADA`, `INSTITUICAO_NAO_ENCONTRADA`, `UC_NAO_ENCONTRADA`, `VINCULO_NAO_ENCONTRADO`, `ASSOCIADO_NAO_ENCONTRADO` | 404 | Recurso inexistente |
 | `ACESSO_NEGADO` | 403 | Sem a permissão da rota |
 
