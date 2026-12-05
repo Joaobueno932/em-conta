@@ -28,7 +28,7 @@ import MenuUsina from './MenuUsina.vue'
 import {
   chavesUsinas,
   listarEquipe,
-  listarInstituicoes,
+  opcoesInstituicoes,
   listarLocalidades,
   listarUsinas,
   localizacao,
@@ -143,11 +143,9 @@ const equipe = useQuery({
   ),
 })
 const instituicoes = useQuery({
-  queryKey: [...chavesUsinas.instituicoes, 'todas'],
-  queryFn: () => listarInstituicoes(http, { situacao: 'TODAS', tamanho: 100 }),
-  enabled: computed(
-    () => podeVerInstituicoes.value && (filtrosAbertos.value || !!filtro.value.instituicaoId),
-  ),
+  queryKey: [...chavesUsinas.instituicoes, 'opcoes', true],
+  queryFn: () => opcoesInstituicoes(http, true),
+  enabled: computed(() => filtrosAbertos.value || !!filtro.value.instituicaoId),
 })
 const distintos = (valores: (string | null | undefined)[]) =>
   [...new Set(valores.filter((v): v is string => !!v))]
@@ -171,7 +169,7 @@ const RESPONSAVEIS = computed(() =>
   (equipe.data.value ?? []).map((m) => ({ valor: String(m.id), rotulo: m.nome })),
 )
 const INSTITUICOES = computed(() =>
-  (instituicoes.data.value?.itens ?? []).map((i) => ({
+  (instituicoes.data.value ?? []).map((i) => ({
     valor: String(i.id),
     rotulo: i.ativa ? i.nome : `${i.nome} (inativa)`,
   })),
@@ -344,12 +342,7 @@ const soltar = () => (arraste = null)
             rotulo="Responsável"
             :opcoes="RESPONSAVEIS"
           />
-          <ChipsFiltro
-            v-if="podeVerInstituicoes"
-            v-model="rascunho.instituicao"
-            rotulo="Instituição"
-            :opcoes="INSTITUICOES"
-          />
+          <ChipsFiltro v-model="rascunho.instituicao" rotulo="Instituição" :opcoes="INSTITUICOES" />
           <ChipsFiltro v-model="rascunho.ucs" rotulo="Unidades consumidoras" :opcoes="VINCULOS" />
         </PopoverFiltros>
         <BotaoAcao :icone="planilha19" @click="abrirExportacao">Exportar</BotaoAcao>

@@ -15,7 +15,7 @@ import {
   chavesUsinas,
   type FiltroInstituicaoFazendas,
   listarFazendas,
-  listarInstituicoes,
+  opcoesInstituicoes,
   localizacao,
   nomeInstituicao,
 } from './usinas-api'
@@ -43,9 +43,8 @@ const lista = useQuery({
 })
 /** Todas as instituições, inclusive inativas, para filtrar fazendas que ainda as tenham. */
 const instituicoes = useQuery({
-  queryKey: [...chavesUsinas.instituicoes, 'todas'],
-  queryFn: () => listarInstituicoes(http, { situacao: 'TODAS', tamanho: 100 }),
-  enabled: computed(() => temPermissao(sessao.value, 'instituicoes:consultar')),
+  queryKey: [...chavesUsinas.instituicoes, 'opcoes', true],
+  queryFn: () => opcoesInstituicoes(http, true),
 })
 const podeCadastrar = computed(() => temPermissao(sessao.value, 'usinas:cadastrar'))
 const podeEditar = computed(() => temPermissao(sessao.value, 'usinas:editar'))
@@ -113,7 +112,7 @@ function filtrarInstituicao(valor: string) {
         >
           <option value="">Todas as instituições</option>
           <option value="SEM">Sem instituição</option>
-          <option v-for="i in instituicoes.data.value?.itens ?? []" :key="i.id" :value="i.id">
+          <option v-for="i in instituicoes.data.value ?? []" :key="i.id" :value="i.id">
             {{ i.ativa ? i.nome : `${i.nome} (inativa)` }}
           </option>
         </select>

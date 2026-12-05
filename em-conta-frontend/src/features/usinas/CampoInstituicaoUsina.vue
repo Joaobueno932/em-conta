@@ -10,8 +10,8 @@ import type { FazendaSelecionada } from './CampoFazenda.vue'
 import {
   chavesUsinas,
   type InstituicaoReferencia,
-  listarInstituicoes,
   nomeInstituicao,
+  opcoesInstituicoes,
 } from './usinas-api'
 
 /**
@@ -29,13 +29,13 @@ const props = defineProps<{
 
 const http = useHttpClient()
 const ativas = useQuery({
-  queryKey: [...chavesUsinas.instituicoes, 'ativas'],
-  queryFn: () => listarInstituicoes(http, { situacao: 'ATIVAS', tamanho: 100 }),
+  queryKey: [...chavesUsinas.instituicoes, 'opcoes', false],
+  queryFn: () => opcoesInstituicoes(http),
   enabled: computed(() => !props.fazenda),
 })
 
 const opcoes = computed(() => {
-  const lista = (ativas.data.value?.itens ?? []).map((i) => ({
+  const lista = (ativas.data.value ?? []).map((i) => ({
     valor: String(i.id),
     rotulo: i.nome,
   }))

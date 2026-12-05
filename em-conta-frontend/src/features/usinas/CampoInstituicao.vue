@@ -7,8 +7,8 @@ import { useHttpClient } from '@/app/injection'
 import {
   chavesUsinas,
   type InstituicaoReferencia,
-  listarInstituicoes,
   nomeInstituicao,
+  opcoesInstituicoes,
 } from './usinas-api'
 
 /**
@@ -33,13 +33,13 @@ const valor = defineModel<number | null>({ required: true })
 
 const http = useHttpClient()
 const ativas = useQuery({
-  queryKey: [...chavesUsinas.instituicoes, 'ativas'],
-  queryFn: () => listarInstituicoes(http, { situacao: 'ATIVAS', tamanho: 100 }),
+  queryKey: [...chavesUsinas.instituicoes, 'opcoes', false],
+  queryFn: () => opcoesInstituicoes(http),
   enabled: computed(() => !props.somenteLeitura),
 })
 
 const opcoes = computed(() => {
-  const lista = (ativas.data.value?.itens ?? []).map((i) => ({ id: i.id, nome: i.nome }))
+  const lista = (ativas.data.value ?? []).map((i) => ({ id: i.id, nome: i.nome }))
   const atual = props.atual
   if (atual && !lista.some((i) => i.id === atual.id))
     lista.unshift({ id: atual.id, nome: nomeInstituicao(atual) })

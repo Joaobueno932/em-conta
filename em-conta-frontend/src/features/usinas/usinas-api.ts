@@ -20,6 +20,7 @@ export type Instituicao = components['schemas']['Instituicao']
 export type InstituicaoResumo = components['schemas']['InstituicaoResumo']
 export type InstituicaoReferencia = components['schemas']['InstituicaoReferencia']
 export type PaginaInstituicoes = components['schemas']['PaginaInstituicoes']
+export type OpcaoInstituicao = components['schemas']['OpcaoInstituicao']
 export type SituacaoInstituicoes = 'ATIVAS' | 'INATIVAS' | 'TODAS'
 export type LocalidadeUsina = components['schemas']['LocalidadeUsina']
 export type EnergiaMesUsina = components['schemas']['EnergiaMesUsina']
@@ -281,6 +282,16 @@ export function listarInstituicoes(
   return http.get<PaginaInstituicoes>(`/v1/instituicoes?${params}`)
 }
 
+/**
+ * Instituições para o seletor (só ativas) ou para os filtros (`incluirInativas`, que ainda podem ter fazendas e
+ * usinas). Liberado a quem consulta, cadastra ou edita usinas, sem precisar de instituicoes:consultar.
+ */
+export function opcoesInstituicoes(http: HttpClient, incluirInativas = false) {
+  return http.get<OpcaoInstituicao[]>(
+    `/v1/instituicoes/opcoes${incluirInativas ? '?incluirInativas=true' : ''}`,
+  )
+}
+
 /** Tags digitadas separadas por vírgula, sem vazias. */
 export function separarTags(texto: string): string[] {
   return texto
@@ -326,6 +337,8 @@ export function potenciaFormatada(kwp: number | null | undefined): string {
 export const MENSAGEM_ERRO_INSTITUICAO: Record<string, string> = {
   TROCA_DE_INSTITUICAO_BLOQUEADA:
     'A instituição não pode ser trocada: há usina com UC vinculada (vigente ou encerrada).',
+  INSTITUICAO_OBRIGATORIA:
+    'Usina sem fazenda precisa de instituição. Escolha a instituição ou uma fazenda.',
   INSTITUICAO_DEFINIDA_PELA_FAZENDA:
     'A instituição desta usina vem da fazenda; altere-a no cadastro da fazenda.',
   INSTITUICAO_EM_USO:
