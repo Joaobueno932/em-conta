@@ -26,6 +26,7 @@ class AutorizacaoParcialIntegrationTests extends ApiIntegracao {
     private long associado;
     private long uc;
     private long usina;
+    private long instituicao;
     private JsonNode vinculo;
 
     @BeforeEach
@@ -34,9 +35,16 @@ class AutorizacaoParcialIntegrationTests extends ApiIntegracao {
         long[] titular = associadoComUc(admin);
         associado = titular[0];
         uc = titular[1];
+        instituicao = novaInstituicao();
         usina = corpo(admin.post(
                         "/api/v1/usinas",
-                        Map.of("nome", "Parcial " + UUID.randomUUID(), "confirmarNomeRepetido", true)))
+                        Map.of(
+                                "nome",
+                                "Parcial " + UUID.randomUUID(),
+                                "instituicaoId",
+                                instituicao,
+                                "confirmarNomeRepetido",
+                                true)))
                 .get("id")
                 .asLong();
         vinculo = corpo(admin.post("/api/v1/usinas/" + usina + "/vinculos", Map.of("ucId", uc, "inicio", HOJE)));
@@ -68,7 +76,9 @@ class AutorizacaoParcialIntegrationTests extends ApiIntegracao {
     @Test
     void cadastroSemEdicaoEEdicaoSemCadastro() {
         Navegador cadastra = comPermissoes(Permissao.USINAS_CADASTRAR);
-        assertThat(cadastra.post("/api/v1/usinas", Map.of("nome", "Cadastrada " + UUID.randomUUID()))
+        assertThat(cadastra.post(
+                                "/api/v1/usinas",
+                                Map.of("nome", "Cadastrada " + UUID.randomUUID(), "instituicaoId", instituicao))
                         .getStatus())
                 .isEqualTo(201);
         negado(cadastra.put("/api/v1/usinas/" + usina, Map.of("versao", 0, "nome", "x")));
@@ -78,7 +88,15 @@ class AutorizacaoParcialIntegrationTests extends ApiIntegracao {
         negado(edita.post("/api/v1/usinas", Map.of("nome", "Negada")));
         MockHttpServletResponse editada = edita.put(
                 "/api/v1/usinas/" + usina,
-                Map.of("versao", 0, "nome", "Editada " + UUID.randomUUID(), "confirmarNomeRepetido", true));
+                Map.of(
+                        "versao",
+                        0,
+                        "nome",
+                        "Editada " + UUID.randomUUID(),
+                        "instituicaoId",
+                        instituicao,
+                        "confirmarNomeRepetido",
+                        true));
         assertThat(editada.getStatus()).isEqualTo(200);
     }
 

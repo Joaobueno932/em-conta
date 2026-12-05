@@ -102,6 +102,14 @@ public abstract class ApiIntegracao {
         return new long[] {associadoId, ucId};
     }
 
+    /** Instituição ativa nova, cadastrada por um administrador; usina sem fazenda precisa de uma. */
+    protected long novaInstituicao() {
+        MockHttpServletResponse resposta =
+                administrador().post("/api/v1/instituicoes", Map.of("nome", "Instituição " + UUID.randomUUID()));
+        assertThat(resposta.getStatus()).isEqualTo(201);
+        return corpo(resposta).get("id").asLong();
+    }
+
     protected long novaUc(Navegador admin, long associadoId) {
         MockHttpServletResponse uc = admin.post(
                 "/api/v1/associados/" + associadoId + "/ucs",

@@ -59,10 +59,15 @@ class UsinasIntegrationTests extends ApiIntegracao {
         assertThat(u.get("ucsVinculadas").asLong()).isZero();
         assertThat(u.get("criadoPor").get("nome").asString()).startsWith("Pessoa ");
 
-        // Só o nome é obrigatório.
-        assertThat(admin.post("/api/v1/usinas", Map.of("nome", "Mínima " + marca))
+        // Sem fazenda, basta o nome e a instituição; sem nenhuma das duas, 422.
+        assertThat(admin.post("/api/v1/usinas", Map.of("nome", "Mínima " + marca, "instituicaoId", novaInstituicao()))
                         .getStatus())
                 .isEqualTo(201);
+        MockHttpServletResponse orfa = admin.post("/api/v1/usinas", Map.of("nome", "Órfã " + marca));
+        assertThat(orfa.getStatus()).isEqualTo(422);
+        assertThat(codigo(orfa)).isEqualTo("INSTITUICAO_OBRIGATORIA");
+        assertThat(corpo(orfa).get("campos").get("instituicaoId").asString())
+                .isEqualTo("Usina sem fazenda precisa de instituição. Escolha a instituição ou uma fazenda.");
     }
 
     @Test
@@ -101,17 +106,21 @@ class UsinasIntegrationTests extends ApiIntegracao {
     void nomeParecidoGeraAvisoEConfirmacaoPermiteSalvar() {
         Navegador admin = administrador();
         String marca = marca();
-        long existente = corpo(admin.post("/api/v1/usinas", Map.of("nome", "São Miguel " + marca)))
+        long instituicao = novaInstituicao();
+        long existente = corpo(admin.post(
+                        "/api/v1/usinas", Map.of("nome", "São Miguel " + marca, "instituicaoId", instituicao)))
                 .get("id")
                 .asLong();
 
-        MockHttpServletResponse aviso = admin.post("/api/v1/usinas", Map.of("nome", "sao  miguel " + marca));
+        MockHttpServletResponse aviso =
+                admin.post("/api/v1/usinas", Map.of("nome", "sao  miguel " + marca, "instituicaoId", instituicao));
         assertThat(aviso.getStatus()).isEqualTo(409);
         assertThat(codigo(aviso)).isEqualTo("NOME_POSSIVEL_DUPLICIDADE");
         assertThat(corpo(aviso).get("existentes").get(0).get("id").asLong()).isEqualTo(existente);
 
-        MockHttpServletResponse confirmada =
-                admin.post("/api/v1/usinas", Map.of("nome", "sao  miguel " + marca, "confirmarNomeRepetido", true));
+        MockHttpServletResponse confirmada = admin.post(
+                "/api/v1/usinas",
+                Map.of("nome", "sao  miguel " + marca, "instituicaoId", instituicao, "confirmarNomeRepetido", true));
         assertThat(confirmada.getStatus()).isEqualTo(201);
 
         admin.post("/api/v1/fazendas", Map.of("nome", "Araras " + marca));
@@ -122,15 +131,37 @@ class UsinasIntegrationTests extends ApiIntegracao {
     @Test
     void edicaoComVersaoAntigaNaoSobrescreve() {
         Navegador admin = administrador();
-        JsonNode usina = corpo(admin.post("/api/v1/usinas", Map.of("nome", "Base " + marca())));
+        long instituicao = novaInstituicao();
+        JsonNode usina =
+                corpo(admin.post("/api/v1/usinas", Map.of("nome", "Base " + marca(), "instituicaoId", instituicao)));
         String url = "/api/v1/usinas/" + usina.get("id").asLong();
         long versao = usina.get("versao").asLong();
 
         MockHttpServletResponse primeira = admin.put(
-                url, Map.of("versao", versao, "nome", usina.get("nome").asString(), "cidade", "Dourados", "uf", "MS"));
+                url,
+                Map.of(
+                        "versao",
+                        versao,
+                        "nome",
+                        usina.get("nome").asString(),
+                        "instituicaoId",
+                        instituicao,
+                        "cidade",
+                        "Dourados",
+                        "uf",
+                        "MS"));
         assertThat(primeira.getStatus()).isEqualTo(200);
         MockHttpServletResponse segunda = admin.put(
-                url, Map.of("versao", versao, "nome", usina.get("nome").asString(), "cidade", "Maracaju"));
+                url,
+                Map.of(
+                        "versao",
+                        versao,
+                        "nome",
+                        usina.get("nome").asString(),
+                        "instituicaoId",
+                        instituicao,
+                        "cidade",
+                        "Maracaju"));
         assertThat(segunda.getStatus()).isEqualTo(409);
         assertThat(codigo(segunda)).isEqualTo("CONFLITO_CONCORRENTE");
         assertThat(corpo(admin.get(url)).get("cidade").asString()).isEqualTo("Dourados");
@@ -306,7 +337,7 @@ class UsinasIntegrationTests extends ApiIntegracao {
         long a = corpo(admin.post("/api/v1/usinas", Map.of("nome", "Alfa " + marca, "fazendaId", fazenda, "uf", "MS")))
                 .get("id")
                 .asLong();
-        admin.post("/api/v1/usinas", Map.of("nome", "Beta " + marca, "uf", "MT"));
+        admin.post("/api/v1/usinas", Map.of("nome", "Beta " + marca, "instituicaoId", novaInstituicao(), "uf", "MT"));
         admin.post("/api/v1/usinas", Map.of("nome", "Gama " + marca, "fazendaId", fazenda, "uf", "MS"));
         vincular(admin, a, associadoComUc(admin)[1], HOJE);
 
@@ -366,11 +397,13 @@ class UsinasIntegrationTests extends ApiIntegracao {
         String email = emailUnico("autor-usina");
         Usuario autor = criarAtivo(email, Perfil.ADMINISTRADOR);
         Navegador navegador = logado(email);
-        JsonNode usina =
-                corpo(navegador.post("/api/v1/usinas", Map.of("nome", "Histórico " + marca(), "cep", "79100000")));
+        long instituicao = novaInstituicao();
+        JsonNode usina = corpo(navegador.post(
+                "/api/v1/usinas",
+                Map.of("nome", "Histórico " + marca(), "instituicaoId", instituicao, "cep", "79100000")));
         long id = usina.get("id").asLong();
         Map<String, Object> edicao =
-                new HashMap<>(Map.of("versao", 0, "nome", usina.get("nome").asString()));
+                new HashMap<>(Map.of("versao", 0, "nome", usina.get("nome").asString(), "instituicaoId", instituicao));
         edicao.put("cep", "79100001");
         edicao.put("cidade", "Terenos");
         navegador.put("/api/v1/usinas/" + id, edicao);
@@ -413,7 +446,14 @@ class UsinasIntegrationTests extends ApiIntegracao {
 
     private long novaUsina(Navegador admin) {
         MockHttpServletResponse resposta = admin.post(
-                "/api/v1/usinas", Map.of("nome", "Usina " + UUID.randomUUID(), "confirmarNomeRepetido", true));
+                "/api/v1/usinas",
+                Map.of(
+                        "nome",
+                        "Usina " + UUID.randomUUID(),
+                        "instituicaoId",
+                        novaInstituicao(),
+                        "confirmarNomeRepetido",
+                        true));
         assertThat(resposta.getStatus()).isEqualTo(201);
         return corpo(resposta).get("id").asLong();
     }

@@ -42,9 +42,19 @@ class UsinaTests {
     }
 
     @Test
+    void semFazendaNemInstituicaoERecusadaCom422() {
+        assertThatThrownBy(() -> Usina.nova(dados(null, null), ComplementoUsina.VAZIO, 1, AGORA))
+                .isInstanceOfSatisfying(FalhaUsinas.class, f -> {
+                    assertThat(f.status()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
+                    assertThat(f.codigo()).isEqualTo("INSTITUICAO_OBRIGATORIA");
+                    assertThat(f.campo()).isEqualTo("instituicaoId");
+                });
+    }
+
+    @Test
     void coordenadasVemJuntasDentroDosLimitesEArredondadasASeisCasas() {
         Usina usina = Usina.nova(
-                dados(null, null),
+                dados(null, 2L),
                 complemento(new BigDecimal("-20.46971249"), new BigDecimal("-54.62015"), null),
                 1,
                 AGORA);
@@ -57,7 +67,7 @@ class UsinaTests {
                 complemento(null, BigDecimal.ONE, null),
                 complemento(new BigDecimal("90.1"), BigDecimal.ZERO, null),
                 complemento(BigDecimal.ZERO, new BigDecimal("-180.01"), null))) {
-            assertThatThrownBy(() -> Usina.nova(dados(null, null), invalido, 1, AGORA))
+            assertThatThrownBy(() -> Usina.nova(dados(null, 2L), invalido, 1, AGORA))
                     .isInstanceOfSatisfying(
                             FalhaUsinas.class, f -> assertThat(f.campo()).isEqualTo("coordenadas"));
         }
@@ -65,12 +75,12 @@ class UsinaTests {
 
     @Test
     void potenciaPositivaComAteTresCasas() {
-        assertThat(Usina.nova(dados(null, null), complemento(null, null, new BigDecimal("1200.500")), 1, AGORA)
+        assertThat(Usina.nova(dados(null, 2L), complemento(null, null, new BigDecimal("1200.500")), 1, AGORA)
                         .getPotenciaKwp())
                 .isEqualByComparingTo("1200.5");
         for (String valor : List.of("0", "-1", "1.2345", "1000000000")) {
-            assertThatThrownBy(() ->
-                            Usina.nova(dados(null, null), complemento(null, null, new BigDecimal(valor)), 1, AGORA))
+            assertThatThrownBy(
+                            () -> Usina.nova(dados(null, 2L), complemento(null, null, new BigDecimal(valor)), 1, AGORA))
                     .isInstanceOfSatisfying(
                             FalhaUsinas.class, f -> assertThat(f.campo()).isEqualTo("potenciaKwp"));
         }

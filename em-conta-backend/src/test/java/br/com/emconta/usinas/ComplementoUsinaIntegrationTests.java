@@ -28,7 +28,8 @@ class ComplementoUsinaIntegrationTests extends ApiIntegracao {
     void gravaEDevolveOComplementoComAEstimativaIdentificada() {
         Navegador admin = administrador();
         Usuario responsavel = criarAtivo(emailUnico("resp-usina"));
-        Map<String, Object> corpo = new HashMap<>(Map.of("nome", "Completa " + marca()));
+        long instituicao = novaInstituicao();
+        Map<String, Object> corpo = new HashMap<>(Map.of("nome", "Completa " + marca(), "instituicaoId", instituicao));
         corpo.put("responsavelId", responsavel.getId());
         corpo.put("coordenadas", Map.of("latitude", -20.46971234, "longitude", -54.6201));
         corpo.put("potenciaKwp", 1200.5);
@@ -69,6 +70,7 @@ class ComplementoUsinaIntegrationTests extends ApiIntegracao {
         Map<String, Object> semComplemento =
                 new HashMap<>(Map.of("versao", editada.get("versao").asLong()));
         semComplemento.put("nome", u.get("nome").asString());
+        semComplemento.put("instituicaoId", instituicao);
         JsonNode limpa = corpo(admin.put("/api/v1/usinas/" + id, semComplemento));
         assertThat(limpa.get("estimativaMensal").isNull()).isTrue();
         assertThat(limpa.get("recebeNovosClientes").asBoolean()).isTrue();
@@ -134,8 +136,10 @@ class ComplementoUsinaIntegrationTests extends ApiIntegracao {
     void responsavelDesativadoContinuaNaUsinaMasNaoEntraEmOutra() {
         Navegador admin = administrador();
         Usuario responsavel = criarAtivo(emailUnico("resp-desativado"));
-        JsonNode usina = corpo(
-                admin.post("/api/v1/usinas", Map.of("nome", "Resp " + marca(), "responsavelId", responsavel.getId())));
+        long instituicao = novaInstituicao();
+        JsonNode usina = corpo(admin.post(
+                "/api/v1/usinas",
+                Map.of("nome", "Resp " + marca(), "instituicaoId", instituicao, "responsavelId", responsavel.getId())));
         jdbc.sql("update usuario set situacao = 'DESATIVADO', desativado_em = now(6) where id = :id")
                 .param("id", responsavel.getId())
                 .update();
@@ -147,6 +151,8 @@ class ComplementoUsinaIntegrationTests extends ApiIntegracao {
                         usina.get("versao").asLong(),
                         "nome",
                         usina.get("nome").asString(),
+                        "instituicaoId",
+                        instituicao,
                         "responsavelId",
                         responsavel.getId()));
         assertThat(mantida.getStatus()).isEqualTo(200);
@@ -228,7 +234,8 @@ class ComplementoUsinaIntegrationTests extends ApiIntegracao {
         Navegador admin = administrador();
         String nome = "Duplicada " + marca();
         long existente = criar(admin, Map.of("nome", nome, "cidade", "Terenos", "uf", "MS"));
-        JsonNode aviso = corpo(admin.post("/api/v1/usinas", Map.of("nome", nome.toUpperCase())));
+        JsonNode aviso = corpo(
+                admin.post("/api/v1/usinas", Map.of("nome", nome.toUpperCase(), "instituicaoId", novaInstituicao())));
         assertThat(aviso.get("existentes").get(0).get("cidade").asString()).isEqualTo("Terenos");
         assertThat(aviso.get("existentes").get(0).get("uf").asString()).isEqualTo("MS");
 
@@ -249,13 +256,16 @@ class ComplementoUsinaIntegrationTests extends ApiIntegracao {
     private String campoComErro(Navegador admin, Map<String, Object> extras) {
         Map<String, Object> corpo = new HashMap<>(extras);
         corpo.put("nome", "Inválida " + marca());
+        corpo.put("instituicaoId", novaInstituicao());
         MockHttpServletResponse resposta = admin.post("/api/v1/usinas", corpo);
         assertThat(resposta.getStatus()).isEqualTo(400);
         return corpo(resposta).get("campos").properties().iterator().next().getKey();
     }
 
     private long criar(Navegador admin, Map<String, Object> dados) {
-        MockHttpServletResponse resposta = admin.post("/api/v1/usinas", dados);
+        Map<String, Object> corpo = new HashMap<>(dados);
+        corpo.putIfAbsent("instituicaoId", novaInstituicao());
+        MockHttpServletResponse resposta = admin.post("/api/v1/usinas", corpo);
         assertThat(resposta.getStatus()).isEqualTo(201);
         return corpo(resposta).get("id").asLong();
     }
