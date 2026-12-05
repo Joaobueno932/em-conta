@@ -66,14 +66,8 @@ function api(responderFazendas: (url: string) => Response | Promise<Response> = 
       jsonResponse({ itens: [], pagina: 0, tamanho: 10, totalItens: 0, totalPaginas: 0 }),
     'GET /api/v1/usinas/5': () =>
       jsonResponse(usina({ id: 150, codigo: 'FZD-0150', nome: 'Fazenda Distante' })),
-    'GET /api/v1/instituicoes': () =>
-      jsonResponse({
-        itens: [{ ...INSTITUICAO, fazendas: 1, usinas: 1 }],
-        pagina: 0,
-        tamanho: 100,
-        totalItens: 1,
-        totalPaginas: 1,
-      }),
+    'GET /api/v1/instituicoes/opcoes': () =>
+      jsonResponse([{ id: INSTITUICAO.id, nome: INSTITUICAO.nome, ativa: true }]),
     'POST /api/v1/usinas': (init) => {
       corpos.push(JSON.parse(String(init?.body)))
       return jsonResponse(usina(), 201)

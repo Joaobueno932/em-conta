@@ -29,6 +29,13 @@ const instituicoes = () =>
     { ...SUL, fazendas: 1, usinas: 2 },
     { ...ANTIGO, fazendas: 0, usinas: 0 },
   ])
+/** Opções do seletor (só ativas) e dos filtros (`incluirInativas=true`). */
+const opcoes = (_init?: RequestInit, url = '') =>
+  jsonResponse(
+    [SUL, ANTIGO]
+      .filter((i) => i.ativa || url.includes('incluirInativas=true'))
+      .map(({ id, nome, ativa }) => ({ id, nome, ativa })),
+  )
 const detalhe = (i: typeof SUL, versao = 4) => ({
   ...i,
   criadoEm: '2026-12-01T12:00:00Z',
@@ -60,7 +67,7 @@ describe('fazendas e instituição', () => {
   it('lista mostra a instituição ou "Sem instituição" e filtra pela API', async () => {
     const { fetchFn, chamadas } = apiFalsa({
       'GET /api/v1/auth/sessao': sessao(),
-      'GET /api/v1/instituicoes': instituicoes,
+      'GET /api/v1/instituicoes/opcoes': opcoes,
       'GET /api/v1/fazendas': () =>
         pagina([
           { id: 7, codigo: 'FZD-0007', nome: 'Boa Vista', instituicao: SUL, usinas: 2 },
@@ -95,7 +102,7 @@ describe('fazendas e instituição', () => {
     const { fetchFn } = apiFalsa({
       ...csrf(),
       'GET /api/v1/auth/sessao': sessao(),
-      'GET /api/v1/instituicoes': instituicoes,
+      'GET /api/v1/instituicoes/opcoes': opcoes,
       'GET /api/v1/fazendas/7': () => jsonResponse(fazenda({ instituicao: ANTIGO })),
       'PUT /api/v1/fazendas/7': (init) => {
         corpos.push(JSON.parse(String(init?.body)))

@@ -18,17 +18,14 @@ const TODAS = [
 ]
 
 const INSTITUICAO = { id: 2, codigo: 'INS-0002', nome: 'Investidor Sul', ativa: true }
-const instituicoes = () =>
-  jsonResponse({
-    itens: [
-      { ...INSTITUICAO, fazendas: 1, usinas: 1 },
-      { id: 3, codigo: 'INS-0003', nome: 'Fundo Antigo', ativa: false, fazendas: 0, usinas: 1 },
-    ],
-    pagina: 0,
-    tamanho: 100,
-    totalItens: 2,
-    totalPaginas: 1,
-  })
+
+/** Opções do seletor (só ativas) e dos filtros (`incluirInativas=true`). */
+const opcoes = (_init?: RequestInit, url = '') =>
+  jsonResponse(
+    [INSTITUICAO, { id: 3, codigo: 'INS-0003', nome: 'Fundo Antigo', ativa: false }]
+      .filter((i) => i.ativa || url.includes('incluirInativas=true'))
+      .map(({ id, nome, ativa }) => ({ id, nome, ativa })),
+  )
 
 const sessao =
   (permissoes = TODAS) =>
@@ -192,7 +189,7 @@ describe('listagem de usinas — overlays', () => {
           { uf: 'GO', cidade: 'Rio Verde' },
           { uf: 'MS', cidade: 'Sidrolândia' },
         ]),
-      'GET /api/v1/instituicoes': instituicoes,
+      'GET /api/v1/instituicoes/opcoes': opcoes,
     })
 
   it('mostra os dados do complemento e a instituição efetiva vindos da API', async () => {
@@ -305,7 +302,7 @@ describe('cadastro de usina', () => {
         return jsonResponse(usina({ nome: 'Sao Miguel' }), 201)
       },
       'GET /api/v1/usinas/5': () => jsonResponse(usina({ nome: 'Sao Miguel' })),
-      'GET /api/v1/instituicoes': instituicoes,
+      'GET /api/v1/instituicoes/opcoes': opcoes,
     })
     const { router } = await montarApp(fetchFn, '/usinas/nova')
     const janela = await screen.findByRole('dialog', { name: 'Nova usina' })
@@ -340,6 +337,54 @@ describe('cadastro de usina', () => {
       instituicaoId: 2,
       confirmarNomeRepetido: true,
     })
+  })
+
+  it('usuário sem permissão de instituições cadastra usina sem fazenda escolhendo a instituição', async () => {
+    const corpos: Record<string, unknown>[] = []
+    const { fetchFn, chamadas } = apiFalsa({
+      ...csrf(),
+      'GET /api/v1/auth/sessao': sessao(['usinas:consultar', 'usinas:cadastrar']),
+      'GET /api/v1/usinas': paginaVazia,
+      'GET /api/v1/instituicoes/opcoes': opcoes,
+      'POST /api/v1/usinas': (init) => {
+        corpos.push(JSON.parse(String(init?.body)))
+        return jsonResponse(usina(), 201)
+      },
+    })
+    await montarApp(fetchFn, '/usinas/nova')
+    const janela = await screen.findByRole('dialog', { name: 'Nova usina' })
+    await fireEvent.update(within(janela).getByLabelText(/Nome da usina/), 'Usina Parcial')
+    // Só as ativas são oferecidas para escolha.
+    await within(janela).findByRole('option', { name: 'Investidor Sul' })
+    expect(within(janela).queryByRole('option', { name: /Fundo Antigo/ })).not.toBeInTheDocument()
+    await fireEvent.update(within(janela).getByLabelText(/Instituição \/ investidor/), '2')
+    await fireEvent.click(within(janela).getByRole('button', { name: 'Salvar usina' }))
+
+    // O aviso de sucesso pode ter sobrado do teste anterior; o que vale é o envio.
+    await waitFor(() => expect(corpos).toHaveLength(1))
+    expect(corpos[0]).toMatchObject({ nome: 'Usina Parcial', instituicaoId: 2 })
+    expect(chamadas).not.toContain('GET /api/v1/instituicoes')
+    expect(screen.queryByRole('link', { name: 'Instituições' })).not.toBeInTheDocument()
+  })
+
+  it('422 de instituição obrigatória vindo da API aparece na janela', async () => {
+    const { fetchFn } = apiFalsa({
+      ...csrf(),
+      'GET /api/v1/auth/sessao': sessao(),
+      'GET /api/v1/usinas': paginaVazia,
+      'GET /api/v1/instituicoes/opcoes': opcoes,
+      'POST /api/v1/usinas': () =>
+        problema(422, 'INSTITUICAO_OBRIGATORIA', 'Usina sem fazenda precisa de instituição.'),
+    })
+    await montarApp(fetchFn, '/usinas/nova')
+    const janela = await screen.findByRole('dialog', { name: 'Nova usina' })
+    await fireEvent.update(within(janela).getByLabelText(/Nome da usina/), 'Sem instituição')
+    await within(janela).findByRole('option', { name: 'Investidor Sul' })
+    await fireEvent.update(within(janela).getByLabelText(/Instituição \/ investidor/), '2')
+    await fireEvent.click(within(janela).getByRole('button', { name: 'Salvar usina' }))
+    expect(
+      await within(janela).findByText(/Usina sem fazenda precisa de instituição\. Escolha/),
+    ).toBeInTheDocument()
   })
 
   it('conflito de versão preserva o texto e oferece recarga', async () => {
