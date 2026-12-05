@@ -155,6 +155,14 @@ public class Usina {
                     "instituicaoId",
                     "Usina com fazenda usa a instituição da fazenda. Não informe a instituição, ou retire a fazenda.");
         }
+        // Cadastro e edição gravam sempre fazenda ou instituição; usinas antigas sem nenhuma das duas continuam
+        // legíveis, e a primeira edição pede uma delas.
+        if (dados.fazendaId() == null && dados.instituicaoId() == null) {
+            throw FalhaUsinas.regraViolada(
+                    "INSTITUICAO_OBRIGATORIA",
+                    "instituicaoId",
+                    "Usina sem fazenda precisa de instituição. Escolha a instituição ou uma fazenda.");
+        }
         instituicaoId = dados.instituicaoId();
     }
 

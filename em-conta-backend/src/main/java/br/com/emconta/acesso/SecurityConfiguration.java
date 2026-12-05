@@ -178,6 +178,14 @@ class SecurityConfiguration {
                             "/api/v1/usinas/*/historico",
                             "/api/v1/instituicoes/*/historico")
                     .hasAuthority(Permissao.USINAS_CONSULTAR_HISTORICO.autoridade());
+            // Opções para escolher e filtrar a instituição em fazendas e usinas: quem consulta, cadastra ou edita
+            // usinas (fazendas usam as mesmas permissões), sem precisar de instituicoes:consultar.
+            auth.requestMatchers(HttpMethod.GET, "/api/v1/instituicoes/opcoes")
+                    .hasAnyAuthority(
+                            Permissao.USINAS_CONSULTAR.autoridade(),
+                            Permissao.USINAS_CADASTRAR.autoridade(),
+                            Permissao.USINAS_EDITAR.autoridade(),
+                            Permissao.INSTITUICOES_CONSULTAR.autoridade());
             auth.requestMatchers(HttpMethod.GET, "/api/v1/instituicoes", "/api/v1/instituicoes/*")
                     .hasAuthority(Permissao.INSTITUICOES_CONSULTAR.autoridade());
             auth.requestMatchers(HttpMethod.POST, "/api/v1/instituicoes")

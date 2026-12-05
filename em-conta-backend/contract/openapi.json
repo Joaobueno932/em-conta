@@ -140,7 +140,7 @@
             }
           },
           "422" : {
-            "description" : "INSTITUICAO_DEFINIDA_PELA_FAZENDA: fazendaId e instituicaoId juntos",
+            "description" : "INSTITUICAO_DEFINIDA_PELA_FAZENDA (fazendaId e instituicaoId juntos) ou INSTITUICAO_OBRIGATORIA (sem fazendaId e sem instituicaoId)",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1175,7 +1175,7 @@
             }
           },
           "422" : {
-            "description" : "INSTITUICAO_DEFINIDA_PELA_FAZENDA: fazendaId e instituicaoId juntos",
+            "description" : "INSTITUICAO_DEFINIDA_PELA_FAZENDA (fazendaId e instituicaoId juntos) ou INSTITUICAO_OBRIGATORIA (sem fazendaId e sem instituicaoId)",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -4071,6 +4071,37 @@
         }
       }
     },
+    "/api/v1/instituicoes/opcoes" : {
+      "get" : {
+        "tags" : [ "Usinas" ],
+        "summary" : "Id, nome e situação das instituições, para escolher (só ativas) ou filtrar (inclusive inativas) (usinas:consultar, usinas:cadastrar, usinas:editar ou instituicoes:consultar)",
+        "operationId" : "opcoesInstituicoes",
+        "parameters" : [ {
+          "name" : "incluirInativas",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/OpcaoInstituicao"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/historico" : {
       "get" : {
         "tags" : [ "Associados" ],
@@ -5324,7 +5355,7 @@
           "instituicaoId" : {
             "type" : "integer",
             "format" : "int64",
-            "description" : "Só para usina sem fazenda; com fazendaId, 422 INSTITUICAO_DEFINIDA_PELA_FAZENDA; trocar exige usina sem UC vinculada"
+            "description" : "Obrigatória sem fazendaId (422 INSTITUICAO_OBRIGATORIA); com fazendaId, 422 INSTITUICAO_DEFINIDA_PELA_FAZENDA; trocar exige usina sem UC vinculada"
           },
           "cep" : {
             "type" : "string",
@@ -6664,7 +6695,7 @@
           "instituicaoId" : {
             "type" : "integer",
             "format" : "int64",
-            "description" : "Só para usina sem fazenda; com fazendaId, 422 INSTITUICAO_DEFINIDA_PELA_FAZENDA"
+            "description" : "Obrigatória sem fazendaId (422 INSTITUICAO_OBRIGATORIA); com fazendaId, 422 INSTITUICAO_DEFINIDA_PELA_FAZENDA"
           },
           "cep" : {
             "type" : "string",
@@ -8202,6 +8233,23 @@
           }
         },
         "required" : [ "itens", "pagina", "tamanho", "totalItens", "totalPaginas" ]
+      },
+      "OpcaoInstituicao" : {
+        "type" : "object",
+        "description" : "Instituição para escolher ou filtrar, sem contagens",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "nome" : {
+            "type" : "string"
+          },
+          "ativa" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "ativa", "id", "nome" ]
       },
       "AlteracaoHistorico" : {
         "type" : "object",

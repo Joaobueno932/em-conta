@@ -325,6 +325,21 @@ public class ConsultaUsinas {
         return new PageImpl<>(itens, PageRequest.of(pagina, tamanho), total);
     }
 
+    public record OpcaoInstituicao(long id, String nome, boolean ativa) {}
+
+    /**
+     * Instituições para escolher (só ativas) ou filtrar (com as inativas, que ainda podem ter fazendas e usinas),
+     * por nome. Sem paginação: a lista é pequena e serve a um seletor.
+     */
+    @Transactional(readOnly = true)
+    public List<OpcaoInstituicao> opcoesInstituicoes(boolean incluirInativas) {
+        return jdbc.sql("select id, nome, ativa from instituicao" + (incluirInativas ? "" : " where ativa")
+                        + " order by nome, id")
+                .query((rs, linha) ->
+                        new OpcaoInstituicao(rs.getLong("id"), rs.getString("nome"), rs.getBoolean("ativa")))
+                .list();
+    }
+
     /** Instituição efetiva de uma usina, pela visão única. */
     @Transactional(readOnly = true)
     public Optional<ReferenciaInstituicao> instituicaoEfetiva(long usinaId) {

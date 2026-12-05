@@ -33,7 +33,8 @@ final class UsinasApi {
     private static final String DESCRICAO_INSTITUICAO_FAZENDA =
             "Instituição (investidor) da fazenda; as usinas dela a herdam. Opcional enquanto houver fazendas sem";
     private static final String DESCRICAO_INSTITUICAO_USINA =
-            "Só para usina sem fazenda; com fazendaId, 422 INSTITUICAO_DEFINIDA_PELA_FAZENDA";
+            "Obrigatória sem fazendaId (422 INSTITUICAO_OBRIGATORIA); com fazendaId, 422"
+                    + " INSTITUICAO_DEFINIDA_PELA_FAZENDA";
 
     @Schema(name = "FazendaRequest")
     record FazendaRequest(
@@ -264,6 +265,12 @@ final class UsinasApi {
             @Schema(requiredMode = REQUIRED) Instant atualizadoEm,
             @Schema(requiredMode = REQUIRED) AutorResponse atualizadoPor,
             @Schema(requiredMode = REQUIRED) long versao) {}
+
+    @Schema(name = "OpcaoInstituicao", description = "Instituição para escolher ou filtrar, sem contagens")
+    record OpcaoInstituicaoResponse(
+            @Schema(requiredMode = REQUIRED) long id,
+            @Schema(requiredMode = REQUIRED) String nome,
+            @Schema(requiredMode = REQUIRED) boolean ativa) {}
 
     @Schema(name = "InstituicaoResumo")
     record InstituicaoResumoResponse(

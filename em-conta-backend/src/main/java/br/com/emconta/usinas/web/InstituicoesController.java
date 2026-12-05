@@ -10,6 +10,7 @@ import br.com.emconta.usinas.web.UsinasApi.EdicaoInstituicaoRequest;
 import br.com.emconta.usinas.web.UsinasApi.InstituicaoRequest;
 import br.com.emconta.usinas.web.UsinasApi.InstituicaoResponse;
 import br.com.emconta.usinas.web.UsinasApi.InstituicaoResumoResponse;
+import br.com.emconta.usinas.web.UsinasApi.OpcaoInstituicaoResponse;
 import br.com.emconta.usinas.web.UsinasApi.PaginaHistoricoResponse;
 import br.com.emconta.usinas.web.UsinasApi.PaginaInstituicoesResponse;
 import br.com.emconta.usinas.web.UsinasApi.SituacaoInstituicaoRequest;
@@ -76,6 +77,17 @@ class InstituicoesController {
                 page.getSize(),
                 page.getTotalElements(),
                 page.getTotalPages());
+    }
+
+    @GetMapping("/opcoes")
+    @Operation(
+            operationId = "opcoesInstituicoes",
+            summary = "Id, nome e situação das instituições, para escolher (só ativas) ou filtrar (inclusive inativas)"
+                    + " (usinas:consultar, usinas:cadastrar, usinas:editar ou instituicoes:consultar)")
+    List<OpcaoInstituicaoResponse> opcoes(@RequestParam(defaultValue = "false") boolean incluirInativas) {
+        return consulta.opcoesInstituicoes(incluirInativas).stream()
+                .map(i -> new OpcaoInstituicaoResponse(i.id(), i.nome(), i.ativa()))
+                .toList();
     }
 
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)

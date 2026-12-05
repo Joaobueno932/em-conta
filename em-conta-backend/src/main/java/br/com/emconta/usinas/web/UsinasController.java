@@ -263,7 +263,8 @@ class UsinasController {
     @ApiResponse(responseCode = "409", description = "NOME_POSSIVEL_DUPLICIDADE (com existentes); reenviar confirmando")
     @ApiResponse(
             responseCode = "422",
-            description = "INSTITUICAO_DEFINIDA_PELA_FAZENDA: fazendaId e instituicaoId juntos")
+            description = "INSTITUICAO_DEFINIDA_PELA_FAZENDA (fazendaId e instituicaoId juntos) ou"
+                    + " INSTITUICAO_OBRIGATORIA (sem fazendaId e sem instituicaoId)")
     ResponseEntity<UsinaResponse> cadastrarUsina(@Valid @RequestBody UsinaRequest corpo) {
         Usina usina = cadastro.cadastrarUsina(
                 autoria.usuarioAtual(),
@@ -290,7 +291,8 @@ class UsinasController {
                     + " UC vinculada)")
     @ApiResponse(
             responseCode = "422",
-            description = "INSTITUICAO_DEFINIDA_PELA_FAZENDA: fazendaId e instituicaoId juntos")
+            description = "INSTITUICAO_DEFINIDA_PELA_FAZENDA (fazendaId e instituicaoId juntos) ou"
+                    + " INSTITUICAO_OBRIGATORIA (sem fazendaId e sem instituicaoId)")
     UsinaResponse editarUsina(@PathVariable long id, @Valid @RequestBody EdicaoUsinaRequest corpo) {
         return resposta(cadastro.alterarUsina(
                 autoria.usuarioAtual(),
