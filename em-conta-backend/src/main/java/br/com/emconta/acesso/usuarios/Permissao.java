@@ -63,6 +63,8 @@ public enum Permissao {
     ATENDIMENTO_REPROCESSAR("atendimento:reprocessar"),
     /** Definir setor e etiquetas do atendimento em andamento (só o responsável atual). */
     ATENDIMENTO_CLASSIFICAR("atendimento:classificar"),
+    /** Indicadores do atendimento (Dashboard): espera, 1ª resposta, duração e desempenho por atendente. */
+    ATENDIMENTO_CONSULTAR_INDICADORES("atendimento:consultar-indicadores"),
     /** Cadastro de setores do atendimento (a consulta acompanha {@code atendimento:consultar}). */
     SETORES_CADASTRAR("setores:cadastrar"),
     SETORES_EDITAR("setores:editar"),

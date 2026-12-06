@@ -237,6 +237,11 @@ class SecurityConfiguration {
             // Atendimento pelo WhatsApp.
             auth.requestMatchers(
                             HttpMethod.GET,
+                            "/api/v1/atendimento/indicadores/ao-vivo",
+                            "/api/v1/atendimento/indicadores/periodo")
+                    .hasAuthority(Permissao.ATENDIMENTO_CONSULTAR_INDICADORES.autoridade());
+            auth.requestMatchers(
+                            HttpMethod.GET,
                             "/api/v1/atendimento/canal",
                             "/api/v1/atendimento/presenca",
                             "/api/v1/atendimento/atendimentos",

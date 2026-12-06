@@ -55,6 +55,7 @@ public enum Perfil {
                     Permissao.ATENDIMENTO_VINCULAR_ASSOCIADO,
                     Permissao.ATENDIMENTO_REPROCESSAR,
                     Permissao.ATENDIMENTO_CLASSIFICAR,
+                    Permissao.ATENDIMENTO_CONSULTAR_INDICADORES,
                     Permissao.SETORES_CADASTRAR,
                     Permissao.SETORES_EDITAR,
                     Permissao.SETORES_ALTERAR_SITUACAO,
