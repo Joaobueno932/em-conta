@@ -3,7 +3,7 @@
  * backend modelos internos, proposta comercial, checklist de documentos nem integração com o
  * sistema de assinatura (docs/lacunas-backend.md); os valores são os dos quadros do protótipo.
  */
-import { disponivel, modelosDemo } from '@/features/documentos/documentos.mock'
+import { disponivel, type Modelo, type TipoContrato } from '@/features/documentos/documentos-api'
 
 import { modoSimulado, responder } from '../simulacao.mock'
 import { registrarContrato, type ContratoResumo } from './contratos.mock'
@@ -46,40 +46,25 @@ export interface AssociadoContratacao {
 }
 
 /**
- * Os modelos internos são os de Documentos (SM-01): cada tipo de contrato usa a versão disponível do
- * modelo correspondente, e um modelo sem versão disponível não aparece. Disponibilizar uma versão nova
+ * Os modelos internos são os de Documentos (SM-01, lidos da API): cada tipo de contrato usa a versão
+ * disponível do primeiro modelo daquele tipo, e um modelo sem versão disponível não aparece. Disponibilizar uma versão nova
  * em Documentos muda a versão oferecida aqui; contratos já emitidos preservam a deles.
  */
-const MODELO_DO_TIPO = [
-  {
-    valor: 'TERMO_ADESAO',
-    titulo: 'Termo de Adesão',
-    documento: 'Termo de Adesão — Pessoa Física',
-    uso: 'primeira contratação do associado',
-  },
-  {
-    valor: 'ADITIVO_UC',
-    titulo: 'Aditivo de UC',
-    documento: 'Aditivo de substituição de UC',
-    uso: 'inclusão de UC para associado existente',
-  },
-  {
-    valor: 'TERMO_CANCELAMENTO',
-    titulo: 'Termo de Cancelamento',
-    documento: 'Termo de Cancelamento',
-    uso: 'encerramento contratual',
-  },
+const MODELO_DO_TIPO: { valor: string; tipo: TipoContrato; uso: string }[] = [
+  { valor: 'TERMO_ADESAO', tipo: 'Adesão', uso: 'primeira contratação do associado' },
+  { valor: 'ADITIVO_UC', tipo: 'Aditivo', uso: 'inclusão de UC para associado existente' },
+  { valor: 'TERMO_CANCELAMENTO', tipo: 'Cancelamento', uso: 'encerramento contratual' },
 ]
 
-export function modelosInternos(): ModeloInterno[] {
+export function modelosInternos(modelos: readonly Modelo[]): ModeloInterno[] {
   return MODELO_DO_TIPO.flatMap((t) => {
-    const m = modelosDemo().find((x) => x.nome === t.documento)
+    const m = modelos.find((x) => x.tipo === t.tipo && disponivel(x))
     const v = m && disponivel(m)
-    return v
+    return m && v
       ? [
           {
             valor: t.valor,
-            titulo: t.titulo,
+            titulo: m.nome,
             versao: v.numero,
             descricao: `Versão ${v.numero} · ${t.uso}`,
           },

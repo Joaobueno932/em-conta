@@ -48,6 +48,8 @@ export interface RequestOptions {
   signal?: AbortSignal
   /** Não aciona `onSessaoInvalida` em 401 (ex.: a própria consulta de sessão e o login). */
   ignorarSessaoInvalida?: boolean
+  /** Resposta de sucesso em binário (ex.: PDF): devolve o `Blob`. Erros continuam em Problem Details. */
+  binario?: boolean
 }
 
 export interface HttpClient {
@@ -104,7 +106,9 @@ export function createHttpClient(
     options: RequestOptions,
     csrfToken: string | null,
   ): Promise<Response> {
-    const headers = new Headers({ Accept: 'application/json, application/problem+json' })
+    const headers = new Headers({
+      Accept: options.binario ? '*/*' : 'application/json, application/problem+json',
+    })
     // FormData (envio de arquivo): o navegador define o multipart com a fronteira.
     const formulario = options.body instanceof FormData
     if (options.body !== undefined && !formulario) {
@@ -172,7 +176,7 @@ export function createHttpClient(
         csrfToken = await obterCsrf()
         response = await enviar(method, path, options, csrfToken)
         if (response.ok) {
-          return lerSucesso<T>(response)
+          return lerSucesso<T>(response, options)
         }
         error = await erroDe(response)
       }
@@ -185,12 +189,15 @@ export function createHttpClient(
       }
       throw error
     }
-    return lerSucesso<T>(response)
+    return lerSucesso<T>(response, options)
   }
 
-  async function lerSucesso<T>(response: Response): Promise<T> {
+  async function lerSucesso<T>(response: Response, options: RequestOptions = {}): Promise<T> {
     if (response.status === 204) {
       return undefined as T
+    }
+    if (options.binario) {
+      return (await response.blob()) as T
     }
     if (!isJson(response)) {
       throw new ApiError('invalid-response', 'A API não respondeu JSON.', response.status)

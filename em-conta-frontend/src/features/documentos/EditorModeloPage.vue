@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useQueryClient } from '@tanstack/vue-query'
+import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
@@ -28,7 +28,9 @@ import salvar19 from '@/shared/assets/figma/salvar-19-texto.svg'
 import setaAbaixo14 from '@/shared/assets/figma/seta-abaixo-14-texto2.svg'
 import setaEsquerda24 from '@/shared/assets/figma/seta-esquerda-24-texto.svg'
 import variavel17 from '@/shared/assets/figma/variavel-17-branco.svg'
-import { modoSimulado } from '@/features/associados/simulacao.mock'
+import { useHttpClient } from '@/app/injection'
+import { codigoDoErro, describeApiError } from '@/shared/api/errors'
+import { ApiError } from '@/shared/api/http-client'
 import AvisoCaixa from '@/shared/components/AvisoCaixa.vue'
 import BotaoAcao from '@/shared/components/BotaoAcao.vue'
 import CampoEntrada from '@/shared/components/CampoEntrada.vue'
@@ -42,6 +44,7 @@ import {
   abrirRascunho,
   CAMPOS,
   camposNaoReconhecidos,
+  carregarCampos,
   chavesDocumentos,
   disponibilizar,
   disponivel,
@@ -49,7 +52,7 @@ import {
   rascunho,
   salvarRascunho,
   type Bloco,
-} from './documentos.mock'
+} from './documentos-api'
 import FolhaModelo from './FolhaModelo.vue'
 import JanelasModelo from './JanelasModelo.vue'
 
@@ -58,19 +61,23 @@ import JanelasModelo from './JanelasModelo.vue'
  * DE-03 a DE-08 pelo PDF), em tela cheia: a folha do modelo, a barra de formatação, o painel "Campos
  * dinâmicos" e as janelas de editar a versão disponível (OD-05), disponibilizar (OD-06/OD-07),
  * substituir campo não reconhecido (OD-08) e alterações não salvas (OD-09). Só o rascunho é
- * editável; a versão disponível e as anteriores abrem em leitura (DE-08).
+ * editável; a versão disponível e as anteriores abrem em leitura (DE-08). Modelo, versões e o
+ * catálogo de campos vêm da API (documentos-api.ts).
  */
 const route = useRoute()
 const router = useRouter()
 const queryClient = useQueryClient()
+const http = useHttpClient()
 
 const id = computed(() => Number(route.params.id))
 const versaoPedida = computed(() => Number(route.query.versao) || null)
-const recarga = ref(0)
-const modelo = computed(() => {
-  void recarga.value
-  return obterModelo(id.value)
+const consulta = useQuery({
+  queryKey: computed(() => chavesDocumentos.modelo(id.value)),
+  queryFn: () => obterModelo(http, id.value),
 })
+const campos = useQuery({ queryKey: chavesDocumentos.campos, queryFn: () => carregarCampos(http) })
+const catalogo = computed(() => campos.data.value ?? CAMPOS.value)
+const modelo = computed(() => consulta.data.value)
 const versao = computed(() => {
   const m = modelo.value
   if (!m) return undefined
@@ -106,16 +113,27 @@ function aoAlterar(b: Bloco[]) {
 const naoReconhecidos = computed(() => camposNaoReconhecidos(editados.value))
 
 const salvando = ref(false)
+const erroSalvar = ref('')
 async function salvar() {
-  if (!modelo.value) return
+  const m = modelo.value
+  const r = m ? rascunho(m) : undefined
+  if (!m || !r) return
   salvando.value = true
   try {
-    salvoAs.value = await salvarRascunho(modelo.value.id, editados.value)
+    const atualizado = await salvarRascunho(http, m.id, r.versao, editados.value)
+    // Mantém a folha como está (o texto digitado já é o salvo): só a versão do registro muda.
+    queryClient.setQueryData(chavesDocumentos.modelo(m.id), atualizado)
+    salvoAs.value = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
     alterado.value = false
     falhou.value = false
-    await queryClient.invalidateQueries({ queryKey: chavesDocumentos.todas })
-  } catch {
+    erroSalvar.value = ''
+    void queryClient.invalidateQueries({ queryKey: ['documentos', 'lista'] })
+  } catch (erro) {
     falhou.value = true
+    erroSalvar.value =
+      codigoDoErro(erro) === 'CONFLITO_CONCORRENTE'
+        ? 'O rascunho foi alterado por outra pessoa. Recarregue a página para ver a versão atual.'
+        : describeApiError(erro)
   } finally {
     salvando.value = false
   }
@@ -125,7 +143,7 @@ async function salvar() {
 const buscaCampo = ref('')
 const grupos = computed(() => {
   const termo = buscaCampo.value.trim().toLowerCase()
-  const lista = CAMPOS.filter((c) => !termo || c.rotulo.toLowerCase().includes(termo))
+  const lista = catalogo.value.filter((c) => !termo || c.rotulo.toLowerCase().includes(termo))
   return [...new Set(lista.map((c) => c.grupo))].map((g) => ({
     grupo: g,
     campos: lista.filter((c) => c.grupo === g),
@@ -134,13 +152,13 @@ const grupos = computed(() => {
 function inserir(chave: string) {
   if (!editavel.value) return
   folha.value?.inserirCampo(chave)
-  avisar('Campo inserido', CAMPOS.find((c) => c.chave === chave)?.rotulo, undefined, 'info')
+  avisar('Campo inserido', catalogo.value.find((c) => c.chave === chave)?.rotulo, undefined, 'info')
 }
 
 // Janelas.
 const janela = ref<'editar' | 'disponibilizar' | 'substituir' | 'ucs' | 'historico' | null>(null)
 const campoErrado = ref('')
-const substituto = ref(CAMPOS[0]!.chave)
+const substituto = ref('nome')
 const nota = ref('')
 const colunas = ref<string[]>([])
 function aoNaoReconhecido(chave: string) {
@@ -183,21 +201,34 @@ function alternarColuna(c: string) {
 }
 async function criarRascunho() {
   if (!modelo.value) return
-  abrirRascunho(modelo.value.id)
+  const atualizado = await abrirRascunho(http, modelo.value.id)
+  queryClient.setQueryData(chavesDocumentos.modelo(atualizado.id), atualizado)
   janela.value = null
-  recarga.value++
   await router.replace({ query: {} })
 }
+const erroDisponibilizar = ref('')
 async function confirmarDisponibilizar() {
   if (!modelo.value || !versao.value) return
   if (alterado.value) await salvar()
   if (falhou.value) return
-  const numero = versao.value.numero
-  disponibilizar(modelo.value.id, nota.value.trim())
+  const m = modelo.value
+  const r = rascunho(m)
+  if (!r) return
+  const numero = r.numero
+  try {
+    await disponibilizar(http, m.id, r.versao, nota.value.trim())
+  } catch (erro) {
+    const campos = erro instanceof ApiError ? erro.problem?.campos : undefined
+    erroDisponibilizar.value =
+      codigoDoErro(erro) === 'CAMPOS_NAO_RECONHECIDOS' && Array.isArray(campos)
+        ? `Campos não reconhecidos: ${campos.map((c) => `{{${c}}}`).join(', ')}.`
+        : describeApiError(erro)
+    return
+  }
   janela.value = null
   alterado.value = false
   await queryClient.invalidateQueries({ queryKey: chavesDocumentos.todas })
-  await router.push({ name: 'documentos', query: { destaque: String(modelo.value.id) } })
+  await router.push({ name: 'documentos', query: { destaque: String(m.id) } })
   avisar(
     `Versão v${numero} disponibilizada`,
     'Novos contratos passam a usar esta versão. Contratos emitidos não mudam.',
@@ -243,11 +274,11 @@ const BARRA = [
   { icone: lista, rotulo: 'Lista com marcadores', comando: 'insertUnorderedList' },
   { icone: listaNum, rotulo: 'Lista numerada', comando: 'insertOrderedList' },
 ]
-const simulacaoFalha = modoSimulado() === 'falha-salvar'
 </script>
 
 <template>
-  <div v-if="!modelo || !versao" class="nao-encontrado">
+  <p v-if="consulta.isPending.value" class="nao-encontrado" role="status">Carregando modelo…</p>
+  <div v-else-if="!modelo || !versao" class="nao-encontrado">
     Modelo não encontrado.
     <RouterLink :to="{ name: 'documentos' }">Voltar para Documentos</RouterLink>
   </div>
@@ -357,7 +388,7 @@ const simulacaoFalha = modoSimulado() === 'falha-salvar'
             class="inserir"
             :disabled="!editavel"
             @mousedown.prevent
-            @click="inserir(CAMPOS[0]!.chave)"
+            @click="inserir(catalogo[0]?.chave ?? 'nome')"
           >
             <img :src="variavel17" alt="" width="16.8" height="16.8" />
             Inserir campo
@@ -365,7 +396,7 @@ const simulacaoFalha = modoSimulado() === 'falha-salvar'
         </div>
         <AvisoCaixa v-if="falhou" tom="erro" compacto acao="Tentar novamente" @acao="salvar">
           Não foi possível salvar o rascunho. Suas alterações continuam nesta tela.
-          {{ simulacaoFalha ? '(simulação)' : '' }}
+          {{ erroSalvar }}
         </AvisoCaixa>
         <AvisoCaixa v-else-if="naoReconhecidos.length && editavel" tom="alerta" compacto>
           {{
@@ -433,7 +464,6 @@ const simulacaoFalha = modoSimulado() === 'falha-salvar'
             <img :src="mais19" alt="" width="19.2" height="19.2" />
           </button>
         </section>
-        <p class="nota-dados">Dados ilustrativos</p>
       </aside>
     </div>
 
@@ -476,6 +506,9 @@ const simulacaoFalha = modoSimulado() === 'falha-salvar'
         </AvisoCaixa>
       </template>
       <template v-else>
+        <AvisoCaixa v-if="erroDisponibilizar" tom="erro" compacto>
+          {{ erroDisponibilizar }}
+        </AvisoCaixa>
         <p class="texto">
           Novos contratos passam a usar a v{{ versao.numero }}.
           <template v-if="base"
@@ -520,7 +553,7 @@ const simulacaoFalha = modoSimulado() === 'falha-salvar'
         v-model="substituto"
         rotulo="Substituir por"
         formulario
-        :opcoes="CAMPOS.map((c) => ({ valor: c.chave, rotulo: `${c.rotulo} · ${c.origem}` }))"
+        :opcoes="catalogo.map((c) => ({ valor: c.chave, rotulo: `${c.rotulo} · ${c.origem}` }))"
       />
       <template #rodape>
         <span class="espaco" />
@@ -539,7 +572,7 @@ const simulacaoFalha = modoSimulado() === 'falha-salvar'
       @fechar="janela = null"
     >
       <label
-        v-for="c in CAMPOS.filter(
+        v-for="c in catalogo.filter(
           (x) => x.grupo === 'Unidades consumidoras' || x.chave === 'desconto',
         )"
         :key="c.chave"

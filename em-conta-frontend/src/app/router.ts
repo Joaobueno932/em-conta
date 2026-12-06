@@ -321,10 +321,15 @@ export const routes: RouteRecordRaw[] = [
       { path: 'financeiro/links', name: 'links', component: LinksPage },
       { path: 'financeiro/links/renegociar', name: 'renegociacao', component: RenegociacaoPage },
       { path: 'financeiro/links/:id(\\d+)', name: 'link', component: LinkPage },
-      // Funil de vendas e Documentos: demonstração (funil.mock.ts, documentos.mock.ts).
+      // Funil de vendas: demonstração (funil.mock.ts). Documentos: modelos da API.
       { path: 'funil', name: 'funil', component: VisaoGeralFunilPage },
       { path: 'funil/oportunidades', name: 'oportunidades', component: OportunidadesPage },
-      { path: 'documentos', name: 'documentos', component: DocumentosPage },
+      {
+        path: 'documentos',
+        name: 'documentos',
+        component: DocumentosPage,
+        meta: { permissao: 'documentos:consultar' },
+      },
       // Itens da lateral cujos módulos ainda não têm telas (ver EmBrevePage.vue).
       { path: 'em-breve/:modulo', name: 'em-breve', component: EmBrevePage },
     ],
@@ -334,11 +339,13 @@ export const routes: RouteRecordRaw[] = [
     path: '/documentos/modelos/:id(\\d+)/editar',
     name: 'editor-modelo',
     component: EditorModeloPage,
+    meta: { permissao: 'documentos:consultar' },
   },
   {
     path: '/documentos/modelos/:id(\\d+)/previa',
     name: 'previa-modelo',
     component: PreviaModeloPage,
+    meta: { permissao: 'documentos:consultar' },
   },
   { path: '/entrar', name: 'entrar', component: LoginPage, meta: { acesso: 'visitante' } },
   {

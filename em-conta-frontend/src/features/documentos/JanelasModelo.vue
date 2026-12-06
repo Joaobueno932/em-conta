@@ -8,7 +8,7 @@ import CampoEntrada from '@/shared/components/CampoEntrada.vue'
 import CampoEscolhaFiltro from '@/shared/components/CampoEscolhaFiltro.vue'
 import JanelaFigma from '@/shared/components/JanelaFigma.vue'
 
-import type { Modelo, TipoContrato } from './documentos.mock'
+import type { Modelo, TipoContrato } from './documentos-api'
 
 /**
  * Janelas da listagem de modelos (OD-01 a OD-04, pelo PDF com as janelas já lidas): novo modelo

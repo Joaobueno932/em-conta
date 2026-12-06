@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 
-import { campo, type Bloco } from './documentos.mock'
+import { campo, type Bloco } from './documentos-api'
 
 /**
  * A folha A4 do modelo (DE-02 e PV-01 a PV-04, pelo PDF): cabeçalho "EM CONTA — Energia Renovável ·

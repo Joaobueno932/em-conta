@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useQuery, useQueryClient } from '@tanstack/vue-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -25,7 +25,9 @@ import ItemMenu from '@/shared/components/ItemMenu.vue'
 import PaginacaoTabela from '@/shared/components/PaginacaoTabela.vue'
 import PainelFlutuante from '@/shared/components/PainelFlutuante.vue'
 import PopoverFiltros from '@/shared/components/PopoverFiltros.vue'
-import { modoSimulado } from '@/features/associados/simulacao.mock'
+import { useHttpClient } from '@/app/injection'
+import { temPermissao, useSessao } from '@/features/auth/auth-api'
+import { codigoDoErro, describeApiError } from '@/shared/api/errors'
 import { avisar } from '@/shared/components/use-avisos'
 
 import {
@@ -33,22 +35,26 @@ import {
   criarModelo,
   disponivel,
   listarModelos,
+  obterModelo,
   rascunho,
   renomearModelo,
   type Modelo,
   type TipoContrato,
-} from './documentos.mock'
+} from './documentos-api'
 import JanelasModelo, { type JanelaModelo } from './JanelasModelo.vue'
 
 /**
  * Documentos — Listagem de modelos (DC-01 lido pelo MCP figma; DC-02 a DC-07 pelo PDF), com o
  * popover de filtros (OD-10), o menu do modelo (OD-12), novo modelo, renomear e o histórico de
- * versões (OD-01 a OD-04). `?simular=somente-leitura` mostra o perfil sem edição (DC-06) e
- * `?simular=vazio`, a lista vazia (DC-05). Dados de demonstração (documentos.mock.ts).
+ * versões (OD-01 a OD-04). Os modelos vêm da API (documentos-api.ts); quem não tem
+ * `documentos:editar` vê a lista só para consulta (DC-06). Nenhum texto oficial vem pronto: a Em
+ * Conta cadastra os modelos.
  */
 const route = useRoute()
 const router = useRouter()
 const queryClient = useQueryClient()
+const http = useHttpClient()
+const { data: sessao } = useSessao()
 
 const TIPOS: { valor: TipoContrato; rotulo: string }[] = [
   { valor: 'Adesão', rotulo: 'Adesão' },
@@ -58,7 +64,7 @@ const TIPOS: { valor: TipoContrato; rotulo: string }[] = [
 const SITUACOES = [
   { valor: 'DISPONIVEL', rotulo: 'Com versão disponível' },
   { valor: 'RASCUNHO', rotulo: 'Com rascunho em edição' },
-  { valor: 'SEM', rotulo: 'Sem versão disponível' },
+  { valor: 'SEM_DISPONIVEL', rotulo: 'Sem versão disponível' },
 ]
 const texto = (v: unknown) => (typeof v === 'string' ? v : '')
 const filtro = computed(() => ({
@@ -85,11 +91,11 @@ function aplicar(m: Partial<typeof filtro.value>) {
     ),
   })
 }
-const somenteLeitura = modoSimulado() === 'somente-leitura'
+const somenteLeitura = computed(() => !temPermissao(sessao.value, 'documentos:editar'))
 
 const lista = useQuery({
   queryKey: computed(() => chavesDocumentos.lista(filtro.value)),
-  queryFn: () => listarModelos(filtro.value),
+  queryFn: () => listarModelos(http, filtro.value),
 })
 const itens = computed(() => lista.data.value ?? [])
 const destaque = computed(() => Number(route.query.destaque) || null)
@@ -112,24 +118,40 @@ const limpar = () => aplicar({ busca: '', tipos: [], situacao: '' })
 const menuAberto = ref<number | null>(null)
 const janela = ref<JanelaModelo | null>(null)
 const alvo = ref<Modelo | null>(null)
-function abrirJanela(j: JanelaModelo, m: Modelo | null) {
+async function abrirJanela(j: JanelaModelo, m: Modelo | null) {
   menuAberto.value = null
-  alvo.value = m
+  criar.reset()
+  renomear.reset()
+  // O histórico precisa de todas as versões; a lista só traz os números.
+  alvo.value = m && j === 'historico' ? await obterModelo(http, m.id) : m
   janela.value = j
 }
-async function aoCriar(nome: string, tipo: TipoContrato) {
-  const m = criarModelo(nome, tipo)
-  janela.value = null
-  await queryClient.invalidateQueries({ queryKey: chavesDocumentos.todas })
-  void router.push({ name: 'editor-modelo', params: { id: m.id } })
-}
-async function aoRenomear(nome: string) {
-  if (!alvo.value) return
-  renomearModelo(alvo.value.id, nome)
-  janela.value = null
-  await queryClient.invalidateQueries({ queryKey: chavesDocumentos.todas })
-  avisar('Modelo renomeado', nome)
-}
+const criar = useMutation({
+  mutationFn: (dados: { nome: string; tipo: TipoContrato }) =>
+    criarModelo(http, dados.nome, dados.tipo),
+  onSuccess: async (m) => {
+    janela.value = null
+    await queryClient.invalidateQueries({ queryKey: chavesDocumentos.todas })
+    void router.push({ name: 'editor-modelo', params: { id: m.id } })
+  },
+})
+const renomear = useMutation({
+  mutationFn: (nome: string) => renomearModelo(http, alvo.value!.id, alvo.value!.versao, nome),
+  onSuccess: async (m) => {
+    janela.value = null
+    await queryClient.invalidateQueries({ queryKey: chavesDocumentos.todas })
+    avisar('Modelo renomeado', m.nome)
+  },
+})
+const erroJanela = computed(() => {
+  const erro = criar.error.value ?? renomear.error.value
+  if (!erro) return ''
+  return codigoDoErro(erro) === 'MODELO_JA_CADASTRADO'
+    ? 'Já existe um modelo com esse nome.'
+    : describeApiError(erro)
+})
+const aoCriar = (nome: string, tipo: TipoContrato) => criar.mutate({ nome, tipo })
+const aoRenomear = (nome: string) => renomear.mutate(nome)
 function abrirVersao(numero: number) {
   if (!alvo.value) return
   janela.value = null
@@ -318,7 +340,7 @@ function abrir(m: Modelo) {
         <EstadoSemResultados
           v-else
           titulo="Nenhum modelo criado"
-          texto="Crie o primeiro modelo de contrato para usar em Contratos e no Funil."
+          texto="Os textos oficiais são cadastrados pela Em Conta. Crie o primeiro modelo para usar em Contratos e no Funil."
           :icone="mensagem33"
           :acao="somenteLeitura ? undefined : 'Novo modelo'"
           @acao="abrirJanela('novo', null)"
@@ -342,10 +364,9 @@ function abrir(m: Modelo) {
         Os modelos são reutilizáveis. Contratos de pessoas específicas e assinaturas são gerados em
         Contratos e Oportunidades, com a versão disponível do modelo.
       </p>
-      <span class="espaco" />
-      <span class="nota-dados">Dados ilustrativos</span>
     </footer>
 
+    <AvisoCaixa v-if="erroJanela && janela" tom="erro" compacto>{{ erroJanela }}</AvisoCaixa>
     <JanelasModelo
       :janela="janela"
       :modelo="alvo"

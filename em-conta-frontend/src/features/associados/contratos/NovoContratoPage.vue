@@ -3,6 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 
+import { useHttpClient } from '@/app/injection'
+import { listarModelos } from '@/features/documentos/documentos-api'
 import AlertaMensagem from '@/shared/components/AlertaMensagem.vue'
 import AvisoCaixa from '@/shared/components/AvisoCaixa.vue'
 import BotaoAcao from '@/shared/components/BotaoAcao.vue'
@@ -88,7 +90,13 @@ const valorModelo = ref('')
 watch(associado, (a) => {
   valorModelo.value = a?.temAdesaoAssinada ? 'ADITIVO_UC' : 'TERMO_ADESAO'
 })
-const modelo = computed(() => modelosInternos().find((m) => m.valor === valorModelo.value))
+const http = useHttpClient()
+const modelosDisponiveis = useQuery({
+  queryKey: ['documentos', 'lista', { disponiveis: true }],
+  queryFn: () => listarModelos(http, { busca: '', tipos: [], situacao: 'DISPONIVEL' }),
+})
+const internos = computed(() => modelosInternos(modelosDisponiveis.data.value ?? []))
+const modelo = computed(() => internos.value.find((m) => m.valor === valorModelo.value))
 const sugestao = computed(() =>
   associado.value?.temAdesaoAssinada
     ? '“Aditivo de UC”, pois o associado já possui Termo de Adesão assinado.'
@@ -322,7 +330,7 @@ function sair() {
           </p>
         </div>
         <CartaoOpcao
-          v-for="m in modelosInternos()"
+          v-for="m in internos"
           :key="m.valor"
           v-model="valorModelo"
           nome="modelo"

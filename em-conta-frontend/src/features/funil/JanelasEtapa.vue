@@ -12,7 +12,10 @@ import CampoEntrada from '@/shared/components/CampoEntrada.vue'
 import CampoEscolhaFiltro from '@/shared/components/CampoEscolhaFiltro.vue'
 import JanelaFigma from '@/shared/components/JanelaFigma.vue'
 
-import { modelosParaContrato } from '@/features/documentos/documentos.mock'
+import { useQuery } from '@tanstack/vue-query'
+
+import { useHttpClient } from '@/app/injection'
+import { disponivel, listarModelos } from '@/features/documentos/documentos-api'
 
 import {
   CRITERIOS,
@@ -60,7 +63,18 @@ const prazo = ref('20/10/2026')
 const descricao = ref('')
 const tentou = ref(false)
 
-const modelos = computed(() => modelosParaContrato())
+// Modelos com versão disponível em Documentos (API); sem nenhum, a janela avisa.
+const http = useHttpClient()
+const disponiveis = useQuery({
+  queryKey: ['documentos', 'lista', { disponiveis: true }],
+  queryFn: () => listarModelos(http, { busca: '', tipos: [], situacao: 'DISPONIVEL' }),
+})
+const modelos = computed(() =>
+  (disponiveis.data.value ?? []).map((m) => ({
+    valor: String(m.id),
+    rotulo: `${m.nome} · v${disponivel(m)?.numero ?? ''}`,
+  })),
+)
 watch(
   () => props.janela,
   (j) => {

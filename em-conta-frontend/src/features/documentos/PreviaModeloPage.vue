@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useMutation, useQuery } from '@tanstack/vue-query'
 import { computed, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 
@@ -8,25 +9,40 @@ import informacao17 from '@/shared/assets/figma/informacao-17-info.svg'
 import lapis19 from '@/shared/assets/figma/lapis-19-branco.svg'
 import relogio20 from '@/shared/assets/figma/relogio-20-texto2.svg'
 import seta24 from '@/shared/assets/figma/seta-esquerda-24-texto.svg'
+import { useHttpClient } from '@/app/injection'
+import { describeApiError } from '@/shared/api/errors'
+import AvisoCaixa from '@/shared/components/AvisoCaixa.vue'
 import BotaoAcao from '@/shared/components/BotaoAcao.vue'
 
 import {
   camposNaoReconhecidos,
+  carregarCampos,
+  chavesDocumentos,
   disponivel,
-  EXEMPLO_PREVIA,
+  exemploPrevia,
   obterModelo,
+  previaPdf,
   rascunho,
   UCS_EXEMPLO,
-} from './documentos.mock'
+} from './documentos-api'
 import FolhaModelo from './FolhaModelo.vue'
 
 /**
  * Documentos — Prévia (PV-01 a PV-04, pelo PDF): a versão em edição (ou a disponível) só para
  * leitura, com os campos destacados ou o documento preenchido por um cenário de exemplo (1 ou várias
- * UCs, dado ausente) e a verificação à direita. A prévia não gera contrato nem envia para assinatura.
+ * UCs, dado ausente) e a verificação à direita. Os valores de exemplo vêm do catálogo de campos da
+ * API; "Baixar PDF" gera no backend o mesmo documento em PDF. A prévia não gera contrato nem envia
+ * para assinatura.
  */
 const route = useRoute()
-const modelo = computed(() => obterModelo(Number(route.params.id)))
+const http = useHttpClient()
+const id = computed(() => Number(route.params.id))
+const consulta = useQuery({
+  queryKey: computed(() => chavesDocumentos.modelo(id.value)),
+  queryFn: () => obterModelo(http, id.value),
+})
+const campos = useQuery({ queryKey: chavesDocumentos.campos, queryFn: () => carregarCampos(http) })
+const modelo = computed(() => consulta.data.value)
 const versao = computed(() =>
   modelo.value ? (rascunho(modelo.value) ?? disponivel(modelo.value)) : undefined,
 )
@@ -37,12 +53,28 @@ const CENARIOS = [
   { valor: 'ausente', rotulo: 'PF · sem endereço' },
 ]
 const cenario = ref('1')
-const dados = computed(() =>
-  cenario.value === 'ausente'
-    ? Object.fromEntries(Object.entries(EXEMPLO_PREVIA).filter(([chave]) => chave !== 'endereco'))
-    : EXEMPLO_PREVIA,
+const dados = computed(() => {
+  void campos.data.value
+  const exemplo = exemploPrevia()
+  return cenario.value === 'ausente'
+    ? Object.fromEntries(Object.entries(exemplo).filter(([chave]) => chave !== 'endereco'))
+    : exemplo
+})
+const pdf = useMutation({
+  mutationFn: () =>
+    previaPdf(http, `${modelo.value!.nome} · v${versao.value!.numero}`, versao.value!.blocos),
+  onSuccess: (arquivo) => {
+    const url = URL.createObjectURL(arquivo)
+    window.open(url, '_blank', 'noopener')
+    setTimeout(() => URL.revokeObjectURL(url), 60_000)
+  },
+})
+const ucs = computed(() =>
+  UCS_EXEMPLO.slice(0, cenario.value === '2' ? 2 : 1).map((uc) => ({
+    ...uc,
+    desconto: dados.value.desconto ?? '',
+  })),
 )
-const ucs = computed(() => UCS_EXEMPLO.slice(0, cenario.value === '2' ? 2 : 1))
 const naoReconhecidos = computed(() => camposNaoReconhecidos(versao.value?.blocos ?? []))
 const ausentes = computed(() => {
   const textos = (versao.value?.blocos ?? [])
@@ -82,7 +114,8 @@ const ICONE = { ok: check20, alerta: relogio20, erro: alerta20 }
 </script>
 
 <template>
-  <div v-if="!modelo || !versao" class="nao-encontrado">
+  <p v-if="consulta.isPending.value" class="nao-encontrado" role="status">Carregando prévia…</p>
+  <div v-else-if="!modelo || !versao" class="nao-encontrado">
     Modelo não encontrado.
     <RouterLink :to="{ name: 'documentos' }">Voltar para Documentos</RouterLink>
   </div>
@@ -130,6 +163,9 @@ const ICONE = { ok: check20, alerta: relogio20, erro: alerta20 }
           </option>
         </select>
       </label>
+      <BotaoAcao :desabilitado="pdf.isPending.value" @click="pdf.mutate()">
+        {{ pdf.isPending.value ? 'Gerando PDF…' : 'Baixar PDF' }}
+      </BotaoAcao>
       <BotaoAcao
         variante="primario"
         :icone="lapis19"
@@ -142,9 +178,12 @@ const ICONE = { ok: check20, alerta: relogio20, erro: alerta20 }
       <div class="area">
         <p class="aviso">
           <img :src="informacao17" alt="" width="16.8" height="16.8" />
-          Dados ilustrativos. A prévia não gera contrato, não envia para assinatura e não cria
-          cadastro de associado.
+          Dados de exemplo, fictícios. A prévia não gera contrato, não envia para assinatura e não
+          cria cadastro de associado.
         </p>
+        <AvisoCaixa v-if="pdf.isError.value" tom="erro" compacto>
+          {{ describeApiError(pdf.error.value) }}
+        </AvisoCaixa>
         <FolhaModelo
           :titulo="modelo.nome"
           :blocos="versao.blocos"
