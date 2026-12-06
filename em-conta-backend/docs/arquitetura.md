@@ -91,6 +91,7 @@ juntos sem conflito (verificado localmente).
 - `V30__configuracoes.sql` cria a empresa (linha única), os parâmetros do sistema com os valores iniciais da
   especificação e a auditoria das configurações.
 - `V31__usuario_conta.sql` acrescenta ao usuário telefone e a referência da foto e cria as preferências pessoais.
+- `V32__indicadores_atendimento.sql` cria os índices das consultas dos indicadores do Dashboard.
 - Convenção: `V<n>__<descricao>.sql`, nunca alterar migration já aplicada.
 - Unicidade por índice único: CPF/CNPJ global (`associado_documento_uk`) e UC por concessionária
   (`uc_concessionaria_numero_uk`). Violação concorrente vira 409 com código estável.

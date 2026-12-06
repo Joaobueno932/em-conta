@@ -462,8 +462,8 @@ de volta ao Atendimento. Só consulta, para quem tem `atendimento:consultar`.
   link direto; na tela, a rota leva a "Acesso negado" sem consultar a API. Quem consulta lê as notas
   internas, como na conversa.
 
-Os demais itens de Ver opções do protótipo (Mensagem em massa, Dashboard, tema e sons) ficam para
-entregas próprias.
+Os demais itens de Ver opções do protótipo (Mensagem em massa, tema e sons) ficam para entregas próprias;
+o Dashboard tem a seção [Indicadores](#indicadores-do-dashboard-v32).
 
 ## Presença, avisos e notas
 
@@ -581,9 +581,36 @@ com o protocolo, como no layout aprovado.
 - Classificação na fila por um supervisor, sem assumir: o setor na chegada vem da
   [triagem inicial](#triagem-inicial-v17); fora dela, só o responsável classifica.
 - Correção da classificação de um ciclo encerrado (quem pode e com que registro).
-- Setor do atendente, distribuição e fila por setor, volume por setor/etiqueta no Dashboard e envio em
-  massa por fila.
+- Setor do atendente, distribuição e fila por setor e envio em massa por fila (o volume por setor e por
+  etiqueta no Dashboard já existe).
 - Relação com categoria e assunto dos chamados (RN-ATE-05/07), ainda não entregues.
+
+## Indicadores do Dashboard (V32)
+
+`GET /api/v1/atendimento/indicadores/ao-vivo?setorId` e `GET /api/v1/atendimento/indicadores/periodo?de&ate&setorId`
+(datas `AAAA-MM-DD`, até 366 dias), com a permissão `atendimento:consultar-indicadores` (só o Administrador).
+Calculados das tabelas `atd_*` a cada consulta; nada é gravado à parte. V32 só cria índices.
+
+Definições (decisão de 05/12/2026; todas em `IndicadoresAtendimento`, para mudar num lugar só):
+
+| Medida | Definição |
+|---|---|
+| Entrada na fila | fim da triagem (`atd_triagem.concluida_em`) quando houve; senão, `iniciado_em` do atendimento |
+| Primeira atribuição | primeiro evento `ASSUMIDO` ou `TRANSFERIDO`; devolver à fila não a apaga |
+| Espera | da entrada na fila até a primeira atribuição; na fila agora, até o instante da consulta |
+| 1ª resposta | da primeira atribuição até a primeira mensagem do atendente (`SAIDA`, origem `ATENDENTE`) depois dela; avisos e triagem não contam |
+| Duração | da primeira atribuição até o encerramento |
+| Tempo | corrido, em segundos, **sem horário comercial nem dias úteis** |
+| Período | atendimentos **encerrados** em `[de, ate]`, dias no fuso de negócio (`emconta.negocio.fuso`); "por hora" usa a hora de abertura nesse fuso |
+| Atendente (desempenho) | quem encerrou (`encerrado_por`) |
+
+Médias ignoram atendimentos sem o dado (encerrado sem resposta não entra na média da 1ª resposta). Ao vivo traz
+também as médias dos encerrados hoje, a fila e o andamento por setor, os abertos por etiqueta, os abertos hoje por
+hora, a equipe (quem tem `atendimento:responder`, com a presença e quantos atendimentos tem) e os 5 há mais tempo
+na fila.
+
+Fora por enquanto (decisão pendente): "resposta média" entre mensagens, respostas pessoais, a situação
+"Ocupado" do atendente, o filtro por instituição do protótipo e metas e comissões (bloco Comercial).
 
 ## Triagem inicial (V17)
 

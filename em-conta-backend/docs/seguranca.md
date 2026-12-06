@@ -249,6 +249,7 @@ envia autoridades: o `Ator` de cada operação é montado das permissões calcul
 | `configuracoes:consultar` | `GET /api/v1/empresa`, `GET /api/v1/parametros`, `GET /api/v1/parametros/{chave}/historico` |
 | `configuracoes:editar` | `PUT /api/v1/empresa`, `PUT /api/v1/parametros/{chave}` (exigem `versao`; parâmetro exige justificativa) |
 | `auditoria:consultar` | `GET /api/v1/auditoria` (somente leitura) |
+| `atendimento:consultar-indicadores` | `GET /api/v1/atendimento/indicadores/ao-vivo` e `…/periodo` |
 | (sessão válida) | `GET`/`PATCH /api/v1/usuarios/eu`, `PUT`/`GET`/`DELETE /api/v1/usuarios/eu/foto`, `GET`/`PUT /api/v1/usuarios/eu/preferencias` (só a própria conta) |
 | `usinas:consultar`, `usinas:cadastrar`, `usinas:editar` ou `instituicoes:consultar` (qualquer uma) | `GET /api/v1/instituicoes/opcoes` (id, nome e situação, para seletores e filtros) |
 | `instituicoes:cadastrar` | `POST /api/v1/instituicoes` |
