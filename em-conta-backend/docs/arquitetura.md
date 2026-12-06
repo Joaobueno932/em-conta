@@ -13,6 +13,7 @@ lógicos**: cada pacote direto de `br.com.emconta` é um módulo do Spring Modul
 | `usinas` | instituições, fazendas, usinas e vínculos cadastrais UC → usina (R1) | implementado (ver usinas.md) |
 | `configuracoes` | dados da empresa, parâmetros do sistema e auditoria das configurações | implementado (ver configuracoes.md) |
 | `notificacoes` | notificações no sistema (sino), criadas por ouvintes de eventos de outros módulos | estrutura implementada; um evento ligado (atendimento transferido) |
+| `documentos` | modelos de documento com versões e prévia em PDF | implementado sem textos oficiais (ver documentos.md) |
 | `atendimento` | atendimento ao cliente | descritor |
 | `comercial` | CRM e propostas | descritor |
 | `contratos` | contratos, assinatura, cancelamento | descritor |
@@ -101,6 +102,7 @@ juntos sem conflito (verificado localmente).
 - `V32__indicadores_atendimento.sql` cria os índices das consultas dos indicadores do Dashboard.
 - `V33__notificacoes.sql` cria as notificações e o registro de publicações de eventos do Spring Modulith
   (`EVENT_PUBLICATION`, esquema v2 do `spring-modulith-events-jdbc`).
+- `V34__modelos_documento.sql` cria os modelos de documento e as versões (uma disponível e um rascunho por modelo).
 - Convenção: `V<n>__<descricao>.sql`, nunca alterar migration já aplicada.
 - Unicidade por índice único: CPF/CNPJ global (`associado_documento_uk`) e UC por concessionária
   (`uc_concessionaria_numero_uk`). Violação concorrente vira 409 com código estável.

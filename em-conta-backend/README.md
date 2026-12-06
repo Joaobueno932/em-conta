@@ -125,6 +125,7 @@ e-mails de convite e de recuperação aparecem no Mailpit: http://localhost:8025
 | `GET`/`PUT /api/v1/empresa`, `GET /api/v1/parametros`, `PUT …/{chave}`, `GET …/{chave}/historico` | `configuracoes:consultar` / `configuracoes:editar` | empresa e parâmetros do sistema (ver docs/configuracoes.md) |
 | `GET /api/v1/auditoria` | `auditoria:consultar` | auditoria das configurações, somente leitura |
 | `GET /api/v1/atendimento/indicadores/ao-vivo`, `…/periodo` | `atendimento:consultar-indicadores` | indicadores do Dashboard (ver docs/atendimento.md) |
+| `GET /api/v1/documentos/campos`, `…/modelos`, `…/modelos/{id}`, rascunho, disponibilização e prévia em PDF | `documentos:consultar` / `editar` / `disponibilizar` | modelos de documento (ver docs/documentos.md) |
 | `GET /api/v1/notificacoes`, `POST …/{id}/leitura`, `POST …/leitura` | sessão válida | notificações do próprio usuário (sino) |
 | `GET`/`PATCH /api/v1/usuarios/eu`, `…/eu/foto`, `…/eu/preferencias` | sessão válida | telefone, foto e tema do próprio usuário |
 | `GET /api/v1/usinas/{id}/historico`, `GET /api/v1/fazendas/{id}/historico` | `usinas:consultar-historico` | histórico paginado |

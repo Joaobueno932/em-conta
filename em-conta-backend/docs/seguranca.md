@@ -250,6 +250,9 @@ envia autoridades: o `Ator` de cada operação é montado das permissões calcul
 | `configuracoes:editar` | `PUT /api/v1/empresa`, `PUT /api/v1/parametros/{chave}` (exigem `versao`; parâmetro exige justificativa) |
 | `auditoria:consultar` | `GET /api/v1/auditoria` (somente leitura) |
 | `atendimento:consultar-indicadores` | `GET /api/v1/atendimento/indicadores/ao-vivo` e `…/periodo` |
+| `documentos:consultar` | `GET /api/v1/documentos/campos`, `GET …/modelos`, `GET …/modelos/{id}`, as prévias em PDF |
+| `documentos:editar` | `POST …/modelos`, `PUT …/modelos/{id}`, `POST`/`PUT …/modelos/{id}/rascunho` |
+| `documentos:disponibilizar` | `POST …/modelos/{id}/disponibilizacao` |
 | (sessão válida) | `GET /api/v1/notificacoes`, `POST /api/v1/notificacoes/{id}/leitura` e `…/leitura` (só as próprias; a de outra pessoa responde 404) |
 | (sessão válida) | `GET`/`PATCH /api/v1/usuarios/eu`, `PUT`/`GET`/`DELETE /api/v1/usuarios/eu/foto`, `GET`/`PUT /api/v1/usuarios/eu/preferencias` (só a própria conta) |
 | `usinas:consultar`, `usinas:cadastrar`, `usinas:editar` ou `instituicoes:consultar` (qualquer uma) | `GET /api/v1/instituicoes/opcoes` (id, nome e situação, para seletores e filtros) |
