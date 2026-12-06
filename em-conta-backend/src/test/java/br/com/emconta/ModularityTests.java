@@ -22,6 +22,7 @@ class ModularityTests {
                 .containsExactlyInAnyOrder(
                         "acesso",
                         "configuracoes",
+                        "notificacoes",
                         "associados",
                         "usinas",
                         "atendimento",
