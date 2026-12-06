@@ -11,6 +11,10 @@
   ],
   "tags": [
     {
+      "name": "Atendimento",
+      "description": "Atendimento pelo WhatsApp"
+    },
+    {
       "name": "Autenticação",
       "description": "Sessão, CSRF e credenciais do usuário"
     },
@@ -5376,6 +5380,88 @@
         }
       }
     },
+    "/api/v1/atendimento/indicadores/periodo": {
+      "get": {
+        "tags": [
+          "Atendimento"
+        ],
+        "summary": "Encerrados de 'de' a 'ate' (dias inclusive, fuso de negócio), por setor, etiqueta e atendente",
+        "operationId": "indicadoresPeriodo",
+        "parameters": [
+          {
+            "name": "de",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "ate",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "setorId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IndicadoresPeriodo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/atendimento/indicadores/ao-vivo": {
+      "get": {
+        "tags": [
+          "Atendimento"
+        ],
+        "summary": "Fila e equipe agora, e médias dos encerrados hoje",
+        "operationId": "indicadoresAoVivo",
+        "parameters": [
+          {
+            "name": "setorId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IndicadoresAoVivo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/atendimento/historico": {
       "get": {
         "tags": [
@@ -10643,6 +10729,277 @@
           "tamanho",
           "totalItens",
           "totalPaginas"
+        ]
+      },
+      "ContagemIndicador": {
+        "type": "object",
+        "description": "Quantidade por setor ou etiqueta; id ausente = sem setor",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nome": {
+            "type": "string"
+          },
+          "quantidade": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "quantidade"
+        ]
+      },
+      "DesempenhoAtendente": {
+        "type": "object",
+        "properties": {
+          "atendenteId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nome": {
+            "type": "string"
+          },
+          "finalizados": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tempos": {
+            "$ref": "#/components/schemas/TemposAtendimento"
+          }
+        },
+        "required": [
+          "atendenteId",
+          "finalizados",
+          "nome",
+          "tempos"
+        ]
+      },
+      "IndicadoresPeriodo": {
+        "type": "object",
+        "description": "Atendimentos encerrados no período",
+        "properties": {
+          "de": {
+            "type": "string",
+            "format": "date"
+          },
+          "ate": {
+            "type": "string",
+            "format": "date"
+          },
+          "finalizados": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tempos": {
+            "$ref": "#/components/schemas/TemposAtendimento"
+          },
+          "finalizadosPorHoraDeAbertura": {
+            "type": "array",
+            "description": "24 posições, pela hora de abertura",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          "porSetor": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContagemIndicador"
+            }
+          },
+          "porEtiqueta": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContagemIndicador"
+            }
+          },
+          "desempenho": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DesempenhoAtendente"
+            }
+          },
+          "fuso": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ate",
+          "de",
+          "desempenho",
+          "finalizados",
+          "finalizadosPorHoraDeAbertura",
+          "fuso",
+          "porEtiqueta",
+          "porSetor",
+          "tempos"
+        ]
+      },
+      "TemposAtendimento": {
+        "type": "object",
+        "description": "Médias em segundos; ausente = sem dado no período",
+        "properties": {
+          "esperaMedia": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Da entrada na fila até a primeira atribuição"
+          },
+          "primeiraRespostaMedia": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Da primeira atribuição até a primeira mensagem do atendente"
+          },
+          "duracaoMedia": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Da primeira atribuição até o encerramento"
+          }
+        }
+      },
+      "AtendenteAoVivo": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nome": {
+            "type": "string"
+          },
+          "presenca": {
+            "type": "string",
+            "enum": [
+              "DISPONIVEL",
+              "AUSENTE"
+            ]
+          },
+          "emAndamento": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "maisAntigoDesde": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Atribuição do atendimento em andamento mais antigo"
+          }
+        },
+        "required": [
+          "emAndamento",
+          "id",
+          "nome",
+          "presenca"
+        ]
+      },
+      "IndicadoresAoVivo": {
+        "type": "object",
+        "properties": {
+          "calculadoEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "emEspera": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "emAndamento": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "esperaMedia": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Espera média de quem está na fila agora, em segundos"
+          },
+          "esperaMaxima": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "hoje": {
+            "$ref": "#/components/schemas/TemposAtendimento",
+            "description": "Médias dos encerrados hoje"
+          },
+          "esperaPorSetor": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContagemIndicador"
+            }
+          },
+          "andamentoPorSetor": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContagemIndicador"
+            }
+          },
+          "abertosPorEtiqueta": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContagemIndicador"
+            }
+          },
+          "abertosHojePorHora": {
+            "type": "array",
+            "description": "24 posições, hora de abertura no fuso de negócio",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          "equipe": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AtendenteAoVivo"
+            }
+          },
+          "maiorEspera": {
+            "type": "array",
+            "description": "Os 5 há mais tempo na fila",
+            "items": {
+              "$ref": "#/components/schemas/NaFila"
+            }
+          },
+          "fuso": {
+            "type": "string",
+            "example": "America/Campo_Grande"
+          }
+        },
+        "required": [
+          "abertosHojePorHora",
+          "abertosPorEtiqueta",
+          "andamentoPorSetor",
+          "calculadoEm",
+          "emAndamento",
+          "emEspera",
+          "equipe",
+          "esperaPorSetor",
+          "fuso",
+          "hoje",
+          "maiorEspera"
+        ]
+      },
+      "NaFila": {
+        "type": "object",
+        "properties": {
+          "atendimentoId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "contato": {
+            "type": "string"
+          },
+          "setor": {
+            "type": "string"
+          },
+          "esperaSegundos": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "atendimentoId",
+          "contato",
+          "esperaSegundos"
         ]
       },
       "AssociadoAtendimento": {

@@ -1596,6 +1596,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/atendimento/indicadores/periodo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Encerrados de 'de' a 'ate' (dias inclusive, fuso de negócio), por setor, etiqueta e atendente */
+        get: operations["indicadoresPeriodo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/atendimento/indicadores/ao-vivo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Fila e equipe agora, e médias dos encerrados hoje */
+        get: operations["indicadoresAoVivo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/atendimento/historico": {
         parameters: {
             query?: never;
@@ -3359,6 +3393,105 @@ export interface components {
             totalItens: number;
             /** Format: int32 */
             totalPaginas: number;
+        };
+        /** @description Quantidade por setor ou etiqueta; id ausente = sem setor */
+        ContagemIndicador: {
+            /** Format: int64 */
+            id?: number;
+            nome?: string;
+            /** Format: int64 */
+            quantidade: number;
+        };
+        DesempenhoAtendente: {
+            /** Format: int64 */
+            atendenteId: number;
+            nome: string;
+            /** Format: int64 */
+            finalizados: number;
+            tempos: components["schemas"]["TemposAtendimento"];
+        };
+        /** @description Atendimentos encerrados no período */
+        IndicadoresPeriodo: {
+            /** Format: date */
+            de: string;
+            /** Format: date */
+            ate: string;
+            /** Format: int64 */
+            finalizados: number;
+            tempos: components["schemas"]["TemposAtendimento"];
+            /** @description 24 posições, pela hora de abertura */
+            finalizadosPorHoraDeAbertura: number[];
+            porSetor: components["schemas"]["ContagemIndicador"][];
+            porEtiqueta: components["schemas"]["ContagemIndicador"][];
+            desempenho: components["schemas"]["DesempenhoAtendente"][];
+            fuso: string;
+        };
+        /** @description Médias em segundos; ausente = sem dado no período */
+        TemposAtendimento: {
+            /**
+             * Format: int64
+             * @description Da entrada na fila até a primeira atribuição
+             */
+            esperaMedia?: number;
+            /**
+             * Format: int64
+             * @description Da primeira atribuição até a primeira mensagem do atendente
+             */
+            primeiraRespostaMedia?: number;
+            /**
+             * Format: int64
+             * @description Da primeira atribuição até o encerramento
+             */
+            duracaoMedia?: number;
+        };
+        AtendenteAoVivo: {
+            /** Format: int64 */
+            id: number;
+            nome: string;
+            /** @enum {string} */
+            presenca: "DISPONIVEL" | "AUSENTE";
+            /** Format: int64 */
+            emAndamento: number;
+            /**
+             * Format: date-time
+             * @description Atribuição do atendimento em andamento mais antigo
+             */
+            maisAntigoDesde?: string;
+        };
+        IndicadoresAoVivo: {
+            /** Format: date-time */
+            calculadoEm: string;
+            /** Format: int64 */
+            emEspera: number;
+            /** Format: int64 */
+            emAndamento: number;
+            /**
+             * Format: int64
+             * @description Espera média de quem está na fila agora, em segundos
+             */
+            esperaMedia?: number;
+            /** Format: int64 */
+            esperaMaxima?: number;
+            /** @description Médias dos encerrados hoje */
+            hoje: components["schemas"]["TemposAtendimento"];
+            esperaPorSetor: components["schemas"]["ContagemIndicador"][];
+            andamentoPorSetor: components["schemas"]["ContagemIndicador"][];
+            abertosPorEtiqueta: components["schemas"]["ContagemIndicador"][];
+            /** @description 24 posições, hora de abertura no fuso de negócio */
+            abertosHojePorHora: number[];
+            equipe: components["schemas"]["AtendenteAoVivo"][];
+            /** @description Os 5 há mais tempo na fila */
+            maiorEspera: components["schemas"]["NaFila"][];
+            /** @example America/Campo_Grande */
+            fuso: string;
+        };
+        NaFila: {
+            /** Format: int64 */
+            atendimentoId: number;
+            contato: string;
+            setor?: string;
+            /** Format: int64 */
+            esperaSegundos: number;
         };
         /** @description Identificação mínima do associado vinculado */
         AssociadoAtendimento: {
@@ -7071,6 +7204,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UsuarioAtendimento"][];
+                };
+            };
+        };
+    };
+    indicadoresPeriodo: {
+        parameters: {
+            query: {
+                de: string;
+                ate: string;
+                setorId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IndicadoresPeriodo"];
+                };
+            };
+        };
+    };
+    indicadoresAoVivo: {
+        parameters: {
+            query?: {
+                setorId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IndicadoresAoVivo"];
                 };
             };
         };
