@@ -23,6 +23,7 @@ class ModularityTests {
                         "acesso",
                         "configuracoes",
                         "notificacoes",
+                        "documentos",
                         "associados",
                         "usinas",
                         "atendimento",
