@@ -12,6 +12,7 @@ lógicos**: cada pacote direto de `br.com.emconta` é um módulo do Spring Modul
 | `associados` | associados PF/PJ, contatos, unidades consumidoras (UCs) e histórico | implementado (ver associados.md) |
 | `usinas` | instituições, fazendas, usinas e vínculos cadastrais UC → usina (R1) | implementado (ver usinas.md) |
 | `configuracoes` | dados da empresa, parâmetros do sistema e auditoria das configurações | implementado (ver configuracoes.md) |
+| `notificacoes` | notificações no sistema (sino), criadas por ouvintes de eventos de outros módulos | estrutura implementada; um evento ligado (atendimento transferido) |
 | `atendimento` | atendimento ao cliente | descritor |
 | `comercial` | CRM e propostas | descritor |
 | `contratos` | contratos, assinatura, cancelamento | descritor |
@@ -20,6 +21,12 @@ lógicos**: cada pacote direto de `br.com.emconta` é um módulo do Spring Modul
 | `integracoes` | Devex (boleto/Pix, assinatura) e Meta (WhatsApp) | descritor |
 | `sistema` | endpoints técnicos | `GET /api/v1/system/status` |
 | `plataforma` | relógio UTC, OpenAPI, Problem Details | implementado |
+
+**Eventos entre módulos.** Um módulo publica um evento público (record no pacote raiz) com o
+`ApplicationEventPublisher`, na mesma transação da mudança; quem reage usa `@ApplicationModuleListener` (depois do
+commit, em transação própria). O registro JDBC do Spring Modulith (`EVENT_PUBLICATION`) guarda cada entrega até o
+ouvinte terminar; o que falhar fica para reenvio. Primeiro uso: `atendimento.AtendimentoTransferido` →
+`notificacoes`.
 
 Os demais módulos funcionais têm apenas o descritor: nenhuma entidade, controller ou service foi
 criado sem requisito. `associados` depende de `acesso` somente pela API pública
@@ -92,6 +99,8 @@ juntos sem conflito (verificado localmente).
   especificação e a auditoria das configurações.
 - `V31__usuario_conta.sql` acrescenta ao usuário telefone e a referência da foto e cria as preferências pessoais.
 - `V32__indicadores_atendimento.sql` cria os índices das consultas dos indicadores do Dashboard.
+- `V33__notificacoes.sql` cria as notificações e o registro de publicações de eventos do Spring Modulith
+  (`EVENT_PUBLICATION`, esquema v2 do `spring-modulith-events-jdbc`).
 - Convenção: `V<n>__<descricao>.sql`, nunca alterar migration já aplicada.
 - Unicidade por índice único: CPF/CNPJ global (`associado_documento_uk`) e UC por concessionária
   (`uc_concessionaria_numero_uk`). Violação concorrente vira 409 com código estável.
