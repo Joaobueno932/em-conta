@@ -24,6 +24,7 @@
 		<spotless.version>3.10.4</spotless.version>
 		<bouncycastle.version>1.86</bouncycastle.version>
 		<pdfbox.version>3.0.8</pdfbox.version>
+		<openhtmltopdf.version>1.1.110</openhtmltopdf.version>
 	</properties>
 
 	<dependencies>
@@ -70,6 +71,12 @@
 			<groupId>org.apache.pdfbox</groupId>
 			<artifactId>pdfbox</artifactId>
 			<version>${pdfbox.version}</version>
+		</dependency>
+		<!-- Prévia em PDF dos modelos de documento (HTML + CSS 2.1, sobre o mesmo PDFBox 3). -->
+		<dependency>
+			<groupId>io.github.openhtmltopdf</groupId>
+			<artifactId>openhtmltopdf-pdfbox</artifactId>
+			<version>${openhtmltopdf.version}</version>
 		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>

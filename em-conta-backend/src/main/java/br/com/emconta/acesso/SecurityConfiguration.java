@@ -85,6 +85,24 @@ class SecurityConfiguration {
             auth.requestMatchers(HttpMethod.POST, "/api/v1/notificacoes/leitura", "/api/v1/notificacoes/*/leitura")
                     .authenticated();
 
+            // Modelos de documento: consulta (inclui a prévia, que não grava), edição e disponibilização.
+            auth.requestMatchers(
+                            HttpMethod.GET,
+                            "/api/v1/documentos/campos",
+                            "/api/v1/documentos/modelos",
+                            "/api/v1/documentos/modelos/*",
+                            "/api/v1/documentos/modelos/*/versoes/*/previa")
+                    .hasAuthority(Permissao.DOCUMENTOS_CONSULTAR.autoridade());
+            auth.requestMatchers(HttpMethod.POST, "/api/v1/documentos/previa")
+                    .hasAuthority(Permissao.DOCUMENTOS_CONSULTAR.autoridade());
+            auth.requestMatchers(HttpMethod.POST, "/api/v1/documentos/modelos", "/api/v1/documentos/modelos/*/rascunho")
+                    .hasAuthority(Permissao.DOCUMENTOS_EDITAR.autoridade());
+            auth.requestMatchers(
+                            HttpMethod.PUT, "/api/v1/documentos/modelos/*", "/api/v1/documentos/modelos/*/rascunho")
+                    .hasAuthority(Permissao.DOCUMENTOS_EDITAR.autoridade());
+            auth.requestMatchers(HttpMethod.POST, "/api/v1/documentos/modelos/*/disponibilizacao")
+                    .hasAuthority(Permissao.DOCUMENTOS_DISPONIBILIZAR.autoridade());
+
             // Configurações: empresa e parâmetros; auditoria somente leitura.
             auth.requestMatchers(
                             HttpMethod.GET, "/api/v1/empresa", "/api/v1/parametros", "/api/v1/parametros/*/historico")

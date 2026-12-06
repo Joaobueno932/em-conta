@@ -88,7 +88,13 @@ public enum Permissao {
     /** Editar os dados da empresa e alterar parâmetros (com justificativa). */
     CONFIGURACOES_EDITAR("configuracoes:editar"),
     /** Registro de auditoria das configurações, somente leitura. */
-    AUDITORIA_CONSULTAR("auditoria:consultar");
+    AUDITORIA_CONSULTAR("auditoria:consultar"),
+    /** Modelos de documento: lista, versões, campos disponíveis e prévia. */
+    DOCUMENTOS_CONSULTAR("documentos:consultar"),
+    /** Criar e renomear modelos e editar o rascunho. */
+    DOCUMENTOS_EDITAR("documentos:editar"),
+    /** Tornar o rascunho a versão disponível (a usada ao gerar documentos). */
+    DOCUMENTOS_DISPONIBILIZAR("documentos:disponibilizar");
 
     private final String autoridade;
 
