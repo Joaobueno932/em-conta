@@ -31,6 +31,10 @@
       "description": "Conversas do WhatsApp, fila e histórico"
     },
     {
+      "name": "Notificações",
+      "description": "Avisos no sistema (sino)"
+    },
+    {
       "name": "Associados",
       "description": "Associados PF/PJ, contatos e unidades consumidoras"
     },
@@ -1776,6 +1780,48 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/notificacoes/{id}/leitura": {
+      "post": {
+        "tags": [
+          "Notificações"
+        ],
+        "summary": "Marca uma notificação como lida (repetir não muda a data)",
+        "operationId": "lerNotificacao",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Lida"
+          },
+          "404": {
+            "description": "Inexistente ou de outra pessoa"
+          }
+        }
+      }
+    },
+    "/api/v1/notificacoes/leitura": {
+      "post": {
+        "tags": [
+          "Notificações"
+        ],
+        "summary": "Marca todas as notificações da sessão como lidas",
+        "operationId": "lerTodasNotificacoes",
+        "responses": {
+          "204": {
+            "description": "Lidas"
           }
         }
       }
@@ -4840,6 +4886,62 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PaginaAuditoria"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notificacoes": {
+      "get": {
+        "tags": [
+          "Notificações"
+        ],
+        "summary": "Notificações da sessão, da mais recente; com o contador",
+        "operationId": "listarNotificacoes",
+        "parameters": [
+          {
+            "name": "naoLidas",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0,
+              "maximum": 100000,
+              "minimum": 0
+            }
+          },
+          {
+            "name": "tamanho",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20,
+              "maximum": 50,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginaNotificacoes"
                 }
               }
             }
@@ -10310,6 +10412,88 @@
           "justificativa",
           "ocorridoEm",
           "referencia"
+        ]
+      },
+      "Notificacao": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tipo": {
+            "type": "string",
+            "example": "ATENDIMENTO_TRANSFERIDO"
+          },
+          "titulo": {
+            "type": "string"
+          },
+          "detalhe": {
+            "type": "string"
+          },
+          "referenciaTipo": {
+            "type": "string",
+            "description": "Registro de origem (ex.: ATENDIMENTO); ausente quando não há"
+          },
+          "referenciaId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "criadaEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lidaEm": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Ausente: não lida"
+          }
+        },
+        "required": [
+          "criadaEm",
+          "id",
+          "tipo",
+          "titulo"
+        ]
+      },
+      "PaginaNotificacoes": {
+        "type": "object",
+        "properties": {
+          "itens": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Notificacao"
+            }
+          },
+          "pagina": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tamanho": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalItens": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalPaginas": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "naoLidas": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Não lidas no total, independente do filtro"
+          }
+        },
+        "required": [
+          "itens",
+          "naoLidas",
+          "pagina",
+          "tamanho",
+          "totalItens",
+          "totalPaginas"
         ]
       },
       "InstituicaoResumo": {

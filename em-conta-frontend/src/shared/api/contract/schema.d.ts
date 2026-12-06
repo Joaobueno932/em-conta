@@ -461,6 +461,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/notificacoes/{id}/leitura": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Marca uma notificação como lida (repetir não muda a data) */
+        post: operations["lerNotificacao"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notificacoes/leitura": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Marca todas as notificações da sessão como lidas */
+        post: operations["lerTodasNotificacoes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/instituicoes": {
         parameters: {
             query?: never;
@@ -1401,6 +1435,23 @@ export interface paths {
         };
         /** Alterações do parâmetro, da mais recente à mais antiga (configuracoes:consultar) */
         get: operations["historicoParametro"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notificacoes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Notificações da sessão, da mais recente; com o contador */
+        get: operations["listarNotificacoes"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3259,6 +3310,41 @@ export interface components {
             depois?: string;
             justificativa: string;
         };
+        Notificacao: {
+            /** Format: int64 */
+            id: number;
+            /** @example ATENDIMENTO_TRANSFERIDO */
+            tipo: string;
+            titulo: string;
+            detalhe?: string;
+            /** @description Registro de origem (ex.: ATENDIMENTO); ausente quando não há */
+            referenciaTipo?: string;
+            /** Format: int64 */
+            referenciaId?: number;
+            /** Format: date-time */
+            criadaEm: string;
+            /**
+             * Format: date-time
+             * @description Ausente: não lida
+             */
+            lidaEm?: string;
+        };
+        PaginaNotificacoes: {
+            itens: components["schemas"]["Notificacao"][];
+            /** Format: int32 */
+            pagina: number;
+            /** Format: int32 */
+            tamanho: number;
+            /** Format: int64 */
+            totalItens: number;
+            /** Format: int32 */
+            totalPaginas: number;
+            /**
+             * Format: int64
+             * @description Não lidas no total, independente do filtro
+             */
+            naoLidas: number;
+        };
         InstituicaoResumo: {
             /** Format: int64 */
             id: number;
@@ -4905,6 +4991,51 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["VinculoUsina"];
                 };
+            };
+        };
+    };
+    lerNotificacao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Lida */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Inexistente ou de outra pessoa */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    lerTodasNotificacoes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Lidas */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -6943,6 +7074,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaginaAuditoria"];
+                };
+            };
+        };
+    };
+    listarNotificacoes: {
+        parameters: {
+            query?: {
+                naoLidas?: boolean;
+                pagina?: number;
+                tamanho?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaNotificacoes"];
                 };
             };
         };
