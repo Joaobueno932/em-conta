@@ -1,18 +1,20 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/vue'
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import { reiniciarDocumentosDemo } from '@/features/documentos/documentos.mock'
 import { apiFalsa, montarApp, usuarioAtual } from '@/test/api-falsa'
+import { modelosDisponiveis } from '@/test/documentos-falsos'
 import { jsonResponse } from '@/test/render-with-providers'
 
 import { reiniciarFunilDemo } from '../funil.mock'
 
 const api = () =>
-  apiFalsa({ 'GET /api/v1/auth/sessao': () => jsonResponse(usuarioAtual('adm@x.br', [])) })
+  apiFalsa({
+    'GET /api/v1/auth/sessao': () => jsonResponse(usuarioAtual('adm@x.br', [])),
+    'GET /api/v1/documentos/modelos': modelosDisponiveis,
+  })
 
 beforeEach(() => {
   reiniciarFunilDemo()
-  reiniciarDocumentosDemo()
 })
 
 describe('Funil de vendas — Visão geral (FV)', () => {

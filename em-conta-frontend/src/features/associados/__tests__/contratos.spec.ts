@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { apiFalsa, montarApp, usuarioAtual } from '@/test/api-falsa'
+import { modelosDisponiveis } from '@/test/documentos-falsos'
 import { jsonResponse } from '@/test/render-with-providers'
 
 import { reiniciarContratosDemo } from '../contratos/contratos.mock'
@@ -11,6 +12,8 @@ const api = () =>
   apiFalsa({
     'GET /api/v1/auth/sessao': () =>
       jsonResponse(usuarioAtual('adm@x.br', ['associados:consultar'])),
+    // Os modelos internos do Novo contrato vêm de Documentos (API).
+    'GET /api/v1/documentos/modelos': modelosDisponiveis,
   })
 
 beforeEach(() => reiniciarContratosDemo())
@@ -210,6 +213,9 @@ describe('Novo contrato', () => {
     ]) {
       await fireEvent.click(screen.getByRole('button', { name: /Continuar/ }))
       expect(await screen.findByText(titulo)).toBeInTheDocument()
+      // Os modelos internos vêm de GET /documentos/modelos.
+      if (titulo === 'Selecione o modelo interno')
+        expect(await screen.findByText(/Versão 1 · inclusão de UC/)).toBeInTheDocument()
     }
     await fireEvent.click(screen.getByRole('button', { name: /Continuar/ }))
     expect(
