@@ -38,6 +38,9 @@
     "name" : "Configurações",
     "description" : "Dados da empresa, parâmetros do sistema e auditoria"
   }, {
+    "name" : "Documentos",
+    "description" : "Modelos de documento, versões e prévia"
+  }, {
     "name" : "Faturas da concessionária",
     "description" : "Importação, conferência e registro por UC e competência"
   } ],
@@ -504,6 +507,134 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/Empresa"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/documentos/modelos/{id}" : {
+      "get" : {
+        "tags" : [ "Documentos" ],
+        "summary" : "Modelo com todas as versões (documentos:consultar)",
+        "operationId" : "obterModeloDocumento",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ModeloDocumento"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "Documentos" ],
+        "summary" : "Renomeia o modelo (documentos:editar)",
+        "operationId" : "renomearModeloDocumento",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RenomearModeloDocumentoRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "409" : {
+            "description" : "CONFLITO_CONCORRENTE ou MODELO_JA_CADASTRADO",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ModeloDocumento"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/documentos/modelos/{id}/rascunho" : {
+      "put" : {
+        "tags" : [ "Documentos" ],
+        "summary" : "Salva os blocos do rascunho (documentos:editar)",
+        "operationId" : "salvarRascunhoModeloDocumento",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RascunhoModeloDocumentoRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "409" : {
+            "description" : "CONFLITO_CONCORRENTE ou SEM_RASCUNHO",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ModeloDocumento"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "Documentos" ],
+        "summary" : "Abre o rascunho a partir da versão disponível; se já houver, devolve o modelo (documentos:editar)",
+        "operationId" : "abrirRascunhoModeloDocumento",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ModeloDocumento"
                 }
               }
             }
@@ -1900,6 +2031,181 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/Fazenda"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/documentos/previa" : {
+      "post" : {
+        "tags" : [ "Documentos" ],
+        "summary" : "PDF de um texto ainda não salvo, com dados de exemplo (documentos:consultar)",
+        "operationId" : "previaDocumento",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PreviaDocumentoRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/pdf" : { }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/documentos/modelos" : {
+      "get" : {
+        "tags" : [ "Documentos" ],
+        "summary" : "Modelos por nome, tipo e situação (documentos:consultar)",
+        "operationId" : "listarModelosDocumento",
+        "parameters" : [ {
+          "name" : "busca",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "tipo",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ADESAO", "ADITIVO", "CANCELAMENTO" ]
+          }
+        }, {
+          "name" : "situacao",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "DISPONIVEL", "RASCUNHO", "SEM_DISPONIVEL" ]
+          }
+        }, {
+          "name" : "pagina",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0,
+            "maximum" : 100000,
+            "minimum" : 0
+          }
+        }, {
+          "name" : "tamanho",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20,
+            "maximum" : 100,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaginaModelosDocumento"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "Documentos" ],
+        "summary" : "Cria o modelo com o rascunho v1 em branco (documentos:editar)",
+        "operationId" : "criarModeloDocumento",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NovoModeloDocumentoRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Criado",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ModeloDocumento"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "MODELO_JA_CADASTRADO",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ModeloDocumento"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/documentos/modelos/{id}/disponibilizacao" : {
+      "post" : {
+        "tags" : [ "Documentos" ],
+        "summary" : "O rascunho vira a versão disponível; a anterior fica preservada (documentos:disponibilizar)",
+        "operationId" : "disponibilizarModeloDocumento",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DisponibilizacaoModeloDocumentoRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "409" : {
+            "description" : "CONFLITO_CONCORRENTE ou SEM_RASCUNHO",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ModeloDocumento"
+                }
+              }
+            }
+          },
+          "422" : {
+            "description" : "CAMPOS_NAO_RECONHECIDOS (com campos) ou MODELO_VAZIO",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ModeloDocumento"
                 }
               }
             }
@@ -4740,6 +5046,60 @@
         }
       }
     },
+    "/api/v1/documentos/modelos/{id}/versoes/{numero}/previa" : {
+      "get" : {
+        "tags" : [ "Documentos" ],
+        "summary" : "PDF da versão com dados de exemplo; não gera contrato (documentos:consultar)",
+        "operationId" : "previaVersaoModeloDocumento",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "numero",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/pdf" : { }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/documentos/campos" : {
+      "get" : {
+        "tags" : [ "Documentos" ],
+        "summary" : "Catálogo de campos dinâmicos (documentos:consultar)",
+        "operationId" : "camposDocumento",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/CampoDocumento"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/sessao" : {
       "get" : {
         "tags" : [ "Autenticação" ],
@@ -6564,6 +6924,173 @@
         },
         "required" : [ "versao" ]
       },
+      "RenomearModeloDocumentoRequest" : {
+        "type" : "object",
+        "properties" : {
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "nome" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "nome", "versao" ]
+      },
+      "AutorDocumento" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "nome" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "nome" ]
+      },
+      "BlocoDocumento" : {
+        "type" : "object",
+        "description" : "TITULO e PARAGRAFO usam texto; UCS usa colunas",
+        "properties" : {
+          "tipo" : {
+            "type" : "string",
+            "enum" : [ "TITULO", "PARAGRAFO", "UCS" ]
+          },
+          "texto" : {
+            "type" : "string",
+            "description" : "Texto com campos {{chave}}"
+          },
+          "colunas" : {
+            "type" : "array",
+            "description" : "Chaves dos campos de cada coluna da tabela de UCs",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        },
+        "required" : [ "tipo" ]
+      },
+      "ModeloDocumento" : {
+        "type" : "object",
+        "properties" : {
+          "modelo" : {
+            "$ref" : "#/components/schemas/ModeloDocumentoResumo"
+          },
+          "versoes" : {
+            "type" : "array",
+            "description" : "Da mais recente à mais antiga",
+            "items" : {
+              "$ref" : "#/components/schemas/VersaoModeloDocumento"
+            }
+          }
+        },
+        "required" : [ "modelo", "versoes" ]
+      },
+      "ModeloDocumentoResumo" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "nome" : {
+            "type" : "string"
+          },
+          "tipo" : {
+            "type" : "string",
+            "enum" : [ "ADESAO", "ADITIVO", "CANCELAMENTO" ]
+          },
+          "versaoDisponivel" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Número da versão disponível; ausente = nenhuma"
+          },
+          "versaoRascunho" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Número do rascunho; ausente = nenhum"
+          },
+          "atualizadoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "atualizadoPor" : {
+            "$ref" : "#/components/schemas/AutorDocumento"
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "atualizadoEm", "atualizadoPor", "id", "nome", "tipo", "versao" ]
+      },
+      "VersaoModeloDocumento" : {
+        "type" : "object",
+        "properties" : {
+          "numero" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "situacao" : {
+            "type" : "string",
+            "enum" : [ "RASCUNHO", "DISPONIVEL", "ANTERIOR" ]
+          },
+          "blocos" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BlocoDocumento"
+            }
+          },
+          "nota" : {
+            "type" : "string"
+          },
+          "atualizadoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "atualizadoPor" : {
+            "$ref" : "#/components/schemas/AutorDocumento"
+          },
+          "disponibilizadoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "disponibilizadoPor" : {
+            "$ref" : "#/components/schemas/AutorDocumento"
+          },
+          "camposNaoReconhecidos" : {
+            "type" : "array",
+            "description" : "Campos {{chave}} fora do catálogo; barram a disponibilização",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "atualizadoEm", "atualizadoPor", "blocos", "camposNaoReconhecidos", "numero", "situacao", "versao" ]
+      },
+      "RascunhoModeloDocumentoRequest" : {
+        "type" : "object",
+        "description" : "versao: a do rascunho",
+        "properties" : {
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "blocos" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BlocoDocumento"
+            }
+          }
+        },
+        "required" : [ "blocos", "versao" ]
+      },
       "ConfiguracaoTriagemRequest" : {
         "type" : "object",
         "properties" : {
@@ -7740,6 +8267,49 @@
           }
         },
         "required" : [ "nome" ]
+      },
+      "PreviaDocumentoRequest" : {
+        "type" : "object",
+        "description" : "Prévia de um texto ainda não salvo",
+        "properties" : {
+          "titulo" : {
+            "type" : "string"
+          },
+          "blocos" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BlocoDocumento"
+            }
+          }
+        },
+        "required" : [ "blocos", "titulo" ]
+      },
+      "NovoModeloDocumentoRequest" : {
+        "type" : "object",
+        "properties" : {
+          "nome" : {
+            "type" : "string"
+          },
+          "tipo" : {
+            "type" : "string",
+            "enum" : [ "ADESAO", "ADITIVO", "CANCELAMENTO" ]
+          }
+        },
+        "required" : [ "nome", "tipo" ]
+      },
+      "DisponibilizacaoModeloDocumentoRequest" : {
+        "type" : "object",
+        "description" : "versao: a do rascunho",
+        "properties" : {
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "nota" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "versao" ]
       },
       "ValidacaoTokenRequest" : {
         "type" : "object",
@@ -9388,6 +9958,62 @@
           }
         },
         "required" : [ "id", "nome", "perfis" ]
+      },
+      "PaginaModelosDocumento" : {
+        "type" : "object",
+        "properties" : {
+          "itens" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ModeloDocumentoResumo"
+            }
+          },
+          "pagina" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "tamanho" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalItens" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPaginas" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "itens", "pagina", "tamanho", "totalItens", "totalPaginas" ]
+      },
+      "CampoDocumento" : {
+        "type" : "object",
+        "properties" : {
+          "chave" : {
+            "type" : "string",
+            "example" : "nome"
+          },
+          "rotulo" : {
+            "type" : "string"
+          },
+          "origem" : {
+            "type" : "string"
+          },
+          "grupo" : {
+            "type" : "string",
+            "description" : "Rótulo do grupo"
+          },
+          "daTabelaDeUcs" : {
+            "type" : "boolean",
+            "description" : "Só os do grupo de UCs entram na tabela de UCs"
+          },
+          "exemplo" : {
+            "type" : "string",
+            "description" : "Valor fictício da prévia"
+          }
+        },
+        "required" : [ "chave", "daTabelaDeUcs", "exemplo", "grupo", "origem", "rotulo" ]
       },
       "Csrf" : {
         "type" : "object",

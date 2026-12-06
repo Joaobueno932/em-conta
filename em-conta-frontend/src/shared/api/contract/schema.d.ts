@@ -147,6 +147,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/documentos/modelos/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Modelo com todas as versões (documentos:consultar) */
+        get: operations["obterModeloDocumento"];
+        /** Renomeia o modelo (documentos:editar) */
+        put: operations["renomearModeloDocumento"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documentos/modelos/{id}/rascunho": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Salva os blocos do rascunho (documentos:editar) */
+        put: operations["salvarRascunhoModeloDocumento"];
+        /** Abre o rascunho a partir da versão disponível; se já houver, devolve o modelo (documentos:editar) */
+        post: operations["abrirRascunhoModeloDocumento"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/atendimento/triagem": {
         parameters: {
             query?: never;
@@ -559,6 +595,58 @@ export interface paths {
         put?: never;
         /** Cadastra fazenda (usinas:cadastrar) */
         post: operations["cadastrarFazenda"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documentos/previa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** PDF de um texto ainda não salvo, com dados de exemplo (documentos:consultar) */
+        post: operations["previaDocumento"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documentos/modelos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Modelos por nome, tipo e situação (documentos:consultar) */
+        get: operations["listarModelosDocumento"];
+        put?: never;
+        /** Cria o modelo com o rascunho v1 em branco (documentos:editar) */
+        post: operations["criarModeloDocumento"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documentos/modelos/{id}/disponibilizacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** O rascunho vira a versão disponível; a anterior fica preservada (documentos:disponibilizar) */
+        post: operations["disponibilizarModeloDocumento"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1562,6 +1650,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/documentos/modelos/{id}/versoes/{numero}/previa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** PDF da versão com dados de exemplo; não gera contrato (documentos:consultar) */
+        get: operations["previaVersaoModeloDocumento"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documentos/campos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Catálogo de campos dinâmicos (documentos:consultar) */
+        get: operations["camposDocumento"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/sessao": {
         parameters: {
             query?: never;
@@ -2288,6 +2410,76 @@ export interface components {
             /** Format: int64 */
             versao: number;
         };
+        RenomearModeloDocumentoRequest: {
+            /** Format: int64 */
+            versao: number;
+            nome: string;
+        };
+        AutorDocumento: {
+            /** Format: int64 */
+            id: number;
+            nome: string;
+        };
+        /** @description TITULO e PARAGRAFO usam texto; UCS usa colunas */
+        BlocoDocumento: {
+            /** @enum {string} */
+            tipo: "TITULO" | "PARAGRAFO" | "UCS";
+            /** @description Texto com campos {{chave}} */
+            texto?: string;
+            /** @description Chaves dos campos de cada coluna da tabela de UCs */
+            colunas?: string[];
+        };
+        ModeloDocumento: {
+            modelo: components["schemas"]["ModeloDocumentoResumo"];
+            /** @description Da mais recente à mais antiga */
+            versoes: components["schemas"]["VersaoModeloDocumento"][];
+        };
+        ModeloDocumentoResumo: {
+            /** Format: int64 */
+            id: number;
+            nome: string;
+            /** @enum {string} */
+            tipo: "ADESAO" | "ADITIVO" | "CANCELAMENTO";
+            /**
+             * Format: int32
+             * @description Número da versão disponível; ausente = nenhuma
+             */
+            versaoDisponivel?: number;
+            /**
+             * Format: int32
+             * @description Número do rascunho; ausente = nenhum
+             */
+            versaoRascunho?: number;
+            /** Format: date-time */
+            atualizadoEm: string;
+            atualizadoPor: components["schemas"]["AutorDocumento"];
+            /** Format: int64 */
+            versao: number;
+        };
+        VersaoModeloDocumento: {
+            /** Format: int32 */
+            numero: number;
+            /** @enum {string} */
+            situacao: "RASCUNHO" | "DISPONIVEL" | "ANTERIOR";
+            blocos: components["schemas"]["BlocoDocumento"][];
+            nota?: string;
+            /** Format: date-time */
+            atualizadoEm: string;
+            atualizadoPor: components["schemas"]["AutorDocumento"];
+            /** Format: date-time */
+            disponibilizadoEm?: string;
+            disponibilizadoPor?: components["schemas"]["AutorDocumento"];
+            /** @description Campos {{chave}} fora do catálogo; barram a disponibilização */
+            camposNaoReconhecidos: string[];
+            /** Format: int64 */
+            versao: number;
+        };
+        /** @description versao: a do rascunho */
+        RascunhoModeloDocumentoRequest: {
+            /** Format: int64 */
+            versao: number;
+            blocos: components["schemas"]["BlocoDocumento"][];
+        };
         ConfiguracaoTriagemRequest: {
             /**
              * Format: int64
@@ -2769,6 +2961,22 @@ export interface components {
             instituicaoId?: number;
             /** @description true para salvar mesmo com aviso NOME_POSSIVEL_DUPLICIDADE */
             confirmarNomeRepetido?: boolean;
+        };
+        /** @description Prévia de um texto ainda não salvo */
+        PreviaDocumentoRequest: {
+            titulo: string;
+            blocos: components["schemas"]["BlocoDocumento"][];
+        };
+        NovoModeloDocumentoRequest: {
+            nome: string;
+            /** @enum {string} */
+            tipo: "ADESAO" | "ADITIVO" | "CANCELAMENTO";
+        };
+        /** @description versao: a do rascunho */
+        DisponibilizacaoModeloDocumentoRequest: {
+            /** Format: int64 */
+            versao: number;
+            nota?: string;
         };
         ValidacaoTokenRequest: {
             token: string;
@@ -3452,6 +3660,29 @@ export interface components {
             nome: string;
             /** @description Nomes dos perfis, para o papel exibido na seleção */
             perfis: string[];
+        };
+        PaginaModelosDocumento: {
+            itens: components["schemas"]["ModeloDocumentoResumo"][];
+            /** Format: int32 */
+            pagina: number;
+            /** Format: int32 */
+            tamanho: number;
+            /** Format: int64 */
+            totalItens: number;
+            /** Format: int32 */
+            totalPaginas: number;
+        };
+        CampoDocumento: {
+            /** @example nome */
+            chave: string;
+            rotulo: string;
+            origem: string;
+            /** @description Rótulo do grupo */
+            grupo: string;
+            /** @description Só os do grupo de UCs entram na tabela de UCs */
+            daTabelaDeUcs: boolean;
+            /** @description Valor fictício da prévia */
+            exemplo: string;
         };
         Csrf: {
             /** @example X-XSRF-TOKEN */
@@ -4249,6 +4480,102 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Empresa"];
+                };
+            };
+        };
+    };
+    obterModeloDocumento: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModeloDocumento"];
+                };
+            };
+        };
+    };
+    renomearModeloDocumento: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenomearModeloDocumentoRequest"];
+            };
+        };
+        responses: {
+            /** @description CONFLITO_CONCORRENTE ou MODELO_JA_CADASTRADO */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModeloDocumento"];
+                };
+            };
+        };
+    };
+    salvarRascunhoModeloDocumento: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RascunhoModeloDocumentoRequest"];
+            };
+        };
+        responses: {
+            /** @description CONFLITO_CONCORRENTE ou SEM_RASCUNHO */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModeloDocumento"];
+                };
+            };
+        };
+    };
+    abrirRascunhoModeloDocumento: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModeloDocumento"];
                 };
             };
         };
@@ -5204,6 +5531,124 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Fazenda"];
+                };
+            };
+        };
+    };
+    previaDocumento: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviaDocumentoRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                };
+            };
+        };
+    };
+    listarModelosDocumento: {
+        parameters: {
+            query?: {
+                busca?: string;
+                tipo?: "ADESAO" | "ADITIVO" | "CANCELAMENTO";
+                situacao?: "DISPONIVEL" | "RASCUNHO" | "SEM_DISPONIVEL";
+                pagina?: number;
+                tamanho?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaModelosDocumento"];
+                };
+            };
+        };
+    };
+    criarModeloDocumento: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NovoModeloDocumentoRequest"];
+            };
+        };
+        responses: {
+            /** @description Criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModeloDocumento"];
+                };
+            };
+            /** @description MODELO_JA_CADASTRADO */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModeloDocumento"];
+                };
+            };
+        };
+    };
+    disponibilizarModeloDocumento: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DisponibilizacaoModeloDocumentoRequest"];
+            };
+        };
+        responses: {
+            /** @description CONFLITO_CONCORRENTE ou SEM_RASCUNHO */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModeloDocumento"];
+                };
+            };
+            /** @description CAMPOS_NAO_RECONHECIDOS (com campos) ou MODELO_VAZIO */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModeloDocumento"];
                 };
             };
         };
@@ -7243,6 +7688,49 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MembroEquipe"][];
+                };
+            };
+        };
+    };
+    previaVersaoModeloDocumento: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                numero: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                };
+            };
+        };
+    };
+    camposDocumento: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampoDocumento"][];
                 };
             };
         };
