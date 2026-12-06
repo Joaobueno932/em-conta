@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { keepPreviousData, useQuery } from '@tanstack/vue-query'
 import { computed, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 
@@ -27,26 +28,24 @@ import tendencia24 from '@/shared/assets/figma/tendencia-24-destaque.svg'
 import AbasLinha from '@/shared/components/AbasLinha.vue'
 import PainelFlutuante from '@/shared/components/PainelFlutuante.vue'
 
+import { useHttpClient } from '@/app/injection'
+import { describeApiError } from '@/shared/api/errors'
+import AlertaMensagem from '@/shared/components/AlertaMensagem.vue'
+
 import { iniciais } from '../atendimento-api'
+import { listarCadastro } from '../classificacoes-api'
 import BarrasVolume from './BarrasVolume.vue'
 import CartaoEstatistica from './CartaoEstatistica.vue'
+import { arredondar, COMERCIAL, MES_DEMO, MESES, porcento, reais } from './dashboard.mock'
 import {
-  AO_VIVO,
-  arredondar,
-  ATUALIZADO_EM,
-  COMERCIAL,
-  EQUIPE_AO_VIVO,
-  EQUIPES,
-  HISTORICO,
-  INSTITUICOES,
-  MAIOR_ESPERA,
-  MES_DEMO,
-  MESES,
-  PERIODO_DEMO,
-  porcento,
-  reais,
-} from './dashboard.mock'
-import FiltroMarcacao from './FiltroMarcacao.vue'
+  barras,
+  chavesIndicadores,
+  duracao,
+  indicadoresAoVivo,
+  indicadoresPeriodo,
+  marcas,
+  periodoPadrao,
+} from './indicadores-api'
 import GraficoLinha from './GraficoLinha.vue'
 import JanelaExportarDashboard from './JanelaExportarDashboard.vue'
 import ListaRanking from './ListaRanking.vue'
@@ -54,8 +53,11 @@ import ListaRanking from './ListaRanking.vue'
 /**
  * Dashboard de atendimento (📊 DA-01..DA-04, lidos pelo MCP figma), aberto por "Ver opções" no
  * Atendimento. Quatro abas na URL (?aba=): Visão geral, Ao vivo, Dados históricos e Comercial;
- * filtros de instituição, equipe e período em popovers; Exportar abre o modal de exportação. Sem
- * endpoint de indicadores, metas e comissões: os números são ilustrativos (dashboard.mock.ts).
+ * filtros de setor e período; Exportar abre o modal de exportação. Ao vivo e Dados históricos vêm
+ * de GET /atendimento/indicadores (ver indicadores-api.ts para as definições de espera, 1ª resposta e
+ * duração). Metas, contratos e comissões ainda não têm endpoint: o bloco Comercial segue ilustrativo
+ * (dashboard.mock.ts). O filtro de instituição do protótipo não se aplica ao atendimento (decisão
+ * pendente) e não aparece.
  */
 type Aba = 'visao-geral' | 'ao-vivo' | 'historico' | 'comercial'
 const ABAS: { valor: Aba; rotulo: string }[] = [
@@ -88,6 +90,7 @@ const EXPORTACOES: Record<Aba, { titulo: string; arquivo: string; registros: num
 }
 
 const route = useRoute()
+const http = useHttpClient()
 const aba = computed<Aba>(() =>
   ABAS.some((a) => a.valor === route.query.aba) ? (route.query.aba as Aba) : 'visao-geral',
 )
@@ -100,10 +103,14 @@ const abas = computed(() =>
 )
 
 // ------------------------------------------------------------------ filtros
-const instituicoes = ref<string[]>([])
-const equipes = ref<string[]>([])
-const de = ref(PERIODO_DEMO.de)
-const ate = ref(PERIODO_DEMO.ate)
+const setor = ref<number | null>(null)
+const setores = useQuery({
+  queryKey: ['atendimento', 'indicadores', 'setores'],
+  queryFn: () => listarCadastro(http, 'setores', 'TODOS'),
+})
+const padrao = periodoPadrao()
+const de = ref(padrao.de)
+const ate = ref(padrao.ate)
 const mes = ref(MES_DEMO.mes)
 const ano = ref(MES_DEMO.ano)
 const periodoAberto = ref(false)
@@ -120,39 +127,56 @@ function escolherMes(m: number, fechar: () => void) {
   fechar()
 }
 function limparPeriodo() {
-  de.value = PERIODO_DEMO.de
-  ate.value = PERIODO_DEMO.ate
+  de.value = padrao.de
+  ate.value = padrao.ate
   mes.value = MES_DEMO.mes
   ano.value = MES_DEMO.ano
 }
-const resumoFiltros = computed(() =>
-  [
-    instituicoes.value.length ? `Instituição: ${instituicoes.value.join(', ')}` : '',
-    equipes.value.length ? `Equipe: ${equipes.value.join(', ')}` : '',
-  ]
-    .filter(Boolean)
-    .join(' · '),
+const nomeSetor = computed(
+  () => setores.data.value?.itens.find((s) => s.id === setor.value)?.nome ?? null,
 )
+const resumoFiltros = computed(() => (nomeSetor.value ? `Setor: ${nomeSetor.value}` : ''))
 
 const exportando = ref(false)
-const atualizadoEm = ref(ATUALIZADO_EM)
+
+// ------------------------------------------------------------------ indicadores
+const aoVivo = useQuery({
+  queryKey: computed(() => chavesIndicadores.aoVivo(setor.value)),
+  queryFn: () => indicadoresAoVivo(http, setor.value),
+  refetchInterval: 30_000,
+  placeholderData: keepPreviousData,
+})
+const periodo = useQuery({
+  queryKey: computed(() => chavesIndicadores.periodo(de.value, ate.value, setor.value)),
+  queryFn: () => indicadoresPeriodo(http, de.value, ate.value, setor.value),
+  enabled: computed(() => !!de.value && !!ate.value && de.value <= ate.value),
+  placeholderData: keepPreviousData,
+})
+const vivo = computed(() => aoVivo.data.value)
+const hist = computed(() => periodo.data.value)
+const atualizadoEm = computed(() => {
+  const quando = vivo.value?.calculadoEm
+  if (!quando) return 'Carregando…'
+  const d = new Date(quando)
+  const dois = (n: number) => String(n).padStart(2, '0')
+  return `Dados atualizados em ${d.toLocaleDateString('pt-BR')} às ${dois(d.getHours())}:${dois(d.getMinutes())}`
+})
 function atualizar() {
-  const agora = new Date()
-  const doisDigitos = (n: number) => String(n).padStart(2, '0')
-  atualizadoEm.value =
-    `Dados atualizados em ${agora.toLocaleDateString('pt-BR')} às ` +
-    `${doisDigitos(agora.getHours())}:${doisDigitos(agora.getMinutes())}`
+  void aoVivo.refetch()
+  void periodo.refetch()
 }
 
 // ------------------------------------------------------------------ dados
-const HORAS = Array.from({ length: 11 }, (_, i) => `${String(8 + i).padStart(2, '0')}h`)
+const HORAS = Array.from({ length: 24 }, (_, i) => `${String(i).padStart(2, '0')}h`)
+const porHoraHoje = computed(() => vivo.value?.abertosHojePorHora ?? Array(24).fill(0))
+const porHoraPeriodo = computed(() => hist.value?.finalizadosPorHoraDeAbertura ?? Array(24).fill(0))
 const filaVisao = ref('espera')
 const SEGMENTOS = [
   { valor: 'espera', rotulo: 'Em espera' },
   { valor: 'andamento', rotulo: 'Em andamento' },
 ]
 const barrasFila = computed(() =>
-  filaVisao.value === 'espera' ? AO_VIVO.porFila.espera : AO_VIVO.porFila.andamento,
+  barras(filaVisao.value === 'espera' ? vivo.value?.esperaPorSetor : vivo.value?.andamentoPorSetor),
 )
 const sufixoFila = computed(() => (filaVisao.value === 'espera' ? 'em espera' : 'em andamento'))
 
@@ -160,21 +184,42 @@ const buscaEquipe = ref('')
 const buscaDesempenho = ref('')
 const contem = (nome: string, termo: string) =>
   nome.toLowerCase().includes(termo.trim().toLowerCase())
-const equipeFiltrada = computed(() =>
-  EQUIPE_AO_VIVO.filter((p) => contem(p.nome, buscaEquipe.value)),
+const equipe = computed(() =>
+  (vivo.value?.equipe ?? []).map((a) => ({
+    ...a,
+    ausente: a.presenca === 'AUSENTE',
+    status: a.presenca === 'AUSENTE' ? 'Ausente' : 'Disponível',
+    tempo: a.maisAntigoDesde
+      ? duracao((Date.parse(vivo.value!.calculadoEm) - Date.parse(a.maisAntigoDesde)) / 1000)
+      : '—',
+  })),
 )
+const equipeFiltrada = computed(() => equipe.value.filter((p) => contem(p.nome, buscaEquipe.value)))
 const desempenhoFiltrado = computed(() =>
-  HISTORICO.desempenho.filter((p) => contem(p.nome, buscaDesempenho.value)),
+  (hist.value?.desempenho ?? []).filter((p) => contem(p.nome, buscaDesempenho.value)),
 )
 const distribuicao = computed(() => {
-  const total = EQUIPE_AO_VIVO.length
-  const conta = (s: string) => EQUIPE_AO_VIVO.filter((p) => p.status === s).length
+  const total = Math.max(1, equipe.value.length)
   return [
-    { rotulo: 'Disponíveis', valor: conta('Disponível'), cinza: false },
-    { rotulo: 'Em atendimento', valor: conta('Em atendimento'), cinza: false },
-    { rotulo: 'Ausentes', valor: conta('Ausente'), cinza: true },
+    {
+      rotulo: 'Disponíveis',
+      valor: equipe.value.filter((p) => !p.ausente).length,
+      cinza: false,
+    },
+    {
+      rotulo: 'Com atendimento',
+      valor: equipe.value.filter((p) => p.emAndamento > 0).length,
+      cinza: false,
+    },
+    { rotulo: 'Ausentes', valor: equipe.value.filter((p) => p.ausente).length, cinza: true },
   ].map((d) => ({ ...d, largura: `${(d.valor / total) * 100}%` }))
 })
+const registrosExportacao = computed<Record<Aba, number>>(() => ({
+  'visao-geral': (vivo.value?.emEspera ?? 0) + (vivo.value?.emAndamento ?? 0),
+  'ao-vivo': (vivo.value?.emEspera ?? 0) + (vivo.value?.emAndamento ?? 0),
+  historico: hist.value?.finalizados ?? 0,
+  comercial: COMERCIAL.contratos,
+}))
 
 const falta = arredondar(COMERCIAL.meta - COMERCIAL.valor)
 const atingido = porcento(COMERCIAL.valor, COMERCIAL.meta)
@@ -204,8 +249,15 @@ const totalQuantidade = COMERCIAL.rankingQuantidade.reduce((s, r) => s + r.valor
         <p>Acompanhe a operação e os resultados da equipe.</p>
       </div>
       <div class="filtros-dash">
-        <FiltroMarcacao v-model="instituicoes" rotulo="Instituição" :opcoes="INSTITUICOES" />
-        <FiltroMarcacao v-model="equipes" rotulo="Equipe" :opcoes="EQUIPES" />
+        <label class="seletor-dash">
+          <span class="visualmente-oculto">Setor</span>
+          <select v-model="setor" class="select-dash" aria-label="Setor">
+            <option :value="null">Todos os setores</option>
+            <option v-for="s in setores.data.value?.itens ?? []" :key="s.id" :value="s.id">
+              {{ s.nome }}
+            </option>
+          </select>
+        </label>
         <span v-if="aba === 'ao-vivo'" class="seletor-dash tempo-real">
           <img :src="ponto10" alt="" width="10" height="10" />
           Tempo real
@@ -297,7 +349,12 @@ const totalQuantidade = COMERCIAL.rankingQuantidade.reduce((s, r) => s + r.valor
     </header>
 
     <AbasLinha rotulo="Visões do dashboard" :abas class="subabas" />
-    <p class="dados-ilustrativos">Dados ilustrativos</p>
+    <AlertaMensagem v-if="aoVivo.isError.value" tipo="erro">
+      {{ describeApiError(aoVivo.error.value) }}
+    </AlertaMensagem>
+    <AlertaMensagem v-if="periodo.isError.value && aba === 'historico'" tipo="erro">
+      {{ describeApiError(periodo.error.value) }}
+    </AlertaMensagem>
 
     <!-- DA-01 · Visão geral -->
     <template v-if="aba === 'visao-geral'">
@@ -310,38 +367,40 @@ const totalQuantidade = COMERCIAL.rankingQuantidade.reduce((s, r) => s + r.valor
             <img :src="atualizar17" alt="" width="17" height="17" />
           </button>
           <span class="espaco" />
-          <span class="nota">Tempos calculados sobre os atendimentos em andamento.</span>
+          <span class="nota"
+            >Espera de quem está na fila agora; demais tempos, dos encerrados hoje.</span
+          >
         </div>
         <div class="indicadores">
           <CartaoEstatistica
             :icone="pessoas24"
             rotulo="Em espera"
-            :valor="AO_VIVO.emEspera"
+            :valor="vivo?.emEspera ?? '—'"
             detalhe="conversas na fila"
           />
           <CartaoEstatistica
             :icone="fone24"
             rotulo="Em andamento"
-            :valor="AO_VIVO.emAndamento"
+            :valor="vivo?.emAndamento ?? '—'"
             detalhe="atendimentos ativos"
           />
           <CartaoEstatistica
             :icone="relogio24"
             rotulo="Espera média"
-            :valor="AO_VIVO.esperaMedia"
+            :valor="duracao(vivo?.esperaMedia)"
             detalhe="tempo na fila"
           />
           <CartaoEstatistica
             :icone="responder24"
             rotulo="1ª resposta média"
-            :valor="AO_VIVO.primeiraResposta"
-            detalhe="até a primeira resposta"
+            :valor="duracao(vivo?.hoje.primeiraRespostaMedia)"
+            detalhe="encerrados hoje, até a 1ª resposta"
           />
           <CartaoEstatistica
             :icone="relogio24"
             rotulo="Atendimento médio"
-            :valor="AO_VIVO.atendimentoMedio"
-            detalhe="duração do atendimento"
+            :valor="duracao(vivo?.hoje.duracaoMedia)"
+            detalhe="encerrados hoje, da atribuição ao fim"
           />
         </div>
         <div class="linha">
@@ -358,10 +417,10 @@ const totalQuantidade = COMERCIAL.rankingQuantidade.reduce((s, r) => s + r.valor
             <p class="nota">Abertos hoje</p>
             <GraficoLinha
               rotulo="Atendimentos abertos por hora hoje"
-              :valores="AO_VIVO.porHora"
+              :valores="porHoraHoje"
               :horas="HORAS"
-              :marcas="[0, 8, 15, 23, 30]"
-              :passo="2"
+              :marcas="marcas(porHoraHoje)"
+              :passo="3"
             />
           </section>
         </div>
@@ -370,6 +429,7 @@ const totalQuantidade = COMERCIAL.rankingQuantidade.reduce((s, r) => s + r.valor
       <section class="cartao-dash" aria-labelledby="t-comercial">
         <div class="titulo-cartao">
           <h2 id="t-comercial">Resultado comercial</h2>
+          <span class="dados-ilustrativos">Dados ilustrativos</span>
           <PainelFlutuante
             v-model:aberto="mesCardAberto"
             rotulo="Mês do resultado comercial"
@@ -516,32 +576,32 @@ const totalQuantidade = COMERCIAL.rankingQuantidade.reduce((s, r) => s + r.valor
           <CartaoEstatistica
             :icone="pessoas24"
             rotulo="Em espera"
-            :valor="AO_VIVO.emEspera"
+            :valor="vivo?.emEspera ?? '—'"
             detalhe="conversas na fila"
           />
           <CartaoEstatistica
             :icone="fone24"
             rotulo="Em andamento"
-            :valor="AO_VIVO.emAndamento"
+            :valor="vivo?.emAndamento ?? '—'"
             detalhe="atendimentos ativos"
           />
           <CartaoEstatistica
             :icone="relogio24"
             rotulo="Espera média"
-            :valor="AO_VIVO.esperaMedia"
-            :detalhe="`Máxima: ${AO_VIVO.esperaMaxima}`"
+            :valor="duracao(vivo?.esperaMedia)"
+            :detalhe="`Máxima: ${duracao(vivo?.esperaMaxima)}`"
           />
           <CartaoEstatistica
             :icone="responder24"
             rotulo="1ª resposta média"
-            :valor="AO_VIVO.primeiraResposta"
-            detalhe="até a primeira resposta"
+            :valor="duracao(vivo?.hoje.primeiraRespostaMedia)"
+            detalhe="encerrados hoje, até a 1ª resposta"
           />
           <CartaoEstatistica
             :icone="relogio24"
             rotulo="Atendimento médio"
-            :valor="AO_VIVO.atendimentoMedio"
-            detalhe="duração do atendimento"
+            :valor="duracao(vivo?.hoje.duracaoMedia)"
+            detalhe="encerrados hoje, da atribuição ao fim"
           />
         </div>
         <div class="linha">
@@ -556,8 +616,8 @@ const totalQuantidade = COMERCIAL.rankingQuantidade.reduce((s, r) => s + r.valor
           <BarrasVolume
             class="flexivel"
             titulo="Volume por etiqueta"
-            :barras="AO_VIVO.porEtiqueta"
-            sufixo-total="conversas em espera"
+            :barras="barras(vivo?.abertosPorEtiqueta)"
+            sufixo-total="conversas abertas"
           />
         </div>
       </section>
@@ -566,10 +626,10 @@ const totalQuantidade = COMERCIAL.rankingQuantidade.reduce((s, r) => s + r.valor
         <p class="nota">Abertos hoje</p>
         <GraficoLinha
           rotulo="Atendimentos abertos por hora hoje"
-          :valores="AO_VIVO.porHora"
+          :valores="porHoraHoje"
           :horas="HORAS"
-          :marcas="[0, 8, 15, 23, 30]"
-          :passo="2"
+          :marcas="marcas(porHoraHoje)"
+          :passo="3"
         />
       </section>
       <section class="cartao-interno" aria-labelledby="t-equipe">
@@ -586,24 +646,22 @@ const totalQuantidade = COMERCIAL.rankingQuantidade.reduce((s, r) => s + r.valor
           <thead>
             <tr>
               <th scope="col">Atendente</th>
-              <th scope="col">Setor</th>
               <th scope="col">Status</th>
               <th scope="col">Em andamento</th>
-              <th scope="col">Tempo no atendimento</th>
+              <th scope="col">Tempo no atendimento mais antigo</th>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="p in equipeFiltrada" :key="p.nome">
+            <tr v-for="p in equipeFiltrada" :key="p.id">
               <td>
                 <span class="pessoa">
                   <span class="avatar-dash" aria-hidden="true">{{ iniciais(p.nome) }}</span>
                   {{ p.nome }}
                 </span>
               </td>
-              <td>{{ p.setor }}</td>
               <td>
-                <span class="status" :class="{ ausente: p.status === 'Ausente' }">
-                  <img :src="p.status === 'Ausente' ? ponto8Cinza : ponto8" alt="" />
+                <span class="status" :class="{ ausente: p.ausente }">
+                  <img :src="p.ausente ? ponto8Cinza : ponto8" alt="" />
                   {{ p.status }}
                 </span>
               </td>
@@ -611,7 +669,7 @@ const totalQuantidade = COMERCIAL.rankingQuantidade.reduce((s, r) => s + r.valor
               <td>{{ p.tempo }}</td>
             </tr>
             <tr v-if="!equipeFiltrada.length">
-              <td colspan="5" class="nota">Nenhum atendente encontrado.</td>
+              <td colspan="4" class="nota">Nenhum atendente encontrado.</td>
             </tr>
           </tbody>
         </table>
@@ -628,10 +686,13 @@ const totalQuantidade = COMERCIAL.rankingQuantidade.reduce((s, r) => s + r.valor
               </tr>
             </thead>
             <tbody>
-              <tr v-for="c in MAIOR_ESPERA" :key="c.contato">
+              <tr v-for="c in vivo?.maiorEspera ?? []" :key="c.atendimentoId">
                 <td>{{ c.contato }}</td>
-                <td>{{ c.fila }}</td>
-                <td>{{ c.espera }}</td>
+                <td>{{ c.setor ?? 'Sem setor' }}</td>
+                <td>{{ duracao(c.esperaSegundos) }}</td>
+              </tr>
+              <tr v-if="!vivo?.maiorEspera.length">
+                <td colspan="3" class="nota">Ninguém na fila agora.</td>
               </tr>
             </tbody>
           </table>
@@ -653,7 +714,7 @@ const totalQuantidade = COMERCIAL.rankingQuantidade.reduce((s, r) => s + r.valor
               </span>
             </div>
           </div>
-          <p class="nota">{{ EQUIPE_AO_VIVO.length }} atendentes na equipe</p>
+          <p class="nota">{{ equipe.length }} atendentes na equipe</p>
         </section>
       </div>
     </template>
@@ -672,28 +733,29 @@ const totalQuantidade = COMERCIAL.rankingQuantidade.reduce((s, r) => s + r.valor
           <CartaoEstatistica
             :icone="checkCirculo24"
             rotulo="Finalizados"
-            :valor="HISTORICO.finalizados"
+            :valor="hist?.finalizados ?? '—'"
             detalhe="atendimentos no período"
           />
           <CartaoEstatistica
             :icone="conversa24"
             rotulo="Resposta média"
-            :valor="HISTORICO.respostaMedia"
+            valor="—"
+            detalhe="definição pendente"
           />
           <CartaoEstatistica
             :icone="relogio24"
             rotulo="Espera média"
-            :valor="HISTORICO.esperaMedia"
+            :valor="duracao(hist?.tempos.esperaMedia)"
           />
           <CartaoEstatistica
             :icone="responder24"
             rotulo="1ª resposta média"
-            :valor="HISTORICO.primeiraResposta"
+            :valor="duracao(hist?.tempos.primeiraRespostaMedia)"
           />
           <CartaoEstatistica
             :icone="relogio24"
             rotulo="Atendimento médio"
-            :valor="HISTORICO.atendimentoMedio"
+            :valor="duracao(hist?.tempos.duracaoMedia)"
           />
         </div>
         <section class="cartao-interno" aria-labelledby="t-hora-historico">
@@ -703,9 +765,10 @@ const totalQuantidade = COMERCIAL.rankingQuantidade.reduce((s, r) => s + r.valor
           </p>
           <GraficoLinha
             rotulo="Atendimentos finalizados no período pela hora de abertura"
-            :valores="HISTORICO.porHora"
+            :valores="porHoraPeriodo"
             :horas="HORAS"
-            :marcas="[0, 10, 20, 30, 40]"
+            :marcas="marcas(porHoraPeriodo)"
+            :passo="3"
             :altura="110"
           />
         </section>
@@ -714,13 +777,13 @@ const totalQuantidade = COMERCIAL.rankingQuantidade.reduce((s, r) => s + r.valor
         <BarrasVolume
           class="flexivel"
           titulo="Volume por fila"
-          :barras="HISTORICO.porFila"
+          :barras="barras(hist?.porSetor)"
           sufixo-total="atendimentos"
         />
         <BarrasVolume
           class="flexivel"
           titulo="Volume por etiqueta"
-          :barras="HISTORICO.porEtiqueta"
+          :barras="barras(hist?.porEtiqueta)"
           sufixo-total="atendimentos"
         />
       </div>
@@ -746,7 +809,7 @@ const totalQuantidade = COMERCIAL.rankingQuantidade.reduce((s, r) => s + r.valor
             </tr>
           </thead>
           <tbody>
-            <tr v-for="p in desempenhoFiltrado" :key="p.nome">
+            <tr v-for="p in desempenhoFiltrado" :key="p.atendenteId">
               <td>
                 <span class="pessoa">
                   <span class="avatar-dash" aria-hidden="true">{{ iniciais(p.nome) }}</span>
@@ -754,10 +817,10 @@ const totalQuantidade = COMERCIAL.rankingQuantidade.reduce((s, r) => s + r.valor
                 </span>
               </td>
               <td>{{ p.finalizados }}</td>
-              <td>{{ p.espera }}</td>
-              <td>{{ p.primeira }}</td>
-              <td>{{ p.resposta }}</td>
-              <td>{{ p.medio }}</td>
+              <td>{{ duracao(p.tempos.esperaMedia) }}</td>
+              <td>{{ duracao(p.tempos.primeiraRespostaMedia) }}</td>
+              <td>—</td>
+              <td>{{ duracao(p.tempos.duracaoMedia) }}</td>
             </tr>
             <tr v-if="!desempenhoFiltrado.length">
               <td colspan="6" class="nota">Nenhum atendente encontrado.</td>
@@ -775,6 +838,7 @@ const totalQuantidade = COMERCIAL.rankingQuantidade.reduce((s, r) => s + r.valor
       <section class="cartao-dash" aria-labelledby="t-vendas">
         <div class="titulo-cartao">
           <h2 id="t-vendas">Gestão de vendas</h2>
+          <span class="dados-ilustrativos">Dados ilustrativos</span>
           <span class="nota">{{ atualizadoEm }}</span>
           <button type="button" class="icone-acao" aria-label="Atualizar dados" @click="atualizar">
             <img :src="atualizar17" alt="" width="17" height="17" />
@@ -895,7 +959,7 @@ const totalQuantidade = COMERCIAL.rankingQuantidade.reduce((s, r) => s + r.valor
       v-model:aberta="exportando"
       :titulo="EXPORTACOES[aba].titulo"
       :arquivo="EXPORTACOES[aba].arquivo"
-      :registros="EXPORTACOES[aba].registros"
+      :registros="registrosExportacao[aba]"
       :filtros="resumoFiltros"
     />
   </main>
@@ -984,8 +1048,15 @@ h1 {
   padding-left: 16px;
 }
 
+.select-dash {
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
 .dados-ilustrativos {
-  margin: -8px 0 0 16px;
+  margin: 0;
   color: var(--cor-texto-3);
   font-size: 12px;
   font-style: italic;

@@ -51,6 +51,9 @@ const linhaSecundaria = (a: Resumo) =>
     .filter(Boolean)
     .join(' · ')
 const podeTriagem = computed(() => temPermissao(usuario.value, 'triagem:configurar'))
+const podeIndicadores = computed(() =>
+  temPermissao(usuario.value, 'atendimento:consultar-indicadores'),
+)
 const rodape = ref<HTMLElement | null>(null)
 const botaoOpcoes = ref<HTMLButtonElement | null>(null)
 function fecharOpcoes(devolverFoco = false) {
@@ -254,7 +257,7 @@ defineExpose({ mostrarVisao: trocar })
             Mensagens em massa
           </RouterLink>
         </li>
-        <li>
+        <li v-if="podeIndicadores">
           <RouterLink :to="{ name: 'atendimento-dashboard' }" class="com-icone">
             <IconeTraco nome="tabela" :tamanho="20" />
             Dashboard

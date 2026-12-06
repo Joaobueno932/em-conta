@@ -276,12 +276,13 @@ export const routes: RouteRecordRaw[] = [
         props: true,
         meta: { permissao: 'atendimento:consultar' },
       },
-      // Dashboard e Mensagem em massa: dados de demonstração (sem endpoint), ver lacunas-backend.md.
+      // Dashboard: indicadores da API (o bloco Comercial segue ilustrativo). Mensagem em massa:
+      // demonstração, sem endpoint (lacunas-backend.md).
       {
         path: 'atendimento/dashboard',
         name: 'atendimento-dashboard',
         component: DashboardAtendimentoPage,
-        meta: { permissao: 'atendimento:consultar' },
+        meta: { permissao: 'atendimento:consultar-indicadores' },
       },
       {
         path: 'atendimento/mensagens-em-massa',
