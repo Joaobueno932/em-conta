@@ -1,7 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/vue'
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import { reiniciarNotificacoesDemo } from '@/features/notificacoes/notificacoes.mock'
 import { apiFalsa, csrf, montarApp, usuarioAtual } from '@/test/api-falsa'
 import { jsonResponse } from '@/test/render-with-providers'
 
@@ -76,7 +75,6 @@ const api = (permissoes = ADMIN, extras: Parameters<typeof apiFalsa>[0] = {}) =>
 
 beforeEach(() => {
   reiniciarConfiguracoesDemo()
-  reiniciarNotificacoesDemo()
 })
 
 describe('Configurações (CF-06..CF-13, CF-XX)', () => {
@@ -260,20 +258,54 @@ describe('Configurações (CF-06..CF-13, CF-XX)', () => {
 
 describe('Sino, notificações e tema (NT, REV-NT, UM)', () => {
   it('marcar todas zera as não lidas e a aba Não lidas mostra o filtro vazio (REV-NT)', async () => {
-    await montarApp(api().fetchFn, '/configuracoes/conta')
-    await fireEvent.click(await screen.findByRole('button', { name: 'Notificações: 3 não lidas' }))
+    let lidas = false
+    const notificacao = (id: number, titulo: string, referencia?: number) => ({
+      id,
+      tipo: 'ATENDIMENTO_TRANSFERIDO',
+      titulo,
+      detalhe: 'Contato · transferido por Ana',
+      referenciaTipo: referencia ? 'ATENDIMENTO' : undefined,
+      referenciaId: referencia,
+      criadaEm: new Date(Date.now() - 5 * 60_000).toISOString(),
+      lidaEm: lidas ? new Date().toISOString() : undefined,
+    })
+    const { fetchFn, chamadas } = api(ADMIN, {
+      'GET /api/v1/notificacoes': (_init, url) => {
+        const itens = [
+          notificacao(2, 'Atendimento transferido para você', 31),
+          notificacao(1, 'Aviso sem registro'),
+        ]
+        const visiveis = url?.includes('naoLidas=true') && lidas ? [] : itens
+        return jsonResponse({
+          itens: visiveis,
+          pagina: 0,
+          tamanho: 30,
+          totalItens: visiveis.length,
+          totalPaginas: 1,
+          naoLidas: lidas ? 0 : 2,
+        })
+      },
+      'POST /api/v1/notificacoes/leitura': () => {
+        lidas = true
+        return new Response(null, { status: 204 })
+      },
+      'POST /api/v1/notificacoes/1/leitura': () => new Response(null, { status: 204 }),
+    })
+    await montarApp(fetchFn, '/configuracoes/conta')
+    await fireEvent.click(await screen.findByRole('button', { name: 'Notificações: 2 não lidas' }))
     const painel = await screen.findByRole('dialog', { name: 'Notificações' })
-    expect(within(painel).getByText('3 não lidas')).toBeInTheDocument()
+    expect(await within(painel).findByText('2 não lidas')).toBeInTheDocument()
+    expect(within(painel).getAllByText('há 5 min')).toHaveLength(2)
+
+    // Sem registro conhecido: marca como lida e avisa que não há para onde ir.
+    await fireEvent.click(within(painel).getByText('Aviso sem registro'))
+    expect(await within(painel).findByText(/não está mais disponível/)).toBeInTheDocument()
+    await waitFor(() => expect(chamadas).toContain('POST /api/v1/notificacoes/1/leitura'))
 
     await fireEvent.click(within(painel).getByRole('button', { name: 'Marcar todas como lidas' }))
-    expect(within(painel).queryByText('3 não lidas')).toBeNull()
+    await waitFor(() => expect(within(painel).queryByText('2 não lidas')).toBeNull())
     await fireEvent.click(within(painel).getByRole('tab', { name: /Não lidas/ }))
-    expect(within(painel).getByText('Nenhuma notificação não lida')).toBeInTheDocument()
-    await fireEvent.click(within(painel).getByRole('tab', { name: 'Todas' }))
-    expect(within(painel).getByText('Pagamento confirmado')).toBeInTheDocument()
-
-    await fireEvent.click(within(painel).getByText('Pagamento confirmado'))
-    expect(within(painel).getByText(/não está mais disponível/)).toBeInTheDocument()
+    expect(await within(painel).findByText('Nenhuma notificação não lida')).toBeInTheDocument()
   })
 
   it('menu do usuário troca o tema e grava a escolha na conta (UM-02..UM-04)', async () => {
