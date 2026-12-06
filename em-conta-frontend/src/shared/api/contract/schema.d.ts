@@ -21,6 +21,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/usuarios/eu/preferencias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preferências pessoais (tema) */
+        get: operations["obterMinhasPreferencias"];
+        /** Grava o tema: CLARO, ESCURO ou SISTEMA */
+        put: operations["definirMinhasPreferencias"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/usuarios/eu/foto": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A própria foto; 404 sem foto */
+        get: operations["obterMinhaFoto"];
+        /** Envia a própria foto (JPG ou PNG, até 2 MB), guardada no armazenamento de objetos */
+        put: operations["enviarMinhaFoto"];
+        post?: never;
+        /** Remove a própria foto */
+        delete: operations["removerMinhaFoto"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/usinas/{id}": {
         parameters: {
             query?: never;
@@ -32,6 +69,23 @@ export interface paths {
         get: operations["obterUsina"];
         /** Edita a usina (usinas:editar) */
         put: operations["editarUsina"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/parametros/{chave}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Altera o valor com justificativa obrigatória; antes e depois vão à auditoria (configuracoes:editar) */
+        put: operations["alterarParametro"];
         post?: never;
         delete?: never;
         options?: never;
@@ -68,6 +122,24 @@ export interface paths {
         get: operations["obterFazenda"];
         /** Edita a fazenda (usinas:editar) */
         put: operations["editarFazenda"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/empresa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dados da empresa (configuracoes:consultar) */
+        get: operations["obterEmpresa"];
+        /** Substitui os dados da empresa; cada campo alterado entra na auditoria (configuracoes:editar) */
+        put: operations["editarEmpresa"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1200,6 +1272,24 @@ export interface paths {
         patch: operations["editarUsuario"];
         trace?: never;
     };
+    "/api/v1/usuarios/eu": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dados da própria conta (sessão válida) */
+        get: operations["obterMinhaConta"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Altera o próprio telefone (sessão válida) */
+        patch: operations["editarMinhaConta"];
+        trace?: never;
+    };
     "/api/v1/vinculos-usina/ucs-candidatas": {
         parameters: {
             query?: never;
@@ -1277,6 +1367,40 @@ export interface paths {
         };
         /** Perfis atribuíveis e suas permissões (usuarios:consultar) */
         get: operations["listarPerfis"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/parametros": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Parâmetros do sistema com o valor vigente; sem valor = pendente (configuracoes:consultar) */
+        get: operations["listarParametros"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/parametros/{chave}/historico": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Alterações do parâmetro, da mais recente à mais antiga (configuracoes:consultar) */
+        get: operations["historicoParametro"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1413,6 +1537,23 @@ export interface paths {
         };
         /** Emite o cookie XSRF-TOKEN; o valor deve voltar no cabeçalho indicado em requisições mutáveis */
         get: operations["obterCsrf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auditoria": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Alterações de configuração (empresa e parâmetros), somente leitura; filtros por área, autor e período [desde, ate) (auditoria:consultar) */
+        get: operations["listarAuditoria"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1784,6 +1925,27 @@ export interface components {
             /** Format: date-time */
             desativadoEm?: string;
         };
+        PreferenciasUsuarioRequest: {
+            /** @enum {string} */
+            tema: "CLARO" | "ESCURO" | "SISTEMA";
+        };
+        /** @description Tema ausente: ainda não escolhido (vale o do navegador) */
+        PreferenciasUsuario: {
+            /** @enum {string} */
+            tema?: "CLARO" | "ESCURO" | "SISTEMA";
+        };
+        /** @description Dados que o próprio usuário mantém */
+        MinhaConta: {
+            /** Format: int64 */
+            id: number;
+            nome: string;
+            email: string;
+            /** @description Só dígitos, com DDD */
+            telefone?: string;
+            temFoto: boolean;
+            /** Format: date-time */
+            fotoAtualizadaEm?: string;
+        };
         /** @description Graus decimais (WGS 84), arredondados a 6 casas */
         CoordenadasUsina: {
             /** @example -20.4697 */
@@ -1908,6 +2070,47 @@ export interface components {
             /** Format: int64 */
             versao: number;
         };
+        AlteracaoParametroRequest: {
+            /** Format: int64 */
+            versao: number;
+            /** Format: int32 */
+            valor: number;
+            /** @description Obrigatória, de 10 a 500 caracteres */
+            justificativa: string;
+        };
+        /** @description Usuário que fez a alteração */
+        AutorConfiguracao: {
+            /** Format: int64 */
+            id: number;
+            nome: string;
+        };
+        ParametroSistema: {
+            /** @example LEMBRETE_ASSINATURA_HORAS */
+            chave: string;
+            titulo: string;
+            descricao: string;
+            /** @enum {string} */
+            unidade: "HORAS" | "DIAS";
+            /**
+             * Format: int32
+             * @description Ausente: o documento não definiu; o administrador precisa preencher
+             */
+            valor?: number;
+            /** Format: int32 */
+            minimo: number;
+            /** Format: int32 */
+            maximo: number;
+            /** @description Regra da especificação de onde veio */
+            origem: string;
+            /** @description O que a alteração afeta */
+            alcance: string;
+            /** Format: date-time */
+            atualizadoEm?: string;
+            /** @description Ausente: valor inicial da especificação (sistema) */
+            atualizadoPor?: components["schemas"]["AutorConfiguracao"];
+            /** Format: int64 */
+            versao: number;
+        };
         EdicaoInstituicaoRequest: {
             /** Format: int64 */
             versao: number;
@@ -1960,6 +2163,43 @@ export interface components {
             /** Format: date-time */
             atualizadoEm: string;
             atualizadoPor: components["schemas"]["AutorUsinas"];
+            /** Format: int64 */
+            versao: number;
+        };
+        /** @description Substitui os dados inteiros; campos ausentes ficam vazios */
+        EmpresaRequest: {
+            /** Format: int64 */
+            versao: number;
+            razaoSocial?: string;
+            nomeFantasia?: string;
+            /** @description Com ou sem pontuação; dígitos verificadores conferidos */
+            cnpj?: string;
+            email?: string;
+            telefone?: string;
+            endereco?: string;
+            cidade?: string;
+            uf?: string;
+            cep?: string;
+            /** @description Opcional; sem ela, a auditoria registra "Edição dos dados da empresa." */
+            justificativa?: string;
+        };
+        /** @description Dados da empresa; campos vazios ainda não foram preenchidos */
+        Empresa: {
+            razaoSocial?: string;
+            nomeFantasia?: string;
+            /** @description Só dígitos */
+            cnpj?: string;
+            email?: string;
+            /** @description Só dígitos, com DDD */
+            telefone?: string;
+            endereco?: string;
+            cidade?: string;
+            uf?: string;
+            /** @description Só dígitos */
+            cep?: string;
+            /** Format: date-time */
+            atualizadoEm?: string;
+            atualizadoPor?: components["schemas"]["AutorConfiguracao"];
             /** Format: int64 */
             versao: number;
         };
@@ -2811,6 +3051,10 @@ export interface components {
         EdicaoUsuarioRequest: {
             nome: string;
         };
+        /** @description Telefone com DDD; vazio ou nulo remove */
+        EdicaoMinhaContaRequest: {
+            telefone?: string;
+        };
         /** @description UC encontrada para vínculo, com o vínculo vigente se houver */
         UcCandidata: {
             uc: components["schemas"]["UcDoVinculo"];
@@ -2949,6 +3193,37 @@ export interface components {
             codigo: "ADMINISTRADOR";
             nome: string;
             permissoes: string[];
+        };
+        PaginaAuditoria: {
+            itens: components["schemas"]["RegistroAuditoria"][];
+            /** Format: int32 */
+            pagina: number;
+            /** Format: int32 */
+            tamanho: number;
+            /** Format: int64 */
+            totalItens: number;
+            /** Format: int32 */
+            totalPaginas: number;
+        };
+        /** @description Alteração de configuração; autor ausente = sistema */
+        RegistroAuditoria: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            ocorridoEm: string;
+            autor?: components["schemas"]["AutorConfiguracao"];
+            /** @enum {string} */
+            area: "EMPRESA" | "PARAMETROS";
+            /** @enum {string} */
+            acao: "VALOR_INICIAL" | "ALTERACAO";
+            /** @description EMPRESA ou a chave do parâmetro */
+            referencia: string;
+            /** @description Título do parâmetro, quando a área é PARAMETROS */
+            referenciaRotulo?: string;
+            campo?: string;
+            antes?: string;
+            depois?: string;
+            justificativa: string;
         };
         InstituicaoResumo: {
             /** Format: int64 */
@@ -3399,6 +3674,125 @@ export interface operations {
             };
         };
     };
+    obterMinhasPreferencias: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreferenciasUsuario"];
+                };
+            };
+        };
+    };
+    definirMinhasPreferencias: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreferenciasUsuarioRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreferenciasUsuario"];
+                };
+            };
+        };
+    };
+    obterMinhaFoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
+            };
+        };
+    };
+    enviarMinhaFoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    arquivo: string;
+                };
+            };
+        };
+        responses: {
+            /** @description FOTO_GRANDE_DEMAIS */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MinhaConta"];
+                };
+            };
+            /** @description ARMAZENAMENTO_NAO_CONFIGURADO ou ARMAZENAMENTO_INDISPONIVEL */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MinhaConta"];
+                };
+            };
+        };
+    };
+    removerMinhaFoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     obterUsina: {
         parameters: {
             query?: never;
@@ -3461,6 +3855,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Usina"];
+                };
+            };
+        };
+    };
+    alterarParametro: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chave: "LEMBRETE_ASSINATURA_HORAS" | "INADIMPLENCIA_DESCADASTRAMENTO_DIAS" | "PRAZO_DESCADASTRO_DIAS" | "INADIMPLENCIA_LIMITACAO_RATEIO_DIAS";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlteracaoParametroRequest"];
+            };
+        };
+        responses: {
+            /** @description CONFLITO_CONCORRENTE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParametroSistema"];
                 };
             };
         };
@@ -3566,6 +3986,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Fazenda"];
+                };
+            };
+        };
+    };
+    obterEmpresa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Empresa"];
+                };
+            };
+        };
+    };
+    editarEmpresa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmpresaRequest"];
+            };
+        };
+        responses: {
+            /** @description CONFLITO_CONCORRENTE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Empresa"];
                 };
             };
         };
@@ -6144,6 +6608,50 @@ export interface operations {
             };
         };
     };
+    obterMinhaConta: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MinhaConta"];
+                };
+            };
+        };
+    };
+    editarMinhaConta: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EdicaoMinhaContaRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MinhaConta"];
+                };
+            };
+        };
+    };
     buscarUcsParaVinculo: {
         parameters: {
             query: {
@@ -6257,6 +6765,51 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PerfilDisponivel"][];
+                };
+            };
+        };
+    };
+    listarParametros: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParametroSistema"][];
+                };
+            };
+        };
+    };
+    historicoParametro: {
+        parameters: {
+            query?: {
+                pagina?: number;
+                tamanho?: number;
+            };
+            header?: never;
+            path: {
+                chave: "LEMBRETE_ASSINATURA_HORAS" | "INADIMPLENCIA_DESCADASTRAMENTO_DIAS" | "PRAZO_DESCADASTRO_DIAS" | "INADIMPLENCIA_LIMITACAO_RATEIO_DIAS";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaAuditoria"];
                 };
             };
         };
@@ -6451,6 +7004,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Csrf"];
+                };
+            };
+        };
+    };
+    listarAuditoria: {
+        parameters: {
+            query?: {
+                area?: "EMPRESA" | "PARAMETROS";
+                autorId?: number;
+                desde?: string;
+                ate?: string;
+                pagina?: number;
+                tamanho?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaAuditoria"];
                 };
             };
         };
