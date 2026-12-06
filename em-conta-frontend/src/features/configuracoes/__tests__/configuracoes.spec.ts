@@ -2,15 +2,67 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/vue'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { reiniciarNotificacoesDemo } from '@/features/notificacoes/notificacoes.mock'
-import { apiFalsa, montarApp, usuarioAtual } from '@/test/api-falsa'
+import { apiFalsa, csrf, montarApp, usuarioAtual } from '@/test/api-falsa'
 import { jsonResponse } from '@/test/render-with-providers'
 
 import { reiniciarConfiguracoesDemo } from '../configuracoes.mock'
 
-const ADMIN = ['usuarios:consultar', 'associados:consultar', 'atendimento:consultar']
+const ADMIN = [
+  'usuarios:consultar',
+  'associados:consultar',
+  'atendimento:consultar',
+  'configuracoes:consultar',
+  'configuracoes:editar',
+  'auditoria:consultar',
+]
 
-const api = (permissoes = ADMIN) =>
+const autor = { id: 1, nome: 'Pessoa adm@x.br' }
+const lembrete = (valor: number | null, versao = 0) => ({
+  chave: 'LEMBRETE_ASSINATURA_HORAS',
+  titulo: 'Lembrete de assinatura pendente',
+  descricao: 'Horas sem assinatura até registrar e encaminhar lembrete.',
+  unidade: 'HORAS',
+  valor,
+  minimo: 1,
+  maximo: 720,
+  origem: 'RN-CON-06',
+  alcance: 'Solicitações enviadas depois da alteração.',
+  atualizadoEm: '2026-12-05T12:00:00Z',
+  versao,
+})
+const limitacao = {
+  chave: 'INADIMPLENCIA_LIMITACAO_RATEIO_DIAS',
+  titulo: 'Atraso que limita o rateio',
+  descricao: 'Regra ainda precisa ser aprovada.',
+  unidade: 'DIAS',
+  minimo: 1,
+  maximo: 365,
+  origem: 'RN-RAT-03 e RN-RAT-04 (sem valor no documento)',
+  alcance: 'Sugestões de rateio calculadas depois da alteração.',
+  atualizadoEm: '2026-12-05T12:00:00Z',
+  versao: 0,
+}
+const paginaAuditoria = (itens: unknown[]) =>
+  jsonResponse({ itens, pagina: 0, tamanho: 20, totalItens: itens.length, totalPaginas: 1 })
+const erroCampo = (campo: string, mensagem: string) =>
+  new Response(
+    JSON.stringify({
+      status: 400,
+      codigo: 'DADOS_INVALIDOS',
+      detail: mensagem,
+      campos: { [campo]: mensagem },
+    }),
+    { status: 400, headers: { 'Content-Type': 'application/problem+json' } },
+  )
+
+const api = (permissoes = ADMIN, extras: Parameters<typeof apiFalsa>[0] = {}) =>
   apiFalsa({
+    ...csrf(),
+    'GET /api/v1/usuarios/eu': () =>
+      jsonResponse({ id: 1, nome: 'Pessoa adm@x.br', email: 'adm@x.br', temFoto: false }),
+    'GET /api/v1/usuarios/eu/preferencias': () => jsonResponse({}),
+    'PUT /api/v1/usuarios/eu/preferencias': (init) => jsonResponse(JSON.parse(String(init?.body))),
+    ...extras,
     'GET /api/v1/auth/sessao': () => jsonResponse(usuarioAtual('adm@x.br', permissoes)),
     'GET /api/v1/perfis': () =>
       jsonResponse([
@@ -63,23 +115,136 @@ describe('Configurações (CF-06..CF-13, CF-XX)', () => {
     expect(screen.getByText('Consultar e editar oportunidades atribuídas')).toBeInTheDocument()
   })
 
-  it('parâmetro exige valor válido e justificativa e entra na auditoria (CF-11, ST-08, CF-12)', async () => {
-    await montarApp(api().fetchFn, '/configuracoes/parametros')
-    const cartao = await screen.findByRole('region', { name: 'Lembrete de assinatura pendente' })
+  it('parâmetro exige valor nos limites e justificativa e entra na auditoria (CF-11, ST-08, CF-12)', async () => {
+    let valor = 24
+    const corpos: Record<string, unknown>[] = []
+    const { fetchFn } = api(ADMIN, {
+      'GET /api/v1/parametros': () =>
+        jsonResponse([lembrete(valor, valor === 24 ? 0 : 1), limitacao]),
+      'PUT /api/v1/parametros/LEMBRETE_ASSINATURA_HORAS': (init) => {
+        const corpo = JSON.parse(String(init?.body))
+        corpos.push(corpo)
+        valor = corpo.valor
+        return jsonResponse(lembrete(valor, 1))
+      },
+      'GET /api/v1/auditoria': () =>
+        paginaAuditoria([
+          {
+            id: 9,
+            ocorridoEm: '2026-12-05T13:00:00Z',
+            autor,
+            area: 'PARAMETROS',
+            acao: 'ALTERACAO',
+            referencia: 'LEMBRETE_ASSINATURA_HORAS',
+            referenciaRotulo: 'Lembrete de assinatura pendente',
+            campo: 'valor',
+            antes: '24',
+            depois: '48',
+            justificativa: 'Ajuste da coordenação',
+          },
+          {
+            id: 1,
+            ocorridoEm: '2026-12-05T12:00:00Z',
+            area: 'PARAMETROS',
+            acao: 'VALOR_INICIAL',
+            referencia: 'LEMBRETE_ASSINATURA_HORAS',
+            referenciaRotulo: 'Lembrete de assinatura pendente',
+            depois: '24',
+            justificativa: 'Valor inicial da Especificação funcional v1.3 (RN-CON-06).',
+          },
+        ]),
+    })
+    await montarApp(fetchFn, '/configuracoes/parametros')
+    // Sem valor no documento: pendente, com aviso e botão "Preencher".
+    expect(await screen.findByText(/Um parâmetro está/)).toBeInTheDocument()
+    const pendente = screen.getByRole('region', { name: 'Atraso que limita o rateio' })
+    expect(within(pendente).getByText('Não definido')).toBeInTheDocument()
+    expect(within(pendente).getByRole('button', { name: /Preencher/ })).toBeInTheDocument()
+
+    const cartao = screen.getByRole('region', { name: 'Lembrete de assinatura pendente' })
+    expect(within(cartao).getByText('24 horas')).toBeInTheDocument()
+    expect(within(cartao).getByText('Especificação RN-CON-06')).toBeInTheDocument()
     await fireEvent.click(within(cartao).getByRole('button', { name: /Editar/ }))
     const janela = await screen.findByRole('dialog')
     const confirmar = within(janela).getByRole('button', { name: 'Revisar e confirmar' })
-    await fireEvent.update(within(janela).getByLabelText(/Novo valor/), '500')
-    expect(await within(janela).findByText('Informe um número inteiro entre 1 e 168.')).toBeTruthy()
+    await fireEvent.update(within(janela).getByLabelText(/Novo valor/), '800')
+    expect(await within(janela).findByText('Informe um número inteiro entre 1 e 720.')).toBeTruthy()
     await fireEvent.update(within(janela).getByLabelText(/Novo valor/), '48')
+    await fireEvent.update(within(janela).getByLabelText(/Justificativa/), 'curta')
     expect(confirmar).toBeDisabled()
     await fireEvent.update(within(janela).getByLabelText(/Justificativa/), 'Ajuste da coordenação')
     await fireEvent.click(confirmar)
     expect(await screen.findByText('Parâmetro atualizado')).toBeInTheDocument()
+    expect(corpos[0]).toEqual({ valor: 48, versao: 0, justificativa: 'Ajuste da coordenação' })
     expect(await within(cartao).findByText('48 horas')).toBeInTheDocument()
 
     await fireEvent.click(screen.getByRole('link', { name: 'Auditoria' }))
     expect(await screen.findByText('Alterou lembrete de assinatura pendente')).toBeInTheDocument()
+    expect(screen.getByText('Definiu o valor inicial')).toBeInTheDocument()
+    expect(screen.getByText('Sistema')).toBeInTheDocument()
+  })
+
+  it('empresa vazia pede preenchimento e mostra o erro de campo da API (CF-06, CF-07)', async () => {
+    const corpos: Record<string, unknown>[] = []
+    const { fetchFn } = api(ADMIN, {
+      'GET /api/v1/empresa': () => jsonResponse({ versao: 0 }),
+      'PUT /api/v1/empresa': (init) => {
+        const corpo = JSON.parse(String(init?.body))
+        corpos.push(corpo)
+        if (corpos.length === 1) return erroCampo('cnpj', 'Informe um CNPJ válido.')
+        return jsonResponse({ ...corpo, cnpj: '11222333000181', versao: 1, atualizadoPor: autor })
+      },
+    })
+    await montarApp(fetchFn, '/configuracoes/empresa')
+    expect(await screen.findByText(/ainda não foram preenchidos/)).toBeInTheDocument()
+    await fireEvent.click(screen.getByRole('button', { name: /Editar/ }))
+    await fireEvent.update(screen.getByLabelText('Razão social'), 'Em Conta Energia Ltda')
+    await fireEvent.update(screen.getByLabelText('CNPJ'), '11.222.333/0001-80')
+    await fireEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }))
+    expect(await screen.findByText('Informe um CNPJ válido.')).toBeInTheDocument()
+    expect(corpos[0]).toMatchObject({ versao: 0, razaoSocial: 'Em Conta Energia Ltda' })
+
+    await fireEvent.update(screen.getByLabelText('CNPJ'), '11.222.333/0001-81')
+    await fireEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }))
+    expect(await screen.findByText('Dados da empresa salvos')).toBeInTheDocument()
+    expect(await screen.findByText('11.222.333/0001-81')).toBeInTheDocument()
+  })
+
+  it('sem configuracoes:editar a empresa é só leitura', async () => {
+    const { fetchFn } = api(['configuracoes:consultar'], {
+      'GET /api/v1/empresa': () => jsonResponse({ razaoSocial: 'Em Conta', versao: 3 }),
+    })
+    await montarApp(fetchFn, '/configuracoes/empresa')
+    expect(await screen.findByText('Em Conta')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Editar/ })).not.toBeInTheDocument()
+  })
+
+  it('minha conta: qualquer usuário informa o telefone; erro da API fica no campo', async () => {
+    let tentativas = 0
+    const { fetchFn } = api([], {
+      'PATCH /api/v1/usuarios/eu': (init) => {
+        tentativas++
+        if (tentativas === 1)
+          return erroCampo('telefone', 'Informe o telefone com DDD (10 ou 11 dígitos).')
+        const corpo = JSON.parse(String(init?.body))
+        return jsonResponse({
+          id: 1,
+          nome: 'Pessoa adm@x.br',
+          email: 'adm@x.br',
+          temFoto: false,
+          telefone: String(corpo.telefone).replace(/[^0-9]/g, ''),
+        })
+      },
+    })
+    await montarApp(fetchFn, '/configuracoes/conta')
+    await fireEvent.click(await screen.findByRole('button', { name: /Informar telefone/ }))
+    await fireEvent.update(screen.getByLabelText('Telefone com DDD'), '123')
+    await fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
+    expect(await screen.findByText(/10 ou 11 dígitos/)).toBeInTheDocument()
+    await fireEvent.update(screen.getByLabelText('Telefone com DDD'), '(67) 99999-0000')
+    await fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
+    expect(await screen.findByText('(67) 99999-0000')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Enviar foto/ })).toBeInTheDocument()
   })
 
   it('preferência obrigatória não desliga; as demais salvam na hora (CF-10)', async () => {
@@ -111,13 +276,15 @@ describe('Sino, notificações e tema (NT, REV-NT, UM)', () => {
     expect(within(painel).getByText(/não está mais disponível/)).toBeInTheDocument()
   })
 
-  it('menu do usuário troca o tema e grava a escolha (UM-02..UM-04)', async () => {
-    await montarApp(api().fetchFn, '/configuracoes/conta')
+  it('menu do usuário troca o tema e grava a escolha na conta (UM-02..UM-04)', async () => {
+    const { fetchFn, chamadas } = api()
+    await montarApp(fetchFn, '/configuracoes/conta')
     await fireEvent.click(await screen.findByRole('button', { name: /menu da conta/ }))
     await fireEvent.click(screen.getByRole('button', { name: /Tema/ }))
     await fireEvent.click(screen.getByRole('button', { name: /Escuro/ }))
     expect(document.documentElement.dataset.tema).toBe('escuro')
     expect(localStorage.getItem('em-conta:tema')).toBe('escuro')
+    await waitFor(() => expect(chamadas).toContain('PUT /api/v1/usuarios/eu/preferencias'))
     await fireEvent.click(screen.getByRole('button', { name: /Tema/ }))
     await fireEvent.click(screen.getByRole('button', { name: /^Claro/ }))
     expect(document.documentElement.dataset.tema).toBe('claro')
