@@ -2,6 +2,7 @@ package br.com.emconta.atendimento.nucleo;
 
 import br.com.emconta.acesso.Autoria;
 import br.com.emconta.associados.CatalogoAssociados;
+import br.com.emconta.atendimento.AtendimentoTransferido;
 import br.com.emconta.integracoes.WhatsAppCloud;
 import java.sql.Timestamp;
 import java.time.Clock;
@@ -19,6 +20,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -60,6 +62,7 @@ public class Atendimentos {
     private final AvisosAtendimento avisos;
     private final Classificacoes classificacoes;
     private final Triagem triagem;
+    private final ApplicationEventPublisher eventos;
     private final boolean avisoResponsavelHabilitado;
     private final boolean digitandoHabilitado;
     /** Último pedido de "digitando…" por atendimento (nesta instância). */
@@ -74,6 +77,7 @@ public class Atendimentos {
             AvisosAtendimento avisos,
             Classificacoes classificacoes,
             Triagem triagem,
+            ApplicationEventPublisher eventos,
             @Value("${emconta.atendimento.digitando.habilitado:true}") boolean digitandoHabilitado,
             @Value("${emconta.atendimento.aviso-responsavel.habilitado:true}") boolean avisoResponsavelHabilitado) {
         this.jdbc = jdbc;
@@ -84,6 +88,7 @@ public class Atendimentos {
         this.avisos = avisos;
         this.classificacoes = classificacoes;
         this.triagem = triagem;
+        this.eventos = eventos;
         this.avisoResponsavelHabilitado = avisoResponsavelHabilitado;
         this.digitandoHabilitado = digitandoHabilitado;
     }
@@ -173,6 +178,18 @@ public class Atendimentos {
                 .update();
         evento(estado.conversaId(), atendimento, "TRANSFERIDO", ator, destino, null, motivoLimpo, agora);
         avisarResponsavel(estado.conversaId(), atendimento, destino, estado.versao() + 1, agora);
+        eventos.publishEvent(
+                new AtendimentoTransferido(atendimento, destino, ator, contato(estado.conversaId()), agora));
+    }
+
+    /** Nome do contato no WhatsApp, ou o número quando não há nome (para avisos). */
+    private String contato(long conversaId) {
+        return jdbc.sql("select coalesce(c.nome_perfil, c.wa_id) from atd_conversa v join atd_contato c"
+                        + " on c.id = v.contato_id where v.id = :conversa")
+                .param("conversa", conversaId)
+                .query(String.class)
+                .optional()
+                .orElse(null);
     }
 
     @Transactional

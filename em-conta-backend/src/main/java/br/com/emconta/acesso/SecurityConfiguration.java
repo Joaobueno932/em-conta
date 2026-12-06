@@ -80,6 +80,10 @@ class SecurityConfiguration {
             // Minha conta: só a própria, para qualquer sessão válida. Antes das regras de "/usuarios/*".
             auth.requestMatchers("/api/v1/usuarios/eu", "/api/v1/usuarios/eu/foto", "/api/v1/usuarios/eu/preferencias")
                     .authenticated();
+            // Notificações: cada usuário só vê e marca as próprias.
+            auth.requestMatchers(HttpMethod.GET, "/api/v1/notificacoes").authenticated();
+            auth.requestMatchers(HttpMethod.POST, "/api/v1/notificacoes/leitura", "/api/v1/notificacoes/*/leitura")
+                    .authenticated();
 
             // Configurações: empresa e parâmetros; auditoria somente leitura.
             auth.requestMatchers(
