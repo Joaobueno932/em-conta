@@ -65,7 +65,10 @@ public enum Perfil {
                     Permissao.RESPOSTAS_RAPIDAS_CONSULTAR,
                     Permissao.RESPOSTAS_RAPIDAS_CADASTRAR,
                     Permissao.RESPOSTAS_RAPIDAS_EDITAR,
-                    Permissao.RESPOSTAS_RAPIDAS_ALTERAR_SITUACAO));
+                    Permissao.RESPOSTAS_RAPIDAS_ALTERAR_SITUACAO,
+                    Permissao.CONFIGURACOES_CONSULTAR,
+                    Permissao.CONFIGURACOES_EDITAR,
+                    Permissao.AUDITORIA_CONSULTAR));
 
     private final String nome;
     private final Set<Permissao> permissoes;

@@ -80,7 +80,13 @@ public enum Permissao {
     RESPOSTAS_RAPIDAS_CADASTRAR("respostas-rapidas:cadastrar"),
     RESPOSTAS_RAPIDAS_EDITAR("respostas-rapidas:editar"),
     /** Ativar e desativar respostas rápidas. */
-    RESPOSTAS_RAPIDAS_ALTERAR_SITUACAO("respostas-rapidas:alterar-situacao");
+    RESPOSTAS_RAPIDAS_ALTERAR_SITUACAO("respostas-rapidas:alterar-situacao"),
+    /** Dados da empresa e parâmetros do sistema, com o histórico de cada parâmetro. */
+    CONFIGURACOES_CONSULTAR("configuracoes:consultar"),
+    /** Editar os dados da empresa e alterar parâmetros (com justificativa). */
+    CONFIGURACOES_EDITAR("configuracoes:editar"),
+    /** Registro de auditoria das configurações, somente leitura. */
+    AUDITORIA_CONSULTAR("auditoria:consultar");
 
     private final String autoridade;
 

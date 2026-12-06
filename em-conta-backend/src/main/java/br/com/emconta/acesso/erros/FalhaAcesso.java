@@ -9,6 +9,7 @@ public class FalhaAcesso extends RuntimeException {
     private final HttpStatus status;
     private final String codigo;
     private final Duration tentarNovamenteEm;
+    private String campo;
 
     public FalhaAcesso(HttpStatus status, String codigo, String mensagem) {
         this(status, codigo, mensagem, null);
@@ -74,5 +75,17 @@ public class FalhaAcesso extends RuntimeException {
 
     public Duration tentarNovamenteEm() {
         return tentarNovamenteEm;
+    }
+
+    /** Campo a que a falha se refere, quando houver (vira {@code campos} no Problem Details). */
+    public String campo() {
+        return campo;
+    }
+
+    /** Mesma falha, ligada a um campo do formulário. */
+    public FalhaAcesso comCampo(String campo) {
+        FalhaAcesso comCampo = new FalhaAcesso(status, codigo, getMessage(), tentarNovamenteEm);
+        comCampo.campo = campo;
+        return comCampo;
     }
 }

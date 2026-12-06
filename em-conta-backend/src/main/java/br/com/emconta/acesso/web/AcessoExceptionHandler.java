@@ -26,8 +26,11 @@ class AcessoExceptionHandler {
             long segundos = Math.max(1, (falha.tentarNovamenteEm().toMillis() + 999) / 1000);
             resposta.header(HttpHeaders.RETRY_AFTER, String.valueOf(segundos));
         }
-        return resposta.contentType(MediaType.APPLICATION_PROBLEM_JSON)
-                .body(problema(falha.status(), falha.codigo(), falha.getMessage(), request));
+        ProblemDetail problema = problema(falha.status(), falha.codigo(), falha.getMessage(), request);
+        if (falha.campo() != null) {
+            problema.setProperty("campos", java.util.Map.of(falha.campo(), falha.getMessage()));
+        }
+        return resposta.contentType(MediaType.APPLICATION_PROBLEM_JSON).body(problema);
     }
 
     @ExceptionHandler(OptimisticLockingFailureException.class)

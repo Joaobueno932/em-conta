@@ -77,6 +77,19 @@ class SecurityConfiguration {
             auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/senha/alteracao")
                     .authenticated();
 
+            // Minha conta: só a própria, para qualquer sessão válida. Antes das regras de "/usuarios/*".
+            auth.requestMatchers("/api/v1/usuarios/eu", "/api/v1/usuarios/eu/foto", "/api/v1/usuarios/eu/preferencias")
+                    .authenticated();
+
+            // Configurações: empresa e parâmetros; auditoria somente leitura.
+            auth.requestMatchers(
+                            HttpMethod.GET, "/api/v1/empresa", "/api/v1/parametros", "/api/v1/parametros/*/historico")
+                    .hasAuthority(Permissao.CONFIGURACOES_CONSULTAR.autoridade());
+            auth.requestMatchers(HttpMethod.PUT, "/api/v1/empresa", "/api/v1/parametros/*")
+                    .hasAuthority(Permissao.CONFIGURACOES_EDITAR.autoridade());
+            auth.requestMatchers(HttpMethod.GET, "/api/v1/auditoria")
+                    .hasAuthority(Permissao.AUDITORIA_CONSULTAR.autoridade());
+
             // Administração de usuários: uma permissão por ação.
             auth.requestMatchers(HttpMethod.GET, "/api/v1/usuarios", "/api/v1/usuarios/*", "/api/v1/perfis")
                     .hasAuthority(Permissao.USUARIOS_CONSULTAR.autoridade());
