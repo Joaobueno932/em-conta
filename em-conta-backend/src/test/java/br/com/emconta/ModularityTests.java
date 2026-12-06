@@ -21,6 +21,7 @@ class ModularityTests {
         assertThat(modules.stream().map(ApplicationModule::getIdentifier).map(Object::toString))
                 .containsExactlyInAnyOrder(
                         "acesso",
+                        "configuracoes",
                         "associados",
                         "usinas",
                         "atendimento",

@@ -68,6 +68,21 @@ public final class Navegador {
         return mutavel(builder);
     }
 
+    /** PUT multipart só com o arquivo, com o cabeçalho CSRF. */
+    public MockHttpServletResponse multipartPut(String url, org.springframework.mock.web.MockMultipartFile arquivo) {
+        var builder = MockMvcRequestBuilders.multipart(url).file(arquivo);
+        builder.with(requisicao -> {
+            requisicao.setMethod("PUT");
+            return requisicao;
+        });
+        return mutavel(builder);
+    }
+
+    /** DELETE com o cabeçalho CSRF. */
+    public MockHttpServletResponse delete(String url) {
+        return mutavel(MockMvcRequestBuilders.delete(url));
+    }
+
     /** GET com cabeçalhos adicionais (ex.: Range). */
     public MockHttpServletResponse get(String url, Map<String, String> cabecalhos) {
         MockHttpServletRequestBuilder builder = MockMvcRequestBuilders.get(url);
