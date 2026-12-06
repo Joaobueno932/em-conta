@@ -4,44 +4,123 @@ import { describe, expect, it } from 'vitest'
 import { apiFalsa, montarApp, usuarioAtual } from '@/test/api-falsa'
 import { jsonResponse } from '@/test/render-with-providers'
 
-const api = () =>
+const tempos = { esperaMedia: 225, primeiraRespostaMedia: 80, duracaoMedia: 690 }
+const aoVivo = {
+  calculadoEm: '2026-12-05T15:00:00Z',
+  emEspera: 2,
+  emAndamento: 1,
+  esperaMedia: 260,
+  esperaMaxima: 760,
+  hoje: tempos,
+  esperaPorSetor: [
+    { id: 1, nome: 'Comercial', quantidade: 1 },
+    { nome: null, quantidade: 1 },
+  ],
+  andamentoPorSetor: [{ id: 2, nome: 'Financeiro', quantidade: 1 }],
+  abertosPorEtiqueta: [{ id: 5, nome: 'Segunda via', quantidade: 2 }],
+  abertosHojePorHora: Array.from({ length: 24 }, (_, h) => (h === 9 ? 3 : 0)),
+  equipe: [
+    {
+      id: 7,
+      nome: 'Paula Martins',
+      presenca: 'DISPONIVEL',
+      emAndamento: 1,
+      maisAntigoDesde: '2026-12-05T14:52:00Z',
+    },
+    { id: 8, nome: 'Julia Santos', presenca: 'AUSENTE', emAndamento: 0 },
+  ],
+  maiorEspera: [
+    { atendimentoId: 31, contato: 'Fernando Almeida', setor: 'Comercial', esperaSegundos: 760 },
+  ],
+  fuso: 'America/Campo_Grande',
+}
+const periodo = (finalizados: number) => ({
+  de: '2026-12-01',
+  ate: '2026-12-05',
+  finalizados,
+  tempos,
+  finalizadosPorHoraDeAbertura: Array.from({ length: 24 }, (_, h) => (h === 10 ? finalizados : 0)),
+  porSetor: [{ id: 1, nome: 'Comercial', quantidade: finalizados }],
+  porEtiqueta: [],
+  desempenho: [{ atendenteId: 7, nome: 'Paula Martins', finalizados, tempos }],
+  fuso: 'America/Campo_Grande',
+})
+
+const api = (permissoes = ['atendimento:consultar', 'atendimento:consultar-indicadores']) =>
   apiFalsa({
-    'GET /api/v1/auth/sessao': () =>
-      jsonResponse(usuarioAtual('adm@x.br', ['atendimento:consultar'])),
+    'GET /api/v1/auth/sessao': () => jsonResponse(usuarioAtual('adm@x.br', permissoes)),
+    'GET /api/v1/atendimento/setores': () =>
+      jsonResponse({
+        itens: [
+          { id: 1, nome: 'Comercial', ativo: true, versao: 0 },
+          { id: 2, nome: 'Financeiro', ativo: true, versao: 0 },
+        ],
+      }),
+    'GET /api/v1/atendimento/indicadores/ao-vivo': () => jsonResponse(aoVivo),
+    'GET /api/v1/atendimento/indicadores/periodo': (_init, url) =>
+      jsonResponse(periodo(url?.includes('setorId=1') ? 4 : 9)),
   })
 
 describe('Dashboard de atendimento (DA-01..DA-04)', () => {
-  it('abas na URL, indicadores ilustrativos e comissões somadas (DA-01, DA-04)', async () => {
+  it('visão geral mostra os indicadores da API; só o bloco comercial é ilustrativo (DA-01)', async () => {
     const { router } = await montarApp(api().fetchFn, '/atendimento/dashboard')
 
     expect(await screen.findByRole('heading', { name: 'Atendimento ao vivo' })).toBeTruthy()
-    expect(screen.getByText('Dados ilustrativos')).toBeTruthy()
+    expect(await screen.findByText('04min 20s')).toBeTruthy() // espera média na fila
+    expect(screen.getByText('01min 20s')).toBeTruthy() // 1ª resposta média de hoje
+    expect(screen.getByText('11min 30s')).toBeTruthy() // duração média de hoje
+    expect(screen.getByText('Sem setor')).toBeTruthy()
+    expect(screen.getAllByText('Dados ilustrativos')).toHaveLength(1)
     expect(screen.getByText('49,3% atingido')).toBeTruthy()
-    expect(screen.getByText('50,7% da meta')).toBeTruthy()
 
     await fireEvent.click(screen.getByRole('link', { name: 'Comercial' }))
     await waitFor(() => expect(router.currentRoute.value.query.aba).toBe('comercial'))
     const tabela = await screen.findByRole('table')
     const total = within(tabela).getByRole('rowheader', { name: 'TOTAL' }).closest('tr')!
-    expect(total.textContent).toContain('110')
-    expect(total.textContent).toContain('R$ 19.362,60')
     expect(total.textContent).toContain('R$ 2.323,52')
   })
 
-  it('ao vivo filtra a equipe e alterna a fila entre em espera e em andamento (DA-02)', async () => {
+  it('ao vivo mostra a equipe, a maior espera e filtra a busca (DA-02)', async () => {
     await montarApp(api().fetchFn, '/atendimento/dashboard?aba=ao-vivo')
 
     expect(await screen.findByText('Tempo real')).toBeTruthy()
+    expect(await screen.findByText('Fernando Almeida')).toBeTruthy()
+    expect(screen.getByText('Máxima: 12min 40s')).toBeTruthy()
+    expect(screen.getByText('08min 00s')).toBeTruthy() // atendimento mais antigo da Paula
     await fireEvent.update(screen.getAllByPlaceholderText('Buscar atendente')[0]!, 'julia')
     expect(screen.getByText('Julia Santos')).toBeTruthy()
     expect(screen.queryByText('Paula Martins')).toBeNull()
 
     await fireEvent.click(screen.getAllByRole('button', { name: 'Em andamento' })[0]!)
-    expect(screen.getByText('conversas em andamento')).toBeTruthy()
+    const fila = screen.getAllByRole('region', { name: 'Volume por fila' })[0]!
+    expect(within(fila).getByText('Financeiro')).toBeTruthy()
+  })
+
+  it('dados históricos consultam o período e o setor na API (DA-03)', async () => {
+    const { fetchFn, chamadas } = api()
+    await montarApp(fetchFn, '/atendimento/dashboard?aba=historico')
+    const linha = () => screen.getByRole('row', { name: /Paula Martins/ })
+    await waitFor(() => expect(linha().textContent).toContain('9'))
+    expect(screen.getByText('definição pendente')).toBeTruthy()
+
+    await fireEvent.update(screen.getByLabelText('Setor'), '1')
+    await waitFor(() => expect(linha().textContent).toMatch(/Paula Martins\s*4/))
+    expect(
+      chamadas.some((c) => c.includes('/indicadores/periodo?') && c.includes('setorId=1')),
+    ).toBe(true)
+  })
+
+  it('sem a permissão de indicadores o dashboard não abre', async () => {
+    const { router } = await montarApp(
+      api(['atendimento:consultar']).fetchFn,
+      '/atendimento/dashboard',
+    )
+    await waitFor(() => expect(router.currentRoute.value.name).not.toBe('atendimento-dashboard'))
   })
 
   it('exportar mostra a exportação pronta com o nome do arquivo (997:72463)', async () => {
     await montarApp(api().fetchFn, '/atendimento/dashboard')
+    await screen.findByText('04min 20s')
 
     await fireEvent.click(await screen.findByRole('button', { name: 'Exportar' }))
     const janela = await screen.findByRole('dialog', {
@@ -50,9 +129,7 @@ describe('Dashboard de atendimento (DA-01..DA-04)', () => {
     expect(within(janela).getByLabelText(/Resultados dos filtros atuais/)).toBeDisabled()
     await fireEvent.click(within(janela).getByRole('button', { name: 'Exportar' }))
     expect(
-      await screen.findByText(
-        /dados-atendimentos-gerais-19-10-2026\.pdf” gerado com 128 registros/,
-      ),
+      await screen.findByText(/dados-atendimentos-gerais-.*\.pdf” gerado com 3 registros/),
     ).toBeTruthy()
   })
 })
