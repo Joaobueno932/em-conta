@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useQueryClient } from '@tanstack/vue-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, nextTick, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
@@ -7,21 +7,81 @@ import { useHttpClient } from '@/app/injection'
 import { iniciais } from '@/features/atendimento/atendimento-api'
 import { chaveSessao, temPermissao, useSessao } from '@/features/auth/auth-api'
 import { chaveUsuarios, editarNome, rotuloPerfis } from '@/features/usuarios/usuarios-api'
+import { camposDoErro } from '@/shared/api/campos'
 import { describeApiError } from '@/shared/api/errors'
 import AlertaMensagem from '@/shared/components/AlertaMensagem.vue'
 import IconeTraco from '@/shared/components/IconeTraco.vue'
 import { avisar } from '@/shared/components/use-avisos'
 
+import {
+  alterarMeuTelefone,
+  chavesConfiguracoes,
+  enderecoMinhaFoto,
+  enviarMinhaFoto,
+  formatarTelefone,
+  obterMinhaConta,
+  removerMinhaFoto,
+} from './configuracoes-api'
+
 /**
  * Minha conta (prancha "⚙️ Configurações", quadros 1 a 5 e 9): dados de acesso do usuário da sessão.
- * Só o nome é editável, e só por quem tem `usuarios:editar` (a API não tem edição da própria conta
- * para os demais perfis). Telefone e foto do protótipo não existem no cadastro de acesso.
+ * O nome é editável só por quem tem `usuarios:editar`. Telefone e foto são do próprio usuário, para
+ * qualquer perfil (GET/PATCH /usuarios/eu e PUT/DELETE /usuarios/eu/foto); a foto fica no
+ * armazenamento de objetos, JPG ou PNG até 2 MB.
  */
 const http = useHttpClient()
 const queryClient = useQueryClient()
 const { data: usuario } = useSessao()
 
 const NOME_MAXIMO = 150
+
+const conta = useQuery({
+  queryKey: chavesConfiguracoes.minhaConta,
+  queryFn: () => obterMinhaConta(http),
+})
+const fotoUrl = computed(() =>
+  conta.data.value?.temFoto ? enderecoMinhaFoto(conta.data.value) : null,
+)
+
+const editandoTelefone = ref(false)
+const telefone = ref('')
+function editarTelefone() {
+  telefone.value = conta.data.value?.telefone ? formatarTelefone(conta.data.value.telefone) : ''
+  salvarTelefone.reset()
+  editandoTelefone.value = true
+}
+const salvarTelefone = useMutation({
+  mutationFn: () => alterarMeuTelefone(http, telefone.value),
+  onSuccess: (dados) => {
+    queryClient.setQueryData(chavesConfiguracoes.minhaConta, dados)
+    editandoTelefone.value = false
+    avisar('Dados atualizados', 'Telefone salvo.')
+  },
+})
+const erroTelefone = computed(() => {
+  const erro = salvarTelefone.error.value
+  return erro ? (camposDoErro(erro).telefone ?? describeApiError(erro)) : null
+})
+
+const seletorFoto = ref<HTMLInputElement | null>(null)
+const foto = useMutation({
+  mutationFn: (arquivo: File | null) =>
+    arquivo
+      ? enviarMinhaFoto(http, arquivo)
+      : removerMinhaFoto(http).then(() => obterMinhaConta(http)),
+  onSuccess: (dados, arquivo) => {
+    queryClient.setQueryData(chavesConfiguracoes.minhaConta, dados)
+    avisar(
+      arquivo ? 'Foto atualizada' : 'Foto removida',
+      arquivo ? 'A nova foto já aparece na sua conta.' : 'Voltamos às iniciais.',
+    )
+  },
+})
+function escolherFoto(evento: Event) {
+  const arquivo = (evento.target as HTMLInputElement).files?.[0]
+  if (arquivo) foto.mutate(arquivo)
+  ;(evento.target as HTMLInputElement).value = ''
+}
 const podeEditar = computed(() => temPermissao(usuario.value, 'usuarios:editar'))
 const perfil = computed(() =>
   usuario.value?.perfis.length ? rotuloPerfis(usuario.value.perfis) : 'Sem perfil atribuído',
@@ -104,10 +164,41 @@ async function salvar() {
       </div>
 
       <div class="identidade">
-        <span class="avatar-grande" aria-hidden="true">{{ iniciais(usuario.nome) }}</span>
+        <img v-if="fotoUrl" :src="fotoUrl" alt="Sua foto" class="avatar-grande avatar-foto" />
+        <span v-else class="avatar-grande" aria-hidden="true">{{ iniciais(usuario.nome) }}</span>
         <div>
           <strong class="nome">{{ usuario.nome }}</strong>
           <span class="perfil">{{ perfil }}</span>
+          <span class="acoes-foto">
+            <button
+              type="button"
+              class="link"
+              :disabled="foto.isPending.value"
+              @click="seletorFoto?.click()"
+            >
+              {{ conta.data.value?.temFoto ? 'Trocar foto' : 'Enviar foto' }}
+            </button>
+            <button
+              v-if="conta.data.value?.temFoto"
+              type="button"
+              class="link"
+              :disabled="foto.isPending.value"
+              @click="foto.mutate(null)"
+            >
+              Remover foto
+            </button>
+          </span>
+          <input
+            ref="seletorFoto"
+            type="file"
+            accept="image/png,image/jpeg"
+            class="visualmente-oculto"
+            aria-label="Escolher foto (JPG ou PNG, até 2 MB)"
+            @change="escolherFoto"
+          />
+          <p v-if="foto.isError.value" class="ajuda ajuda--erro">
+            {{ describeApiError(foto.error.value) }}
+          </p>
         </div>
       </div>
 
@@ -172,6 +263,49 @@ async function salvar() {
             <span>
               {{ usuario.email }}
               <small>Alterado somente pelo cadastro de acesso</small>
+            </span>
+          </dd>
+        </div>
+        <div class="linha">
+          <dt>Telefone</dt>
+          <dd>
+            <form
+              v-if="editandoTelefone"
+              class="form-telefone"
+              novalidate
+              @submit.prevent="salvarTelefone.mutate()"
+            >
+              <label for="conta-telefone" class="visualmente-oculto">Telefone com DDD</label>
+              <input
+                id="conta-telefone"
+                v-model="telefone"
+                type="tel"
+                autocomplete="tel"
+                maxlength="20"
+                placeholder="(67) 99999-0000"
+                :aria-invalid="!!erroTelefone"
+                :aria-describedby="erroTelefone ? 'conta-telefone-erro' : undefined"
+              />
+              <button
+                type="submit"
+                class="botao-primario"
+                :disabled="salvarTelefone.isPending.value"
+              >
+                Salvar
+              </button>
+              <button type="button" class="botao-contorno" @click="editandoTelefone = false">
+                Cancelar
+              </button>
+              <p v-if="erroTelefone" id="conta-telefone-erro" class="ajuda ajuda--erro">
+                {{ erroTelefone }}
+              </p>
+            </form>
+            <span v-else>
+              {{ formatarTelefone(conta.data.value?.telefone) }}
+              <button type="button" class="link" @click="editarTelefone">
+                {{ conta.data.value?.telefone ? 'Alterar' : 'Informar' }}
+                <span class="visualmente-oculto"> telefone</span>
+              </button>
             </span>
           </dd>
         </div>
@@ -247,6 +381,28 @@ async function salvar() {
   color: var(--cor-destaque-forte);
   font-size: 30px;
   font-weight: 500;
+}
+
+.avatar-foto {
+  object-fit: cover;
+}
+
+.acoes-foto {
+  display: flex;
+  gap: 12px;
+  margin-top: 4px;
+  font-size: 13px;
+}
+
+.form-telefone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.form-telefone input {
+  height: 36px;
 }
 
 .nome {

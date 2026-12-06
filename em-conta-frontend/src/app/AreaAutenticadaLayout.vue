@@ -10,6 +10,12 @@ import {
   listarFila,
 } from '@/features/atendimento/atendimento-api'
 import { sair, temPermissao, useSessao } from '@/features/auth/auth-api'
+import {
+  chavesConfiguracoes,
+  definirTema,
+  obterPreferencias,
+  type Tema,
+} from '@/features/configuracoes/configuracoes-api'
 import { naoLidas } from '@/features/notificacoes/notificacoes.mock'
 import PainelNotificacoes from '@/features/notificacoes/PainelNotificacoes.vue'
 import { rotuloPerfis } from '@/features/usuarios/usuarios-api'
@@ -304,9 +310,28 @@ const OPCOES_TEMA: { valor: PreferenciaTema; rotulo: string; icone: string }[] =
   { valor: 'escuro', rotulo: 'Escuro', icone: lua18 },
   { valor: 'sistema', rotulo: 'Usar tema do sistema', icone: monitor18 },
 ]
+// O tema também fica na conta (GET/PUT /usuarios/eu/preferencias): vale em qualquer navegador. A
+// escolha local é aplicada na hora; a gravação no servidor não bloqueia a troca.
+const preferencias = useQuery({
+  queryKey: chavesConfiguracoes.tema,
+  queryFn: () => obterPreferencias(http),
+  staleTime: Infinity,
+})
+watch(
+  () => preferencias.data.value?.tema,
+  (salvo) => {
+    const valor = salvo?.toLowerCase() as PreferenciaTema | undefined
+    if (valor && valor !== tema.preferencia.value) tema.escolher(valor)
+  },
+)
 function escolherTema(valor: PreferenciaTema) {
   tema.escolher(valor)
   submenuTema.value = false
+  void definirTema(http, valor.toUpperCase() as Tema)
+    .then((p) => queryClient.setQueryData(chavesConfiguracoes.tema, p))
+    .catch(() => {
+      /* sem servidor: vale a escolha deste navegador */
+    })
 }
 
 // Menu do usuário: fecha com Esc ou clique fora e devolve o foco ao botão.

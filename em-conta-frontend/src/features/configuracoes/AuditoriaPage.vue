@@ -1,31 +1,53 @@
 <script setup lang="ts">
-import { useQuery } from '@tanstack/vue-query'
-import { computed, ref } from 'vue'
+import { keepPreviousData, useQuery } from '@tanstack/vue-query'
+import { computed, ref, watch } from 'vue'
 
-import { normalizar } from '@/features/associados/simulacao.mock'
-import busca19 from '@/shared/assets/figma/busca-19-texto2.svg'
+import { useHttpClient } from '@/app/injection'
+import { formatarDataHora } from '@/features/associados/associados-api'
+import { describeApiError } from '@/shared/api/errors'
+import AvisoCaixa from '@/shared/components/AvisoCaixa.vue'
 import JanelaFigma from '@/shared/components/JanelaFigma.vue'
+import PaginacaoLista from '@/shared/components/PaginacaoLista.vue'
 
 import AvisoConfiguracao from './AvisoConfiguracao.vue'
 import CartaoConfiguracao from './CartaoConfiguracao.vue'
-import { listarAuditoria, type RegistroAuditoria } from './configuracoes.mock'
+import {
+  chavesConfiguracoes,
+  listarAuditoria,
+  ROTULO_AREA,
+  ROTULO_CAMPO_EMPRESA,
+  type AreaAuditoria,
+  type RegistroAuditoria,
+} from './configuracoes-api'
 
 /**
- * Auditoria (CF-12 e o painel ST-10, lidos pelo MCP figma): alterações administrativas e de
- * configuração, somente leitura, com busca por usuário, área ou registro e "Ver detalhes" (autor,
- * origem, justificativa e antes/depois). Separada do Histórico de alterações de Associados. Sem
- * endpoint: ilustrativo (configuracoes.mock.ts), recebe as edições feitas nesta visita.
+ * Auditoria (CF-12 e o painel ST-10, lidos pelo MCP figma): alterações de configuração (empresa e
+ * parâmetros), somente leitura, paginadas no servidor, com filtro por área e "Ver detalhes" (autor,
+ * justificativa e antes/depois). Autor ausente é o sistema (valor inicial da especificação).
+ * Separada do Histórico de alterações de Associados.
  */
-const auditoria = useQuery({ queryKey: ['configuracoes', 'auditoria'], queryFn: listarAuditoria })
-const busca = ref('')
-const registros = computed(() => {
-  const termo = normalizar(busca.value.trim())
-  return (auditoria.data.value ?? []).filter(
-    (r) =>
-      !termo || [r.autor, r.area, r.acao, r.registro].some((c) => normalizar(c).includes(termo)),
-  )
+const http = useHttpClient()
+const TAMANHO = 20
+const area = ref<AreaAuditoria | ''>('')
+const pagina = ref(0)
+watch(area, () => (pagina.value = 0))
+const auditoria = useQuery({
+  queryKey: computed(() => chavesConfiguracoes.auditoria(area.value, pagina.value)),
+  queryFn: () =>
+    listarAuditoria(http, { area: area.value, pagina: pagina.value, tamanho: TAMANHO }),
+  placeholderData: keepPreviousData,
 })
+const registros = computed(() => auditoria.data.value?.itens ?? [])
 const detalhe = ref<RegistroAuditoria | null>(null)
+
+function acao(r: RegistroAuditoria) {
+  if (r.acao === 'VALOR_INICIAL') return 'Definiu o valor inicial'
+  if (r.area === 'PARAMETROS') return `Alterou ${r.referenciaRotulo?.toLowerCase() ?? 'parâmetro'}`
+  return `Alterou ${(ROTULO_CAMPO_EMPRESA[r.campo ?? ''] ?? r.campo ?? 'dado').toLowerCase()}`
+}
+function registro(r: RegistroAuditoria) {
+  return r.area === 'PARAMETROS' ? (r.referenciaRotulo ?? r.referencia) : 'Dados da empresa'
+}
 </script>
 
 <template>
@@ -35,11 +57,19 @@ const detalhe = ref<RegistroAuditoria | null>(null)
       subtitulo="Alterações administrativas e de configuração · somente leitura"
     >
       <label class="busca">
-        <img :src="busca19" alt="" width="19" height="19" />
-        <span class="visualmente-oculto">Buscar na auditoria</span>
-        <input v-model="busca" type="search" placeholder="Buscar por usuário, área ou registro…" />
+        <span class="visualmente-oculto">Área</span>
+        <select v-model="area">
+          <option value="">Todas as áreas</option>
+          <option v-for="(rotulo, valor) in ROTULO_AREA" :key="valor" :value="valor">
+            {{ rotulo }}
+          </option>
+        </select>
       </label>
-      <table class="tabela-config">
+      <AvisoCaixa v-if="auditoria.isError.value" tom="erro" suave>
+        {{ describeApiError(auditoria.error.value) }}
+      </AvisoCaixa>
+      <p v-else-if="auditoria.isPending.value" role="status">Carregando…</p>
+      <table v-else class="tabela-config">
         <thead>
           <tr>
             <th scope="col">Data e hora</th>
@@ -52,11 +82,11 @@ const detalhe = ref<RegistroAuditoria | null>(null)
         </thead>
         <tbody>
           <tr v-for="r in registros" :key="r.id">
-            <td>{{ r.quando }}</td>
-            <td :class="{ sistema: r.sistema }">{{ r.autor }}</td>
-            <td>{{ r.area }}</td>
-            <td class="acao">{{ r.acao }}</td>
-            <td>{{ r.registro }}</td>
+            <td>{{ formatarDataHora(r.ocorridoEm) }}</td>
+            <td :class="{ sistema: !r.autor }">{{ r.autor?.nome ?? 'Sistema' }}</td>
+            <td>{{ ROTULO_AREA[r.area] }}</td>
+            <td class="acao">{{ acao(r) }}</td>
+            <td>{{ registro(r) }}</td>
             <td>
               <button type="button" class="ver" @click="detalhe = r">Ver detalhes</button>
             </td>
@@ -66,6 +96,16 @@ const detalhe = ref<RegistroAuditoria | null>(null)
           </tr>
         </tbody>
       </table>
+      <PaginacaoLista
+        v-if="(auditoria.data.value?.totalPaginas ?? 0) > 1"
+        :pagina="pagina"
+        :total-paginas="auditoria.data.value!.totalPaginas"
+        :total-itens="auditoria.data.value!.totalItens"
+        :itens-na-pagina="registros.length"
+        :tamanho="TAMANHO"
+        rotulo="registros"
+        @ir="pagina = $event"
+      />
     </CartaoConfiguracao>
     <AvisoConfiguracao tom="info">
       O histórico de alterações de cada associado continua em Associados › Histórico de alterações.
@@ -73,8 +113,8 @@ const detalhe = ref<RegistroAuditoria | null>(null)
 
     <JanelaFigma
       :aberta="!!detalhe"
-      :titulo="detalhe?.acao ?? ''"
-      :subtitulo="detalhe?.quando"
+      :titulo="detalhe ? acao(detalhe) : ''"
+      :subtitulo="detalhe ? formatarDataHora(detalhe.ocorridoEm) : ''"
       lateral
       :largura-lateral="440"
       @fechar="detalhe = null"
@@ -82,11 +122,17 @@ const detalhe = ref<RegistroAuditoria | null>(null)
       <dl v-if="detalhe" class="detalhes">
         <div>
           <dt>Autor</dt>
-          <dd>{{ detalhe.autor }}</dd>
+          <dd>{{ detalhe.autor?.nome ?? 'Sistema' }}</dd>
         </div>
         <div>
           <dt>Origem</dt>
-          <dd>{{ detalhe.origem }}</dd>
+          <dd>
+            {{
+              detalhe.area === 'PARAMETROS'
+                ? 'Configurações › Parâmetros do sistema'
+                : 'Configurações › Empresa'
+            }}
+          </dd>
         </div>
         <div>
           <dt>Justificativa</dt>
@@ -127,6 +173,7 @@ const detalhe = ref<RegistroAuditoria | null>(null)
   border-radius: 10px;
 }
 
+.busca select,
 .busca input {
   flex: 1 0 0;
   padding: 10px 0;

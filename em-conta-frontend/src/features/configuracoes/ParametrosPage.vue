@@ -2,7 +2,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, ref } from 'vue'
 
-import { useSessao } from '@/features/auth/auth-api'
+import { useHttpClient } from '@/app/injection'
+import { formatarDataHora } from '@/features/associados/associados-api'
+import { temPermissao, useSessao } from '@/features/auth/auth-api'
+import { camposDoErro } from '@/shared/api/campos'
+import { codigoDoErro, describeApiError } from '@/shared/api/errors'
 import editar19 from '@/shared/assets/figma/editar-19-texto.svg'
 import AvisoCaixa from '@/shared/components/AvisoCaixa.vue'
 import BotaoAcao from '@/shared/components/BotaoAcao.vue'
@@ -12,50 +16,78 @@ import { avisar } from '@/shared/components/use-avisos'
 
 import AvisoConfiguracao from './AvisoConfiguracao.vue'
 import CartaoConfiguracao from './CartaoConfiguracao.vue'
-import { alterarParametro, listarParametros, type Parametro } from './configuracoes.mock'
+import {
+  alterarParametro,
+  chavesConfiguracoes,
+  listarParametros,
+  ROTULO_UNIDADE,
+  valorParametro,
+  type Parametro,
+} from './configuracoes-api'
 import LinhaConfiguracao from './LinhaConfiguracao.vue'
 
 /**
- * Parâmetros do sistema (CF-11 e os modais ST-08/ST-09, lidos pelo MCP figma): só os documentados
- * (RN-CON-06, RN-SAI-01/04), com valor atual, alcance, origem e última alteração. Editar pede o novo
- * valor (inteiro de 1 a 168, demonstrativo) e a justificativa; vale para operações futuras e entra
- * na Auditoria (toast ST-16). Sem endpoint: ilustrativo (configuracoes.mock.ts).
+ * Parâmetros do sistema (CF-11 e os modais ST-08/ST-09, lidos pelo MCP figma): os documentados na
+ * especificação, com valor atual, alcance, origem e última alteração. Editar pede o novo valor (nos
+ * limites do catálogo) e a justificativa (mínimo de 10 caracteres); vale para operações futuras e
+ * entra na Auditoria. Parâmetro sem valor no documento aparece como pendente: o administrador
+ * precisa preencher.
  */
+const http = useHttpClient()
 const queryClient = useQueryClient()
 const { data: sessao } = useSessao()
 const parametros = useQuery({
-  queryKey: ['configuracoes', 'parametros'],
-  queryFn: listarParametros,
+  queryKey: chavesConfiguracoes.parametros,
+  queryFn: () => listarParametros(http),
 })
+const podeEditar = computed(() => temPermissao(sessao.value, 'configuracoes:editar'))
+const pendentes = computed(() => (parametros.data.value ?? []).filter((p) => p.valor == null))
 
 const editando = ref<Parametro | null>(null)
 const novoValor = ref('')
 const justificativa = ref('')
 function editar(p: Parametro) {
   editando.value = p
-  novoValor.value = ''
+  novoValor.value = p.valor == null ? '' : String(p.valor)
   justificativa.value = ''
+  salvar.reset()
 }
 const numero = computed(() => Number(novoValor.value))
-const erroValor = computed(() =>
-  novoValor.value && !(Number.isInteger(numero.value) && numero.value >= 1 && numero.value <= 168)
-    ? 'Informe um número inteiro entre 1 e 168.'
-    : null,
-)
+const erroValor = computed(() => {
+  const p = editando.value
+  if (!p || !novoValor.value) return null
+  return Number.isInteger(numero.value) && numero.value >= p.minimo && numero.value <= p.maximo
+    ? null
+    : `Informe um número inteiro entre ${p.minimo} e ${p.maximo}.`
+})
+const justificativaCurta = computed(() => justificativa.value.trim().length < 10)
 const salvar = useMutation({
   mutationFn: () =>
     alterarParametro(
-      editando.value!.id,
+      http,
+      editando.value!.chave,
       numero.value,
+      editando.value!.versao,
       justificativa.value.trim(),
-      sessao.value?.nome ?? 'Você',
     ),
   onSuccess: () => {
     editando.value = null
-    void queryClient.invalidateQueries({ queryKey: ['configuracoes'] })
+    void queryClient.invalidateQueries({ queryKey: chavesConfiguracoes.todas })
     avisar('Parâmetro atualizado', 'Vale para operações futuras. Registrado na auditoria.')
   },
 })
+const erros = computed(() => camposDoErro(salvar.error.value))
+const erroGeral = computed(() => {
+  if (!salvar.isError.value || Object.keys(erros.value).length) return ''
+  return codigoDoErro(salvar.error.value) === 'CONFLITO_CONCORRENTE'
+    ? 'O parâmetro foi alterado por outra pessoa. Feche e abra de novo para ver o valor atual.'
+    : describeApiError(salvar.error.value)
+})
+function ultimaAlteracao(p: Parametro) {
+  if (!p.atualizadoEm) return '—'
+  const quem = p.atualizadoPor?.nome ?? 'Valor inicial da especificação'
+  return `${formatarDataHora(p.atualizadoEm)} · ${quem}`
+}
 </script>
 
 <template>
@@ -64,20 +96,34 @@ const salvar = useMutation({
       Somente parâmetros documentados aparecem aqui. Alterações valem para operações futuras e
       exigem justificativa.
     </AvisoConfiguracao>
+    <AvisoConfiguracao v-if="pendentes.length" tom="alerta">
+      {{ pendentes.length === 1 ? 'Um parâmetro está' : `${pendentes.length} parâmetros estão` }}
+      sem valor: a especificação não o define. Enquanto não for preenchido, a regra que depende dele
+      não é aplicada.
+    </AvisoConfiguracao>
     <p v-if="parametros.isPending.value" role="status">Carregando…</p>
+    <AvisoCaixa v-else-if="parametros.isError.value" tom="erro" suave>
+      {{ describeApiError(parametros.error.value) }}
+    </AvisoCaixa>
     <CartaoConfiguracao
       v-for="p in parametros.data.value"
-      :key="p.id"
+      :key="p.chave"
       :titulo="p.titulo"
-      :subtitulo="p.subtitulo"
+      :subtitulo="p.descricao"
     >
-      <template #acoes>
-        <BotaoAcao :icone="editar19" @click="editar(p)">Editar</BotaoAcao>
+      <template v-if="podeEditar" #acoes>
+        <BotaoAcao :icone="editar19" @click="editar(p)">
+          {{ p.valor == null ? 'Preencher' : 'Editar' }}
+        </BotaoAcao>
       </template>
-      <LinhaConfiguracao rotulo="Valor atual" :valor="`${p.valor} ${p.unidade}`" />
+      <LinhaConfiguracao
+        rotulo="Valor atual"
+        :valor="valorParametro(p)"
+        :nota="p.valor == null ? 'Pendente: o administrador precisa preencher' : undefined"
+      />
       <LinhaConfiguracao rotulo="Alcance" :valor="p.alcance" />
-      <LinhaConfiguracao rotulo="Origem" :valor="p.origem" />
-      <LinhaConfiguracao rotulo="Última alteração" :valor="p.ultimaAlteracao" />
+      <LinhaConfiguracao rotulo="Origem" :valor="`Especificação ${p.origem}`" />
+      <LinhaConfiguracao rotulo="Última alteração" :valor="ultimaAlteracao(p)" />
     </CartaoConfiguracao>
     <AvisoConfiguracao tom="alerta">
       Juros, multa, vencimento, critérios de elegibilidade e regras de ativação não são parâmetros
@@ -92,34 +138,38 @@ const salvar = useMutation({
       @fechar="editando = null"
     >
       <template v-if="editando">
+        <AvisoCaixa v-if="erroGeral" tom="erro" suave>{{ erroGeral }}</AvisoCaixa>
         <div class="lado-a-lado">
-          <CampoEntrada
-            :model-value="`${editando.valor} ${editando.unidade}`"
-            rotulo="Valor atual"
-            desabilitado
-          />
+          <CampoEntrada :model-value="valorParametro(editando)" rotulo="Valor atual" desabilitado />
           <CampoEntrada
             v-model="novoValor"
-            :rotulo="`Novo valor (${editando.unidade})`"
+            :rotulo="`Novo valor (${ROTULO_UNIDADE[editando.unidade][1]})`"
             obrigatorio
-            ajuda="Número inteiro entre 1 e 168 (demonstrativo)"
-            :erro="erroValor"
+            :ajuda="`Número inteiro entre ${editando.minimo} e ${editando.maximo}`"
+            :erro="erroValor ?? erros.valor"
           />
         </div>
-        <CampoEntrada v-model="justificativa" rotulo="Justificativa" obrigatorio :maximo="300" />
-        <AvisoCaixa tom="info" suave>{{ editando.nota }}</AvisoCaixa>
+        <CampoEntrada
+          v-model="justificativa"
+          rotulo="Justificativa"
+          obrigatorio
+          :maximo="500"
+          ajuda="Mínimo de 10 caracteres; fica registrada na auditoria"
+          :erro="erros.justificativa"
+        />
+        <AvisoCaixa tom="info" suave>
+          Vale para: {{ editando.alcance }} Autoria e data serão registradas.
+        </AvisoCaixa>
       </template>
       <template #rodape>
         <span class="espaco" />
         <BotaoAcao @click="editando = null">Cancelar</BotaoAcao>
         <BotaoAcao
           variante="primario"
-          :desabilitado="
-            !novoValor || !!erroValor || !justificativa.trim() || salvar.isPending.value
-          "
+          :desabilitado="!novoValor || !!erroValor || justificativaCurta || salvar.isPending.value"
           @click="salvar.mutate()"
         >
-          Revisar e confirmar
+          {{ salvar.isPending.value ? 'Salvando…' : 'Revisar e confirmar' }}
         </BotaoAcao>
       </template>
     </JanelaFigma>

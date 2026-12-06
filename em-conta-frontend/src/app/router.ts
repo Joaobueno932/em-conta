@@ -97,12 +97,11 @@ export const routes: RouteRecordRaw[] = [
             component: PerfisPermissoesPage,
             meta: { permissao: 'usuarios:consultar' },
           },
-          // Empresa, Parâmetros e Auditoria: sem endpoint nem permissão própria (lacunas-backend.md).
           {
             path: 'empresa',
             name: 'empresa',
             component: EmpresaPage,
-            meta: { permissao: 'usuarios:consultar' },
+            meta: { permissao: 'configuracoes:consultar' },
           },
           {
             path: 'preferencias',
@@ -113,13 +112,13 @@ export const routes: RouteRecordRaw[] = [
             path: 'parametros',
             name: 'parametros',
             component: ParametrosPage,
-            meta: { permissao: 'usuarios:consultar' },
+            meta: { permissao: 'configuracoes:consultar' },
           },
           {
             path: 'auditoria',
             name: 'auditoria',
             component: AuditoriaPage,
-            meta: { permissao: 'usuarios:consultar' },
+            meta: { permissao: 'auditoria:consultar' },
           },
           { path: 'atalhos', name: 'atalhos', component: AtalhosPage },
         ],

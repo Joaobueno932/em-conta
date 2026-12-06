@@ -8,8 +8,8 @@ import IconeTraco, { type NomeIcone } from '@/shared/components/IconeTraco.vue'
 
 /**
  * Configurações (prancha "⚙️ Configurações" e o menu do CF-XX): menu de seções à esquerda e a seção
- * à direita. Só aparecem as seções que o perfil pode ver (CF-09). Empresa, Parâmetros e Auditoria não
- * têm permissão própria no backend: ficam com quem administra usuários (usuarios:consultar).
+ * à direita. Só aparecem as seções que o perfil pode ver (CF-09): Empresa e Parâmetros com
+ * configuracoes:consultar, Auditoria com auditoria:consultar.
  */
 const route = useRoute()
 const { data: sessao } = useSessao()
@@ -33,7 +33,7 @@ const SECOES: Secao[] = [
     rotulo: 'Empresa',
     icone: 'predio',
     rotas: ['empresa'],
-    permissao: 'usuarios:consultar',
+    permissao: 'configuracoes:consultar',
   },
   {
     nome: 'usuarios',
@@ -60,14 +60,14 @@ const SECOES: Secao[] = [
     rotulo: 'Parâmetros do sistema',
     icone: 'engrenagem',
     rotas: ['parametros'],
-    permissao: 'usuarios:consultar',
+    permissao: 'configuracoes:consultar',
   },
   {
     nome: 'auditoria',
     rotulo: 'Auditoria',
     icone: 'historico',
     rotas: ['auditoria'],
-    permissao: 'usuarios:consultar',
+    permissao: 'auditoria:consultar',
   },
   {
     nome: 'atalhos',
