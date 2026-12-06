@@ -1,48 +1,57 @@
 <script setup lang="ts">
+import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 
-import { modoSimulado } from '@/features/associados/simulacao.mock'
+import { useHttpClient } from '@/app/injection'
 import engrenagem19 from '@/shared/assets/figma/engrenagem-19-texto2.svg'
 import fechar22 from '@/shared/assets/figma/fechar-22-texto2.svg'
 import ponto8 from '@/shared/assets/figma/ponto-8-destaque.svg'
 import sino29 from '@/shared/assets/figma/sino-29-destaque.svg'
 
 import {
-  marcarLida,
-  marcarTodasLidas,
-  naoLidas,
-  notificacoes,
+  chavesNotificacoes,
+  destino,
+  iconeNotificacao,
+  lerNotificacao,
+  lerTodas,
+  listarNotificacoes,
+  quando,
   type Notificacao,
-} from './notificacoes.mock'
+} from './notificacoes-api'
 
 /**
  * Painel "Notificações" (243:54350, lido pelo MCP figma): 440 px à direita, cabeçalho com o selo
  * "N não lidas", preferências e fechar; abas Todas/Não lidas e "Marcar todas como lidas"; itens com
  * ícone de 36 px, novas em fundo verde suave com "Nova". Segue a proposta REV-NT (Justificativa
  * 646:62394): marcar todas zera as não lidas, a aba Não lidas mostra o filtro vazio e Todas mantém o
- * histórico já lido. Estados: vazio (NT-05), carregando (NT-06), falha (NT-07) pelo `?simular=`.
+ * histórico já lido. Os itens vêm de GET /notificacoes; abrir marca como lida e leva ao registro.
  */
 const aberto = defineModel<boolean>('aberto', { required: true })
 const router = useRouter()
+const http = useHttpClient()
+const queryClient = useQueryClient()
 
 const aba = ref<'todas' | 'nao-lidas'>('todas')
 const indisponivel = ref(false)
-const tentativas = ref(0)
 const painel = ref<HTMLElement | null>(null)
 
-const simulacao = modoSimulado()
-const carregando = computed(() => simulacao === 'carregando')
-// "Tentar novamente" (NT-07) recarrega: na demonstração, a segunda tentativa funciona.
-const falhou = computed(() => simulacao === 'erro' && tentativas.value === 0)
-const lista = computed<Notificacao[]>(() =>
-  simulacao === 'vazio'
-    ? []
-    : aba.value === 'todas'
-      ? notificacoes.value
-      : notificacoes.value.filter((n) => !n.lida),
-)
-const contagem = computed(() => (simulacao === 'vazio' ? 0 : naoLidas.value))
+const consulta = useQuery({
+  queryKey: computed(() => chavesNotificacoes.lista(aba.value === 'nao-lidas')),
+  queryFn: () => listarNotificacoes(http, aba.value === 'nao-lidas'),
+  enabled: aberto,
+})
+const carregando = computed(() => consulta.isPending.value)
+const falhou = computed(() => consulta.isError.value)
+const lista = computed<Notificacao[]>(() => consulta.data.value?.itens ?? [])
+const contagem = computed(() => consulta.data.value?.naoLidas ?? 0)
+
+const atualizar = () => queryClient.invalidateQueries({ queryKey: chavesNotificacoes.todas })
+const ler = useMutation({
+  mutationFn: (id: number) => lerNotificacao(http, id),
+  onSettled: atualizar,
+})
+const lerTudo = useMutation({ mutationFn: () => lerTodas(http), onSuccess: atualizar })
 
 watch(aberto, async (valor) => {
   if (!valor) return
@@ -52,13 +61,14 @@ watch(aberto, async (valor) => {
 })
 
 function abrir(n: Notificacao) {
-  marcarLida(n.id)
-  if (!n.para) {
+  if (!n.lidaEm) ler.mutate(n.id)
+  const para = destino(n)
+  if (!para) {
     indisponivel.value = true
     return
   }
   aberto.value = false
-  void router.push(n.para)
+  void router.push(para)
 }
 </script>
 
@@ -111,8 +121,8 @@ function abrir(n: Notificacao) {
           <button
             type="button"
             class="marcar"
-            :disabled="!contagem || carregando || falhou"
-            @click="marcarTodasLidas"
+            :disabled="!contagem || carregando || falhou || lerTudo.isPending.value"
+            @click="lerTudo.mutate()"
           >
             Marcar todas como lidas
           </button>
@@ -134,13 +144,13 @@ function abrir(n: Notificacao) {
           <span class="selo-estado"><img :src="sino29" alt="" width="29" height="29" /></span>
           <strong>Não foi possível carregar</strong>
           <span>Verifique a conexão e tente novamente.</span>
-          <button type="button" class="botao-contorno" @click="tentativas++">
+          <button type="button" class="botao-contorno" @click="consulta.refetch()">
             Tentar novamente
           </button>
         </div>
         <div v-else-if="!lista.length" class="estado">
           <span class="selo-estado"><img :src="sino29" alt="" width="29" height="29" /></span>
-          <template v-if="aba === 'nao-lidas' && notificacoes.length && simulacao !== 'vazio'">
+          <template v-if="aba === 'nao-lidas'">
             <strong>Nenhuma notificação não lida</strong>
             <span>Todas as notificações foram lidas. Consulte o histórico na aba Todas.</span>
           </template>
@@ -158,14 +168,16 @@ function abrir(n: Notificacao) {
         </div>
         <ul v-else>
           <li v-for="n in lista" :key="n.id">
-            <button type="button" class="item" :class="{ nova: !n.lida }" @click="abrir(n)">
-              <span class="caixa-icone"><img :src="n.icone" alt="" width="18" height="18" /></span>
+            <button type="button" class="item" :class="{ nova: !n.lidaEm }" @click="abrir(n)">
+              <span class="caixa-icone">
+                <img :src="iconeNotificacao(n)" alt="" width="18" height="18" />
+              </span>
               <span class="textos">
                 <span class="titulo">{{ n.titulo }}</span>
                 <span class="detalhe">{{ n.detalhe }}</span>
-                <span class="quando">{{ n.quando }}</span>
+                <span class="quando">{{ quando(n.criadaEm) }}</span>
               </span>
-              <span v-if="!n.lida" class="indicador">
+              <span v-if="!n.lidaEm" class="indicador">
                 <img :src="ponto8" alt="" width="8" height="8" />
                 Nova
               </span>

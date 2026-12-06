@@ -16,7 +16,7 @@ import {
   obterPreferencias,
   type Tema,
 } from '@/features/configuracoes/configuracoes-api'
-import { naoLidas } from '@/features/notificacoes/notificacoes.mock'
+import { chavesNotificacoes, listarNotificacoes } from '@/features/notificacoes/notificacoes-api'
 import PainelNotificacoes from '@/features/notificacoes/PainelNotificacoes.vue'
 import { rotuloPerfis } from '@/features/usuarios/usuarios-api'
 import { describeApiError } from '@/shared/api/errors'
@@ -301,6 +301,13 @@ watch(recolhido, (v) => {
 
 // Sino: painel de notificações (NT-01..NT-09).
 const notificacoesAbertas = ref(false)
+// Só o contador: a lista é lida quando o painel abre.
+const contadorNotificacoes = useQuery({
+  queryKey: [...chavesNotificacoes.todas, 'contador'],
+  queryFn: () => listarNotificacoes(http, true, 1),
+  refetchInterval: 60_000,
+})
+const naoLidas = computed(() => contadorNotificacoes.data.value?.naoLidas ?? 0)
 
 // Tema (UM-02..UM-04): Claro, Escuro ou o do sistema.
 const tema = useTema()
