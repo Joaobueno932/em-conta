@@ -246,6 +246,10 @@ envia autoridades: o `Ator` de cada operação é montado das permissões calcul
 | `usinas:editar` | `PUT /api/v1/usinas/{id}`, `PUT /api/v1/fazendas/{id}` |
 | `usinas:consultar-historico` | `GET /api/v1/usinas/{id}/historico`, `GET /api/v1/fazendas/{id}/historico`, `GET /api/v1/instituicoes/{id}/historico` |
 | `instituicoes:consultar` | `GET /api/v1/instituicoes`, `GET /api/v1/instituicoes/{id}` |
+| `configuracoes:consultar` | `GET /api/v1/empresa`, `GET /api/v1/parametros`, `GET /api/v1/parametros/{chave}/historico` |
+| `configuracoes:editar` | `PUT /api/v1/empresa`, `PUT /api/v1/parametros/{chave}` (exigem `versao`; parâmetro exige justificativa) |
+| `auditoria:consultar` | `GET /api/v1/auditoria` (somente leitura) |
+| (sessão válida) | `GET`/`PATCH /api/v1/usuarios/eu`, `PUT`/`GET`/`DELETE /api/v1/usuarios/eu/foto`, `GET`/`PUT /api/v1/usuarios/eu/preferencias` (só a própria conta) |
 | `usinas:consultar`, `usinas:cadastrar`, `usinas:editar` ou `instituicoes:consultar` (qualquer uma) | `GET /api/v1/instituicoes/opcoes` (id, nome e situação, para seletores e filtros) |
 | `instituicoes:cadastrar` | `POST /api/v1/instituicoes` |
 | `instituicoes:editar` | `PUT /api/v1/instituicoes/{id}` (exige `versao`) |

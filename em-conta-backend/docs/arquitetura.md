@@ -11,6 +11,7 @@ lógicos**: cada pacote direto de `br.com.emconta` é um módulo do Spring Modul
 | `acesso` | autenticação, sessão, usuários, convites, autorização | implementado para usuários internos (ver seguranca.md) |
 | `associados` | associados PF/PJ, contatos, unidades consumidoras (UCs) e histórico | implementado (ver associados.md) |
 | `usinas` | instituições, fazendas, usinas e vínculos cadastrais UC → usina (R1) | implementado (ver usinas.md) |
+| `configuracoes` | dados da empresa, parâmetros do sistema e auditoria das configurações | implementado (ver configuracoes.md) |
 | `atendimento` | atendimento ao cliente | descritor |
 | `comercial` | CRM e propostas | descritor |
 | `contratos` | contratos, assinatura, cancelamento | descritor |
@@ -87,6 +88,9 @@ juntos sem conflito (verificado localmente).
   clientes", e cria as tags e a estimativa de geração mensal (com fonte, autor e instante).
 - `V29__instituicoes.sql` cria a instituição, liga a fazenda (e a usina sem fazenda) a ela com o CHECK "fazenda
   ou instituição", a visão `usina_instituicao_efetiva` e a instituição no histórico de usinas.
+- `V30__configuracoes.sql` cria a empresa (linha única), os parâmetros do sistema com os valores iniciais da
+  especificação e a auditoria das configurações.
+- `V31__usuario_conta.sql` acrescenta ao usuário telefone e a referência da foto e cria as preferências pessoais.
 - Convenção: `V<n>__<descricao>.sql`, nunca alterar migration já aplicada.
 - Unicidade por índice único: CPF/CNPJ global (`associado_documento_uk`) e UC por concessionária
   (`uc_concessionaria_numero_uk`). Violação concorrente vira 409 com código estável.
