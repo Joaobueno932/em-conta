@@ -11,6 +11,7 @@ const TODAS = [
   'atendimento:transferir',
   'atendimento:encerrar',
   'atendimento:vincular-associado',
+  'atendimento:consultar-indicadores',
 ]
 
 // usuarioAtual usa o tamanho do e-mail como id: 'adm@x.br' → 8.

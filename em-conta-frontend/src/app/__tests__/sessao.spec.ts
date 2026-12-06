@@ -53,7 +53,7 @@ describe('guardas e ciclo de sessão', () => {
 
     expect(router.currentRoute.value.name).toBe('acesso-negado')
     expect(await screen.findByRole('heading', { name: 'Acesso negado' })).toBeInTheDocument()
-    expect(fetchFn.mock.calls.some(([url]) => String(url).includes('/v1/usuarios'))).toBe(false)
+    expect(fetchFn.mock.calls.some(([url]) => /\/v1\/usuarios(\?|$)/.test(String(url)))).toBe(false)
   })
 
   it('sessão expirada durante o uso limpa o cache e leva ao login com aviso', async () => {

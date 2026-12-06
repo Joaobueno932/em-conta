@@ -206,16 +206,16 @@ describe('Contratos — overlays', () => {
 describe('Novo contrato', () => {
   async function ateConfirmacao() {
     await screen.findByText('Selecione o associado e as UCs')
+    await fireEvent.click(screen.getByRole('button', { name: /Continuar/ }))
+    expect(await screen.findByText('Selecione o modelo interno')).toBeInTheDocument()
+    // Os modelos internos vêm de GET /documentos/modelos.
+    expect(await screen.findByText(/Versão 1 · inclusão de UC/)).toBeInTheDocument()
     for (const titulo of [
-      'Selecione o modelo interno',
       'Confira os dados e as condições comerciais',
       'Confira a documentação e os signatários',
     ]) {
       await fireEvent.click(screen.getByRole('button', { name: /Continuar/ }))
       expect(await screen.findByText(titulo)).toBeInTheDocument()
-      // Os modelos internos vêm de GET /documentos/modelos.
-      if (titulo === 'Selecione o modelo interno')
-        expect(await screen.findByText(/Versão 1 · inclusão de UC/)).toBeInTheDocument()
     }
     await fireEvent.click(screen.getByRole('button', { name: /Continuar/ }))
     expect(
