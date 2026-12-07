@@ -177,3 +177,30 @@ Permissões por rota: [seguranca.md](seguranca.md#autorização).
 - Pendências cadastrais (US-CLI-06), importação e exportação (inclusive a do histórico geral).
 - Documentos: o termo de adesão vem com Contratos; o anexo de uma nota da linha do tempo precisa ligar o
   documento à nota; DOCX (citado no painel de anexos do protótipo) não é aceito.
+
+## Pendências cadastrais (M7, V37)
+
+Decisões provisórias de 06/12/2026 (ver decisoes-provisorias.md). `PendenciasCadastro`, no próprio módulo:
+
+- **Abertura manual** (`POST /api/v1/pendencias`): associado, categoria (`DOCUMENTACAO`, `CADASTRO`, `CONTATO`,
+  `UC`, `DUPLICIDADE`), descrição e responsável opcional.
+- **Regras automáticas**, conferidas na mesma transação de cada mudança no cadastro (cadastro, contatos e
+  documentos) e, para a carga inicial, em `POST /api/v1/pendencias/verificacao`:
+  - `DOCUMENTO_OBRIGATORIO`: PF sem identificação com foto ou comprovante de endereço; PJ sem contrato social ou
+    cartão CNPJ (uma pendência por documento);
+  - `SEM_MEIO_DE_CONTATO`: nenhum contato ativo (todo contato já exige telefone ou e-mail);
+  - `DOCUMENTO_DUPLICADO`: o mesmo arquivo (SHA-256) entre os documentos ativos de outro associado (uma pendência
+    em cada lado do par).
+  A automática fecha sozinha quando a regra deixa de valer (autor nulo = sistema) e não se resolve à mão
+  (`PENDENCIA_AUTOMATICA`), salvo a de documento duplicado, que é revisada com motivo e não reabre para o mesmo par.
+- **Atribuição** (`POST …/{id}/atribuicao`): troca o responsável; o novo é avisado no sino (`PENDENCIA_ATRIBUIDA`,
+  obrigatório).
+- **Resolução** (`POST …/{id}/resolucao`): com motivo, para a manual e a de documento duplicado.
+- **Correção de CPF/CNPJ** (`POST …/{id}/correcao-documento`): só dentro de uma pendência aberta de duplicidade ou
+  de cadastro, com `pendencias:tratar`. Confere o documento e a unicidade, grava no histórico do associado
+  (`ASSOCIADO_ALTERADO`, documento mascarado antes e depois, motivo na referência) e resolve a pendência. O cadastro
+  continua sem editar o documento fora daqui.
+- Lista (`GET /api/v1/pendencias`) com situação, busca (associado ou descrição), categoria, responsável, associado,
+  período de identificação, ordem e as contagens das abertas; detalhe (`GET …/{id}`) com o tratamento e, na
+  duplicidade, os dois cadastros com o documento mascarado.
+
