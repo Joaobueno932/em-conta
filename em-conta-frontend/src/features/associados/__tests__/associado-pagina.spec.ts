@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { apiFalsa, csrf, montarApp, usuarioAtual, type Rotas } from '@/test/api-falsa'
 import { jsonResponse } from '@/test/render-with-providers'
 
-import { reiniciarContratosDemo } from '../contratos/contratos.mock'
 import { reiniciarComplementosAssociado } from '../detalhe/associado-demo.mock'
 import { reiniciarLinhaDoTempo } from '../detalhe/linha-do-tempo.mock'
 
@@ -20,6 +19,7 @@ const PERMISSOES = [
   'ucs:consultar',
   'ucs:cadastrar',
   'ucs:editar',
+  'contratos:consultar',
 ]
 const sessao = () => jsonResponse(usuarioAtual('adm@x.br', PERMISSOES))
 const autor = { id: 1, nome: 'Pedro Costa' }
@@ -95,6 +95,33 @@ const UCS = [
   uc(2, '6***1920', 'Escritório da fazenda'),
   uc(3, '6***2390', 'Poço artesiano'),
 ]
+const contrato = (id: number, documento: string, criadoEm: string) => ({
+  id,
+  numero: `CT-2026-000${id}`,
+  tipo: 'ADITIVO',
+  documento,
+  associadoId: 7,
+  associadoNome: 'Agropecuária Aurora',
+  associadoTipo: 'PJ',
+  situacao: 'ASSINADO',
+  assinaturas: 2,
+  signatarios: 2,
+  criadoEm,
+  concluidoEm: '2026-05-01T12:00:00Z',
+  versao: 1,
+})
+const CONTRATOS = {
+  itens: [
+    contrato(1, 'Termo de Adesão', '2026-03-12T12:00:00Z'),
+    contrato(2, 'Aditivo de UC — Ordenha', '2026-03-22T12:00:00Z'),
+    contrato(3, 'Aditivo de UC', '2026-04-02T12:00:00Z'),
+  ],
+  pagina: 0,
+  tamanho: 100,
+  totalItens: 3,
+  totalPaginas: 1,
+  contagens: { todos: 3, assinados: 3, aguardando: 0, recusados: 0 },
+}
 const vazia = () =>
   jsonResponse({ itens: [], pagina: 0, tamanho: 50, totalItens: 0, totalPaginas: 0 })
 
@@ -108,6 +135,7 @@ function api(extra: Rotas = {}) {
     'GET /api/v1/associados/7/notas': vazia,
     'GET /api/v1/associados/7/documentos': () => jsonResponse([]),
     'GET /api/v1/equipe': () => jsonResponse(EQUIPE),
+    'GET /api/v1/contratos': () => jsonResponse(CONTRATOS),
     'GET /api/v1/associados/tags': () => jsonResponse([{ id: 5, nome: 'Agronegócio' }]),
     'GET /api/v1/associados/campos-personalizados': () =>
       jsonResponse([
@@ -129,7 +157,6 @@ afterEach(() => {
   document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/'
   reiniciarComplementosAssociado()
   reiniciarLinhaDoTempo()
-  reiniciarContratosDemo()
   vi.restoreAllMocks()
 })
 
@@ -145,7 +172,7 @@ describe('página do associado — pranchas AD e OV-D', () => {
     expect(within(situacoes).getByText('Ativo')).toBeInTheDocument()
     expect(within(situacoes).getByText('Assinatura parcial')).toBeInTheDocument()
     expect(within(situacoes).getByText('2 documentos')).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Contratos (3)' })).toBeInTheDocument()
+    expect(await screen.findByRole('tab', { name: 'Contratos (3)' })).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Pendências (2)' })).toBeInTheDocument()
     expect(
       await screen.findByRole('tab', { name: 'Unidades consumidoras (3)' }),
@@ -273,7 +300,7 @@ describe('página do associado — pranchas AD e OV-D', () => {
     await montarApp(fetchFn, '/associados/7?aba=contratos')
 
     const cartao = await screen.findByRole('region', { name: 'Contratos do associado' })
-    expect(within(cartao).getByText('3 documentos')).toBeInTheDocument()
+    expect(await within(cartao).findByText('3 documentos')).toBeInTheDocument()
     expect(
       within(cartao).getByRole('link', { name: 'Aditivo de UC — Ordenha' }),
     ).toBeInTheDocument()
