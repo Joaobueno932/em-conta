@@ -131,11 +131,14 @@ class AtendimentoController {
     @PutMapping(path = "/presenca", consumes = MediaType.APPLICATION_JSON_VALUE)
     @Operation(
             operationId = "definirPresenca",
-            summary = "Escolha manual (Disponível/Ausente) ou volta ao automático; sem efeito em distribuição"
-                    + " (atendimento:consultar)")
+            summary = "Escolha manual (Disponível, Ausente ou Ocupado) ou volta ao automático; Ocupado não recebe"
+                    + " distribuição automática, mas aceita transferência (atendimento:consultar)")
     PresencaResponse definirPresenca(@Valid @RequestBody PresencaRequest corpo) {
         long ator = autoria.usuarioAtual();
-        atendimentos.definirPresenca(ator, corpo.disponivel(), "AUTOMATICO".equals(corpo.modo()));
+        String situacao = corpo.situacao() != null
+                ? corpo.situacao()
+                : corpo.disponivel() == null ? null : corpo.disponivel() ? "DISPONIVEL" : "AUSENTE";
+        atendimentos.definirPresenca(ator, situacao, "AUTOMATICO".equals(corpo.modo()));
         return PresencaResponse.de(consulta.presenca(ator));
     }
 

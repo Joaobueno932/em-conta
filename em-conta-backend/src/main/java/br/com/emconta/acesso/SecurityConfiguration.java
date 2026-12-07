@@ -81,7 +81,10 @@ class SecurityConfiguration {
             auth.requestMatchers("/api/v1/usuarios/eu", "/api/v1/usuarios/eu/foto", "/api/v1/usuarios/eu/preferencias")
                     .authenticated();
             // Notificações: cada usuário só vê e marca as próprias.
-            auth.requestMatchers(HttpMethod.GET, "/api/v1/notificacoes").authenticated();
+            auth.requestMatchers(HttpMethod.GET, "/api/v1/notificacoes", "/api/v1/notificacoes/preferencias")
+                    .authenticated();
+            auth.requestMatchers(HttpMethod.PUT, "/api/v1/notificacoes/preferencias/*")
+                    .authenticated();
             auth.requestMatchers(HttpMethod.POST, "/api/v1/notificacoes/leitura", "/api/v1/notificacoes/*/leitura")
                     .authenticated();
 
@@ -340,15 +343,23 @@ class SecurityConfiguration {
                             "/api/v1/atendimento/respostas-rapidas",
                             "/api/v1/atendimento/respostas-rapidas/*")
                     .hasAuthority(Permissao.RESPOSTAS_RAPIDAS_CONSULTAR.autoridade());
+            // Escrita: pessoais com atendimento:responder (só as próprias); compartilhadas exigem
+            // atendimento:gerenciar-respostas, conferido no serviço.
             auth.requestMatchers(HttpMethod.POST, "/api/v1/atendimento/respostas-rapidas")
-                    .hasAuthority(Permissao.RESPOSTAS_RAPIDAS_CADASTRAR.autoridade());
+                    .hasAnyAuthority(
+                            Permissao.ATENDIMENTO_GERENCIAR_RESPOSTAS.autoridade(),
+                            Permissao.ATENDIMENTO_RESPONDER.autoridade());
             auth.requestMatchers(HttpMethod.PUT, "/api/v1/atendimento/respostas-rapidas/*")
-                    .hasAuthority(Permissao.RESPOSTAS_RAPIDAS_EDITAR.autoridade());
+                    .hasAnyAuthority(
+                            Permissao.ATENDIMENTO_GERENCIAR_RESPOSTAS.autoridade(),
+                            Permissao.ATENDIMENTO_RESPONDER.autoridade());
             auth.requestMatchers(
                             HttpMethod.POST,
                             "/api/v1/atendimento/respostas-rapidas/*/ativacao",
                             "/api/v1/atendimento/respostas-rapidas/*/desativacao")
-                    .hasAuthority(Permissao.RESPOSTAS_RAPIDAS_ALTERAR_SITUACAO.autoridade());
+                    .hasAnyAuthority(
+                            Permissao.ATENDIMENTO_GERENCIAR_RESPOSTAS.autoridade(),
+                            Permissao.ATENDIMENTO_RESPONDER.autoridade());
 
             // Webhook da Meta: sem sessão; cada evento é autenticado pela assinatura no controller.
             auth.requestMatchers(HttpMethod.GET, WEBHOOK_WHATSAPP).permitAll();

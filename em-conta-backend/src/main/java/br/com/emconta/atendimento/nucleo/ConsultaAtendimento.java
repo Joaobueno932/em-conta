@@ -652,18 +652,26 @@ public class ConsultaAtendimento {
      * Presença da pessoa; sem registro, automática e Ausente. {@code atualizadoEm} muda a cada mudança
      * efetiva e deixa a tela ficar com a resposta mais nova quando duas chegam fora de ordem.
      */
-    public record Presenca(boolean disponivel, boolean automatica, Instant atualizadoEm) {}
+    public record Presenca(String situacao, boolean automatica, Instant atualizadoEm) {
+
+        public boolean disponivel() {
+            return "DISPONIVEL".equals(situacao);
+        }
+
+        /** Só quem está Disponível entra numa distribuição automática; Ocupado aceita transferência manual. */
+        public boolean recebeDistribuicaoAutomatica() {
+            return disponivel();
+        }
+    }
 
     @Transactional(readOnly = true)
     public Presenca presenca(long usuario) {
         return jdbc.sql("select situacao, modo, atualizado_em from atd_presenca where usuario_id = :u")
                 .param("u", usuario)
                 .query((rs, n) -> new Presenca(
-                        "DISPONIVEL".equals(rs.getString(1)),
-                        "AUTOMATICO".equals(rs.getString(2)),
-                        instante(rs, "atualizado_em")))
+                        rs.getString(1), "AUTOMATICO".equals(rs.getString(2)), instante(rs, "atualizado_em")))
                 .optional()
-                .orElse(new Presenca(false, true, null));
+                .orElse(new Presenca("AUSENTE", true, null));
     }
 
     public Instant agora() {

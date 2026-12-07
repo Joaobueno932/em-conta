@@ -56,10 +56,15 @@ class IndicadoresController {
             @Schema(description = "Da primeira atribuição até a primeira mensagem do atendente")
             Long primeiraRespostaMedia,
 
+            @Schema(
+                    description = "Média dos intervalos entre cada mensagem do cliente (depois da atribuição) e a"
+                            + " próxima mensagem do atendente")
+            Long respostaMedia,
+
             @Schema(description = "Da primeira atribuição até o encerramento")
             Long duracaoMedia) {
         static TemposResponse de(Tempos t) {
-            return new TemposResponse(t.esperaMedia(), t.primeiraRespostaMedia(), t.duracaoMedia());
+            return new TemposResponse(t.esperaMedia(), t.primeiraRespostaMedia(), t.respostaMedia(), t.duracaoMedia());
         }
     }
 
@@ -70,7 +75,7 @@ class IndicadoresController {
 
             @Schema(
                     requiredMode = REQUIRED,
-                    allowableValues = {"DISPONIVEL", "AUSENTE"})
+                    allowableValues = {"DISPONIVEL", "AUSENTE", "OCUPADO"})
             String presenca,
 
             @Schema(requiredMode = REQUIRED) long emAndamento,

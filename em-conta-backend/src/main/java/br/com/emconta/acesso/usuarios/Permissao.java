@@ -79,10 +79,11 @@ public enum Permissao {
     TRIAGEM_CONFIGURAR("triagem:configurar"),
     /** Catálogo de respostas rápidas: consultar (inclui o seletor da conversa). */
     RESPOSTAS_RAPIDAS_CONSULTAR("respostas-rapidas:consultar"),
-    RESPOSTAS_RAPIDAS_CADASTRAR("respostas-rapidas:cadastrar"),
-    RESPOSTAS_RAPIDAS_EDITAR("respostas-rapidas:editar"),
-    /** Ativar e desativar respostas rápidas. */
-    RESPOSTAS_RAPIDAS_ALTERAR_SITUACAO("respostas-rapidas:alterar-situacao"),
+    /**
+     * Cadastrar, editar, ativar e desativar as respostas rápidas compartilhadas com a equipe (decisão provisória de
+     * 06/12/2026). As pessoais, cada atendente ({@code atendimento:responder}) gerencia as suas.
+     */
+    ATENDIMENTO_GERENCIAR_RESPOSTAS("atendimento:gerenciar-respostas"),
     /** Dados da empresa e parâmetros do sistema, com o histórico de cada parâmetro. */
     CONFIGURACOES_CONSULTAR("configuracoes:consultar"),
     /** Editar os dados da empresa e alterar parâmetros (com justificativa). */

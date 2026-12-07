@@ -640,13 +640,17 @@ public class Atendimentos {
 
     // ------------------------------------------------------------------ presença
 
+    /** Situações de presença; só DISPONIVEL recebe distribuição automática. */
+    public static final java.util.Set<String> SITUACOES_MANUAIS = java.util.Set.of("DISPONIVEL", "AUSENTE", "OCUPADO");
+
     /**
-     * Escolha da própria pessoa (sem efeito em distribuição). Manual: Disponível ou Ausente, que vale até
-     * ela voltar ao automático. Automático: mantém a situação atual (Ausente, sem registro) até a próxima
+     * Escolha da própria pessoa. Manual: Disponível, Ausente ou Ocupado, que vale até ela voltar ao automático.
+     * Ocupado (decisão provisória de 06/12/2026) não recebe distribuição automática, mas aceita transferência
+     * manual; hoje não há distribuição automática, então a situação só aparece para a equipe e no Dashboard. Automático: mantém a situação atual (Ausente, sem registro) até a próxima
      * {@linkplain #registrarAtividade atividade de resposta}.
      */
     @Transactional
-    public void definirPresenca(long ator, Boolean disponivel, boolean automatica) {
+    public void definirPresenca(long ator, String situacao, boolean automatica) {
         Timestamp agora = Timestamp.from(clock.instant());
         if (automatica) {
             jdbc.sql("insert into atd_presenca (usuario_id, situacao, modo, atualizado_em)"
@@ -657,15 +661,15 @@ public class Atendimentos {
                     .update();
             return;
         }
-        if (disponivel == null) {
-            throw FalhaAtendimento.campoInvalido("disponivel", "Informe Disponível ou Ausente.");
+        if (situacao == null || !SITUACOES_MANUAIS.contains(situacao)) {
+            throw FalhaAtendimento.campoInvalido("situacao", "Informe Disponível, Ausente ou Ocupado.");
         }
         jdbc.sql(
                         "insert into atd_presenca (usuario_id, situacao, modo, atualizado_em) values (:u, :s, 'MANUAL', :agora)"
                                 + " on duplicate key update situacao = values(situacao), modo = 'MANUAL',"
                                 + " atualizado_em = values(atualizado_em)")
                 .param("u", ator)
-                .param("s", disponivel ? "DISPONIVEL" : "AUSENTE")
+                .param("s", situacao)
                 .param("agora", agora)
                 .update();
     }

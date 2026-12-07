@@ -28,6 +28,12 @@ final class AtendimentoApi {
 
             @Schema(
                     requiredMode = REQUIRED,
+                    allowableValues = {"DISPONIVEL", "AUSENTE", "OCUPADO"},
+                    description = "Ocupado não recebe distribuição automática, mas aceita transferência manual")
+            String situacao,
+
+            @Schema(
+                    requiredMode = REQUIRED,
                     allowableValues = {"AUTOMATICO", "MANUAL"},
                     description = "MANUAL: a escolha vale até voltar ao automático; AUTOMATICO: Disponível ao"
                             + " começar a responder")
@@ -37,14 +43,23 @@ final class AtendimentoApi {
             Instant atualizadoEm) {
 
         static PresencaResponse de(br.com.emconta.atendimento.nucleo.ConsultaAtendimento.Presenca p) {
-            return new PresencaResponse(p.disponivel(), p.automatica() ? "AUTOMATICO" : "MANUAL", p.atualizadoEm());
+            return new PresencaResponse(
+                    p.disponivel(), p.situacao(), p.automatica() ? "AUTOMATICO" : "MANUAL", p.atualizadoEm());
         }
     }
 
     @Schema(name = "PresencaRequest")
     record PresencaRequest(
-            @Schema(description = "Obrigatório no modo MANUAL")
+            @Schema(
+                    description =
+                            "Forma antiga da escolha manual (true = DISPONIVEL, false = AUSENTE); prefira situacao")
             Boolean disponivel,
+
+            @Schema(
+                    allowableValues = {"DISPONIVEL", "AUSENTE", "OCUPADO"},
+                    description = "Escolha manual; obrigatória no modo MANUAL quando disponivel não vier")
+            @jakarta.validation.constraints.Pattern(regexp = "DISPONIVEL|AUSENTE|OCUPADO")
+            String situacao,
 
             @Schema(
                     allowableValues = {"AUTOMATICO", "MANUAL"},

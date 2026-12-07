@@ -50,6 +50,16 @@ public class RespostasRapidas {
         this.clock = clock;
     }
 
+    /** Quais respostas listar, entre as que a pessoa vê (compartilhadas e as próprias pessoais). */
+    public enum Escopo {
+        TODAS,
+        COMPARTILHADAS,
+        PESSOAIS
+    }
+
+    /** Quem está agindo: pessoais só o dono altera; compartilhadas exigem atendimento:gerenciar-respostas. */
+    public record Ator(long id, boolean gerenciaCompartilhadas) {}
+
     public enum Situacao {
         ATIVAS,
         INATIVAS,
@@ -68,7 +78,13 @@ public class RespostasRapidas {
             Instant criadoEm,
             long criadoPor,
             Instant atualizadoEm,
-            long atualizadoPor) {}
+            long atualizadoPor,
+            Long donoId) {
+
+        public boolean pessoal() {
+            return donoId != null;
+        }
+    }
 
     /**
      * Forma persistida do atalho: sem espaços nas pontas, sem a barra inicial que a interface mostra
@@ -121,14 +137,35 @@ public class RespostasRapidas {
                 "Esta resposta foi alterada por outra pessoa. Recarregue para ver a versão atual antes de salvar.");
     }
 
+    private static void exigirPode(Resposta r, Ator ator) {
+        if (r.pessoal() && r.donoId() != ator.id()) {
+            throw naoEncontrada();
+        }
+        if (!r.pessoal() && !ator.gerenciaCompartilhadas()) {
+            throw semPermissaoCompartilhadas();
+        }
+    }
+
+    private static FalhaAtendimento semPermissaoCompartilhadas() {
+        return FalhaAtendimento.proibido(
+                "SEM_PERMISSAO_COMPARTILHADAS",
+                "Só quem gerencia as respostas da equipe altera as compartilhadas. Crie uma resposta pessoal.");
+    }
+
     @Transactional
-    public Resposta criar(long ator, Dados dados) {
+    public Resposta criar(Ator autor, Dados dados, boolean pessoal) {
+        if (!pessoal && !autor.gerenciaCompartilhadas()) {
+            throw semPermissaoCompartilhadas();
+        }
+        long ator = autor.id();
+        Long dono = pessoal ? ator : null;
         Validos v = validar(dados);
         Instant agora = clock.instant();
         try {
             jdbc.sql("insert into atd_resposta_rapida (titulo, atalho, conteudo, ativa, versao, criado_em, criado_por,"
-                            + " atualizado_em, atualizado_por) values (:titulo, :atalho, :conteudo, true, 0, :agora, :ator,"
-                            + " :agora, :ator)")
+                            + " atualizado_em, atualizado_por, dono_id) values (:titulo, :atalho, :conteudo, true, 0,"
+                            + " :agora, :ator, :agora, :ator, :dono)")
+                    .param("dono", dono)
                     .param("titulo", v.titulo())
                     .param("atalho", v.atalho())
                     .param("conteudo", v.conteudo())
@@ -138,17 +175,20 @@ public class RespostasRapidas {
         } catch (DuplicateKeyException e) {
             throw atalhoEmUso();
         }
-        long id = jdbc.sql("select id from atd_resposta_rapida where atalho = :atalho")
+        long id = jdbc.sql("select id from atd_resposta_rapida where atalho = :atalho and dono_chave = :dono")
                 .param("atalho", v.atalho())
+                .param("dono", dono == null ? 0L : dono)
                 .query(Long.class)
                 .single();
         historico(id, "CRIADA", null, ator, agora);
-        return obter(id).orElseThrow();
+        return obter(id, ator).orElseThrow();
     }
 
     @Transactional
-    public Resposta editar(long ator, long id, long versao, Dados dados) {
+    public Resposta editar(Ator autor, long id, long versao, Dados dados) {
+        long ator = autor.id();
         Resposta atual = travar(id);
+        exigirPode(atual, autor);
         if (atual.versao() != versao) {
             throw conflitoConcorrente();
         }
@@ -175,13 +215,15 @@ public class RespostasRapidas {
             throw atalhoEmUso();
         }
         historico(id, "ALTERADA", String.join(",", campos), ator, agora);
-        return obter(id).orElseThrow();
+        return obter(id, ator).orElseThrow();
     }
 
     /** Ativa ou desativa (preserva o cadastro). Pedir a situação que já vale não altera nada. */
     @Transactional
-    public Resposta alterarSituacao(long ator, long id, long versao, boolean ativa) {
+    public Resposta alterarSituacao(Ator autor, long id, long versao, boolean ativa) {
+        long ator = autor.id();
         Resposta atual = travar(id);
+        exigirPode(atual, autor);
         if (atual.versao() != versao) {
             throw conflitoConcorrente();
         }
@@ -197,7 +239,7 @@ public class RespostasRapidas {
                 .param("id", id)
                 .update();
         historico(id, ativa ? "ATIVADA" : "DESATIVADA", null, ator, agora);
-        return obter(id).orElseThrow();
+        return obter(id, ator).orElseThrow();
     }
 
     private Resposta travar(long id) {
@@ -222,12 +264,16 @@ public class RespostasRapidas {
     // ------------------------------------------------------------------ consultas
 
     private static final String SELECT = "select id, titulo, atalho, conteudo, ativa, versao, criado_em, criado_por,"
-            + " atualizado_em, atualizado_por from atd_resposta_rapida";
+            + " atualizado_em, atualizado_por, dono_id from atd_resposta_rapida";
+
+    /** Compartilhadas e as pessoais da própria pessoa; a pessoal de outra não existe para quem pergunta. */
+    private static final String VISIVEL = "(dono_id is null or dono_id = :leitor)";
 
     @Transactional(readOnly = true)
-    public Optional<Resposta> obter(long id) {
-        return jdbc.sql(SELECT + " where id = :id")
+    public Optional<Resposta> obter(long id, long leitor) {
+        return jdbc.sql(SELECT + " where id = :id and " + VISIVEL)
                 .param("id", id)
+                .param("leitor", leitor)
                 .query(RespostasRapidas::resposta)
                 .optional();
     }
@@ -238,9 +284,17 @@ public class RespostasRapidas {
      * título e atalho, nas ativas.
      */
     @Transactional(readOnly = true)
-    public Page<Resposta> listar(String busca, boolean noConteudo, Situacao situacao, int pagina, int tamanho) {
+    public Page<Resposta> listar(
+            long leitor, Escopo escopo, String busca, boolean noConteudo, Situacao situacao, int pagina, int tamanho) {
         List<String> condicoes = new ArrayList<>();
         Map<String, Object> params = new LinkedHashMap<>();
+        condicoes.add(VISIVEL);
+        params.put("leitor", leitor);
+        switch (escopo) {
+            case COMPARTILHADAS -> condicoes.add("dono_id is null");
+            case PESSOAIS -> condicoes.add("dono_id is not null");
+            case TODAS -> {}
+        }
         switch (situacao) {
             case ATIVAS -> condicoes.add("ativa = true");
             case INATIVAS -> condicoes.add("ativa = false");
@@ -285,6 +339,7 @@ public class RespostasRapidas {
                 Objects.requireNonNull(rs.getTimestamp("criado_em")).toInstant(),
                 rs.getLong("criado_por"),
                 Objects.requireNonNull(rs.getTimestamp("atualizado_em")).toInstant(),
-                rs.getLong("atualizado_por"));
+                rs.getLong("atualizado_por"),
+                rs.getObject("dono_id", Long.class));
     }
 }

@@ -33,6 +33,10 @@ import org.springframework.transaction.annotation.Transactional;
  *       consulta.
  *   <li><b>Primeira resposta</b>: da primeira atribuição até a primeira mensagem do atendente ({@code SAIDA},
  *       origem {@code ATENDENTE}) depois dela. Avisos automáticos e a triagem não contam.
+ *   <li><b>Resposta média</b> (decisão provisória de 06/12/2026): média dos intervalos entre cada mensagem do
+ *       cliente ({@code ENTRADA}) recebida depois da primeira atribuição e a próxima mensagem do atendente. Mensagens
+ *       seguidas do cliente contam cada uma; mensagem sem resposta até o encerramento não entra. A média do período
+ *       junta os intervalos de todos os atendimentos (não é média de médias).
  *   <li><b>Duração</b>: da primeira atribuição até o encerramento.
  *   <li><b>Tempo corrido</b>, em segundos, sem horário comercial nem dias úteis.
  *   <li><b>Período</b>: atendimentos <b>encerrados</b> em {@code [desde, ate)}; dias no fuso de negócio
@@ -41,14 +45,14 @@ import org.springframework.transaction.annotation.Transactional;
  * </ul>
  *
  * Médias ignoram os atendimentos sem o dado (ex.: encerrado sem nenhuma resposta não entra na média da
- * primeira resposta). Respostas pessoais e a situação "Ocupado" ficam fora até a decisão de negócio.
+ * primeira resposta). A presença da equipe inclui "Ocupado".
  */
 @Component
 public class IndicadoresAtendimento {
 
     public record Contagem(Long id, String nome, long quantidade) {}
 
-    public record Tempos(Long esperaMedia, Long primeiraRespostaMedia, Long duracaoMedia) {}
+    public record Tempos(Long esperaMedia, Long primeiraRespostaMedia, Long respostaMedia, Long duracaoMedia) {}
 
     public record Atendente(long id, String nome, String presenca, long emAndamento, Instant maisAntigoDesde) {}
 
@@ -89,7 +93,9 @@ public class IndicadoresAtendimento {
             Instant entrada,
             Instant atribuicao,
             Instant primeiraResposta,
-            Instant encerrado) {
+            Instant encerrado,
+            long respostaSoma,
+            long respostaQuantidade) {
 
         Long espera() {
             return segundos(entrada, atribuicao);
@@ -108,6 +114,10 @@ public class IndicadoresAtendimento {
     static final long DIAS_MAXIMOS = 366;
 
     private static final String ENTRADA = "coalesce(t.concluida_em, a.iniciado_em)";
+    /** Mensagens do cliente depois da atribuição que tiveram resposta do atendente (resposta média). */
+    private static final String RESPOSTA =
+            "from atd_mensagem c where c.atendimento_id = x.id and c.direcao = 'ENTRADA' and c.criado_em >= x.atribuicao and exists (select 1 from atd_mensagem r where r.atendimento_id = x.id and r.direcao = 'SAIDA' and r.origem = 'ATENDENTE' and r.criado_em > c.criado_em)";
+
     private static final String ATRIBUICAO =
             "(select min(e.ocorrido_em) from atd_evento e where e.atendimento_id = a.id"
                     + " and e.tipo in ('ASSUMIDO', 'TRANSFERIDO'))";
@@ -244,7 +254,11 @@ public class IndicadoresAtendimento {
         String setor = filtroSetor(setorId, params);
         return jdbc.sql("select x.*, (select min(m.criado_em) from atd_mensagem m where m.atendimento_id = x.id"
                         + " and m.direcao = 'SAIDA' and m.origem = 'ATENDENTE' and m.criado_em >= x.atribuicao)"
-                        + " as primeira_resposta from (select a.id, a.setor_id, a.encerrado_por, a.iniciado_em,"
+                        + " as primeira_resposta, (select coalesce(sum(timestampdiff(SECOND, c.criado_em,"
+                        + " (select min(r.criado_em) from atd_mensagem r where r.atendimento_id = x.id"
+                        + " and r.direcao = 'SAIDA' and r.origem = 'ATENDENTE' and r.criado_em > c.criado_em))), 0) "
+                        + RESPOSTA + ") as resposta_soma, (select count(*) " + RESPOSTA + ") as resposta_quantidade"
+                        + " from (select a.id, a.setor_id, a.encerrado_por, a.iniciado_em,"
                         + " a.encerrado_em, " + ENTRADA + " as entrada, " + ATRIBUICAO + " as atribuicao"
                         + " from atd_atendimento a left join atd_triagem t on t.atendimento_id = a.id"
                         + " where a.situacao = 'ENCERRADO' and a.encerrado_em >= :desde and a.encerrado_em < :ate"
@@ -260,7 +274,9 @@ public class IndicadoresAtendimento {
                         instante(rs.getTimestamp("entrada")),
                         instante(rs.getTimestamp("atribuicao")),
                         instante(rs.getTimestamp("primeira_resposta")),
-                        rs.getTimestamp("encerrado_em").toInstant()))
+                        rs.getTimestamp("encerrado_em").toInstant(),
+                        rs.getLong("resposta_soma"),
+                        rs.getLong("resposta_quantidade")))
                 .list();
     }
 
@@ -346,7 +362,13 @@ public class IndicadoresAtendimento {
     }
 
     private static Tempos tempos(List<Linha> linhas) {
-        return new Tempos(media(linhas, Linha::espera), media(linhas, Linha::resposta), media(linhas, Linha::duracao));
+        long soma = linhas.stream().mapToLong(Linha::respostaSoma).sum();
+        long quantidade = linhas.stream().mapToLong(Linha::respostaQuantidade).sum();
+        return new Tempos(
+                media(linhas, Linha::espera),
+                media(linhas, Linha::resposta),
+                quantidade == 0 ? null : Math.round((double) soma / quantidade),
+                media(linhas, Linha::duracao));
     }
 
     private static Long media(List<Linha> linhas, Function<Linha, Long> valor) {
