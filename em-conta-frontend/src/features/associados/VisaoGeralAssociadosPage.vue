@@ -23,7 +23,7 @@ import BotaoAcao from '@/shared/components/BotaoAcao.vue'
 import CabecalhoPagina from '@/shared/components/CabecalhoPagina.vue'
 
 import { chaves, formatarData, listarAssociados, type FiltroAssociados } from './associados-api'
-import { chavesContratos, listarContratos } from './contratos/contratos.mock'
+import { chavesContratos, listarContratos } from './contratos/contratos-api'
 import { chavesHistoricoGeral, consultarHistoricoGeral } from './historico/historico-api'
 import type { FiltroHistorico, RegistroHistorico } from './historico/historico-tipos'
 import { CATEGORIAS } from './pendencias/categoria'
@@ -37,8 +37,7 @@ import { dataCurta, HOJE_DEMO } from './simulacao.mock'
 /**
  * Visão geral de Associados (AS-01, lida pelo MCP figma): indicadores, associados recentes, o que
  * precisa de atenção, pendências e histórico recentes. Total, PF/PJ e os cadastros recentes vêm da
- * API, assim como as pendências e o histórico; as assinaturas parciais vêm dos dados de
- * demonstração de Contratos (contratos.mock.ts). A situação do cliente (ativo, aguardando ativação, em contratação, inativo)
+ * API, assim como as pendências, o histórico e as assinaturas parciais (contratos). A situação do cliente (ativo, aguardando ativação, em contratação, inativo)
  * ainda não existe no backend: os indicadores e a coluna mostram "—" (docs/lacunas-backend.md).
  */
 const http = useHttpClient()
@@ -90,7 +89,8 @@ const filtroParciais = {
 }
 const parciais = useQuery({
   queryKey: chavesContratos.lista(filtroParciais),
-  queryFn: () => listarContratos(filtroParciais),
+  queryFn: () => listarContratos(http, filtroParciais),
+  enabled: computed(() => temPermissao(sessao.value, 'contratos:consultar')),
 })
 const filtroHistorico: FiltroHistorico = {
   busca: '',

@@ -18,7 +18,7 @@ import pessoa29 from '@/shared/assets/figma/pessoa-29-branco.svg'
 import predio29 from '@/shared/assets/figma/predio-29-branco.svg'
 
 import { chaves, formatarData, listarUcs, obterAssociado } from './associados-api'
-import { contratosDoAssociado } from './contratos/contratos.mock'
+import { chavesContratos, contratosDoAssociado } from './contratos/contratos-api'
 import DadosCadastraisAba from './DadosCadastraisAba.vue'
 import { complementoDo, complementoVazio } from './detalhe/associado-demo.mock'
 import CobrancasAba from './detalhe/CobrancasAba.vue'
@@ -74,9 +74,12 @@ const associado = computed(() => ficha.data.value)
 const complemento = computed(() =>
   associado.value ? complementoDo(associado.value.id, associado.value.nome) : complementoVazio(),
 )
-const contratos = computed(() =>
-  associado.value ? contratosDoAssociado(associado.value.nome) : [],
-)
+const consultaContratos = useQuery({
+  queryKey: computed(() => chavesContratos.doAssociado(associado.value?.id ?? 0)),
+  queryFn: () => contratosDoAssociado(http, associado.value!.id),
+  enabled: computed(() => !!associado.value && temPermissao(sessao.value, 'contratos:consultar')),
+})
+const contratos = computed(() => consultaContratos.data.value ?? [])
 const pendentes = computed(() => complemento.value.pendencias.filter((p) => !p.concluida).length)
 
 type Aba =

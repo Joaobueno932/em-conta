@@ -12,7 +12,7 @@ import type { AssociadoResumo } from './associados-api'
 /**
  * Menu "⋯" da linha de associado (OV-A03, lido pelo MCP figma): 260 px com ver detalhes, editar o
  * cadastro (com a permissão de edição), novo contrato e os contratos do associado. Contratos ainda
- * são demonstrativos (contratos.mock.ts): o assistente abre com os associados dele e a lista de
+ * vêm da API de contratos: o assistente abre com os associados dele e a lista de
  * contratos vem buscada pelo nome.
  */
 defineProps<{ associado: AssociadoResumo; podeEditar: boolean }>()

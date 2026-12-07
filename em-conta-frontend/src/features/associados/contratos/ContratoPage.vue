@@ -1,7 +1,11 @@
 <script setup lang="ts">
-import { useQuery } from '@tanstack/vue-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
+
+import { useHttpClient } from '@/app/injection'
+import { temPermissao, useSessao } from '@/features/auth/auth-api'
+import { describeApiError } from '@/shared/api/errors'
 
 import AlertaMensagem from '@/shared/components/AlertaMensagem.vue'
 import BotaoAcao from '@/shared/components/BotaoAcao.vue'
@@ -26,7 +30,14 @@ import proibido19 from '@/shared/assets/figma/proibido-19-branco.svg'
 
 import { dataCurta, dataHora } from '../simulacao.mock'
 import { avisarDownload, copiarLinkDeAssinatura } from './acoes'
-import { chavesContratos, obterContrato, type Signatario, type TipoEvento } from './contratos.mock'
+import {
+  chavesContratos,
+  obterContrato,
+  reenviarContrato,
+  simularAssinatura,
+  type Signatario,
+  type TipoEvento,
+} from './contratos-api'
 import JanelaCancelamento from './JanelaCancelamento.vue'
 import JanelaDocumento from './JanelaDocumento.vue'
 import LinhaSignatario from './LinhaSignatario.vue'
@@ -35,24 +46,44 @@ import { aguardaAssinatura, SELO_ASSINATURA, SELO_UC } from './situacao'
 /**
  * Detalhe do contrato (CT-07 a CT-09, lidos pelo MCP figma): signatários com o progresso, histórico
  * do documento e, na coluna lateral, dados do documento, UCs abrangidas e evidências. "Visualizar
- * documento" e "Cancelar solicitação" abrem as janelas de OV-C06 e OV-C07/OV-C08; os downloads só
- * avisam (OV-C12). Dados de contratos.mock.ts (sem endpoint no backend).
+ * documento" e "Cancelar solicitação" abrem as janelas de OV-C06 e OV-C07/OV-C08; os downloads abrem
+ * o PDF gerado. Dados da API (contratos-api.ts). Com o sistema de assinatura falso (homologação), o
+ * signatário da vez pode ter a assinatura ou a recusa simulada; o contrato em rascunho (envio que
+ * falhou) pode ser reenviado.
  */
 const props = defineProps<{ id: string }>()
 const id = computed(() => Number(props.id))
+const http = useHttpClient()
+const queryClient = useQueryClient()
+const { data: sessao } = useSessao()
+const podeEnviar = computed(() => temPermissao(sessao.value, 'contratos:enviar'))
+const podeCancelar = computed(() => temPermissao(sessao.value, 'contratos:cancelar'))
 
 const consulta = useQuery({
   queryKey: computed(() => chavesContratos.detalhe(id.value)),
-  queryFn: () => obterContrato(id.value),
+  queryFn: () => obterContrato(http, id.value),
 })
 const contrato = computed(() => consulta.data.value ?? null)
+const daVez = computed(() => contrato.value?.pessoas.find((p) => p.situacao === 'ENVIADO'))
+
+const acao = useMutation({
+  mutationFn: (fazer: () => Promise<unknown>) => fazer(),
+  onSuccess: () => void queryClient.invalidateQueries({ queryKey: chavesContratos.todos }),
+})
+const simular = (assinou: boolean) =>
+  acao.mutate(() => simularAssinatura(http, id.value, daVez.value!.id, assinou))
+const reenviar = () => acao.mutate(() => reenviarContrato(http, id.value))
 
 const ICONE_EVENTO: Record<TipoEvento, string> = {
   GERADO: arquivo17,
   ENVIADO: enviar17,
+  FALHA_ENVIO: informacao18,
+  LEMBRETE: enviar17,
   VISUALIZADO: olho17,
   ASSINADO: assinatura17,
+  RECUSADO: informacao18,
   CONCLUIDO: check17,
+  CANCELADO: informacao18,
 }
 
 const assinaram = computed(() => contrato.value?.pessoas.filter((p) => p.assinadoEm).length ?? 0)
@@ -102,11 +133,24 @@ const janela = ref<'documento' | 'cancelar' | null>(null)
         </template>
         <template #acoes>
           <BotaoAcao :icone="olho19" @click="janela = 'documento'">Visualizar documento</BotaoAcao>
-          <template v-if="aguardaAssinatura(contrato.situacao)">
+          <BotaoAcao
+            v-if="contrato.situacao === 'RASCUNHO' && podeEnviar"
+            variante="primario"
+            :desabilitado="acao.isPending.value"
+            @click="reenviar"
+          >
+            Enviar para assinatura
+          </BotaoAcao>
+          <template v-if="aguardaAssinatura(contrato.situacao) || contrato.situacao === 'RASCUNHO'">
             <BotaoAcao v-if="contrato.link" :icone="copiar19" @click="copiarLink">
               Copiar link de assinatura
             </BotaoAcao>
-            <BotaoAcao variante="perigo" :icone="proibido19" @click="janela = 'cancelar'">
+            <BotaoAcao
+              v-if="podeCancelar"
+              variante="perigo"
+              :icone="proibido19"
+              @click="janela = 'cancelar'"
+            >
               Cancelar solicitação
             </BotaoAcao>
           </template>
@@ -154,6 +198,18 @@ const janela = ref<'documento' | 'cancelar' | null>(null)
                 :estado="estadoDe(p)"
               />
             </ul>
+            <div v-if="contrato.simulacao && daVez && podeEnviar" class="simulacao">
+              <span>Homologação: simular o retorno de {{ daVez.nome }}</span>
+              <BotaoAcao :desabilitado="acao.isPending.value" @click="simular(true)">
+                Simular assinatura
+              </BotaoAcao>
+              <BotaoAcao :desabilitado="acao.isPending.value" @click="simular(false)">
+                Simular recusa
+              </BotaoAcao>
+            </div>
+            <AlertaMensagem v-if="acao.isError.value" tipo="erro">
+              {{ describeApiError(acao.error.value) }}
+            </AlertaMensagem>
             <p v-if="contrato.situacao === 'PARCIAL'" class="aviso">
               <img :src="informacao18" alt="" />
               Assinatura parcial: o documento só é concluído quando todos os signatários assinarem.
@@ -162,7 +218,7 @@ const janela = ref<'documento' | 'cancelar' | null>(null)
 
           <CartaoSecao titulo="Histórico do documento">
             <ol class="lista-limpa">
-              <li v-for="e in contrato.eventos" :key="e.em + e.tipo" class="evento">
+              <li v-for="(e, n) in contrato.eventos" :key="`${e.em}-${n}`" class="evento">
                 <span class="ponto"><img :src="ICONE_EVENTO[e.tipo]" alt="" /></span>
                 <span class="textos">
                   <span class="titulo-evento">{{ e.titulo }}</span>
@@ -180,14 +236,14 @@ const janela = ref<'documento' | 'cancelar' | null>(null)
               <div>
                 <dt>Associado</dt>
                 <dd>
-                  <RouterLink :to="{ name: 'associados', query: { busca: contrato.associado } }">
+                  <RouterLink :to="{ name: 'associado', params: { id: contrato.associadoId } }">
                     {{ contrato.associado }}
                   </RouterLink>
                 </dd>
               </div>
               <div>
                 <dt>Modelo utilizado</dt>
-                <dd>{{ contrato.modelo }} · versão {{ contrato.versao }}</dd>
+                <dd>{{ contrato.modelo }} · versão {{ contrato.versaoModelo }}</dd>
               </div>
               <div>
                 <dt>Situação</dt>
@@ -253,7 +309,8 @@ const janela = ref<'documento' | 'cancelar' | null>(null)
               <button
                 type="button"
                 class="evidencia"
-                @click="avisarDownload(contrato, 'Trilha de auditoria da assinatura')"
+                disabled
+                title="A trilha de auditoria vem do sistema de assinatura real"
               >
                 <img :src="arquivo19" alt="" />
                 <span>Trilha de auditoria da assinatura (PDF)</span>
@@ -279,6 +336,19 @@ const janela = ref<'documento' | 'cancelar' | null>(null)
 </template>
 
 <style scoped>
+.simulacao {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px dashed var(--cor-borda);
+  border-radius: 10px;
+  color: var(--cor-texto-2);
+  font-size: 13px;
+}
+
 .colunas {
   display: flex;
   align-items: flex-start;

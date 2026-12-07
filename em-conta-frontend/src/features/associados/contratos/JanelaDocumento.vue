@@ -2,6 +2,8 @@
 import { useQuery } from '@tanstack/vue-query'
 import { computed, ref, watch } from 'vue'
 
+import { useHttpClient } from '@/app/injection'
+
 import BotaoAcao from '@/shared/components/BotaoAcao.vue'
 import JanelaFigma from '@/shared/components/JanelaFigma.vue'
 import SeloEstado from '@/shared/components/SeloEstado.vue'
@@ -13,17 +15,19 @@ import setaEsquerda17 from '@/shared/assets/figma/seta-esquerda-17-texto2.svg'
 
 import { dataCurta } from '../simulacao.mock'
 import { avisarDownload } from './acoes'
-import { chavesContratos, obterContrato } from './contratos.mock'
+import { chavesContratos, obterContrato } from './contratos-api'
 import { SELO_ASSINATURA } from './situacao'
 
 /**
  * Janela "Visualizar documento" (OV-C06 e OV-C06b, lidas pelo MCP figma e no PDF do protótipo): 760
  * px; a página do documento em 480 px sobre o fundo cinza, com o plugue, o título do modelo e as
  * linhas do texto, e a paginação abaixo. No rodapé, o selo da assinatura, "Baixar documento
- * assinado" (desabilitado até a conclusão) e "Fechar". A prévia é ilustrativa: não há PDF real.
+ * assinado" (desabilitado até a conclusão) e "Fechar". A página é esquemática; o PDF gerado do
+ * contrato abre em "Abrir PDF" e no download (o assinado, quando concluído).
  */
 const props = defineProps<{ id: number | null }>()
 const emit = defineEmits<{ fechar: [] }>()
+const http = useHttpClient()
 
 const PAGINAS = 3
 const pagina = ref(1)
@@ -34,7 +38,7 @@ watch(
 
 const consulta = useQuery({
   queryKey: computed(() => chavesContratos.detalhe(props.id ?? 0)),
-  queryFn: () => obterContrato(props.id!),
+  queryFn: () => obterContrato(http, props.id!),
   enabled: computed(() => props.id !== null),
 })
 const contrato = computed(() => (props.id === null ? null : (consulta.data.value ?? null)))
@@ -77,7 +81,7 @@ const LINHAS_SEGUINTES = [400, 400, 400, 260, 400, 400, 400, 260, 400, 400, 400,
           <template v-if="pagina === 1">
             <img :src="plugue26" alt="" />
             <h3>{{ TITULO_DO_MODELO[contrato.modelo] ?? contrato.modelo.toUpperCase() }}</h3>
-            <p class="modelo">Modelo {{ contrato.modelo }} · versão {{ contrato.versao }}</p>
+            <p class="modelo">Modelo {{ contrato.modelo }} · versão {{ contrato.versaoModelo }}</p>
             <p class="associado">
               Associado: {{ contrato.associado
               }}<template v-if="contrato.documentoAssociado">
@@ -122,6 +126,9 @@ const LINHAS_SEGUINTES = [400, 400, 400, 260, 400, 400, 400, 260, 400, 400, 400,
         :icone="SELO_ASSINATURA[contrato.situacao].icone"
       />
       <span class="espaco" />
+      <BotaoAcao v-if="contrato" :icone="baixar19" @click="avisarDownload(contrato)">
+        Abrir PDF
+      </BotaoAcao>
       <BotaoAcao
         :icone="assinado ? baixar19 : baixar19Indisponivel"
         :desabilitado="!assinado"

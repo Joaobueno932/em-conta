@@ -2,6 +2,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, ref, watch } from 'vue'
 
+import { useHttpClient } from '@/app/injection'
+import { camposDoErro } from '@/shared/api/campos'
+import { describeApiError } from '@/shared/api/errors'
+
 import AvisoCaixa from '@/shared/components/AvisoCaixa.vue'
 import BotaoAcao from '@/shared/components/BotaoAcao.vue'
 import CampoEntrada from '@/shared/components/CampoEntrada.vue'
@@ -14,21 +18,23 @@ import setaDireita19 from '@/shared/assets/figma/seta-direita-19-branco.svg'
 import {
   cancelarSolicitacao,
   chavesContratos,
-  MOTIVOS_CANCELAMENTO,
+  listarMotivosCancelamento,
   obterContrato,
   temAdesaoAssinada,
-} from './contratos.mock'
+} from './contratos-api'
 
 /**
  * Cancelamento da solicitação de assinatura em duas etapas (OV-C07 e OV-C08, lidas pelo MCP
  * figma). Etapa 1, 560 px: o documento, o associado e as assinaturas, o motivo (obrigatório), a
  * observação e o aviso de que só esta solicitação é cancelada. Etapa 2, 500 px: o que acontece, o
- * motivo, a nova situação e "Cancelar solicitação". Ao concluir, o toast de CT-06.
+ * motivo, a nova situação e "Cancelar solicitação". Ao concluir, o toast de CT-06. Motivos da API
+ * (os das pranchas e "Outro", que exige a observação).
  */
 const props = defineProps<{ id: number | null }>()
 const emit = defineEmits<{ fechar: [] }>()
 
 const queryClient = useQueryClient()
+const http = useHttpClient()
 const etapa = ref<1 | 2>(1)
 const motivo = ref('')
 const observacao = ref('')
@@ -44,15 +50,25 @@ watch(
 
 const consulta = useQuery({
   queryKey: computed(() => chavesContratos.detalhe(props.id ?? 0)),
-  queryFn: () => obterContrato(props.id!),
+  queryFn: () => obterContrato(http, props.id!),
   enabled: computed(() => props.id !== null),
 })
 const contrato = computed(() => (props.id === null ? null : (consulta.data.value ?? null)))
 
-const opcoesMotivo = [
+const motivos = useQuery({
+  queryKey: chavesContratos.motivos,
+  queryFn: () => listarMotivosCancelamento(http),
+  enabled: computed(() => props.id !== null),
+})
+const opcoesMotivo = computed(() => [
   { valor: '', rotulo: 'Selecione o motivo' },
-  ...MOTIVOS_CANCELAMENTO.map((m) => ({ valor: m, rotulo: m })),
-]
+  ...(motivos.data.value ?? []).map((m) => ({ valor: m, rotulo: m })),
+])
+const adesao = useQuery({
+  queryKey: computed(() => ['contratos', 'adesao', contrato.value?.associadoId ?? 0]),
+  queryFn: () => temAdesaoAssinada(http, contrato.value!.associadoId),
+  enabled: computed(() => !!contrato.value),
+})
 
 const assinaturas = computed(() => {
   const c = contrato.value
@@ -64,8 +80,8 @@ const assinaturas = computed(() => {
 const adesaoVigente = computed(
   () =>
     !!contrato.value &&
-    contrato.value.documento !== 'Termo de Adesão' &&
-    temAdesaoAssinada(contrato.value.associado),
+    !contrato.value.documento.startsWith('Termo de Adesão') &&
+    !!adesao.data.value,
 )
 
 const consequencias = computed(() => {
@@ -81,7 +97,7 @@ const consequencias = computed(() => {
 })
 
 const cancelamento = useMutation({
-  mutationFn: () => cancelarSolicitacao(props.id!, motivo.value, observacao.value),
+  mutationFn: () => cancelarSolicitacao(http, contrato.value!, motivo.value, observacao.value),
   onSuccess: async (c) => {
     await queryClient.invalidateQueries({ queryKey: chavesContratos.todos })
     avisar(
@@ -90,6 +106,11 @@ const cancelamento = useMutation({
     )
     emit('fechar')
   },
+})
+const erroCancelamento = computed(() => {
+  const erro = cancelamento.error.value
+  if (!erro) return ''
+  return camposDoErro(erro).observacao ?? describeApiError(erro)
 })
 </script>
 
@@ -172,7 +193,7 @@ const cancelamento = useMutation({
         Para corrigir, gere um novo documento em “Novo contrato”.
       </AvisoCaixa>
       <AvisoCaixa v-if="cancelamento.isError.value" tom="erro" compacto>
-        {{ cancelamento.error.value?.message }}
+        {{ erroCancelamento }}
       </AvisoCaixa>
     </template>
     <template #rodape>

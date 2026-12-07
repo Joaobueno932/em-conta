@@ -144,20 +144,20 @@ export const routes: RouteRecordRaw[] = [
         path: 'associados/contratos',
         name: 'contratos',
         component: ContratosPage,
-        meta: { permissao: 'associados:consultar' },
+        meta: { permissao: 'contratos:consultar' },
       },
       {
         path: 'associados/contratos/novo',
         name: 'contrato-novo',
         component: NovoContratoPage,
-        meta: { permissao: 'associados:consultar' },
+        meta: { permissao: 'contratos:enviar' },
       },
       {
         path: 'associados/contratos/:id(\\d+)',
         name: 'contrato',
         component: ContratoPage,
         props: true,
-        meta: { permissao: 'associados:consultar' },
+        meta: { permissao: 'contratos:consultar' },
       },
       {
         path: 'associados/pendencias',

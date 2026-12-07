@@ -5,7 +5,7 @@ import { RouterLink, useRouter } from 'vue-router'
 
 import { useHttpClient } from '@/app/injection'
 import { formatarData } from '@/features/associados/associados-api'
-import { chavesContratos, listarContratos } from '@/features/associados/contratos/contratos.mock'
+import { chavesContratos, listarContratos } from '@/features/associados/contratos/contratos-api'
 import {
   chavesAtendimento,
   formatarHora,
@@ -36,7 +36,7 @@ import { MESES_GRAFICO, PAINEL_DEMO, type SituacaoCobranca } from './painel.mock
  * Painel ("🏠 Painel", quadro 2:282 lido pelo MCP figma). Faturamento, recebimentos, clientes
  * ativos, atraso, o gráfico e as últimas cobranças ainda não existem no backend: vêm de
  * `painel.mock.ts`, com os números do próprio quadro, que os marca como "Dados ilustrativos".
- * Contratos para assinatura são os da tela de Contratos (também demonstrativa); as conversas são
+ * Contratos para assinatura vêm da API de contratos (para quem pode consultá-los); as conversas são
  * as da fila real do Atendimento, para quem pode consultá-lo.
  */
 const http = useHttpClient()
@@ -70,7 +70,8 @@ const filtroAguardandoAssinatura = {
 }
 const contratos = useQuery({
   queryKey: chavesContratos.lista(filtroAguardandoAssinatura),
-  queryFn: () => listarContratos(filtroAguardandoAssinatura),
+  queryFn: () => listarContratos(http, filtroAguardandoAssinatura),
+  enabled: computed(() => pode('contratos:consultar')),
 })
 const paraAssinatura = computed(() => contratos.data.value?.contagens.aguardando)
 

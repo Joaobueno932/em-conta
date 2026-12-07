@@ -2,6 +2,8 @@
 import { useQuery } from '@tanstack/vue-query'
 import { computed } from 'vue'
 
+import { useHttpClient } from '@/app/injection'
+
 import AvisoCaixa from '@/shared/components/AvisoCaixa.vue'
 import BotaoAcao from '@/shared/components/BotaoAcao.vue'
 import JanelaFigma from '@/shared/components/JanelaFigma.vue'
@@ -10,7 +12,7 @@ import copiar19 from '@/shared/assets/figma/copiar-19-texto.svg'
 
 import { dataHora } from '../simulacao.mock'
 import { copiarLinkDeAssinatura } from './acoes'
-import { chavesContratos, obterContrato, type Signatario } from './contratos.mock'
+import { chavesContratos, obterContrato, type Signatario } from './contratos-api'
 import LinhaSignatario from './LinhaSignatario.vue'
 import { aguardaAssinatura, SELO_ASSINATURA } from './situacao'
 
@@ -21,10 +23,11 @@ import { aguardaAssinatura, SELO_ASSINATURA } from './situacao'
  */
 const props = defineProps<{ id: number | null }>()
 const emit = defineEmits<{ fechar: [] }>()
+const http = useHttpClient()
 
 const consulta = useQuery({
   queryKey: computed(() => chavesContratos.detalhe(props.id ?? 0)),
-  queryFn: () => obterContrato(props.id!),
+  queryFn: () => obterContrato(http, props.id!),
   enabled: computed(() => props.id !== null),
 })
 const contrato = computed(() => (props.id === null ? null : (consulta.data.value ?? null)))

@@ -28,7 +28,9 @@ import setaAbaixo14 from '@/shared/assets/figma/seta-abaixo-14-texto2.svg'
 import x27 from '@/shared/assets/figma/x-circulo-27-erro.svg'
 
 import { opcoesDePeriodo, periodoDoValor, rotuloPeriodo } from '../periodos'
-import { dataCurta, HOJE_DEMO } from '../simulacao.mock'
+import { useHttpClient } from '@/app/injection'
+
+import { dataCurta } from '../simulacao.mock'
 import { avisarDownload, copiarLinkDeAssinatura } from './acoes'
 import {
   chavesContratos,
@@ -42,7 +44,7 @@ import {
   type FiltroContratos,
   type OrdemContratos,
   type SituacaoAssinatura,
-} from './contratos.mock'
+} from './contratos-api'
 import JanelaCancelamento from './JanelaCancelamento.vue'
 import JanelaDocumento from './JanelaDocumento.vue'
 import JanelaSignatarios from './JanelaSignatarios.vue'
@@ -53,11 +55,12 @@ import { SELO_ASSINATURA } from './situacao'
  * Contratos (prancha "📄 Associados — Contratos", CT-01 a CT-06, com os overlays OV-C01 a OV-C12,
  * lidos pelo MCP figma). Os cartões de indicador são as abas da lista; o popover de filtros afina a
  * situação, o documento e o período de criação. Aba, filtros, busca, ordem e página ficam na URL.
- * O menu de cada linha abre o documento, os signatários e o cancelamento. Os dados vêm de
- * contratos.mock.ts: o backend ainda não tem contratos (docs/lacunas-backend.md).
+ * O menu de cada linha abre o documento, os signatários e o cancelamento. Dados da API
+ * (contratos-api.ts).
  */
 const route = useRoute()
 const router = useRouter()
+const http = useHttpClient()
 
 const ABAS: {
   aba: AbaContratos
@@ -74,6 +77,7 @@ const TAMANHO_PADRAO = 8
 
 // Situações e documentos do popover, com o valor de cada um na URL.
 const SITUACOES: { valor: SituacaoAssinatura; rotulo: string; slug: string }[] = [
+  { valor: 'RASCUNHO', rotulo: 'Não enviado', slug: 'rascunho' },
   { valor: 'AGUARDANDO', rotulo: 'Aguardando assinatura', slug: 'aguardando' },
   { valor: 'PARCIAL', rotulo: 'Assinatura parcial', slug: 'parcial' },
   { valor: 'ASSINADO', rotulo: 'Assinado', slug: 'assinado' },
@@ -150,7 +154,7 @@ function aplicar(mudancas: Partial<FiltroContratos>) {
 
 const lista = useQuery({
   queryKey: computed(() => chavesContratos.lista(filtro.value)),
-  queryFn: () => listarContratos(filtro.value),
+  queryFn: () => listarContratos(http, filtro.value),
   placeholderData: keepPreviousData,
 })
 const contagens = computed(() => lista.data.value?.contagens)
@@ -228,7 +232,7 @@ const idDa = (tipo: 'documento' | 'signatarios' | 'cancelar') =>
   janela.value?.tipo === tipo ? janela.value.id : null
 
 function acaoDoMenu(c: ContratoResumo, acao: AcaoContrato) {
-  if (acao === 'copiar') void copiarLinkDeAssinatura(c.id)
+  if (acao === 'copiar') void copiarLinkDeAssinatura(c.id, null)
   else if (acao === 'baixar') avisarDownload(c)
   else janela.value = { tipo: acao, id: c.id }
 }
@@ -238,7 +242,7 @@ const exportarAberta = ref(false)
 const escopo = ref('todos')
 const totais = useQuery({
   queryKey: computed(() => chavesContratos.exportacao(filtro.value)),
-  queryFn: () => contarParaExportacao(filtro.value),
+  queryFn: () => contarParaExportacao(http, filtro.value),
   enabled: exportarAberta,
 })
 const semFiltro = computed(
@@ -267,7 +271,7 @@ function abrirExportacao() {
 }
 function mensagemPronta(formato: 'csv' | 'xlsx') {
   const n = escopo.value === 'atuais' ? totais.data.value?.atuais : totais.data.value?.todos
-  const dia = HOJE_DEMO.split('-').reverse().join('-')
+  const dia = new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')
   return `Arquivo “contratos-${dia}.${formato}” gerado com ${registros(n ?? 0)}. Download demonstrativo — nenhum arquivo real é baixado no protótipo.`
 }
 </script>

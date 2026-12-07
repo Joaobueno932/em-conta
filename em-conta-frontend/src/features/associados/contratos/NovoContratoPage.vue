@@ -4,7 +4,10 @@ import { computed, ref, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 
 import { useHttpClient } from '@/app/injection'
+import { useSessao } from '@/features/auth/auth-api'
 import { listarModelos } from '@/features/documentos/documentos-api'
+import { describeApiError } from '@/shared/api/errors'
+import CampoEntrada from '@/shared/components/CampoEntrada.vue'
 import AlertaMensagem from '@/shared/components/AlertaMensagem.vue'
 import AvisoCaixa from '@/shared/components/AvisoCaixa.vue'
 import BotaoAcao from '@/shared/components/BotaoAcao.vue'
@@ -33,25 +36,28 @@ import relogio20 from '@/shared/assets/figma/relogio-20-texto2.svg'
 import setaDireita19 from '@/shared/assets/figma/seta-direita-19-branco.svg'
 import setaEsquerda19 from '@/shared/assets/figma/seta-esquerda-19-texto.svg'
 
-import { chavesContratos } from './contratos.mock'
+import { chavesContratos, previaContrato } from './contratos-api'
 import LinhaSignatario from './LinhaSignatario.vue'
 import {
+  buscarAssociadosParaContrato,
   chavesNovoContrato,
+  EnvioFalhou,
   enviarParaAssinatura,
-  listarAssociadosParaContrato,
   modelosInternos,
   type Envio,
-} from './novo-contrato.mock'
+} from './novo-contrato-api'
 import { SELO_ASSINATURA, SELO_UC } from './situacao'
 
 /**
  * Novo contrato (prancha "✍️ Associados — Novo contrato", NC-01 a NC-08, lida pelo MCP figma):
  * assistente em sete etapas que gera o documento a partir de um modelo interno e o envia para
- * assinatura. Os dados vêm de novo-contrato.mock.ts: modelos, proposta comercial e o sistema de
- * assinatura ainda não existem no backend (docs/lacunas-backend.md).
+ * assinatura. Dados da API (novo-contrato-api.ts): o associado é buscado pelo nome ou documento; o
+ * envio gera o documento real do modelo e o manda ao associado, depois à Em Conta. As condições
+ * comerciais dependem da proposta (DP-02). Falha no sistema de assinatura mantém o rascunho.
  */
 const router = useRouter()
 const queryClient = useQueryClient()
+const { data: sessao } = useSessao()
 
 const ETAPAS = [
   'Associado e UCs',
@@ -64,15 +70,25 @@ const ETAPAS = [
 ]
 const etapa = ref(1)
 
+const http = useHttpClient()
+const busca = ref('')
+const termo = ref('')
+let espera: ReturnType<typeof setTimeout> | undefined
+watch(busca, (v) => {
+  clearTimeout(espera)
+  espera = setTimeout(() => (termo.value = v.trim()), 300)
+})
 const associados = useQuery({
-  queryKey: chavesNovoContrato.associados,
-  queryFn: listarAssociadosParaContrato,
+  queryKey: computed(() => chavesNovoContrato.associados(termo.value)),
+  queryFn: () => buscarAssociadosParaContrato(http, termo.value, sessao.value?.nome ?? 'Você'),
+  enabled: computed(() => termo.value.length >= 2),
 })
 const idAssociado = ref('')
 watch(
   () => associados.data.value,
   (lista) => {
-    if (lista?.length && !idAssociado.value) idAssociado.value = lista[0]!.id
+    if (lista?.length && !lista.some((a) => a.id === idAssociado.value))
+      idAssociado.value = lista[0]!.id
   },
   { immediate: true },
 )
@@ -90,7 +106,6 @@ const valorModelo = ref('')
 watch(associado, (a) => {
   valorModelo.value = a?.temAdesaoAssinada ? 'ADITIVO_UC' : 'TERMO_ADESAO'
 })
-const http = useHttpClient()
 const modelosDisponiveis = useQuery({
   queryKey: ['documentos', 'lista', { disponiveis: true }],
   queryFn: () => listarModelos(http, { busca: '', tipos: [], situacao: 'DISPONIVEL' }),
@@ -195,14 +210,51 @@ const podeContinuar = computed(() => {
   return true
 })
 
+const rascunho = ref<number | null>(null)
 const envioMutacao = useMutation({
-  mutationFn: () => enviarParaAssinatura(associado.value!, modelo.value!, ucsSelecionadas.value),
+  mutationFn: () =>
+    enviarParaAssinatura(
+      http,
+      Number(associado.value!.id),
+      modelo.value!.id,
+      ucsSelecionadas.value.map((u) => Number(u.id)),
+      rascunho.value,
+    ),
   onSuccess: (resultado) => {
     envio.value = resultado
+    rascunho.value = null
     void queryClient.invalidateQueries({ queryKey: chavesContratos.todos })
     etapa.value = 7
   },
+  onError: (erro) => {
+    if (erro instanceof EnvioFalhou) rascunho.value = erro.contratoId
+    void queryClient.invalidateQueries({ queryKey: chavesContratos.todos })
+  },
 })
+const erroEnvio = computed(() => {
+  const erro = envioMutacao.error.value
+  if (!erro || erro instanceof EnvioFalhou) return ''
+  return describeApiError(erro)
+})
+
+/** NC-05: o PDF da prévia com os dados reais, gerado pelo backend sem gravar nada. */
+const abrindoPrevia = ref(false)
+async function abrirPreviaPdf() {
+  if (!associado.value || !modelo.value) return
+  abrindoPrevia.value = true
+  try {
+    const pdf = await previaContrato(http, {
+      associadoId: Number(associado.value.id),
+      modeloId: modelo.value.id,
+      ucIds: ucsSelecionadas.value.map((u) => Number(u.id)),
+    })
+    window.open(URL.createObjectURL(pdf), '_blank', 'noopener')
+  } catch (erro) {
+    avisar('Prévia indisponível', describeApiError(erro), undefined, 'info')
+  } finally {
+    abrindoPrevia.value = false
+  }
+}
 
 function continuar() {
   if (!podeContinuar.value) return
@@ -227,14 +279,8 @@ const enviadoEm = computed(() =>
     : '',
 )
 
-async function copiarLink() {
-  if (!envio.value) return
-  try {
-    await navigator.clipboard.writeText(`https://assina.exemplo/d/demo${envio.value.contrato.id}`)
-  } catch {
-    return
-  }
-  avisar('Link de assinatura copiado', 'Envie o link pelo canal combinado com o signatário.')
+function verContrato() {
+  if (envio.value) void router.push({ name: 'contrato', params: { id: envio.value.contrato.id } })
 }
 
 // "Abrir em tela cheia": a própria prévia ocupa a tela (Fullscreen API); Esc volta.
@@ -268,10 +314,23 @@ function sair() {
 
     <IndicadorEtapas :etapas="ETAPAS" :atual="etapa" />
 
+    <div v-if="etapa === 1" class="busca-associado">
+      <CampoEntrada
+        v-model="busca"
+        rotulo="Buscar associado"
+        placeholder="Nome ou início do CPF/CNPJ"
+        :maximo="100"
+      />
+      <p v-if="termo.length >= 2 && associados.data.value?.length === 0" role="status">
+        Nenhum associado encontrado.
+      </p>
+    </div>
     <AlertaMensagem v-if="associados.isError.value" tipo="erro">
       Não foi possível carregar os associados.
     </AlertaMensagem>
-    <p v-else-if="!associado" class="carregando" role="status">Carregando…</p>
+    <p v-else-if="!associado" class="carregando" role="status">
+      Busque o associado pelo nome ou pelo início do CPF/CNPJ.
+    </p>
     <div v-else class="conteudo-etapa">
       <!-- NC-01 -->
       <section v-if="etapa === 1" class="cartao-etapa" aria-labelledby="titulo-etapa">
@@ -280,6 +339,7 @@ function sair() {
           <p>O contrato abrange somente as UCs marcadas.</p>
         </div>
         <CampoSelecao
+          v-if="associado"
           v-model="idAssociado"
           rotulo="Associado"
           obrigatorio
@@ -289,9 +349,9 @@ function sair() {
               rotulo: `${a.nome} · ${a.tipo} · ${a.documento}`,
             }))
           "
-          :ajuda="`Cliente ativo desde ${associado.clienteDesde}. Nova contratação não altera a situação atual.`"
+          ajuda="Nova contratação não altera a situação atual do cliente."
         />
-        <fieldset class="ucs">
+        <fieldset v-if="associado" class="ucs">
           <legend>Unidades consumidoras do associado</legend>
           <label
             v-for="uc in associado.ucs"
@@ -353,7 +413,8 @@ function sair() {
         </div>
         <ListaDados :itens="condicoes" />
         <AvisoCaixa tom="alerta">
-          Condições exibidas a partir da proposta comercial — dados ilustrativos.
+          As condições comerciais vêm da proposta, que ainda não existe no sistema (DP-02): o
+          documento sai com esses campos em branco (“—”).
         </AvisoCaixa>
       </section>
 
@@ -456,7 +517,7 @@ function sair() {
         aria-labelledby="titulo-etapa"
       >
         <AvisoCaixa
-          v-if="envioMutacao.isError.value"
+          v-if="envioMutacao.isError.value && rascunho"
           tom="erro"
           acao="Tentar novamente"
           @acao="envioMutacao.mutate()"
@@ -464,6 +525,7 @@ function sair() {
           Não foi possível enviar ao sistema de assinatura. O documento foi mantido como rascunho e
           nada foi enviado aos signatários.
         </AvisoCaixa>
+        <AvisoCaixa v-else-if="erroEnvio" tom="erro">{{ erroEnvio }}</AvisoCaixa>
         <div class="titulo-etapa">
           <h2 id="titulo-etapa">Confirme o envio para assinatura</h2>
           <p>Os signatários receberão o link do sistema externo de assinatura.</p>
@@ -486,8 +548,7 @@ function sair() {
         aria-labelledby="titulo-etapa"
       >
         <AvisoCaixa tom="sucesso">
-          Documento enviado para assinatura. Representação demonstrativa — nenhuma integração real
-          foi executada no protótipo.
+          Documento gerado e enviado para assinatura do associado. A Em Conta assina em seguida.
         </AvisoCaixa>
         <div class="titulo-etapa">
           <h2 id="titulo-etapa">{{ envio.contrato.documento }}</h2>
@@ -511,7 +572,7 @@ function sair() {
           />
         </ul>
         <div class="acoes-resultado">
-          <BotaoAcao :icone="copiar19" @click="copiarLink">Copiar link de assinatura</BotaoAcao>
+          <BotaoAcao :icone="copiar19" @click="verContrato">Ver contrato</BotaoAcao>
           <BotaoAcao :icone="arquivo19" :para="{ name: 'contratos' }">Ver em Contratos</BotaoAcao>
         </div>
       </section>
@@ -521,6 +582,14 @@ function sair() {
           <h2 id="titulo-resumo">Resumo</h2>
           <ListaDados :itens="resumo" />
         </aside>
+        <BotaoAcao
+          :icone="arquivo19"
+          class="largura-total"
+          :desabilitado="abrindoPrevia"
+          @click="abrirPreviaPdf"
+        >
+          Abrir PDF da prévia
+        </BotaoAcao>
         <BotaoAcao :icone="externo19" class="largura-total" @click="telaCheia">
           Abrir em tela cheia
         </BotaoAcao>
@@ -573,6 +642,13 @@ function sair() {
 </template>
 
 <style scoped>
+.busca-associado {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 560px;
+}
+
 .pagina-assistente {
   gap: 16px;
 }

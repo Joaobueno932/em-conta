@@ -12,7 +12,7 @@ import pessoas18 from '@/shared/assets/figma/pessoas-18-texto.svg'
 import proibido18 from '@/shared/assets/figma/proibido-18-erro.svg'
 import reticencias20 from '@/shared/assets/figma/reticencias-20-texto2.svg'
 
-import type { ContratoResumo } from './contratos.mock'
+import type { ContratoResumo } from './contratos-api'
 import { aguardaAssinatura } from './situacao'
 
 export type AcaoContrato = 'documento' | 'copiar' | 'signatarios' | 'baixar' | 'cancelar'

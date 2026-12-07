@@ -7,7 +7,7 @@ import reticencias20 from '@/shared/assets/figma/reticencias-20-texto2.svg'
 import setaAbaixo14 from '@/shared/assets/figma/seta-abaixo-14-texto2.svg'
 
 import type { Associado } from '../associados-api'
-import type { ContratoResumo } from '../contratos/contratos.mock'
+import type { ContratoResumo } from '../contratos/contratos-api'
 import { SELO_ASSINATURA } from '../contratos/situacao'
 import { dataCurta } from '../simulacao.mock'
 
@@ -15,7 +15,7 @@ import { dataCurta } from '../simulacao.mock'
  * Aba Contratos do associado (AD-03, lida pelo MCP figma): cartão "Contratos do associado" com o
  * título de 18 px, a contagem de documentos e "Ver em Contratos", e a tabela de contratos de CT-01
  * (cabeçalho de 13 px, linhas de 12 px de respiro e 14 px de texto). Os contratos são os do módulo
- * Contratos (contratos.mock.ts), filtrados pelo nome do associado; a linha abre o contrato.
+ * Contratos do associado, da API; a linha abre o contrato.
  */
 const props = defineProps<{ associado: Associado; contratos: ContratoResumo[] }>()
 const router = useRouter()
