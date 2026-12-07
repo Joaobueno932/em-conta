@@ -825,6 +825,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/contratos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Contratos com contagens (contratos:consultar) */
+        get: operations["listarContratos"];
+        put?: never;
+        /** Gera o contrato do modelo disponível e envia ao associado; com falha no sistema de assinatura, fica em RASCUNHO (contratos:enviar) */
+        post: operations["criarContrato"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contratos/{id}/envio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reenvia o RASCUNHO para assinatura (contratos:enviar) */
+        post: operations["reenviarContrato"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contratos/{id}/cancelamento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancela a solicitação ainda não concluída, com motivo; Outro exige observação (contratos:cancelar) */
+        post: operations["cancelarContrato"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contratos/{id}/assinaturas/simulacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Simula o retorno do sistema de assinatura para o signatário da vez (só com o adaptador falso; contratos:enviar) */
+        post: operations["simularAssinaturaContrato"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contratos/previa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Prévia em PDF com os dados reais, sem gravar (contratos:enviar) */
+        post: operations["previaContrato"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/tokens/validacao": {
         parameters: {
             query?: never;
@@ -1967,6 +2053,74 @@ export interface paths {
         };
         /** Catálogo de campos dinâmicos (documentos:consultar) */
         get: operations["camposDocumento"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contratos/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Contrato com signatários e trilha (contratos:consultar) */
+        get: operations["obterContrato"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contratos/{id}/documento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** PDF gerado do contrato (contratos:consultar) */
+        get: operations["documentoContrato"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contratos/motivos-cancelamento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Motivos de cancelamento (contratos:consultar) */
+        get: operations["motivosCancelamentoContrato"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contratos/candidatos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Associados para o novo contrato, com as UCs e o que já está contratado (contratos:enviar) */
+        get: operations["candidatosContrato"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3523,6 +3677,115 @@ export interface components {
             versao: number;
             nota?: string;
         };
+        NovoContratoRequest: {
+            /** Format: int64 */
+            associadoId: number;
+            ucIds: number[];
+            /** Format: int64 */
+            modeloId: number;
+        };
+        AutorContrato: {
+            /** Format: int64 */
+            id: number;
+            nome: string;
+        };
+        Contrato: {
+            resumo: components["schemas"]["ContratoResumo"];
+            /** Format: int64 */
+            modeloId: number;
+            /** Format: int32 */
+            modeloVersao: number;
+            criadoPor: components["schemas"]["AutorContrato"];
+            /** Format: date-time */
+            enviadoEm?: string;
+            /** Format: date-time */
+            canceladoEm?: string;
+            canceladoPor?: components["schemas"]["AutorContrato"];
+            motivoCancelamento?: string;
+            observacaoCancelamento?: string;
+            signatarios: components["schemas"]["SignatarioContrato"][];
+            ucs: components["schemas"]["UcContrato"][];
+            eventos: components["schemas"]["EventoContrato"][];
+            /** @description O retorno da assinatura pode ser simulado (adaptador falso) */
+            simulacao: boolean;
+        };
+        ContratoResumo: {
+            /** Format: int64 */
+            id: number;
+            /** @example CT-2026-0001 */
+            numero: string;
+            /** @enum {string} */
+            tipo: "ADESAO" | "ADITIVO" | "CANCELAMENTO";
+            /** @description Nome do modelo */
+            documento: string;
+            /** Format: int64 */
+            associadoId: number;
+            associadoNome: string;
+            associadoTipo: string;
+            /** @enum {string} */
+            situacao: "RASCUNHO" | "AGUARDANDO" | "PARCIAL" | "ASSINADO" | "RECUSADO" | "CANCELADO";
+            /** Format: int32 */
+            assinaturas: number;
+            /** Format: int32 */
+            signatarios: number;
+            /** Format: date-time */
+            criadoEm: string;
+            /** Format: date-time */
+            concluidoEm?: string;
+            /** Format: int64 */
+            versao: number;
+        };
+        EventoContrato: {
+            /** @enum {string} */
+            tipo: "GERADO" | "ENVIADO" | "FALHA_ENVIO" | "LEMBRETE" | "ASSINADO" | "RECUSADO" | "CONCLUIDO" | "CANCELADO";
+            detalhe?: string;
+            /** @description Ausente: o sistema ou o sistema de assinatura */
+            autor?: components["schemas"]["AutorContrato"];
+            /** Format: date-time */
+            ocorridoEm: string;
+        };
+        /** @description E-mail mascarado */
+        SignatarioContrato: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            ordem: number;
+            /** @enum {string} */
+            papel: "ASSOCIADO" | "EM_CONTA";
+            nome: string;
+            email: string;
+            /** @enum {string} */
+            situacao: "PENDENTE" | "ENVIADO" | "ASSINADO" | "RECUSADO";
+            /** Format: date-time */
+            enviadoEm?: string;
+            /** Format: date-time */
+            assinadoEm?: string;
+            /** Format: date-time */
+            recusadoEm?: string;
+            motivoRecusa?: string;
+            /** Format: int32 */
+            lembretes: number;
+        };
+        UcContrato: {
+            /** Format: int64 */
+            id: number;
+            numero: string;
+            denominacao?: string;
+        };
+        CancelamentoContratoRequest: {
+            /** Format: int64 */
+            versao: number;
+            /** @description Um de GET /contratos/motivos-cancelamento */
+            motivo: string;
+            /** @description Obrigatória com o motivo Outro */
+            observacao?: string;
+        };
+        RetornoSimuladoRequest: {
+            /** Format: int64 */
+            signatarioId: number;
+            assinou: boolean;
+            motivo?: string;
+        };
         ValidacaoTokenRequest: {
             token: string;
             /** @enum {string} */
@@ -4281,6 +4544,45 @@ export interface components {
             daTabelaDeUcs: boolean;
             /** @description Valor fictício da prévia */
             exemplo: string;
+        };
+        ContagensContratos: {
+            /** Format: int64 */
+            todos: number;
+            /** Format: int64 */
+            assinados: number;
+            /** Format: int64 */
+            aguardando: number;
+            /** Format: int64 */
+            recusados: number;
+        };
+        PaginaContratos: {
+            itens: components["schemas"]["ContratoResumo"][];
+            /** Format: int32 */
+            pagina: number;
+            /** Format: int32 */
+            tamanho: number;
+            /** Format: int64 */
+            totalItens: number;
+            /** Format: int32 */
+            totalPaginas: number;
+            contagens: components["schemas"]["ContagensContratos"];
+        };
+        CandidatoContrato: {
+            /** Format: int64 */
+            id: number;
+            nome: string;
+            tipo: string;
+            documentoMascarado: string;
+            temAdesaoAssinada: boolean;
+            ucs: components["schemas"]["UcCandidataContrato"][];
+        };
+        UcCandidataContrato: {
+            /** Format: int64 */
+            id: number;
+            numero: string;
+            denominacao?: string;
+            /** @description Já está num contrato assinado */
+            contratada: boolean;
         };
         Csrf: {
             /** @example X-XSRF-TOKEN */
@@ -6602,6 +6904,175 @@ export interface operations {
             };
         };
     };
+    listarContratos: {
+        parameters: {
+            query?: {
+                situacao?: ("RASCUNHO" | "AGUARDANDO" | "PARCIAL" | "ASSINADO" | "RECUSADO" | "CANCELADO")[];
+                busca?: string;
+                tipo?: "ADESAO" | "ADITIVO" | "CANCELAMENTO";
+                associadoId?: number;
+                desde?: string;
+                ate?: string;
+                pagina?: number;
+                tamanho?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaContratos"];
+                };
+            };
+        };
+    };
+    criarContrato: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NovoContratoRequest"];
+            };
+        };
+        responses: {
+            /** @description AGUARDANDO (ou RASCUNHO se o envio falhou) */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Contrato"];
+                };
+            };
+            /** @description MODELO_SEM_VERSAO_DISPONIVEL ou ASSOCIADO_SEM_EMAIL */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Contrato"];
+                };
+            };
+        };
+    };
+    reenviarContrato: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CONTRATO_JA_ENVIADO */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Contrato"];
+                };
+            };
+        };
+    };
+    cancelarContrato: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelamentoContratoRequest"];
+            };
+        };
+        responses: {
+            /** @description CONTRATO_ENCERRADO ou CONFLITO_CONCORRENTE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Contrato"];
+                };
+            };
+        };
+    };
+    simularAssinaturaContrato: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RetornoSimuladoRequest"];
+            };
+        };
+        responses: {
+            /** @description SIMULACAO_INDISPONIVEL */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Contrato"];
+                };
+            };
+            /** @description NAO_E_A_VEZ ou CONTRATO_ENCERRADO */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Contrato"];
+                };
+            };
+        };
+    };
+    previaContrato: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NovoContratoRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
     validarToken: {
         parameters: {
             query?: never;
@@ -8855,6 +9326,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CampoDocumento"][];
+                };
+            };
+        };
+    };
+    obterContrato: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Contrato"];
+                };
+            };
+        };
+    };
+    documentoContrato: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
+    motivosCancelamentoContrato: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
+                };
+            };
+        };
+    };
+    candidatosContrato: {
+        parameters: {
+            query: {
+                busca: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidatoContrato"][];
                 };
             };
         };

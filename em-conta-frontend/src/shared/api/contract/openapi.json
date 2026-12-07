@@ -47,6 +47,10 @@
       "description": "Verificações técnicas"
     },
     {
+      "name": "Contratos",
+      "description": "Contratos, assinatura eletrônica e cancelamento"
+    },
+    {
       "name": "Usuários",
       "description": "Usuários, convites e perfis"
     },
@@ -3157,6 +3161,319 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ModeloDocumento"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/contratos": {
+      "get": {
+        "tags": [
+          "Contratos"
+        ],
+        "summary": "Contratos com contagens (contratos:consultar)",
+        "operationId": "listarContratos",
+        "parameters": [
+          {
+            "name": "situacao",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "RASCUNHO",
+                  "AGUARDANDO",
+                  "PARCIAL",
+                  "ASSINADO",
+                  "RECUSADO",
+                  "CANCELADO"
+                ]
+              }
+            }
+          },
+          {
+            "name": "busca",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "minLength": 0
+            }
+          },
+          {
+            "name": "tipo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ADESAO",
+                "ADITIVO",
+                "CANCELAMENTO"
+              ]
+            }
+          },
+          {
+            "name": "associadoId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "desde",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "ate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0,
+              "maximum": 100000,
+              "minimum": 0
+            }
+          },
+          {
+            "name": "tamanho",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginaContratos"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Contratos"
+        ],
+        "summary": "Gera o contrato do modelo disponível e envia ao associado; com falha no sistema de assinatura, fica em RASCUNHO (contratos:enviar)",
+        "operationId": "criarContrato",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NovoContratoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "AGUARDANDO (ou RASCUNHO se o envio falhou)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Contrato"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "MODELO_SEM_VERSAO_DISPONIVEL ou ASSOCIADO_SEM_EMAIL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Contrato"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/contratos/{id}/envio": {
+      "post": {
+        "tags": [
+          "Contratos"
+        ],
+        "summary": "Reenvia o RASCUNHO para assinatura (contratos:enviar)",
+        "operationId": "reenviarContrato",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "409": {
+            "description": "CONTRATO_JA_ENVIADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Contrato"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/contratos/{id}/cancelamento": {
+      "post": {
+        "tags": [
+          "Contratos"
+        ],
+        "summary": "Cancela a solicitação ainda não concluída, com motivo; Outro exige observação (contratos:cancelar)",
+        "operationId": "cancelarContrato",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelamentoContratoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "409": {
+            "description": "CONTRATO_ENCERRADO ou CONFLITO_CONCORRENTE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Contrato"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/contratos/{id}/assinaturas/simulacao": {
+      "post": {
+        "tags": [
+          "Contratos"
+        ],
+        "summary": "Simula o retorno do sistema de assinatura para o signatário da vez (só com o adaptador falso; contratos:enviar)",
+        "operationId": "simularAssinaturaContrato",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RetornoSimuladoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "404": {
+            "description": "SIMULACAO_INDISPONIVEL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Contrato"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "NAO_E_A_VEZ ou CONTRATO_ENCERRADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Contrato"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/contratos/previa": {
+      "post": {
+        "tags": [
+          "Contratos"
+        ],
+        "summary": "Prévia em PDF com os dados reais, sem gravar (contratos:enviar)",
+        "operationId": "previaContrato",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NovoContratoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
                 }
               }
             }
@@ -6681,6 +6998,131 @@
                   "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/CampoDocumento"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/contratos/{id}": {
+      "get": {
+        "tags": [
+          "Contratos"
+        ],
+        "summary": "Contrato com signatários e trilha (contratos:consultar)",
+        "operationId": "obterContrato",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Contrato"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/contratos/{id}/documento": {
+      "get": {
+        "tags": [
+          "Contratos"
+        ],
+        "summary": "PDF gerado do contrato (contratos:consultar)",
+        "operationId": "documentoContrato",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/contratos/motivos-cancelamento": {
+      "get": {
+        "tags": [
+          "Contratos"
+        ],
+        "summary": "Motivos de cancelamento (contratos:consultar)",
+        "operationId": "motivosCancelamentoContrato",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/contratos/candidatos": {
+      "get": {
+        "tags": [
+          "Contratos"
+        ],
+        "summary": "Associados para o novo contrato, com as UCs e o que já está contratado (contratos:enviar)",
+        "operationId": "candidatosContrato",
+        "parameters": [
+          {
+            "name": "busca",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "minLength": 2
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CandidatoContrato"
                   }
                 }
               }
@@ -11194,6 +11636,359 @@
           "versao"
         ]
       },
+      "NovoContratoRequest": {
+        "type": "object",
+        "properties": {
+          "associadoId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ucIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "maxItems": 50,
+            "minItems": 0
+          },
+          "modeloId": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "associadoId",
+          "modeloId",
+          "ucIds"
+        ]
+      },
+      "AutorContrato": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nome": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "nome"
+        ]
+      },
+      "Contrato": {
+        "type": "object",
+        "properties": {
+          "resumo": {
+            "$ref": "#/components/schemas/ContratoResumo"
+          },
+          "modeloId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "modeloVersao": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "criadoPor": {
+            "$ref": "#/components/schemas/AutorContrato"
+          },
+          "enviadoEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "canceladoEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "canceladoPor": {
+            "$ref": "#/components/schemas/AutorContrato"
+          },
+          "motivoCancelamento": {
+            "type": "string"
+          },
+          "observacaoCancelamento": {
+            "type": "string"
+          },
+          "signatarios": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SignatarioContrato"
+            }
+          },
+          "ucs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UcContrato"
+            }
+          },
+          "eventos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EventoContrato"
+            }
+          },
+          "simulacao": {
+            "type": "boolean",
+            "description": "O retorno da assinatura pode ser simulado (adaptador falso)"
+          }
+        },
+        "required": [
+          "criadoPor",
+          "eventos",
+          "modeloId",
+          "modeloVersao",
+          "resumo",
+          "signatarios",
+          "simulacao",
+          "ucs"
+        ]
+      },
+      "ContratoResumo": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "numero": {
+            "type": "string",
+            "example": "CT-2026-0001"
+          },
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "ADESAO",
+              "ADITIVO",
+              "CANCELAMENTO"
+            ]
+          },
+          "documento": {
+            "type": "string",
+            "description": "Nome do modelo"
+          },
+          "associadoId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "associadoNome": {
+            "type": "string"
+          },
+          "associadoTipo": {
+            "type": "string"
+          },
+          "situacao": {
+            "type": "string",
+            "enum": [
+              "RASCUNHO",
+              "AGUARDANDO",
+              "PARCIAL",
+              "ASSINADO",
+              "RECUSADO",
+              "CANCELADO"
+            ]
+          },
+          "assinaturas": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "signatarios": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "criadoEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "concluidoEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "versao": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "assinaturas",
+          "associadoId",
+          "associadoNome",
+          "associadoTipo",
+          "criadoEm",
+          "documento",
+          "id",
+          "numero",
+          "signatarios",
+          "situacao",
+          "tipo",
+          "versao"
+        ]
+      },
+      "EventoContrato": {
+        "type": "object",
+        "properties": {
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "GERADO",
+              "ENVIADO",
+              "FALHA_ENVIO",
+              "LEMBRETE",
+              "ASSINADO",
+              "RECUSADO",
+              "CONCLUIDO",
+              "CANCELADO"
+            ]
+          },
+          "detalhe": {
+            "type": "string"
+          },
+          "autor": {
+            "$ref": "#/components/schemas/AutorContrato",
+            "description": "Ausente: o sistema ou o sistema de assinatura"
+          },
+          "ocorridoEm": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "ocorridoEm",
+          "tipo"
+        ]
+      },
+      "SignatarioContrato": {
+        "type": "object",
+        "description": "E-mail mascarado",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ordem": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "papel": {
+            "type": "string",
+            "enum": [
+              "ASSOCIADO",
+              "EM_CONTA"
+            ]
+          },
+          "nome": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "situacao": {
+            "type": "string",
+            "enum": [
+              "PENDENTE",
+              "ENVIADO",
+              "ASSINADO",
+              "RECUSADO"
+            ]
+          },
+          "enviadoEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "assinadoEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "recusadoEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "motivoRecusa": {
+            "type": "string"
+          },
+          "lembretes": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "required": [
+          "email",
+          "id",
+          "lembretes",
+          "nome",
+          "ordem",
+          "papel",
+          "situacao"
+        ]
+      },
+      "UcContrato": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "numero": {
+            "type": "string"
+          },
+          "denominacao": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "numero"
+        ]
+      },
+      "CancelamentoContratoRequest": {
+        "type": "object",
+        "properties": {
+          "versao": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "motivo": {
+            "type": "string",
+            "description": "Um de GET /contratos/motivos-cancelamento",
+            "maxLength": 100,
+            "minLength": 0
+          },
+          "observacao": {
+            "type": "string",
+            "description": "Obrigatória com o motivo Outro",
+            "maxLength": 1000,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "motivo",
+          "versao"
+        ]
+      },
+      "RetornoSimuladoRequest": {
+        "type": "object",
+        "properties": {
+          "signatarioId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "assinou": {
+            "type": "boolean"
+          },
+          "motivo": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "assinou",
+          "signatarioId"
+        ]
+      },
       "ValidacaoTokenRequest": {
         "type": "object",
         "properties": {
@@ -13428,6 +14223,130 @@
           "grupo",
           "origem",
           "rotulo"
+        ]
+      },
+      "ContagensContratos": {
+        "type": "object",
+        "properties": {
+          "todos": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "assinados": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "aguardando": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "recusados": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "aguardando",
+          "assinados",
+          "recusados",
+          "todos"
+        ]
+      },
+      "PaginaContratos": {
+        "type": "object",
+        "properties": {
+          "itens": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContratoResumo"
+            }
+          },
+          "pagina": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tamanho": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalItens": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalPaginas": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "contagens": {
+            "$ref": "#/components/schemas/ContagensContratos"
+          }
+        },
+        "required": [
+          "contagens",
+          "itens",
+          "pagina",
+          "tamanho",
+          "totalItens",
+          "totalPaginas"
+        ]
+      },
+      "CandidatoContrato": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nome": {
+            "type": "string"
+          },
+          "tipo": {
+            "type": "string"
+          },
+          "documentoMascarado": {
+            "type": "string"
+          },
+          "temAdesaoAssinada": {
+            "type": "boolean"
+          },
+          "ucs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UcCandidataContrato"
+            }
+          }
+        },
+        "required": [
+          "documentoMascarado",
+          "id",
+          "nome",
+          "temAdesaoAssinada",
+          "tipo",
+          "ucs"
+        ]
+      },
+      "UcCandidataContrato": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "numero": {
+            "type": "string"
+          },
+          "denominacao": {
+            "type": "string"
+          },
+          "contratada": {
+            "type": "boolean",
+            "description": "Já está num contrato assinado"
+          }
+        },
+        "required": [
+          "contratada",
+          "id",
+          "numero"
         ]
       },
       "Csrf": {
