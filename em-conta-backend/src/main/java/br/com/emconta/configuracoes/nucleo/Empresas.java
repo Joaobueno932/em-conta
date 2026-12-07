@@ -13,7 +13,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Dados da empresa (uma linha só). A edição confere a versão lida, grava e registra na auditoria um item por campo
- * alterado, com antes e depois. A justificativa é opcional; sem ela, fica "Edição dos dados da empresa".
+ * alterado, com antes e depois. Razão social e CNPJ são obrigatórios (decisão provisória de 06/12/2026); a
+ * linha inicial nasce vazia e a primeira gravação precisa deles. A justificativa é opcional; sem ela, fica "Edição dos dados da empresa".
  */
 @Service
 public class Empresas {
@@ -66,9 +67,9 @@ public class Empresas {
     @Transactional
     public Empresa alterar(long autor, long versao, Dados informados, String justificativa) {
         Dados dados = new Dados(
-                Textos.opcional("razaoSocial", informados.razaoSocial(), 200),
+                Textos.obrigatorio("razaoSocial", informados.razaoSocial(), 200, "Informe a razão social."),
                 Textos.opcional("nomeFantasia", informados.nomeFantasia(), 150),
-                Textos.cnpj(informados.cnpj()),
+                Textos.obrigatorio("cnpj", Textos.cnpj(informados.cnpj()), 14, "Informe o CNPJ."),
                 Textos.email(informados.email()),
                 Textos.telefone(informados.telefone()),
                 Textos.opcional("endereco", informados.endereco(), 300),

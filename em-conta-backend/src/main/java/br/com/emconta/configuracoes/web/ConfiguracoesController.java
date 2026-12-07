@@ -6,6 +6,7 @@ import br.com.emconta.configuracoes.nucleo.AuditoriaConfiguracao;
 import br.com.emconta.configuracoes.nucleo.AuditoriaConfiguracao.Area;
 import br.com.emconta.configuracoes.nucleo.AuditoriaConfiguracao.Filtro;
 import br.com.emconta.configuracoes.nucleo.AuditoriaConfiguracao.Registro;
+import br.com.emconta.configuracoes.nucleo.AuditoriaUnificada;
 import br.com.emconta.configuracoes.nucleo.Empresas;
 import br.com.emconta.configuracoes.nucleo.Parametros;
 import br.com.emconta.configuracoes.nucleo.Parametros.Vigente;
@@ -16,6 +17,8 @@ import br.com.emconta.configuracoes.web.ConfiguracoesApi.EmpresaResponse;
 import br.com.emconta.configuracoes.web.ConfiguracoesApi.PaginaAuditoriaResponse;
 import br.com.emconta.configuracoes.web.ConfiguracoesApi.ParametroResponse;
 import br.com.emconta.configuracoes.web.ConfiguracoesApi.RegistroAuditoriaResponse;
+import br.com.emconta.plataforma.auditoria.FonteAuditoria;
+import br.com.emconta.plataforma.auditoria.FonteAuditoria.Tipo;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -47,13 +50,19 @@ class ConfiguracoesController {
     private final Empresas empresas;
     private final Parametros parametros;
     private final AuditoriaConfiguracao auditoria;
+    private final AuditoriaUnificada unificada;
     private final Autoria autoria;
 
     ConfiguracoesController(
-            Empresas empresas, Parametros parametros, AuditoriaConfiguracao auditoria, Autoria autoria) {
+            Empresas empresas,
+            Parametros parametros,
+            AuditoriaConfiguracao auditoria,
+            AuditoriaUnificada unificada,
+            Autoria autoria) {
         this.empresas = empresas;
         this.parametros = parametros;
         this.auditoria = auditoria;
+        this.unificada = unificada;
         this.autoria = autoria;
     }
 
@@ -126,16 +135,49 @@ class ConfiguracoesController {
     @GetMapping("/auditoria")
     @Operation(
             operationId = "listarAuditoria",
-            summary = "Alterações de configuração (empresa e parâmetros), somente leitura; filtros por área, autor"
-                    + " e período [desde, ate) (auditoria:consultar)")
+            summary = "Auditoria unificada, somente leitura: segurança, configurações e cadastro; filtros por tipo,"
+                    + " área (EMPRESA e PARAMETROS implicam CONFIGURACOES), autor e período [desde, ate)"
+                    + " (auditoria:consultar). Navega até os 5.000 registros mais recentes do filtro")
     PaginaAuditoriaResponse auditoria(
-            @RequestParam(required = false) Area area,
+            @RequestParam(required = false) Tipo tipo,
+            @RequestParam(required = false) String area,
             @RequestParam(required = false) Long autorId,
             @RequestParam(required = false) Instant desde,
             @RequestParam(required = false) Instant ate,
             @RequestParam(defaultValue = "0") @Min(0) @Max(100_000) int pagina,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int tamanho) {
-        return pagina(auditoria.listar(new Filtro(area, null, autorId, desde, ate), pagina, tamanho));
+        Tipo efetivo =
+                tipo == null && ("EMPRESA".equals(area) || "PARAMETROS".equals(area)) ? Tipo.CONFIGURACOES : tipo;
+        Page<FonteAuditoria.Registro> page =
+                unificada.listar(efetivo, new FonteAuditoria.Filtro(area, autorId, desde, ate), pagina, tamanho);
+        Set<Long> autores = new HashSet<>();
+        page.getContent().forEach(r -> {
+            if (r.autorId() != null) {
+                autores.add(r.autorId());
+            }
+        });
+        Map<Long, String> nomes = autoria.nomes(autores);
+        return new PaginaAuditoriaResponse(
+                page.getContent().stream()
+                        .map(r -> new RegistroAuditoriaResponse(
+                                r.tipo().name(),
+                                r.id(),
+                                r.ocorridoEm(),
+                                autor(r.autorId(), nomes),
+                                r.area(),
+                                r.acao(),
+                                r.referencia(),
+                                r.referenciaRotulo(),
+                                r.campo(),
+                                r.antes(),
+                                r.depois(),
+                                r.justificativa(),
+                                r.detalhes()))
+                        .toList(),
+                page.getNumber(),
+                page.getSize(),
+                page.getTotalElements(),
+                page.getTotalPages());
     }
 
     private PaginaAuditoriaResponse pagina(Page<Registro> page) {
@@ -149,33 +191,24 @@ class ConfiguracoesController {
         return new PaginaAuditoriaResponse(
                 page.getContent().stream()
                         .map(r -> new RegistroAuditoriaResponse(
+                                Tipo.CONFIGURACOES.name(),
                                 r.id(),
                                 r.ocorridoEm(),
                                 autor(r.autorId(), nomes),
                                 r.area().name(),
                                 r.acao().name(),
                                 r.referencia(),
-                                rotulo(r),
+                                AuditoriaConfiguracao.rotulo(r),
                                 r.campo(),
                                 r.antes(),
                                 r.depois(),
-                                r.justificativa()))
+                                r.justificativa(),
+                                null))
                         .toList(),
                 page.getNumber(),
                 page.getSize(),
                 page.getTotalElements(),
                 page.getTotalPages());
-    }
-
-    private static String rotulo(Registro r) {
-        if (r.area() != Area.PARAMETROS) {
-            return null;
-        }
-        try {
-            return ParametroSistema.valueOf(r.referencia()).titulo();
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
     }
 
     private EmpresaResponse resposta(Empresas.Empresa e) {

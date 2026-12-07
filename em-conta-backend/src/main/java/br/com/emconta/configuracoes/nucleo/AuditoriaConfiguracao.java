@@ -1,5 +1,7 @@
 package br.com.emconta.configuracoes.nucleo;
 
+import br.com.emconta.configuracoes.ParametroSistema;
+import br.com.emconta.plataforma.auditoria.FonteAuditoria;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -18,7 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
  * Autor nulo é o sistema (valor inicial da especificação).
  */
 @Component
-public class AuditoriaConfiguracao {
+public class AuditoriaConfiguracao implements FonteAuditoria {
 
     public enum Area {
         EMPRESA,
@@ -71,6 +73,64 @@ public class AuditoriaConfiguracao {
                 .param("depois", depois)
                 .param("justificativa", justificativa)
                 .update();
+    }
+
+    @Override
+    public Tipo tipo() {
+        return Tipo.CONFIGURACOES;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public long contar(FonteAuditoria.Filtro filtro) {
+        if (!areaReconhecida(filtro)) {
+            return 0;
+        }
+        return listar(comum(filtro), 0, 1).getTotalElements();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<FonteAuditoria.Registro> recentes(FonteAuditoria.Filtro filtro, int limite) {
+        if (!areaReconhecida(filtro)) {
+            return List.of();
+        }
+        return listar(comum(filtro), 0, limite).getContent().stream()
+                .map(r -> new FonteAuditoria.Registro(
+                        Tipo.CONFIGURACOES,
+                        r.id(),
+                        r.ocorridoEm(),
+                        r.autorId(),
+                        r.area().name(),
+                        r.acao().name(),
+                        r.referencia(),
+                        rotulo(r),
+                        r.campo(),
+                        r.antes(),
+                        r.depois(),
+                        r.justificativa(),
+                        null))
+                .toList();
+    }
+
+    private static boolean areaReconhecida(FonteAuditoria.Filtro f) {
+        return f.area() == null || f.area().equals("EMPRESA") || f.area().equals("PARAMETROS");
+    }
+
+    private static Filtro comum(FonteAuditoria.Filtro f) {
+        return new Filtro(f.area() == null ? null : Area.valueOf(f.area()), null, f.autorId(), f.desde(), f.ate());
+    }
+
+    /** Título do parâmetro, quando a área é PARAMETROS. */
+    public static String rotulo(Registro r) {
+        if (r.area() != Area.PARAMETROS) {
+            return null;
+        }
+        try {
+            return ParametroSistema.valueOf(r.referencia()).titulo();
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     @Transactional(readOnly = true)

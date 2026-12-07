@@ -91,32 +91,49 @@ final class ConfiguracoesApi {
             @Schema(requiredMode = REQUIRED, description = "Obrigatória, de 10 a 500 caracteres")
             String justificativa) {}
 
-    @Schema(name = "RegistroAuditoria", description = "Alteração de configuração; autor ausente = sistema")
+    @Schema(
+            name = "RegistroAuditoria",
+            description = "Registro da auditoria unificada; autor ausente = sistema. O id é único dentro do tipo")
     record RegistroAuditoriaResponse(
+            @Schema(
+                    requiredMode = REQUIRED,
+                    allowableValues = {"SEGURANCA", "CONFIGURACOES", "CADASTRO"})
+            String tipo,
+
             @Schema(requiredMode = REQUIRED) long id,
             @Schema(requiredMode = REQUIRED) Instant ocorridoEm,
             AutorResponse autor,
 
             @Schema(
                     requiredMode = REQUIRED,
-                    allowableValues = {"EMPRESA", "PARAMETROS"})
+                    description = "CONFIGURACOES: EMPRESA ou PARAMETROS; CADASTRO: a categoria do histórico (CADASTRO,"
+                            + " CONTATOS, UNIDADES_CONSUMIDORAS, DOCUMENTOS); SEGURANCA: SEGURANCA")
             String area,
 
             @Schema(
                     requiredMode = REQUIRED,
-                    allowableValues = {"VALOR_INICIAL", "ALTERACAO"})
+                    description =
+                            "CONFIGURACOES: VALOR_INICIAL ou ALTERACAO; SEGURANCA: o tipo do evento (LOGIN_FALHA…);"
+                                    + " CADASTRO: a ação do histórico (ASSOCIADO_ALTERADO…)")
             String acao,
 
-            @Schema(requiredMode = REQUIRED, description = "EMPRESA ou a chave do parâmetro")
+            @Schema(
+                    description = "CONFIGURACOES: EMPRESA ou a chave do parâmetro; SEGURANCA: USUARIO:{id} do alvo;"
+                            + " CADASTRO: ASSOCIADO:{id}")
             String referencia,
 
-            @Schema(description = "Título do parâmetro, quando a área é PARAMETROS")
+            @Schema(description = "Título do parâmetro, nome do usuário alvo ou nome do associado")
             String referenciaRotulo,
 
             String campo,
             String antes,
             String depois,
-            @Schema(requiredMode = REQUIRED) String justificativa) {}
+
+            @Schema(description = "Obrigatória nas configurações")
+            String justificativa,
+
+            @Schema(description = "Detalhes do evento de segurança ou referência do item do cadastro")
+            String detalhes) {}
 
     @Schema(name = "PaginaAuditoria")
     record PaginaAuditoriaResponse(

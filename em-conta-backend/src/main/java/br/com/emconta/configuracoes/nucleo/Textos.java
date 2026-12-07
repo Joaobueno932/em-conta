@@ -35,6 +35,14 @@ final class Textos {
         return limpo;
     }
 
+    static String obrigatorio(String campo, String valor, int maximo, String mensagem) {
+        String limpo = opcional(campo, valor, maximo);
+        if (limpo == null) {
+            throw FalhaConfiguracao.campoInvalido(campo, mensagem);
+        }
+        return limpo;
+    }
+
     /** Só dígitos; aceita com ou sem pontuação e confere os dígitos verificadores. */
     static String cnpj(String valor) {
         String limpo = limpar(valor);

@@ -25,8 +25,8 @@ public enum ParametroSistema {
             "Cobranças vencidas depois da alteração; a régua de comunicação ainda depende do módulo de cobrança."),
     PRAZO_DESCADASTRO_DIAS(
             "Prazo para o descadastro na concessionária",
-            "Prazo de até este número de dias para acompanhar o descadastro; a forma de contagem ainda precisa ser"
-                    + " confirmada.",
+            "Prazo de até este número de dias para acompanhar o descadastro, em dias corridos a partir do"
+                    + " vencimento da fatura mais antiga em aberto (decisão provisória de 06/12/2026).",
             Unidade.DIAS,
             1,
             365,
