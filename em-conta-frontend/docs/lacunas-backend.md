@@ -280,18 +280,18 @@ Regras em aberto que as telas só sinalizam: baixa ou substituição das cobran�
 é pago; reemissão de meios após o vencimento; política para nova negociação de quem tem renegociação
 ativa.
 
-## Funil de vendas (`funil/funil.mock.ts`)
+## Funil de vendas (`funil/funil-api.ts`)
 
-O funil não existe na API. As contagens do quadro (120 entradas, 35 associados…) são ilustrativas; os
-cards são a amostra do quadro e os criados na demonstração.
+Desde o M10 o quadro, o detalhe, as janelas de etapa e a visão geral leem a API (`/api/v1/oportunidades` e
+`/api/v1/funil`); os itens resolvidos estão riscados.
 
-| Quadro                      | nodeId    | Endpoint necessário                                                                                              | Campos e regras                                                                                                                                                                 |
-| --------------------------- | --------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| FV-01 a FV-06 · visão geral | 178:34689 | `GET /api/v1/funil/resumo?inicio&fim&responsavel&origem`                                                         | entradas, convertidas, abertas, perdidas, não se encaixam; contagens por etapa alcançada; perdas por motivo; não se encaixam por critério; abertas por etapa                    |
-| OP-01 a OP-11 · quadro      | 179:35279 | `GET /api/v1/oportunidades?etapa&origem&responsavel&tarefas&busca` (paginado por coluna); `PATCH .../{id}/etapa` | código, nome, tipo, origem (e conversa do Atendimento), responsável, entrada, tempo na etapa, próxima tarefa, pendência; conversão só por assinatura, sem retrocesso de etapa   |
-| DO-01 a DO-09 · detalhe     | 181:40391 | `GET /api/v1/oportunidades/{id}`                                                                                 | dados e contatos, UCs informadas, qualificação (RN-CRM-03), proposta (RN-SIM-01/04), checklist PF, contrato e assinaturas, tarefas, histórico e conversas                       |
-| OV-V01 a OV-V03 · nova      | 183:41285 | `POST /api/v1/oportunidades`; checagem de duplicidade por telefone e CPF                                         | a oportunidade não cria cadastro em Associados; a duplicidade não sobrescreve nada                                                                                              |
-| OV-V04 a OV-V08, OV-V10     | 183:41535 | `POST .../{id}/negociacao`, `.../contrato`, `.../perda`, `.../nao-se-encaixa` (com evidência), `.../tarefas`     | autoria e data registradas; contrato gerado pelo modelo de Documentos e enviado para assinatura; conversão em associado automática quando todas as assinaturas forem concluídas |
+| Quadro                      | nodeId    | Endpoint necessário                                                            | Campos e regras                                                                                    |
+| --------------------------- | --------- | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| FV-01 a FV-06 · visão geral | 178:34689 | ~~`GET /api/v1/funil/resumo?inicio&fim&responsavelId&origem`~~ (resolvido)     | ~~coorte, etapas alcançadas, perdas por motivo, não se encaixam por critério, abertas por etapa~~  |
+| OP-01 a OP-11 · quadro      | 179:35279 | ~~`GET /api/v1/oportunidades`~~ (resolvido; até 500, sem paginação por coluna) | conversa do Atendimento na origem; regra de nova negociação para quem já é associado               |
+| DO-01 a DO-09 · detalhe     | 181:40391 | ~~`GET /api/v1/oportunidades/{id}`~~ (resolvido)                               | UCs informadas, qualificação (RN-CRM-03) e proposta (RN-SIM-01/04, DP-02)                          |
+| OV-V01 a OV-V03 · nova      | 183:41285 | ~~`POST /api/v1/oportunidades` com duplicidade~~ (resolvido)                   | —                                                                                                  |
+| OV-V04 a OV-V08, OV-V10     | 183:41535 | ~~negociação, contrato, perda, não se encaixa, tarefas~~ (resolvido)           | o contrato é gerado em Contratos e ligado aqui; evidência do "não se encaixa" em texto (sem anexo) |
 
 ## Documentos — modelos de contrato (`documentos/documentos-api.ts`)
 

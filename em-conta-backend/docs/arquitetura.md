@@ -15,7 +15,7 @@ lógicos**: cada pacote direto de `br.com.emconta` é um módulo do Spring Modul
 | `notificacoes` | notificações no sistema (sino), criadas por ouvintes de eventos de outros módulos, com preferências por tipo | ligados: atendimento transferido e menção em nota |
 | `documentos` | modelos de documento com versões e prévia em PDF | implementado sem textos oficiais (ver documentos.md) |
 | `atendimento` | atendimento ao cliente | descritor |
-| `comercial` | CRM e propostas | descritor |
+| `comercial` | funil de vendas: oportunidades, etapas, resultado, tarefas e visão geral (propostas na DP-02) | implementado (ver funil.md) |
 | `contratos` | contratos gerados do modelo de Documentos, assinatura eletrônica em ordem (adaptador falso), lembretes e cancelamento | implementado (ver contratos.md) |
 | `faturamento` | faturamento, pagamentos, inadimplência | faturas da concessionária por UC (ver faturas.md); cobrança: descritor |
 | `conciliacao` | conciliação de pagamentos | descritor |
@@ -103,6 +103,7 @@ juntos sem conflito (verificado localmente).
 - `V33__notificacoes.sql` cria as notificações e o registro de publicações de eventos do Spring Modulith
   (`EVENT_PUBLICATION`, esquema v2 do `spring-modulith-events-jdbc`).
 - `V34__modelos_documento.sql` cria os modelos de documento e as versões (uma disponível e um rascunho por modelo).
+- `V39__funil.sql`: etapas, motivos de perda e critérios do funil em tabela; oportunidades, tarefas e histórico (M10).
 - `V38__contratos.sql`: contratos, UCs, signatários em ordem e a trilha de cada contrato (M9).
 - `V37__pendencias.sql`: pendências cadastrais (manuais e automáticas) e o tratamento de cada uma (M7).
 - `V36__faturas_versoes_lote_manual.sql`: versões da fatura (vigente e segunda via), inserção manual, conferência

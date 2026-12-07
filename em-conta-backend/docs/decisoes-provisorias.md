@@ -18,6 +18,7 @@ código; mudar a decisão é mudar ali (e no teste que a fixa). Datas no fuso de
 | M4 | Metas e comissões: ficam para o M13. | — |
 | M4 | Tempos em tempo corrido, sem horário comercial. | `IndicadoresAtendimento` |
 | M6 | Eventos que notificam: transferência de atendimento, menção em nota, pendência atribuída, contrato assinado ou recusado, importação de fatura com erro. Cobrança vencida entra no M12. Ligados hoje: transferência e menção; os demais entram com os módulos que os publicam. | `TipoNotificacao`, `AvisosDe*` |
+| M6 | Preferências por tipo; menção e atribuição são obrigatórias (não desligam). Sem escolha, o tipo está ligado. Desligar não apaga as que já existem. | `Notificacoes`, V35 |
 | M11 | Segunda via: a importação em conflito vira a nova versão da fatura da UC e competência; a anterior fica preservada (não vigente) e a nova nasce com a conferência pendente. | `ImportacoesFatura.registrarSegundaVia`, V36 |
 | M11 | Conferência separada do processamento: a fatura pendente (segunda via ou manual sem energia compensada) é conferida à parte, com a permissão nova `faturas-concessionaria:conferir` (só ADMINISTRADOR). Não exige outra pessoa. | `FaturasRegistradas.conferir` |
 | M11 | Inserção manual só numa UC cadastrada e sem documento anexado; sem energia compensada fica pendente; não cria segunda via (já havendo vigente, 409). | `FaturasRegistradas.inserirManual` |
@@ -33,4 +34,9 @@ código; mudar a decisão é mudar ali (e no teste que a fixa). Datas no fuso de
 | M9 | Lembrete ao signatário da vez a cada `LEMBRETE_ASSINATURA_HORAS` horas sem assinar, conferido a cada 15 min. | `Contratos.enviarLembretes` |
 | M9 | Motivos de cancelamento: os das pranchas e "Outro" com texto obrigatório (5 a 500 caracteres). | `Contratos.MOTIVOS_CANCELAMENTO` |
 | M9 | O documento sai da versão disponível do modelo com os dados do cadastro; condições comerciais ficam "—" até a proposta (DP-02) e o consumo da UC, até a fatura ser a fonte. Falha do sistema de assinatura deixa o contrato em rascunho, reenviável. | `Contratos`, `GeracaoDocumentos` |
-| M6 | Preferências por tipo; menção e atribuição são obrigatórias (não desligam). Sem escolha, o tipo está ligado. Desligar não apaga as que já existem. | `Notificacoes`, V35 |
+| M10 | Etapas, motivos de perda e critérios de "não se encaixa" ficam em tabela, com os valores das pranchas; mudanças entram por migração. | `funil_etapa`, `funil_motivo_perda`, `funil_criterio`, V39 |
+| M10 | Movimentação só para a frente; Em negociação exige responsável; resultado final não volta. | `Funil` |
+| M10 | Pendente assinatura = um contrato gerado em Contratos (para associado já cadastrado) ligado à oportunidade; um contrato por oportunidade. A oportunidade não cria cadastro em Associados. | `Funil.ligarContrato`, `CatalogoContratos` |
+| M10 | Conversão em associado no evento `ContratoAssinado` do contrato ligado; recusa (`ContratoRecusado`) volta para Em negociação com pendência. | `Funil.contratoAssinado`, `contratoRecusado` |
+| M10 | Duplicidade na criação: telefone de contato de associado, CPF de associado ou telefone de oportunidade aberta; recusa sem criar nada. | `Funil.criar` |
+| M10 | "Não se encaixa" exige critério e evidência em texto (5 a 500 caracteres); o anexo da prancha não é guardado. Visão geral por coorte (criadas no período). Permissões novas `funil:consultar` e `funil:editar`, só ADMINISTRADOR. Proposta fora até a DP-02. | `Funil`, `FunilController` |
