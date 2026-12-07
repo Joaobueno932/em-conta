@@ -15,6 +15,30 @@
       "description": "Atendimento pelo WhatsApp"
     },
     {
+      "name": "Pendências",
+      "description": "Pendências cadastrais dos associados"
+    },
+    {
+      "name": "Notificações",
+      "description": "Avisos no sistema (sino)"
+    },
+    {
+      "name": "Associados",
+      "description": "Associados PF/PJ, contatos e unidades consumidoras"
+    },
+    {
+      "name": "Usinas",
+      "description": "Fazendas, usinas e vínculos cadastrais com UCs"
+    },
+    {
+      "name": "Documentos",
+      "description": "Modelos de documento, versões e prévia"
+    },
+    {
+      "name": "Faturas da concessionária",
+      "description": "Importação, conferência e registro por UC e competência"
+    },
+    {
       "name": "Autenticação",
       "description": "Sessão, CSRF e credenciais do usuário"
     },
@@ -31,32 +55,12 @@
       "description": "Conversas do WhatsApp, fila e histórico"
     },
     {
-      "name": "Notificações",
-      "description": "Avisos no sistema (sino)"
-    },
-    {
-      "name": "Associados",
-      "description": "Associados PF/PJ, contatos e unidades consumidoras"
-    },
-    {
       "name": "Usuários",
       "description": "Administração de usuários internos"
     },
     {
-      "name": "Usinas",
-      "description": "Fazendas, usinas e vínculos cadastrais com UCs"
-    },
-    {
       "name": "Configurações",
       "description": "Dados da empresa, parâmetros do sistema e auditoria"
-    },
-    {
-      "name": "Documentos",
-      "description": "Modelos de documento, versões e prévia"
-    },
-    {
-      "name": "Faturas da concessionária",
-      "description": "Importação, conferência e registro por UC e competência"
     }
   ],
   "paths": {
@@ -1974,6 +1978,323 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/VinculoUsina"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pendencias": {
+      "get": {
+        "tags": [
+          "Pendências"
+        ],
+        "summary": "Pendências abertas ou resolvidas, com busca (associado ou descrição), filtros e as contagens das abertas (pendencias:consultar)",
+        "operationId": "listarPendencias",
+        "parameters": [
+          {
+            "name": "situacao",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "ABERTA",
+              "enum": [
+                "ABERTA",
+                "RESOLVIDA"
+              ]
+            }
+          },
+          {
+            "name": "busca",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "minLength": 0
+            }
+          },
+          {
+            "name": "categoria",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DOCUMENTACAO",
+                "CADASTRO",
+                "CONTATO",
+                "UC",
+                "DUPLICIDADE"
+              ]
+            }
+          },
+          {
+            "name": "responsavelId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "associadoId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "desde",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "ate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "ordem",
+            "in": "query",
+            "description": "identificadaEm, associado, categoria ou resolvidaEm; com - na frente, decrescente",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "identificadaEm, associado, categoria ou resolvidaEm; com - na frente, decrescente"
+            }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0,
+              "maximum": 100000,
+              "minimum": 0
+            }
+          },
+          {
+            "name": "tamanho",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginaPendencias"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Pendências"
+        ],
+        "summary": "Abre uma pendência manual (pendencias:tratar)",
+        "operationId": "abrirPendencia",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NovaPendenciaRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Aberta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetalhePendencia"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pendencias/{id}/resolucao": {
+      "post": {
+        "tags": [
+          "Pendências"
+        ],
+        "summary": "Resolve com motivo a pendência manual ou a de documento duplicado (pendencias:tratar)",
+        "operationId": "resolverPendencia",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolucaoPendenciaRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "409": {
+            "description": "PENDENCIA_AUTOMATICA (fecha sozinha quando o cadastro for corrigido), PENDENCIA_RESOLVIDA ou CONFLITO_CONCORRENTE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetalhePendencia"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pendencias/{id}/correcao-documento": {
+      "post": {
+        "tags": [
+          "Pendências"
+        ],
+        "summary": "Corrige o CPF/CNPJ do associado dentro da pendência de duplicidade ou de cadastro; registra no histórico e resolve a pendência (pendencias:tratar)",
+        "operationId": "corrigirDocumentoPendencia",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrecaoDocumentoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "DOCUMENTO_INVALIDO ou DADOS_INVALIDOS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetalhePendencia"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "DOCUMENTO_JA_CADASTRADO, CORRECAO_NAO_PERMITIDA, PENDENCIA_RESOLVIDA ou CONFLITO_CONCORRENTE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetalhePendencia"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pendencias/{id}/atribuicao": {
+      "post": {
+        "tags": [
+          "Pendências"
+        ],
+        "summary": "Atribui (ou tira) o responsável; o novo responsável é avisado (pendencias:tratar)",
+        "operationId": "atribuirPendencia",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AtribuicaoPendenciaRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "409": {
+            "description": "PENDENCIA_RESOLVIDA ou CONFLITO_CONCORRENTE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetalhePendencia"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pendencias/verificacao": {
+      "post": {
+        "tags": [
+          "Pendências"
+        ],
+        "summary": "Confere as regras automáticas em todos os associados (carga inicial) (pendencias:tratar)",
+        "operationId": "verificarPendencias",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificacaoPendencias"
                 }
               }
             }
@@ -5656,6 +5977,38 @@
                   "items": {
                     "$ref": "#/components/schemas/PerfilDisponivel"
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pendencias/{id}": {
+      "get": {
+        "tags": [
+          "Pendências"
+        ],
+        "summary": "Pendência com o tratamento (pendencias:consultar)",
+        "operationId": "obterPendencia",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "PENDENCIA_NAO_ENCONTRADA",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetalhePendencia"
                 }
               }
             }
@@ -10038,6 +10391,306 @@
           "versao"
         ]
       },
+      "NovaPendenciaRequest": {
+        "type": "object",
+        "properties": {
+          "associadoId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "categoria": {
+            "type": "string",
+            "enum": [
+              "DOCUMENTACAO",
+              "CADASTRO",
+              "CONTATO",
+              "UC",
+              "DUPLICIDADE"
+            ]
+          },
+          "descricao": {
+            "type": "string",
+            "maxLength": 600,
+            "minLength": 0
+          },
+          "responsavelId": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "associadoId",
+          "categoria",
+          "descricao"
+        ]
+      },
+      "AssociadoDaPendencia": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nome": {
+            "type": "string"
+          },
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "PF",
+              "PJ"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "nome",
+          "tipo"
+        ]
+      },
+      "CadastroDuplicidade": {
+        "type": "object",
+        "description": "Um dos cadastros da duplicidade (documento mascarado)",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nome": {
+            "type": "string"
+          },
+          "documentoMascarado": {
+            "type": "string"
+          },
+          "cadastradoEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ucs": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "cadastradoEm",
+          "documentoMascarado",
+          "id",
+          "nome",
+          "ucs"
+        ]
+      },
+      "DetalhePendencia": {
+        "type": "object",
+        "properties": {
+          "pendencia": {
+            "$ref": "#/components/schemas/Pendencia"
+          },
+          "eventos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EventoPendencia"
+            }
+          },
+          "cadastros": {
+            "type": "array",
+            "description": "Só na duplicidade",
+            "items": {
+              "$ref": "#/components/schemas/CadastroDuplicidade"
+            }
+          }
+        },
+        "required": [
+          "cadastros",
+          "eventos",
+          "pendencia"
+        ]
+      },
+      "EventoPendencia": {
+        "type": "object",
+        "properties": {
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "IDENTIFICADA",
+              "ATRIBUIDA",
+              "DOCUMENTO_CORRIGIDO",
+              "RESOLVIDA",
+              "RESOLVIDA_PELO_SISTEMA"
+            ]
+          },
+          "detalhe": {
+            "type": "string"
+          },
+          "autor": {
+            "$ref": "#/components/schemas/Autor",
+            "description": "Ausente: o sistema"
+          },
+          "ocorridoEm": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "ocorridoEm",
+          "tipo"
+        ]
+      },
+      "Pendencia": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "associado": {
+            "$ref": "#/components/schemas/AssociadoDaPendencia"
+          },
+          "categoria": {
+            "type": "string",
+            "enum": [
+              "DOCUMENTACAO",
+              "CADASTRO",
+              "CONTATO",
+              "UC",
+              "DUPLICIDADE"
+            ]
+          },
+          "descricao": {
+            "type": "string"
+          },
+          "automatica": {
+            "type": "boolean",
+            "description": "Aberta por regra automática (fecha sozinha)"
+          },
+          "regra": {
+            "type": "string",
+            "enum": [
+              "DOCUMENTO_OBRIGATORIO",
+              "SEM_MEIO_DE_CONTATO",
+              "DOCUMENTO_DUPLICADO"
+            ]
+          },
+          "referencia": {
+            "type": "string",
+            "description": "Tipo de documento faltante ou id do outro associado da duplicidade"
+          },
+          "situacao": {
+            "type": "string",
+            "enum": [
+              "ABERTA",
+              "RESOLVIDA"
+            ]
+          },
+          "responsavel": {
+            "$ref": "#/components/schemas/Autor"
+          },
+          "identificadaEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "identificadaPor": {
+            "$ref": "#/components/schemas/Autor",
+            "description": "Ausente: identificada pelo sistema"
+          },
+          "resolvidaEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "resolvidaPor": {
+            "$ref": "#/components/schemas/Autor",
+            "description": "Ausente com resolvidaEm: resolvida pelo sistema"
+          },
+          "resolucao": {
+            "type": "string"
+          },
+          "versao": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "associado",
+          "automatica",
+          "categoria",
+          "descricao",
+          "id",
+          "identificadaEm",
+          "situacao",
+          "versao"
+        ]
+      },
+      "ResolucaoPendenciaRequest": {
+        "type": "object",
+        "properties": {
+          "versao": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "motivo": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "motivo",
+          "versao"
+        ]
+      },
+      "CorrecaoDocumentoRequest": {
+        "type": "object",
+        "description": "CPF/CNPJ correto e o motivo",
+        "properties": {
+          "versao": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "documento": {
+            "type": "string",
+            "maxLength": 30,
+            "minLength": 0
+          },
+          "motivo": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "documento",
+          "motivo",
+          "versao"
+        ]
+      },
+      "AtribuicaoPendenciaRequest": {
+        "type": "object",
+        "properties": {
+          "versao": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "responsavelId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Ausente: sem responsável"
+          }
+        },
+        "required": [
+          "versao"
+        ]
+      },
+      "VerificacaoPendencias": {
+        "type": "object",
+        "properties": {
+          "associadosConferidos": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "required": [
+          "associadosConferidos"
+        ]
+      },
       "InstituicaoRequest": {
         "type": "object",
         "properties": {
@@ -11207,7 +11860,9 @@
               "UC_IDENTIFICADA_MANUALMENTE",
               "CONFLITO_DETECTADO",
               "FATURA_REGISTRADA",
-              "DESCARTADA"
+              "DESCARTADA",
+              "REPROCESSADA",
+              "SEGUNDA_VIA_REGISTRADA"
             ]
           },
           "ocorridoEm": {
@@ -11956,6 +12611,72 @@
           "codigo",
           "nome",
           "permissoes"
+        ]
+      },
+      "ContagensPendencias": {
+        "type": "object",
+        "description": "Pendências em aberto, sem os filtros",
+        "properties": {
+          "abertas": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "associados": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "documentos": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ucs": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "abertas",
+          "associados",
+          "documentos",
+          "ucs"
+        ]
+      },
+      "PaginaPendencias": {
+        "type": "object",
+        "properties": {
+          "itens": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Pendencia"
+            }
+          },
+          "pagina": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tamanho": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalItens": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalPaginas": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "contagens": {
+            "$ref": "#/components/schemas/ContagensPendencias"
+          }
+        },
+        "required": [
+          "contagens",
+          "itens",
+          "pagina",
+          "tamanho",
+          "totalItens",
+          "totalPaginas"
         ]
       },
       "PaginaAuditoria": {

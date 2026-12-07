@@ -514,6 +514,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pendencias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pendências abertas ou resolvidas, com busca (associado ou descrição), filtros e as contagens das abertas (pendencias:consultar) */
+        get: operations["listarPendencias"];
+        put?: never;
+        /** Abre uma pendência manual (pendencias:tratar) */
+        post: operations["abrirPendencia"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pendencias/{id}/resolucao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resolve com motivo a pendência manual ou a de documento duplicado (pendencias:tratar) */
+        post: operations["resolverPendencia"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pendencias/{id}/correcao-documento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Corrige o CPF/CNPJ do associado dentro da pendência de duplicidade ou de cadastro; registra no histórico e resolve a pendência (pendencias:tratar) */
+        post: operations["corrigirDocumentoPendencia"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pendencias/{id}/atribuicao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Atribui (ou tira) o responsável; o novo responsável é avisado (pendencias:tratar) */
+        post: operations["atribuirPendencia"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pendencias/verificacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confere as regras automáticas em todos os associados (carga inicial) (pendencias:tratar) */
+        post: operations["verificarPendencias"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notificacoes/{id}/leitura": {
         parameters: {
             query?: never;
@@ -1609,6 +1695,23 @@ export interface paths {
         };
         /** Perfis atribuíveis e suas permissões (usuarios:consultar) */
         get: operations["listarPerfis"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pendencias/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pendência com o tratamento (pendencias:consultar) */
+        get: operations["obterPendencia"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3147,6 +3250,101 @@ export interface components {
             fim: string;
             motivo: string;
         };
+        NovaPendenciaRequest: {
+            /** Format: int64 */
+            associadoId: number;
+            /** @enum {string} */
+            categoria: "DOCUMENTACAO" | "CADASTRO" | "CONTATO" | "UC" | "DUPLICIDADE";
+            descricao: string;
+            /** Format: int64 */
+            responsavelId?: number;
+        };
+        AssociadoDaPendencia: {
+            /** Format: int64 */
+            id: number;
+            nome: string;
+            /** @enum {string} */
+            tipo: "PF" | "PJ";
+        };
+        /** @description Um dos cadastros da duplicidade (documento mascarado) */
+        CadastroDuplicidade: {
+            /** Format: int64 */
+            id: number;
+            nome: string;
+            documentoMascarado: string;
+            /** Format: date-time */
+            cadastradoEm: string;
+            /** Format: int64 */
+            ucs: number;
+        };
+        DetalhePendencia: {
+            pendencia: components["schemas"]["Pendencia"];
+            eventos: components["schemas"]["EventoPendencia"][];
+            /** @description Só na duplicidade */
+            cadastros: components["schemas"]["CadastroDuplicidade"][];
+        };
+        EventoPendencia: {
+            /** @enum {string} */
+            tipo: "IDENTIFICADA" | "ATRIBUIDA" | "DOCUMENTO_CORRIGIDO" | "RESOLVIDA" | "RESOLVIDA_PELO_SISTEMA";
+            detalhe?: string;
+            /** @description Ausente: o sistema */
+            autor?: components["schemas"]["Autor"];
+            /** Format: date-time */
+            ocorridoEm: string;
+        };
+        Pendencia: {
+            /** Format: int64 */
+            id: number;
+            associado: components["schemas"]["AssociadoDaPendencia"];
+            /** @enum {string} */
+            categoria: "DOCUMENTACAO" | "CADASTRO" | "CONTATO" | "UC" | "DUPLICIDADE";
+            descricao: string;
+            /** @description Aberta por regra automática (fecha sozinha) */
+            automatica: boolean;
+            /** @enum {string} */
+            regra?: "DOCUMENTO_OBRIGATORIO" | "SEM_MEIO_DE_CONTATO" | "DOCUMENTO_DUPLICADO";
+            /** @description Tipo de documento faltante ou id do outro associado da duplicidade */
+            referencia?: string;
+            /** @enum {string} */
+            situacao: "ABERTA" | "RESOLVIDA";
+            responsavel?: components["schemas"]["Autor"];
+            /** Format: date-time */
+            identificadaEm: string;
+            /** @description Ausente: identificada pelo sistema */
+            identificadaPor?: components["schemas"]["Autor"];
+            /** Format: date-time */
+            resolvidaEm?: string;
+            /** @description Ausente com resolvidaEm: resolvida pelo sistema */
+            resolvidaPor?: components["schemas"]["Autor"];
+            resolucao?: string;
+            /** Format: int64 */
+            versao: number;
+        };
+        ResolucaoPendenciaRequest: {
+            /** Format: int64 */
+            versao: number;
+            motivo: string;
+        };
+        /** @description CPF/CNPJ correto e o motivo */
+        CorrecaoDocumentoRequest: {
+            /** Format: int64 */
+            versao: number;
+            documento: string;
+            motivo: string;
+        };
+        AtribuicaoPendenciaRequest: {
+            /** Format: int64 */
+            versao: number;
+            /**
+             * Format: int64
+             * @description Ausente: sem responsável
+             */
+            responsavelId?: number;
+        };
+        VerificacaoPendencias: {
+            /** Format: int32 */
+            associadosConferidos: number;
+        };
         InstituicaoRequest: {
             nome: string;
         };
@@ -3796,6 +3994,29 @@ export interface components {
             codigo: "ADMINISTRADOR";
             nome: string;
             permissoes: string[];
+        };
+        /** @description Pendências em aberto, sem os filtros */
+        ContagensPendencias: {
+            /** Format: int64 */
+            abertas: number;
+            /** Format: int64 */
+            associados: number;
+            /** Format: int64 */
+            documentos: number;
+            /** Format: int64 */
+            ucs: number;
+        };
+        PaginaPendencias: {
+            itens: components["schemas"]["Pendencia"][];
+            /** Format: int32 */
+            pagina: number;
+            /** Format: int32 */
+            tamanho: number;
+            /** Format: int64 */
+            totalItens: number;
+            /** Format: int32 */
+            totalPaginas: number;
+            contagens: components["schemas"]["ContagensPendencias"];
         };
         PaginaAuditoria: {
             itens: components["schemas"]["RegistroAuditoria"][];
@@ -5714,6 +5935,169 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VinculoUsina"];
+                };
+            };
+        };
+    };
+    listarPendencias: {
+        parameters: {
+            query?: {
+                situacao?: "ABERTA" | "RESOLVIDA";
+                busca?: string;
+                categoria?: "DOCUMENTACAO" | "CADASTRO" | "CONTATO" | "UC" | "DUPLICIDADE";
+                responsavelId?: number;
+                associadoId?: number;
+                desde?: string;
+                ate?: string;
+                /** @description identificadaEm, associado, categoria ou resolvidaEm; com - na frente, decrescente */
+                ordem?: string;
+                pagina?: number;
+                tamanho?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaPendencias"];
+                };
+            };
+        };
+    };
+    abrirPendencia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NovaPendenciaRequest"];
+            };
+        };
+        responses: {
+            /** @description Aberta */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetalhePendencia"];
+                };
+            };
+        };
+    };
+    resolverPendencia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolucaoPendenciaRequest"];
+            };
+        };
+        responses: {
+            /** @description PENDENCIA_AUTOMATICA (fecha sozinha quando o cadastro for corrigido), PENDENCIA_RESOLVIDA ou CONFLITO_CONCORRENTE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetalhePendencia"];
+                };
+            };
+        };
+    };
+    corrigirDocumentoPendencia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorrecaoDocumentoRequest"];
+            };
+        };
+        responses: {
+            /** @description DOCUMENTO_INVALIDO ou DADOS_INVALIDOS */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetalhePendencia"];
+                };
+            };
+            /** @description DOCUMENTO_JA_CADASTRADO, CORRECAO_NAO_PERMITIDA, PENDENCIA_RESOLVIDA ou CONFLITO_CONCORRENTE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetalhePendencia"];
+                };
+            };
+        };
+    };
+    atribuirPendencia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AtribuicaoPendenciaRequest"];
+            };
+        };
+        responses: {
+            /** @description PENDENCIA_RESOLVIDA ou CONFLITO_CONCORRENTE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetalhePendencia"];
+                };
+            };
+        };
+    };
+    verificarPendencias: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VerificacaoPendencias"];
                 };
             };
         };
@@ -8106,6 +8490,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PerfilDisponivel"][];
+                };
+            };
+        };
+    };
+    obterPendencia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description PENDENCIA_NAO_ENCONTRADA */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetalhePendencia"];
                 };
             };
         };
