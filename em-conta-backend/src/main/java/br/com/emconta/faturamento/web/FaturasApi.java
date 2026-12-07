@@ -231,7 +231,9 @@ final class FaturasApi {
                         "UC_IDENTIFICADA_MANUALMENTE",
                         "CONFLITO_DETECTADO",
                         "FATURA_REGISTRADA",
-                        "DESCARTADA"
+                        "DESCARTADA",
+                        "REPROCESSADA",
+                        "SEGUNDA_VIA_REGISTRADA"
                     })
             String tipo,
 
