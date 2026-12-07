@@ -337,14 +337,49 @@ export const routes: RouteRecordRaw[] = [
         component: LoteFaturasPage,
         meta: { permissao: 'faturas-concessionaria:consultar' },
       },
-      // Cobranças, links e renegociação: demonstração (cobrancas.mock.ts, links.mock.ts, lote.mock.ts).
-      { path: 'financeiro/cobrancas', name: 'cobrancas', component: CobrancasPage },
-      { path: 'financeiro/cobrancas/nova', name: 'cobranca-nova', component: GerarCobrancaPage },
-      { path: 'financeiro/cobrancas/lote', name: 'cobrancas-lote', component: GerarLotePage },
-      { path: 'financeiro/cobrancas/:id(\\d+)', name: 'cobranca', component: CobrancaPage },
-      { path: 'financeiro/links', name: 'links', component: LinksPage },
-      { path: 'financeiro/links/renegociar', name: 'renegociacao', component: RenegociacaoPage },
-      { path: 'financeiro/links/:id(\\d+)', name: 'link', component: LinkPage },
+      // Cobranças, links e renegociação (M12): dados da API.
+      {
+        path: 'financeiro/cobrancas',
+        name: 'cobrancas',
+        component: CobrancasPage,
+        meta: { permissao: 'cobrancas:consultar' },
+      },
+      {
+        path: 'financeiro/cobrancas/nova',
+        name: 'cobranca-nova',
+        component: GerarCobrancaPage,
+        meta: { permissao: 'cobrancas:emitir' },
+      },
+      {
+        path: 'financeiro/cobrancas/lote',
+        name: 'cobrancas-lote',
+        component: GerarLotePage,
+        meta: { permissao: 'cobrancas:emitir' },
+      },
+      {
+        path: 'financeiro/cobrancas/:id(\\d+)',
+        name: 'cobranca',
+        component: CobrancaPage,
+        meta: { permissao: 'cobrancas:consultar' },
+      },
+      {
+        path: 'financeiro/links',
+        name: 'links',
+        component: LinksPage,
+        meta: { permissao: 'cobrancas:consultar' },
+      },
+      {
+        path: 'financeiro/links/renegociar',
+        name: 'renegociacao',
+        component: RenegociacaoPage,
+        meta: { permissao: 'cobrancas:emitir' },
+      },
+      {
+        path: 'financeiro/links/:id(\\d+)',
+        name: 'link',
+        component: LinkPage,
+        meta: { permissao: 'cobrancas:consultar' },
+      },
       // Funil de vendas (M10) e Documentos: dados da API.
       {
         path: 'funil',

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useQuery } from '@tanstack/vue-query'
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -11,24 +12,41 @@ import CampoEntrada from '@/shared/components/CampoEntrada.vue'
 import CampoEscolhaFiltro from '@/shared/components/CampoEscolhaFiltro.vue'
 import JanelaFigma from '@/shared/components/JanelaFigma.vue'
 
-import { ASSOCIADOS_COBRANCA } from './cobrancas.mock'
-import { criarLink, vencimentoEmDiasUteis, type Link, type MeioLink } from './links.mock'
+import { useHttpClient } from '@/app/injection'
+import { listarAssociados } from '@/features/associados/associados-api'
+
+import { criarLink, vencimentoEmDiasUteis, type Link } from './links-api'
 
 /**
  * "Criar link de renegociação" (OV-F13, lido pelo MCP figma): a cobrança avulsa por link — nome,
  * associado, descrição, valor, meio de pagamento, prazo e tipo (única). Ligar "Renegociação de
  * débitos" leva ao assistente de renegociação, que preenche o valor com as cobranças vencidas e
- * mantém o vínculo com elas. O link criado é demonstrativo.
+ * mantém o vínculo com elas. O link Pix é criado na Solução 360; cartão está fora do escopo atual.
  */
 const aberta = defineModel<boolean>('aberta', { required: true })
 const emit = defineEmits<{ criado: [link: Link] }>()
 const router = useRouter()
+const http = useHttpClient()
 
-const associado = ref('Juliana Martins Rocha')
+const associados = useQuery({
+  queryKey: ['links', 'associados'],
+  queryFn: () =>
+    listarAssociados(http, { busca: '', pagina: 0, tamanho: 100, ordenacao: 'NOME' } as never),
+  enabled: aberta,
+})
+const opcoesAssociado = computed(() =>
+  (associados.data.value?.itens ?? []).map((a) => ({ valor: String(a.id), rotulo: a.nome })),
+)
+const associado = ref('')
+const nomeAssociado = computed(
+  () => opcoesAssociado.value.find((o) => o.valor === associado.value)?.rotulo ?? '',
+)
+const falha = ref<string | null>(null)
+const enviando = ref(false)
 const nome = ref('')
 const descricao = ref('')
 const valor = ref('')
-const meio = ref<MeioLink>('Pix')
+const meio = ref('Pix')
 const prazo = ref('5')
 const tipo = ref('Única')
 const tentou = ref(false)
@@ -37,42 +55,51 @@ const primeiroNome = (n: string) => n.split(' ')[0]
 watch(aberta, (v) => {
   if (!v) return
   tentou.value = false
-  nome.value = `Cobrança avulsa — ${primeiroNome(associado.value)}`
+  nome.value = `Cobrança avulsa — ${primeiroNome(nomeAssociado.value)}`
+  falha.value = null
   descricao.value = ''
   valor.value = ''
   prazo.value = '5'
 })
-watch(associado, (a) => (nome.value = `Cobrança avulsa — ${primeiroNome(a)}`))
+watch(nomeAssociado, (a) => (nome.value = `Cobrança avulsa — ${primeiroNome(a)}`))
 
 const numero = computed(() => Number(valor.value.replace(/[^\d,]/g, '').replace(',', '.')))
 const erros = computed(() => ({
   nome: nome.value.trim() ? null : 'Informe o nome do link.',
   valor: numero.value > 0 ? null : 'Informe um valor maior que zero.',
   prazo: Number(prazo.value) > 0 ? null : 'Informe o prazo em dias úteis.',
+  associado: associado.value ? null : 'Escolha o associado.',
 }))
 
-function criar() {
+async function criar() {
   tentou.value = true
-  if (Object.values(erros.value).some(Boolean)) return
-  const a = ASSOCIADOS_COBRANCA.find((x) => x.nome === associado.value)
-  const link = criarLink({
-    associado: associado.value,
-    documento: a?.documento ?? '',
-    finalidade: 'AVULSA',
-    meio: meio.value,
-    debitos: [],
-    juros: 0,
-    avulso: numero.value,
-    descricao: descricao.value.trim() || 'Cobrança avulsa',
-    vencimento: vencimentoEmDiasUteis(Number(prazo.value)),
-  })
-  aberta.value = false
-  emit('criado', link)
+  if (Object.values(erros.value).some(Boolean) || enviando.value) return
+  enviando.value = true
+  falha.value = null
+  try {
+    const link = await criarLink(http, {
+      associadoId: Number(associado.value),
+      finalidade: 'AVULSA',
+      valor: Math.round(numero.value * 100) / 100,
+      descricao: descricao.value.trim() || nome.value.trim(),
+      validoAte: vencimentoEmDiasUteis(Number(prazo.value)),
+    })
+    aberta.value = false
+    emit('criado', link)
+  } catch (e) {
+    const detalhe = (e as { problem?: { detail?: string } }).problem?.detail
+    falha.value = detalhe ?? 'Não foi possível criar o link. Tente de novo.'
+  } finally {
+    enviando.value = false
+  }
 }
 
 function renegociar() {
   aberta.value = false
-  void router.push({ name: 'renegociacao', query: { associado: associado.value } })
+  void router.push({
+    name: 'renegociacao',
+    query: associado.value ? { associado: associado.value } : {},
+  })
 }
 </script>
 
@@ -96,7 +123,7 @@ function renegociar() {
         v-model="associado"
         rotulo="Associado"
         formulario
-        :opcoes="ASSOCIADOS_COBRANCA.map((a) => ({ valor: a.nome, rotulo: a.nome }))"
+        :opcoes="[{ valor: '', rotulo: 'Selecione' }, ...opcoesAssociado]"
       />
     </div>
     <CampoEntrada v-model="descricao" rotulo="Descrição" placeholder="Segunda via de documento" />
@@ -112,10 +139,7 @@ function renegociar() {
         v-model="meio"
         rotulo="Meio de pagamento"
         formulario
-        :opcoes="[
-          { valor: 'Pix', rotulo: 'Pix' },
-          { valor: 'Cartão de crédito', rotulo: 'Cartão de crédito' },
-        ]"
+        :opcoes="[{ valor: 'Pix', rotulo: 'Pix (cartão de crédito: fora do escopo atual)' }]"
       />
     </div>
     <div class="dupla">
@@ -132,6 +156,7 @@ function renegociar() {
         :opcoes="[{ valor: 'Única', rotulo: 'Única' }]"
       />
     </div>
+    <AvisoCaixa v-if="falha" tom="erro" compacto>{{ falha }}</AvisoCaixa>
     <AvisoCaixa tom="info" suave :icone="informacao18">
       Para débitos vencidos, use “Renegociar débitos” para manter o vínculo com as cobranças de
       origem.
@@ -139,7 +164,9 @@ function renegociar() {
     <template #rodape>
       <span class="espaco" />
       <BotaoAcao @click="aberta = false">Cancelar</BotaoAcao>
-      <BotaoAcao variante="primario" :icone="link19" @click="criar">Criar link</BotaoAcao>
+      <BotaoAcao variante="primario" :icone="link19" :desabilitado="enviando" @click="criar">
+        Criar link
+      </BotaoAcao>
     </template>
   </JanelaFigma>
 </template>

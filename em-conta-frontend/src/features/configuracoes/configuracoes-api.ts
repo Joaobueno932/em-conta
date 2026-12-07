@@ -77,6 +77,8 @@ export const ROTULO_ACAO: Record<string, string> = {
 export const ROTULO_UNIDADE: Record<Parametro['unidade'], [string, string]> = {
   HORAS: ['hora', 'horas'],
   DIAS: ['dia', 'dias'],
+  PERCENTUAL: ['%', '%'],
+  DIA_DO_MES: ['(dia do mês)', '(dia do mês)'],
 }
 
 export const ROTULO_CAMPO_EMPRESA: Record<string, string> = {
@@ -167,6 +169,7 @@ export const AREA_NOTIFICACAO: Record<TipoNotificacao, string> = {
   CONTRATO_ASSINADO: 'Contratos e assinaturas',
   CONTRATO_RECUSADO: 'Contratos e assinaturas',
   IMPORTACAO_FATURA_COM_ERRO: 'Faturas',
+  COBRANCA_VENCIDA: 'Cobranças',
 }
 
 export function obterMinhaConta(http: HttpClient) {

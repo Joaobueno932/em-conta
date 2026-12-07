@@ -1,10 +1,8 @@
 <script setup lang="ts">
-import { useQuery, useQueryClient } from '@tanstack/vue-query'
+import { useQuery } from '@tanstack/vue-query'
 import { computed, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 
-import alerta14 from '@/shared/assets/figma/alerta-14-erro.svg'
-import check14 from '@/shared/assets/figma/check-14-destaque-forte.svg'
 import check22 from '@/shared/assets/figma/check-circulo-22-destaque.svg'
 import compartilhar19 from '@/shared/assets/figma/compartilhar-19-texto.svg'
 import copiar19 from '@/shared/assets/figma/copiar-19-branco.svg'
@@ -16,11 +14,11 @@ import AvisoCaixa from '@/shared/components/AvisoCaixa.vue'
 import BotaoAcao from '@/shared/components/BotaoAcao.vue'
 import TrilhaNavegacao from '@/shared/components/TrilhaNavegacao.vue'
 import { avisar } from '@/shared/components/use-avisos'
+import { useHttpClient } from '@/app/injection'
 
-import { buscarPorCodigo } from './cobrancas.mock'
 import JanelaCompartilharLink from './JanelaCompartilharLink.vue'
 import JanelaPreviaLink from './JanelaPreviaLink.vue'
-import { chavesLinks, obterLink, registrarCompartilhamento, total } from './links.mock'
+import { chavesLinks, obterLink } from './links-api'
 import SeloLink from './SeloLink.vue'
 
 /**
@@ -30,30 +28,32 @@ import SeloLink from './SeloLink.vue'
  * (OV-F15). As cobranças de origem não mudam com o link (política de baixa ainda não definida).
  */
 const route = useRoute()
-const queryClient = useQueryClient()
+const http = useHttpClient()
 const id = computed(() => Number(route.params.id))
 
+// O detalhe consulta a situação do Pix na Solução 360.
 const consulta = useQuery({
   queryKey: computed(() => chavesLinks.detalhe(id.value)),
-  queryFn: () => obterLink(id.value),
+  queryFn: () => obterLink(http, id.value),
+  retry: false,
 })
 const link = computed(() => consulta.data.value ?? null)
-const ativo = computed(() => link.value?.situacao === 'ATIVO' && !!link.value.url)
+const ativo = computed(() => link.value?.situacao === 'ATIVO' && !!link.value.pixCopiaCola)
+const origem = computed(() => (link.value?.origem ? link.value.origem.split(', ') : []))
 
 const moeda = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
 const ICONE_PASSO = { CONCLUIDO: check22, FALHA: x22, PENDENTE: relogio22 }
 
-function copiar() {
-  avisar('Link copiado', 'Cole o link no canal combinado com o associado.', undefined, 'info')
+async function copiar() {
+  if (link.value?.pixCopiaCola)
+    await navigator.clipboard?.writeText(link.value.pixCopiaCola).catch(() => undefined)
+  avisar('Pix copiado', 'Cole o código no canal combinado com o associado.', undefined, 'info')
 }
 const previaAberta = ref(false)
 const compartilharAberta = ref(false)
-async function aoCompartilhar(canal: string) {
-  if (!link.value) return
-  registrarCompartilhamento(link.value.id, canal)
-  await queryClient.invalidateQueries({ queryKey: chavesLinks.todas })
-  avisar('Envio confirmado', 'Registro adicionado ao histórico (demonstração).')
+function aoCompartilhar(canal: string) {
+  avisar('Mensagem copiada', `Envie pelo ${canal} combinado com o associado.`, undefined, 'info')
 }
 </script>
 
@@ -78,7 +78,7 @@ async function aoCompartilhar(canal: string) {
             <div class="titulo">
               <h1>{{ link.nome }}</h1>
               <SeloLink :situacao="link.situacao" />
-              <SeloLink :pago="!!link.pagamento" />
+              <SeloLink :pago="link.pago" />
             </div>
             <p class="contexto">
               {{ link.codigo }} ·
@@ -88,11 +88,14 @@ async function aoCompartilhar(canal: string) {
               · {{ link.associado }}
             </p>
             <p class="nota-estados">
-              Situação do link e pagamento são independentes · estados propostos até o mapeamento da
-              integração (DP-12)
+              Situação do link e pagamento são independentes · pagamento consultado na Solução 360
             </p>
           </div>
-          <BotaoAcao :icone="olho19" :desabilitado="!link.url" @click="previaAberta = true">
+          <BotaoAcao
+            :icone="olho19"
+            :desabilitado="!link.pixCopiaCola"
+            @click="previaAberta = true"
+          >
             Abrir prévia
           </BotaoAcao>
           <BotaoAcao
@@ -103,53 +106,32 @@ async function aoCompartilhar(canal: string) {
             Compartilhar
           </BotaoAcao>
           <BotaoAcao variante="primario" :icone="copiar19" :desabilitado="!ativo" @click="copiar">
-            Copiar link
+            Copiar Pix
           </BotaoAcao>
         </div>
       </header>
 
-      <AvisoCaixa v-if="link.pagamento" tom="sucesso" compacto>
+      <AvisoCaixa v-if="link.pago" tom="sucesso" compacto>
         Pagamento confirmado no link. A atualização das cobranças de origem depende da política de
         baixa ainda não definida.
       </AvisoCaixa>
       <AvisoCaixa v-else-if="link.situacao === 'FALHA'" tom="erro" compacto>
-        A Solução 360 não retornou o link. Nenhum link foi enviado ao associado.
+        A Solução 360 não retornou o link{{ link.falha ? `: ${link.falha}` : '' }}. Nenhum link foi
+        enviado ao associado.
       </AvisoCaixa>
 
       <div class="colunas">
         <div class="principal">
-          <section v-if="link.debitos.length" class="cartao" aria-labelledby="titulo-debitos">
+          <section v-if="origem.length" class="cartao" aria-labelledby="titulo-debitos">
             <div class="titulo-cartao">
               <h2 id="titulo-debitos">Débitos de origem</h2>
-              <span>{{
-                plural(link.debitos.length, 'cobrança vencida', 'cobranças vencidas')
-              }}</span>
+              <span>{{ plural(origem.length, 'cobrança vencida', 'cobranças vencidas') }}</span>
             </div>
             <ul class="debitos">
-              <li v-for="d in link.debitos" :key="d.codigo">
-                <component
-                  :is="buscarPorCodigo(d.codigo) ? RouterLink : 'span'"
-                  :to="
-                    buscarPorCodigo(d.codigo)
-                      ? { name: 'cobranca', params: { id: buscarPorCodigo(d.codigo)!.id } }
-                      : undefined
-                  "
-                  class="debito"
+              <li v-for="codigo in origem" :key="codigo">
+                <span class="debito"
+                  ><strong class="c-id">{{ codigo }}</strong></span
                 >
-                  <span class="incluido" aria-label="Incluído">
-                    <img :src="check14" alt="" width="14.4" height="14.4" />
-                  </span>
-                  <strong class="c-id">{{ d.codigo }}</strong>
-                  <span class="c-comp">{{ d.competencia }}</span>
-                  <span class="c-venc">{{ d.vencimento }}</span>
-                  <span class="c-valor">{{ moeda(d.valor) }}</span>
-                  <span class="c-valor">{{ moeda(d.pago) }}</span>
-                  <strong class="c-aberto">{{ moeda(d.valor - d.pago) }}</strong>
-                  <span class="vencida">
-                    <img :src="alerta14" alt="" width="14.4" height="14.4" />
-                    Vencida
-                  </span>
-                </component>
               </li>
             </ul>
             <AvisoCaixa tom="alerta" compacto>
@@ -161,32 +143,18 @@ async function aoCompartilhar(canal: string) {
           <section class="cartao" aria-labelledby="titulo-composicao">
             <h2 id="titulo-composicao">Composição do valor</h2>
             <dl class="composicao">
-              <div v-if="link.debitos.length">
+              <div>
                 <dt>
-                  Valor dos débitos
-                  <span>{{
-                    plural(link.debitos.length, 'cobrança de origem', 'cobranças de origem')
-                  }}</span>
-                </dt>
-                <dd>{{ moeda(total({ ...link, juros: 0 })) }}</dd>
-              </div>
-              <div v-else>
-                <dt>
-                  Valor da cobrança avulsa
+                  {{
+                    origem.length ? 'Débitos e encargos renegociados' : 'Valor da cobrança avulsa'
+                  }}
                   <span>{{ link.descricao }}</span>
                 </dt>
-                <dd>{{ moeda(link.avulso ?? 0) }}</dd>
-              </div>
-              <div v-if="link.debitos.length">
-                <dt>
-                  Juros e multa
-                  <span>Calculados pela configuração do cliente</span>
-                </dt>
-                <dd class="ajuste">{{ moeda(link.juros) }}</dd>
+                <dd>{{ moeda(link.valor) }}</dd>
               </div>
               <div class="total">
                 <dt>Total a pagar</dt>
-                <dd>{{ moeda(total(link)) }}</dd>
+                <dd>{{ moeda(link.valor) }}</dd>
               </div>
             </dl>
           </section>
@@ -196,21 +164,14 @@ async function aoCompartilhar(canal: string) {
               <h2 id="titulo-pagamentos">Pagamentos confirmados</h2>
               <span>Retornos da integração</span>
             </div>
-            <template v-if="link.pagamento">
-              <AvisoCaixa tom="sucesso" suave>
-                Pago com {{ link.meio === 'Pix' ? 'Pix' : 'cartão de crédito' }} em
-                {{ link.pagamento.data }} · confirmado pela integração
-              </AvisoCaixa>
-              <p class="par">
-                <span>Valor pago</span>
-                <strong>{{ moeda(link.pagamento.valor) }}</strong>
-              </p>
-            </template>
+            <AvisoCaixa v-if="link.pago" tom="sucesso" suave>
+              Pago com Pix · confirmado pela Solução 360
+            </AvisoCaixa>
             <template v-else>
               <p class="vazio">Nenhum pagamento confirmado. Criar o link não significa receber.</p>
               <p class="par">
                 <span>Saldo do link</span>
-                <strong>{{ moeda(total(link)) }}</strong>
+                <strong>{{ moeda(link.valor) }}</strong>
               </p>
             </template>
           </section>
@@ -239,19 +200,18 @@ async function aoCompartilhar(canal: string) {
             <RouterLink :to="{ name: 'associados', query: { busca: link.associado } }" class="nome">
               {{ link.associado }}
             </RouterLink>
-            <span class="documento">PF · {{ link.documento }}</span>
           </section>
 
           <section class="cartao cartao--endereco" aria-labelledby="titulo-endereco">
             <h2 id="titulo-endereco">
-              {{ link.finalidade === 'RENEGOCIACAO' ? 'Link de renegociação' : 'Link de cobrança' }}
+              {{ link.finalidade === 'RENEGOCIACAO' ? 'Pix da renegociação' : 'Pix da cobrança' }}
             </h2>
             <span class="url">
-              <span>{{ link.url ?? 'Não retornado pela integração' }}</span>
+              <span>{{ link.pixCopiaCola ?? 'Não retornado pela integração' }}</span>
               <button
                 v-if="ativo"
                 type="button"
-                aria-label="Copiar endereço do link"
+                aria-label="Copiar Pix copia e cola"
                 @click="copiar"
               >
                 <img :src="copiar19Destaque" alt="" width="19.2" height="19.2" />
@@ -286,10 +246,6 @@ async function aoCompartilhar(canal: string) {
                 <dd>Única</dd>
               </div>
               <div>
-                <dt>Prazo</dt>
-                <dd>5 dias úteis</dd>
-              </div>
-              <div>
                 <dt>Criado em</dt>
                 <dd>{{ link.criado }}</dd>
               </div>
@@ -312,16 +268,11 @@ async function aoCompartilhar(canal: string) {
                 <dd>Solução 360 (Devex)</dd>
               </div>
               <div>
-                <dt>Conexão</dt>
-                <dd>Em Conta — produção</dd>
-              </div>
-              <div>
                 <dt>ID externo</dt>
                 <dd>{{ link.idExterno ?? '—' }}</dd>
               </div>
             </dl>
           </section>
-          <p class="nota-dados">Dados ilustrativos</p>
         </aside>
       </div>
 

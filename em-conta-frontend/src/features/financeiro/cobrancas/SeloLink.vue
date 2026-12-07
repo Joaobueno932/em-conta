@@ -6,7 +6,7 @@ import link14 from '@/shared/assets/figma/link-14-destaque-forte.svg'
 import relogio14 from '@/shared/assets/figma/relogio-14-texto2.svg'
 import x14 from '@/shared/assets/figma/x-circulo-14-erro.svg'
 
-import type { SituacaoLink } from './links.mock'
+import type { SituacaoLink } from './links-api'
 
 /**
  * Selos "Situação do link" e "Pagamento" (LK-01, lidos pelo MCP figma): 4 × 9/11 px, raio de 14 px,

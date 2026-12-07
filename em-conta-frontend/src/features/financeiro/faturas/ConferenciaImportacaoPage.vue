@@ -65,6 +65,7 @@ const ROTULOS: Record<string, string> = {
   leituraFim: 'Fim da leitura',
   consumoKwh: 'Consumo (kWh)',
   energiaCompensadaKwh: 'Energia compensada (kWh)',
+  tarifaKwh: 'Tarifa (R$/kWh)',
   numeroUc: 'Número da UC',
 }
 
@@ -76,6 +77,7 @@ const form = reactive({
   leituraFim: '',
   consumoKwh: '',
   energiaCompensadaKwh: '',
+  tarifaKwh: '',
 })
 watch(
   importacao,
@@ -89,6 +91,7 @@ watch(
     form.leituraFim = d.leituraFim ?? ''
     form.consumoKwh = d.consumoKwh == null ? '' : String(d.consumoKwh)
     form.energiaCompensadaKwh = d.energiaCompensadaKwh == null ? '' : String(d.energiaCompensadaKwh)
+    form.tarifaKwh = d.tarifaKwh == null ? '' : String(d.tarifaKwh)
   },
   { immediate: true },
 )
@@ -101,6 +104,7 @@ const dados = (): DadosFatura => ({
   leituraFim: form.leituraFim || undefined,
   consumoKwh: numero(form.consumoKwh),
   energiaCompensadaKwh: numero(form.energiaCompensadaKwh),
+  tarifaKwh: numero(form.tarifaKwh),
 })
 
 function atualizar(nova?: Importacao) {
@@ -324,6 +328,13 @@ const ocupado = computed(
               ajuda="Em branco se não constar — não é zero"
               :maximo="14"
               :erro="erros.energiaCompensadaKwh"
+            />
+            <CampoEntrada
+              v-model="form.tarifaKwh"
+              rotulo="Tarifa (R$/kWh)"
+              ajuda="Preço unitário com tributos do consumo; base da cobrança"
+              :maximo="14"
+              :erro="erros.tarifaKwh"
             />
           </div>
           <p class="ajuda">

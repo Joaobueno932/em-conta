@@ -21,22 +21,22 @@ import pix20 from '@/shared/assets/figma/pix-20-texto.svg'
 import relogio22 from '@/shared/assets/figma/relogio-22-texto3.svg'
 import renegociar19 from '@/shared/assets/figma/renegociar-19-branco.svg'
 import x22 from '@/shared/assets/figma/x-circulo-22-erro.svg'
-import { faturasDemo } from './faturas-cobranca.mock'
 import AvisoCaixa from '@/shared/components/AvisoCaixa.vue'
 import BotaoAcao from '@/shared/components/BotaoAcao.vue'
 import CartaoValor from '@/shared/components/CartaoValor.vue'
 import TrilhaNavegacao from '@/shared/components/TrilhaNavegacao.vue'
 import { avisar } from '@/shared/components/use-avisos'
+import { useHttpClient } from '@/app/injection'
 
 import {
-  associadoCobranca,
   chavesCobrancas,
   disponibilizar,
+  novaTentativa,
   obterCobranca,
   saldo,
-  tentarNovamente,
+  urlPdf,
   type Cobranca,
-} from './cobrancas.mock'
+} from './cobrancas-api'
 import JanelaDisponibilizar from './JanelaDisponibilizar.vue'
 import SeloCobranca from './SeloCobranca.vue'
 
@@ -48,21 +48,42 @@ import SeloCobranca from './SeloCobranca.vue'
  */
 const route = useRoute()
 const queryClient = useQueryClient()
+const http = useHttpClient()
 const id = computed(() => Number(route.params.id))
 
 const consulta = useQuery({
   queryKey: computed(() => chavesCobrancas.detalhe(id.value)),
-  queryFn: () => obterCobranca(id.value),
+  queryFn: () => obterCobranca(http, id.value),
+  retry: false,
 })
 const cobranca = computed(() => consulta.data.value ?? null)
-const cadastro = computed(() =>
-  cobranca.value ? associadoCobranca(cobranca.value.associado) : undefined,
+/** Boleto registrado na Solução 360 (linha digitável recebida). */
+const emitida = computed(
+  () =>
+    !!cobranca.value && !['PROCESSANDO', 'FALHA', 'CANCELADA'].includes(cobranca.value.situacao),
 )
-const emitida = computed(() => !!cobranca.value && cobranca.value.recebido !== null)
 const fatura = computed(() =>
-  cobranca.value?.faturaOrigem
-    ? faturasDemo().find((f) => f.codigo === cobranca.value?.faturaOrigem)
+  cobranca.value?.faturaId
+    ? {
+        id: cobranca.value.faturaId,
+        codigo: cobranca.value.faturaOrigem ?? `#${cobranca.value.faturaId}`,
+      }
     : undefined,
+)
+const encargos = computed(() => {
+  const c = cobranca.value?.composicao
+  return c ? (c.juros ?? 0) + (c.multa ?? 0) + (c.acrescimo ?? 0) - (c.desconto ?? 0) : 0
+})
+const sincronizacao = computed(() =>
+  consulta.dataUpdatedAt.value
+    ? new Date(consulta.dataUpdatedAt.value).toLocaleString('pt-BR', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : '—',
 )
 
 const moeda = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -70,7 +91,8 @@ const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um :
 const ICONE_PASSO = { CONCLUIDO: check22, FALHA: x22, PENDENTE: relogio22, ANDAMENTO: carregando22 }
 
 function legendaSaldo(c: Cobranca) {
-  if (c.recebido === null) return 'Disponível após emissão'
+  if (!['AGUARDANDO', 'VENCIDA', 'PARCIAL', 'PAGA'].includes(c.situacao))
+    return 'Disponível após emissão'
   if (!saldo(c)) return 'Quitada'
   if (c.situacao === 'VENCIDA' || c.situacao === 'PARCIAL') {
     const [dia, mes, ano] = (c.vencimento ?? '').split('/').map(Number)
@@ -84,37 +106,65 @@ const ultimoPagamento = (c: Cobranca) =>
 async function atualizar() {
   await queryClient.invalidateQueries({ queryKey: chavesCobrancas.todas })
 }
+const enviando = ref(false)
 async function aoTentarNovamente() {
-  if (!cobranca.value) return
-  tentarNovamente(cobranca.value.id)
-  await atualizar()
+  if (!cobranca.value || enviando.value) return
+  enviando.value = true
+  try {
+    queryClient.setQueryData(
+      chavesCobrancas.detalhe(id.value),
+      await novaTentativa(http, cobranca.value.id),
+    )
+    await atualizar()
+  } catch {
+    avisar(
+      'Não foi possível tentar novamente',
+      'Recarregue a página e tente de novo.',
+      undefined,
+      'info',
+    )
+  } finally {
+    enviando.value = false
+  }
 }
-function aoAtualizarSituacao() {
+async function aoAtualizarSituacao() {
+  await consulta.refetch()
   avisar(
     'Situação consultada',
-    'O sistema externo ainda não retornou boleto e Pix (demonstração).',
+    cobranca.value?.situacao === 'PROCESSANDO'
+      ? 'A Solução 360 ainda não retornou boleto e Pix. A consulta automática continua.'
+      : 'Situação atualizada.',
     undefined,
     'info',
   )
 }
 function baixar() {
-  avisar(
-    'Download iniciado',
-    'Arquivo demonstrativo — nenhum documento real é baixado.',
-    undefined,
-    'info',
-  )
+  if (!cobranca.value) return
+  window.open(urlPdf(cobranca.value.id), '_blank', 'noopener')
 }
-function copiar(meio: string) {
+async function copiar(meio: string, codigo: string | null) {
+  if (codigo) await navigator.clipboard?.writeText(codigo).catch(() => undefined)
   avisar(`Código do ${meio} copiado`, undefined, undefined, 'info')
 }
 
 const disponibilizarAberta = ref(false)
 async function aoDisponibilizar(canais: string[]) {
   if (!cobranca.value) return
-  disponibilizar(cobranca.value.id, canais)
-  await atualizar()
-  avisar('Envio confirmado', 'Registro adicionado ao histórico (demonstração).')
+  try {
+    queryClient.setQueryData(
+      chavesCobrancas.detalhe(id.value),
+      await disponibilizar(http, cobranca.value.id, canais),
+    )
+    await atualizar()
+    avisar('Envio confirmado', 'Registro adicionado ao histórico.')
+  } catch {
+    avisar(
+      'Não foi possível disponibilizar',
+      'O boleto ainda não foi registrado.',
+      undefined,
+      'info',
+    )
+  }
 }
 </script>
 
@@ -141,7 +191,7 @@ async function aoDisponibilizar(canais: string[]) {
               <SeloCobranca :situacao="cobranca.situacao" />
             </div>
             <p class="contexto">
-              Competência {{ cobranca.competencia }} · PF · {{ cobranca.documento }} · Responsável:
+              Competência {{ cobranca.competencia }} · UC {{ cobranca.ucs[0]?.uc }} · Gerada por
               {{ cobranca.responsavel }}
             </p>
           </div>
@@ -150,13 +200,18 @@ async function aoDisponibilizar(canais: string[]) {
               Atualizar situação
             </BotaoAcao>
           </template>
-          <template v-else-if="cobranca.situacao === 'FALHA'">
-            <BotaoAcao variante="primario" :icone="atualizar19Branco" @click="aoTentarNovamente">
+          <template v-else-if="cobranca.situacao === 'FALHA' || cobranca.emissaoIncerta">
+            <BotaoAcao
+              variante="primario"
+              :icone="atualizar19Branco"
+              :desabilitado="enviando"
+              @click="aoTentarNovamente"
+            >
               Tentar novamente
             </BotaoAcao>
           </template>
           <template v-else>
-            <BotaoAcao :icone="baixar19" :desabilitado="!cobranca.disponibilizacao" @click="baixar">
+            <BotaoAcao :icone="baixar19" :desabilitado="!emitida" @click="baixar">
               Baixar fatura
             </BotaoAcao>
             <BotaoAcao
@@ -166,7 +221,7 @@ async function aoDisponibilizar(canais: string[]) {
               :desabilitado="!saldo(cobranca)"
               :para="
                 saldo(cobranca)
-                  ? { name: 'renegociacao', query: { associado: cobranca.associado } }
+                  ? { name: 'renegociacao', query: { associado: String(cobranca.associadoId) } }
                   : undefined
               "
             >
@@ -176,7 +231,7 @@ async function aoDisponibilizar(canais: string[]) {
               v-else
               variante="primario"
               :icone="enviar19"
-              :desabilitado="!cadastro"
+              :desabilitado="!emitida"
               @click="disponibilizarAberta = true"
             >
               Disponibilizar ao associado
@@ -209,7 +264,7 @@ async function aoDisponibilizar(canais: string[]) {
                 rotulo="Recebido"
                 :valor="cobranca.recebido === null ? '—' : moeda(cobranca.recebido)"
                 :legenda="
-                  cobranca.recebido === null
+                  !emitida
                     ? 'Disponível após emissão'
                     : cobranca.pagamentos.length
                       ? plural(
@@ -234,7 +289,7 @@ async function aoDisponibilizar(canais: string[]) {
           <section class="cartao" aria-labelledby="titulo-composicao">
             <div class="titulo-cartao">
               <h2 id="titulo-composicao">Composição do valor</h2>
-              <span>Conforme regra de cobrança configurada</span>
+              <span>Modelo Associação: kWh compensado × tarifa × (1 − desconto)</span>
             </div>
             <dl class="composicao">
               <div>
@@ -246,14 +301,18 @@ async function aoDisponibilizar(canais: string[]) {
               </div>
               <div>
                 <dt>
-                  Juros e multa
-                  <span>Nenhum valor aplicado nesta cobrança</span>
+                  Juros, multa e acréscimos pagos
+                  <span>{{
+                    encargos
+                      ? 'Valores discriminados pela Solução 360 na baixa'
+                      : 'Nenhum valor aplicado nesta cobrança'
+                  }}</span>
                 </dt>
-                <dd class="ajuste">{{ moeda(0) }}</dd>
+                <dd class="ajuste">{{ moeda(encargos) }}</dd>
               </div>
               <div class="total">
                 <dt>Total da cobrança</dt>
-                <dd>{{ moeda(cobranca.valor) }}</dd>
+                <dd>{{ moeda(cobranca.valor + encargos) }}</dd>
               </div>
             </dl>
           </section>
@@ -334,7 +393,6 @@ async function aoDisponibilizar(canais: string[]) {
             >
               {{ cobranca.associado }}
             </RouterLink>
-            <span class="documento">PF · {{ cobranca.documento }}</span>
             <span v-for="u in cobranca.ucs" :key="u.uc" class="uc">
               <img :src="casa17" alt="" width="16.8" height="16.8" />
               {{ u.nome }} · UC {{ u.uc }}{{ u.concessionaria ? ` · ${u.concessionaria}` : '' }}
@@ -344,7 +402,7 @@ async function aoDisponibilizar(canais: string[]) {
               :to="{ name: 'fatura', params: { id: fatura.id } }"
               class="origem"
             >
-              Fatura de origem: {{ fatura.codigo }} (v1) →
+              Fatura de origem: {{ fatura.codigo }} →
             </RouterLink>
           </section>
 
@@ -362,10 +420,7 @@ async function aoDisponibilizar(canais: string[]) {
               <div>
                 <dt>Vencimento</dt>
                 <dd>
-                  {{
-                    cobranca.vencimento ??
-                    (cobranca.situacao === 'PROCESSANDO' ? 'definido no retorno da emissão' : '—')
-                  }}
+                  {{ cobranca.vencimento || '—' }}
                 </dd>
               </div>
               <div v-if="emitida">
@@ -377,11 +432,15 @@ async function aoDisponibilizar(canais: string[]) {
 
           <section class="cartao" aria-labelledby="titulo-documento">
             <h2 id="titulo-documento">Documento da fatura</h2>
-            <button v-if="cobranca.disponibilizacao" type="button" class="arquivo" @click="baixar">
+            <button v-if="emitida" type="button" class="arquivo" @click="baixar">
               <img :src="arquivo19" alt="" width="19.2" height="19.2" />
               <span>
-                <strong>fatura-{{ cobranca.codigo }}.pdf</strong>
-                <span>Documento final · disponibilizado em {{ cobranca.disponibilizacao }}</span>
+                <strong>boleto-{{ cobranca.codigo }}.pdf</strong>
+                <span>{{
+                  cobranca.disponibilizacao
+                    ? `Documento final · disponibilizado em ${cobranca.disponibilizacao}`
+                    : 'Documento final pronto · aguardando a disponibilização'
+                }}</span>
               </span>
               <img :src="baixar19Destaque" alt="Baixar" width="19.2" height="19.2" />
             </button>
@@ -389,7 +448,6 @@ async function aoDisponibilizar(canais: string[]) {
               Documento final indisponível: a fatura só pode ser disponibilizada após o retorno do
               boleto e do Pix.
             </AvisoCaixa>
-            <p v-else class="vazio">Documento final pronto · aguardando a disponibilização.</p>
           </section>
 
           <section class="cartao" aria-labelledby="titulo-meios">
@@ -412,7 +470,7 @@ async function aoDisponibilizar(canais: string[]) {
                   <button
                     type="button"
                     :aria-label="`Copiar código do ${m.tipo}`"
-                    @click="copiar(m.tipo)"
+                    @click="copiar(m.tipo, m.codigo)"
                   >
                     <img :src="copiar18" alt="" width="18" height="18" />
                   </button>
@@ -440,23 +498,21 @@ async function aoDisponibilizar(canais: string[]) {
               </div>
               <div>
                 <dt>ID externo</dt>
-                <dd>{{ cobranca.idExterno }}</dd>
+                <dd>{{ cobranca.idExterno || '—' }}</dd>
               </div>
               <div>
                 <dt>Última sincronização</dt>
-                <dd>19/10/2026 10:05</dd>
+                <dd>{{ sincronizacao }}</dd>
               </div>
             </dl>
           </section>
-          <p class="nota-dados">Dados ilustrativos</p>
         </aside>
       </div>
 
       <JanelaDisponibilizar
-        v-if="cadastro"
         v-model:aberta="disponibilizarAberta"
         :codigo="cobranca.codigo"
-        :associado="cadastro"
+        :associado="cobranca.associado"
         @confirmar="aoDisponibilizar"
       />
     </template>

@@ -31,12 +31,20 @@
       "description": "Fazendas, usinas e vínculos cadastrais com UCs"
     },
     {
+      "name": "Integração Devex",
+      "description": "Eventos recebidos da Solução 360"
+    },
+    {
       "name": "Documentos",
       "description": "Modelos de documento, versões e prévia"
     },
     {
       "name": "Faturas da concessionária",
       "description": "Importação, conferência e registro por UC e competência"
+    },
+    {
+      "name": "Cobranças",
+      "description": "Cobranças emitidas na Solução 360 (boleto híbrido e Pix)"
     },
     {
       "name": "Autenticação",
@@ -49,6 +57,10 @@
     {
       "name": "Funil",
       "description": "Funil de vendas: oportunidades, etapas, resultado e visão geral"
+    },
+    {
+      "name": "Links de pagamento",
+      "description": "Links Pix (renegociação e avulso) na Solução 360"
     },
     {
       "name": "Contratos",
@@ -361,7 +373,9 @@
                 "LEMBRETE_ASSINATURA_HORAS",
                 "INADIMPLENCIA_DESCADASTRAMENTO_DIAS",
                 "PRAZO_DESCADASTRO_DIAS",
-                "INADIMPLENCIA_LIMITACAO_RATEIO_DIAS"
+                "INADIMPLENCIA_LIMITACAO_RATEIO_DIAS",
+                "COBRANCA_DESCONTO_PERCENTUAL",
+                "COBRANCA_DIA_VENCIMENTO"
               ]
             }
           }
@@ -410,7 +424,8 @@
                 "PENDENCIA_ATRIBUIDA",
                 "CONTRATO_ASSINADO",
                 "CONTRATO_RECUSADO",
-                "IMPORTACAO_FATURA_COM_ERRO"
+                "IMPORTACAO_FATURA_COM_ERRO",
+                "COBRANCA_VENCIDA"
               ]
             }
           }
@@ -1311,6 +1326,48 @@
         }
       }
     },
+    "/api/v1/associados/{id}/modelo-comercial": {
+      "put": {
+        "tags": [
+          "Associados"
+        ],
+        "summary": "Define o modelo comercial do associado (Associação, Locação, Autoconsumo ou Varejo); nulo limpa (associados:editar)",
+        "operationId": "definirModeloComercial",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModeloComercialRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "409": {
+            "description": "CONFLITO_CONCORRENTE: versão desatualizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Associado"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/associados/{id}/contatos/{contatoId}": {
       "put": {
         "tags": [
@@ -2035,7 +2092,8 @@
                 "CADASTRO",
                 "CONTATO",
                 "UC",
-                "DUPLICIDADE"
+                "DUPLICIDADE",
+                "FINANCEIRO"
               ]
             }
           },
@@ -2737,6 +2795,128 @@
         "responses": {
           "204": {
             "description": "Lidas"
+          }
+        }
+      }
+    },
+    "/api/v1/links": {
+      "get": {
+        "tags": [
+          "Links de pagamento"
+        ],
+        "summary": "Links de pagamento (cobrancas:consultar)",
+        "operationId": "listarLinks",
+        "parameters": [
+          {
+            "name": "busca",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "minLength": 0
+            }
+          },
+          {
+            "name": "situacao",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 20,
+              "minLength": 0
+            }
+          },
+          {
+            "name": "finalidade",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "RENEGOCIACAO",
+                "AVULSA"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LinkPagamento"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Links de pagamento"
+        ],
+        "summary": "Cria link Pix na Solução 360 (cobrancas:emitir)",
+        "operationId": "criarLink",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NovoLinkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkPagamento"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integracoes/devex/eventos/{id}/reprocessamento": {
+      "post": {
+        "tags": [
+          "Integração Devex"
+        ],
+        "summary": "Processa de novo um evento guardado (cobrancas:emitir)",
+        "operationId": "reprocessarEventoDevex",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -3867,6 +4047,385 @@
                 "schema": {
                   "type": "string",
                   "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cobrancas": {
+      "get": {
+        "tags": [
+          "Cobranças"
+        ],
+        "summary": "Lista com filtros e somas (cobrancas:consultar)",
+        "operationId": "listarCobrancas",
+        "parameters": [
+          {
+            "name": "inicio",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "fim",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "situacao",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "PROCESSANDO",
+                  "AGUARDANDO",
+                  "VENCIDA",
+                  "PARCIAL",
+                  "PAGA",
+                  "RENEGOCIADA",
+                  "FALHA",
+                  "CANCELADA"
+                ]
+              }
+            }
+          },
+          {
+            "name": "associadoId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "ucId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "competencia",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 7,
+              "minLength": 0
+            }
+          },
+          {
+            "name": "busca",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "minLength": 0
+            }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0,
+              "maximum": 100000,
+              "minimum": 0
+            }
+          },
+          {
+            "name": "tamanho",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginaCobrancas"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Cobranças"
+        ],
+        "summary": "Gera a cobrança e envia à Solução 360; o registro do boleto é assíncrono (cobrancas:emitir)",
+        "operationId": "emitirCobranca",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NovaCobrancaRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cobranca"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cobrancas/{id}/vencimento": {
+      "post": {
+        "tags": [
+          "Cobranças"
+        ],
+        "summary": "Novo vencimento; recusado se o boleto já tem pagamento (cobrancas:cancelar)",
+        "operationId": "alterarVencimentoCobranca",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VencimentoCobrancaRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cobranca"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cobrancas/{id}/nova-tentativa": {
+      "post": {
+        "tags": [
+          "Cobranças"
+        ],
+        "summary": "Nova tentativa da emissão com falha ou incerta, na mesma cobrança (cobrancas:emitir)",
+        "operationId": "novaTentativaCobranca",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cobranca"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cobrancas/{id}/disponibilizacao": {
+      "post": {
+        "tags": [
+          "Cobranças"
+        ],
+        "summary": "Registra a disponibilização ao associado, só depois do registro (cobrancas:disponibilizar)",
+        "operationId": "disponibilizarCobranca",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DisponibilizacaoCobrancaRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cobranca"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cobrancas/{id}/cancelamento": {
+      "post": {
+        "tags": [
+          "Cobranças"
+        ],
+        "summary": "Cancela na Solução 360; recusado se o boleto já tem pagamento (cobrancas:cancelar)",
+        "operationId": "cancelarCobranca",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelamentoCobrancaRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cobranca"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cobrancas/lotes": {
+      "post": {
+        "tags": [
+          "Cobranças"
+        ],
+        "summary": "Gera e envia as cobranças das UCs; resultado por UC, sem interromper nas falhas (cobrancas:emitir)",
+        "operationId": "gerarLoteCobrancas",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoteCobrancasRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ResultadoLoteCobranca"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cobrancas/lotes/conferencia": {
+      "post": {
+        "tags": [
+          "Cobranças"
+        ],
+        "summary": "Aptidão de cada UC do lote (cobrancas:emitir)",
+        "operationId": "conferirLoteCobrancas",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConferenciaLoteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ConferenciaCobranca"
+                  }
                 }
               }
             }
@@ -6670,6 +7229,77 @@
         }
       }
     },
+    "/api/v1/renegociacoes/associados": {
+      "get": {
+        "tags": [
+          "Links de pagamento"
+        ],
+        "summary": "Associados com cobranças vencidas (cobrancas:consultar)",
+        "operationId": "associadosComDebitos",
+        "parameters": [
+          {
+            "name": "busca",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "minLength": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AssociadoComDebitos"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/renegociacoes/associados/{id}/debitos": {
+      "get": {
+        "tags": [
+          "Links de pagamento"
+        ],
+        "summary": "Cobranças vencidas do associado (cobrancas:consultar)",
+        "operationId": "debitosVencidos",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DebitoVencido"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/perfis": {
       "get": {
         "tags": [
@@ -6768,7 +7398,9 @@
                 "LEMBRETE_ASSINATURA_HORAS",
                 "INADIMPLENCIA_DESCADASTRAMENTO_DIAS",
                 "PRAZO_DESCADASTRO_DIAS",
-                "INADIMPLENCIA_LIMITACAO_RATEIO_DIAS"
+                "INADIMPLENCIA_LIMITACAO_RATEIO_DIAS",
+                "COBRANCA_DESCONTO_PERCENTUAL",
+                "COBRANCA_DIA_VENCIMENTO"
               ]
             }
           },
@@ -6915,6 +7547,72 @@
                   "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/PreferenciaNotificacao"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/links/{id}": {
+      "get": {
+        "tags": [
+          "Links de pagamento"
+        ],
+        "summary": "Detalhe do link, com a situação do Pix consultada na Solução 360 (cobrancas:consultar)",
+        "operationId": "obterLink",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkPagamento"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integracoes/devex/eventos": {
+      "get": {
+        "tags": [
+          "Integração Devex"
+        ],
+        "summary": "Eventos recebidos no webhook, sem o corpo (cobrancas:emitir)",
+        "operationId": "listarEventosDevex",
+        "parameters": [
+          {
+            "name": "situacao",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EventoDevex"
                   }
                 }
               }
@@ -7633,6 +8331,249 @@
                   "items": {
                     "$ref": "#/components/schemas/CandidatoContrato"
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cobrancas/{id}": {
+      "get": {
+        "tags": [
+          "Cobranças"
+        ],
+        "summary": "Detalhe com composição, pagamento e histórico (cobrancas:consultar)",
+        "operationId": "obterCobranca",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cobranca"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cobrancas/{id}/pdf": {
+      "get": {
+        "tags": [
+          "Cobranças"
+        ],
+        "summary": "PDF do boleto, depois do registro (cobrancas:consultar)",
+        "operationId": "pdfCobranca",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cobrancas/lotes/ucs": {
+      "get": {
+        "tags": [
+          "Cobranças"
+        ],
+        "summary": "UCs com fatura vigente na competência (cobrancas:emitir)",
+        "operationId": "ucsDoLote",
+        "parameters": [
+          {
+            "name": "competencia",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 7,
+              "minLength": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/UcComFatura"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cobrancas/exportacao": {
+      "get": {
+        "tags": [
+          "Cobranças"
+        ],
+        "summary": "CSV das cobranças do filtro (cobrancas:consultar)",
+        "operationId": "exportarCobrancas",
+        "parameters": [
+          {
+            "name": "inicio",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "fim",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "situacao",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "PROCESSANDO",
+                  "AGUARDANDO",
+                  "VENCIDA",
+                  "PARCIAL",
+                  "PAGA",
+                  "RENEGOCIADA",
+                  "FALHA",
+                  "CANCELADA"
+                ]
+              }
+            }
+          },
+          {
+            "name": "competencia",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 7,
+              "minLength": 0
+            }
+          },
+          {
+            "name": "busca",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "minLength": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cobrancas/contexto": {
+      "get": {
+        "tags": [
+          "Cobranças"
+        ],
+        "summary": "Base de cálculo e aptidão para gerar a cobrança de uma UC (cobrancas:emitir)",
+        "operationId": "contextoCobranca",
+        "parameters": [
+          {
+            "name": "ucId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "competencia",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 7,
+              "minLength": 0
+            }
+          },
+          {
+            "name": "tarifaKwh",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "vencimento",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConferenciaCobranca"
                 }
               }
             }
@@ -9439,7 +10380,9 @@
             "type": "string",
             "enum": [
               "HORAS",
-              "DIAS"
+              "DIAS",
+              "PERCENTUAL",
+              "DIA_DO_MES"
             ]
           },
           "valor": {
@@ -10724,6 +11667,16 @@
             "type": "integer",
             "format": "int64",
             "description": "Enviar de volta nas edições"
+          },
+          "modeloComercial": {
+            "type": "string",
+            "description": "Ausente: não informado (a cobrança fica bloqueada até informar)",
+            "enum": [
+              "ASSOCIACAO",
+              "LOCACAO",
+              "AUTOCONSUMO",
+              "VAREJO"
+            ]
           }
         },
         "required": [
@@ -10934,6 +11887,29 @@
           "criadoEm",
           "id",
           "numero",
+          "versao"
+        ]
+      },
+      "ModeloComercialRequest": {
+        "type": "object",
+        "description": "Modelo comercial do associado; nulo limpa",
+        "properties": {
+          "versao": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Versão da ficha lida"
+          },
+          "modelo": {
+            "type": "string",
+            "enum": [
+              "ASSOCIACAO",
+              "LOCACAO",
+              "AUTOCONSUMO",
+              "VAREJO"
+            ]
+          }
+        },
+        "required": [
           "versao"
         ]
       },
@@ -11356,7 +12332,8 @@
               "CADASTRO",
               "CONTATO",
               "UC",
-              "DUPLICIDADE"
+              "DUPLICIDADE",
+              "FINANCEIRO"
             ]
           },
           "descricao": {
@@ -11503,7 +12480,8 @@
               "CADASTRO",
               "CONTATO",
               "UC",
-              "DUPLICIDADE"
+              "DUPLICIDADE",
+              "FINANCEIRO"
             ]
           },
           "descricao": {
@@ -11982,6 +12960,140 @@
           "versao"
         ]
       },
+      "NovoLinkRequest": {
+        "type": "object",
+        "properties": {
+          "associadoId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "finalidade": {
+            "type": "string",
+            "enum": [
+              "RENEGOCIACAO",
+              "AVULSA"
+            ]
+          },
+          "valor": {
+            "type": "number"
+          },
+          "descricao": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 0
+          },
+          "validoAte": {
+            "type": "string",
+            "format": "date"
+          },
+          "cobrancaIds": {
+            "type": "array",
+            "description": "Cobranças vencidas renegociadas (finalidade RENEGOCIACAO)",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "maxItems": 100,
+            "minItems": 0
+          }
+        },
+        "required": [
+          "associadoId",
+          "descricao",
+          "finalidade",
+          "validoAte",
+          "valor"
+        ]
+      },
+      "LinkPagamento": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "codigo": {
+            "type": "string",
+            "example": "LNK-0001"
+          },
+          "associadoId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "associadoNome": {
+            "type": "string"
+          },
+          "finalidade": {
+            "type": "string",
+            "enum": [
+              "RENEGOCIACAO",
+              "AVULSA"
+            ]
+          },
+          "meio": {
+            "type": "string",
+            "enum": [
+              "PIX"
+            ]
+          },
+          "valor": {
+            "type": "number"
+          },
+          "descricao": {
+            "type": "string"
+          },
+          "validoAte": {
+            "type": "string",
+            "format": "date"
+          },
+          "pixCopiaCola": {
+            "type": "string"
+          },
+          "situacao": {
+            "type": "string",
+            "enum": [
+              "ATIVO",
+              "EXPIRADO",
+              "FALHA"
+            ]
+          },
+          "pago": {
+            "type": "boolean"
+          },
+          "falhaMotivo": {
+            "type": "string"
+          },
+          "cobrancasOrigem": {
+            "type": "string",
+            "description": "Códigos das cobranças renegociadas"
+          },
+          "idExterno": {
+            "type": "string"
+          },
+          "criadoEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "criadoPor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "associadoId",
+          "associadoNome",
+          "codigo",
+          "criadoEm",
+          "criadoPor",
+          "descricao",
+          "finalidade",
+          "id",
+          "meio",
+          "pago",
+          "situacao",
+          "validoAte",
+          "valor"
+        ]
+      },
       "InstituicaoRequest": {
         "type": "object",
         "properties": {
@@ -12079,6 +13191,10 @@
           "energiaCompensadaKwh": {
             "type": "number",
             "description": "Sem ela, a conferência fica pendente (não vira zero)"
+          },
+          "tarifaKwh": {
+            "type": "number",
+            "description": "Tarifa (R$/kWh, até 6 casas); opcional"
           }
         },
         "required": [
@@ -12131,6 +13247,10 @@
           },
           "energiaCompensadaKwh": {
             "type": "number"
+          },
+          "tarifaKwh": {
+            "type": "number",
+            "description": "Preço unitário com tributos do consumo (R$/kWh); ausente = não identificado"
           }
         }
       },
@@ -12836,6 +13956,506 @@
         "required": [
           "assinou",
           "signatarioId"
+        ]
+      },
+      "NovaCobrancaRequest": {
+        "type": "object",
+        "properties": {
+          "ucId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "competencia": {
+            "type": "string",
+            "example": "2026-09",
+            "maxLength": 7,
+            "minLength": 0
+          },
+          "tarifaKwh": {
+            "type": "number",
+            "description": "Só quando a fatura não traz a tarifa (R$/kWh, até 6 casas)"
+          },
+          "vencimento": {
+            "type": "string",
+            "format": "date",
+            "description": "Ausente: o sugerido pelo dia de vencimento configurado"
+          }
+        },
+        "required": [
+          "competencia",
+          "ucId"
+        ]
+      },
+      "Cobranca": {
+        "type": "object",
+        "description": "Detalhe; linha digitável e Pix só depois do registro",
+        "properties": {
+          "resumo": {
+            "$ref": "#/components/schemas/CobrancaResumo"
+          },
+          "faturaId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "faturaIdentificador": {
+            "type": "string"
+          },
+          "modeloComercial": {
+            "type": "string"
+          },
+          "energiaKwh": {
+            "type": "number"
+          },
+          "tarifaKwh": {
+            "type": "number"
+          },
+          "tarifaOrigem": {
+            "type": "string",
+            "enum": [
+              "FATURA",
+              "INFORMADA"
+            ]
+          },
+          "descontoPercentual": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "linhaDigitavel": {
+            "type": "string"
+          },
+          "codigoBarras": {
+            "type": "string"
+          },
+          "pixCopiaCola": {
+            "type": "string",
+            "description": "Pix copia e cola do boleto híbrido; ausente quando não veio"
+          },
+          "nossoNumero": {
+            "type": "string"
+          },
+          "tituloIdExterno": {
+            "type": "string"
+          },
+          "boletoIdExterno": {
+            "type": "string"
+          },
+          "situacaoTituloS360": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "situacaoBoletoS360": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "statusCnabS360": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pagamento": {
+            "$ref": "#/components/schemas/PagamentoCobranca"
+          },
+          "falhaMotivo": {
+            "type": "string"
+          },
+          "disponibilizadaEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "consultadaEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "eventos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EventoCobranca"
+            }
+          },
+          "versao": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "descontoPercentual",
+          "energiaKwh",
+          "eventos",
+          "faturaId",
+          "modeloComercial",
+          "pagamento",
+          "resumo",
+          "tarifaKwh",
+          "tarifaOrigem",
+          "versao"
+        ]
+      },
+      "CobrancaResumo": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "codigo": {
+            "type": "string",
+            "example": "COB-2609-0001"
+          },
+          "associadoId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "associadoNome": {
+            "type": "string"
+          },
+          "ucId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ucNumero": {
+            "type": "string"
+          },
+          "competencia": {
+            "type": "string",
+            "example": "2026-09"
+          },
+          "vencimento": {
+            "type": "string",
+            "format": "date"
+          },
+          "valor": {
+            "type": "number"
+          },
+          "recebido": {
+            "type": "number"
+          },
+          "situacao": {
+            "type": "string",
+            "enum": [
+              "PROCESSANDO",
+              "AGUARDANDO",
+              "VENCIDA",
+              "PARCIAL",
+              "PAGA",
+              "RENEGOCIADA",
+              "FALHA",
+              "CANCELADA"
+            ]
+          },
+          "emissaoIncerta": {
+            "type": "boolean"
+          },
+          "bloqueadaS360": {
+            "type": "boolean"
+          },
+          "faturaSubstituida": {
+            "type": "boolean"
+          },
+          "observacao": {
+            "type": "string"
+          },
+          "criadaEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "criadaPor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "associadoId",
+          "associadoNome",
+          "bloqueadaS360",
+          "codigo",
+          "competencia",
+          "criadaEm",
+          "criadaPor",
+          "emissaoIncerta",
+          "faturaSubstituida",
+          "id",
+          "situacao",
+          "ucId",
+          "ucNumero",
+          "valor",
+          "vencimento"
+        ]
+      },
+      "EventoCobranca": {
+        "type": "object",
+        "properties": {
+          "tipo": {
+            "type": "string"
+          },
+          "detalhe": {
+            "type": "string"
+          },
+          "autor": {
+            "type": "string",
+            "description": "Ausente: o sistema"
+          },
+          "ocorridoEm": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "ocorridoEm",
+          "tipo"
+        ]
+      },
+      "PagamentoCobranca": {
+        "type": "object",
+        "description": "Valores discriminados pela Solução 360",
+        "properties": {
+          "valorPago": {
+            "type": "number"
+          },
+          "juros": {
+            "type": "number"
+          },
+          "multa": {
+            "type": "number"
+          },
+          "desconto": {
+            "type": "number"
+          },
+          "acrescimo": {
+            "type": "number"
+          },
+          "dataBaixa": {
+            "type": "string",
+            "format": "date"
+          },
+          "dataCompensacao": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "VencimentoCobrancaRequest": {
+        "type": "object",
+        "properties": {
+          "versao": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "vencimento": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": [
+          "vencimento",
+          "versao"
+        ]
+      },
+      "DisponibilizacaoCobrancaRequest": {
+        "type": "object",
+        "properties": {
+          "canais": {
+            "type": "array",
+            "description": "EMAIL e/ou WHATSAPP",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 2,
+            "minItems": 0
+          }
+        },
+        "required": [
+          "canais"
+        ]
+      },
+      "CancelamentoCobrancaRequest": {
+        "type": "object",
+        "properties": {
+          "versao": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "motivo": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "motivo",
+          "versao"
+        ]
+      },
+      "ItemLoteRequest": {
+        "type": "object",
+        "properties": {
+          "ucId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tarifaKwh": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "ucId"
+        ]
+      },
+      "LoteCobrancasRequest": {
+        "type": "object",
+        "properties": {
+          "competencia": {
+            "type": "string",
+            "maxLength": 7,
+            "minLength": 0
+          },
+          "itens": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ItemLoteRequest"
+            },
+            "maxItems": 200,
+            "minItems": 0
+          },
+          "vencimento": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": [
+          "competencia",
+          "itens"
+        ]
+      },
+      "ResultadoLoteCobranca": {
+        "type": "object",
+        "properties": {
+          "ucId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "cobrancaId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "codigo": {
+            "type": "string"
+          },
+          "situacao": {
+            "type": "string"
+          },
+          "erro": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ucId"
+        ]
+      },
+      "ConferenciaLoteRequest": {
+        "type": "object",
+        "properties": {
+          "competencia": {
+            "type": "string",
+            "maxLength": 7,
+            "minLength": 0
+          },
+          "ucIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "maxItems": 200,
+            "minItems": 0
+          }
+        },
+        "required": [
+          "competencia",
+          "ucIds"
+        ]
+      },
+      "ConferenciaCobranca": {
+        "type": "object",
+        "description": "Base de cálculo e aptidão da UC na competência",
+        "properties": {
+          "ucId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "associadoId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "associadoNome": {
+            "type": "string"
+          },
+          "ucNumero": {
+            "type": "string"
+          },
+          "competencia": {
+            "type": "string"
+          },
+          "aptidao": {
+            "type": "string",
+            "enum": [
+              "APTA",
+              "ALERTA",
+              "IMPEDITIVA",
+              "EMITIDA"
+            ]
+          },
+          "motivos": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "faturaId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "energiaKwh": {
+            "type": "number"
+          },
+          "tarifaKwh": {
+            "type": "number"
+          },
+          "tarifaOrigem": {
+            "type": "string",
+            "enum": [
+              "FATURA",
+              "INFORMADA"
+            ]
+          },
+          "tarifaSugerida": {
+            "type": "number",
+            "description": "Última tarifa usada na UC, para pré-preencher"
+          },
+          "descontoPercentual": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "valor": {
+            "type": "number"
+          },
+          "vencimento": {
+            "type": "string",
+            "format": "date"
+          },
+          "modeloComercial": {
+            "type": "string"
+          },
+          "cobrancaExistenteId": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "aptidao",
+          "associadoId",
+          "associadoNome",
+          "competencia",
+          "motivos",
+          "ucId",
+          "ucNumero"
         ]
       },
       "ValidacaoTokenRequest": {
@@ -13785,6 +15405,10 @@
           "energiaCompensadaKwh": {
             "type": "number",
             "description": "Energia compensada (kWh); ausente quando não consta (não é zero)"
+          },
+          "tarifaKwh": {
+            "type": "number",
+            "description": "Tarifa (R$/kWh, até 6 casas): preço unitário com tributos do consumo"
           }
         },
         "required": [
@@ -14232,6 +15856,60 @@
           "version"
         ]
       },
+      "AssociadoComDebitos": {
+        "type": "object",
+        "properties": {
+          "associadoId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nome": {
+            "type": "string"
+          },
+          "cobrancas": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "associadoId",
+          "cobrancas",
+          "nome",
+          "total"
+        ]
+      },
+      "DebitoVencido": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "codigo": {
+            "type": "string"
+          },
+          "competencia": {
+            "type": "string"
+          },
+          "vencimento": {
+            "type": "string",
+            "format": "date"
+          },
+          "valor": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "codigo",
+          "competencia",
+          "id",
+          "valor",
+          "vencimento"
+        ]
+      },
       "PerfilDisponivel": {
         "type": "object",
         "properties": {
@@ -14515,7 +16193,8 @@
               "PENDENCIA_ATRIBUIDA",
               "CONTRATO_ASSINADO",
               "CONTRATO_RECUSADO",
-              "IMPORTACAO_FATURA_COM_ERRO"
+              "IMPORTACAO_FATURA_COM_ERRO",
+              "COBRANCA_VENCIDA"
             ]
           },
           "rotulo": {
@@ -14534,6 +16213,45 @@
           "obrigatoria",
           "rotulo",
           "tipo"
+        ]
+      },
+      "EventoDevex": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "situacao": {
+            "type": "string",
+            "enum": [
+              "RECEBIDO",
+              "PROCESSADO",
+              "IGNORADO",
+              "FALHA"
+            ]
+          },
+          "tentativas": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "erro": {
+            "type": "string"
+          },
+          "recebidoEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "processadoEm": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "recebidoEm",
+          "situacao",
+          "tentativas"
         ]
       },
       "InstituicaoResumo": {
@@ -15341,6 +17059,83 @@
           "contratada",
           "id",
           "numero"
+        ]
+      },
+      "PaginaCobrancas": {
+        "type": "object",
+        "properties": {
+          "itens": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CobrancaResumo"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "resumo": {
+            "$ref": "#/components/schemas/ResumoCobrancas"
+          }
+        },
+        "required": [
+          "itens",
+          "resumo",
+          "total"
+        ]
+      },
+      "ResumoCobrancas": {
+        "type": "object",
+        "description": "Somas do filtro; canceladas e com falha fora",
+        "properties": {
+          "emitido": {
+            "type": "number"
+          },
+          "recebido": {
+            "type": "number"
+          },
+          "aberto": {
+            "type": "number"
+          },
+          "vencido": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "aberto",
+          "emitido",
+          "recebido",
+          "vencido"
+        ]
+      },
+      "UcComFatura": {
+        "type": "object",
+        "properties": {
+          "ucId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ucNumero": {
+            "type": "string"
+          },
+          "associadoId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "associadoNome": {
+            "type": "string"
+          },
+          "faturaId": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "associadoId",
+          "associadoNome",
+          "faturaId",
+          "ucId",
+          "ucNumero"
         ]
       },
       "Csrf": {

@@ -25,9 +25,6 @@ import PaginacaoTabela from '@/shared/components/PaginacaoTabela.vue'
 import PopoverFiltros from '@/shared/components/PopoverFiltros.vue'
 import { avisar } from '@/shared/components/use-avisos'
 
-import { buscarPorCodigo, totalCobrancas } from '@/features/financeiro/cobrancas/cobrancas.mock'
-import { totalLinksDemo } from '@/features/financeiro/cobrancas/links.mock'
-
 import { useHttpClient } from '@/app/injection'
 
 import {
@@ -50,8 +47,8 @@ import SelosFatura from './SelosFatura.vue'
  * Financeiro — Faturas (FA-01 a FA-08, lidos pelo MCP figma), com o popover de filtros (OF-01),
  * a dica (OF-02), o menu da linha (OF-03), a seleção em lote (FA-05) e o aviso de importação
  * (FA-06). As linhas vêm da API (faturas-api.ts): faturas vigentes, importações em aberto (abrem a
- * conferência) e arquivos de lote sem UC (abrem o lote). As cobranças entram no M12: "Gerar
- * cobrança" fica desabilitado e nenhuma fatura tem cobrança vinculada. Busca, competência, filtros e
+ * conferência) e arquivos de lote sem UC (abrem o lote). "Gerar cobrança" abre a geração (M12)
+ * com a UC e a competência; em lote, a geração em lote da competência. Busca, competência, filtros e
  * página vivem na URL; sem competência na URL, todas aparecem.
  */
 const route = useRoute()
@@ -366,13 +363,11 @@ const LARGURAS_ESQUELETO = [180, 40, 130, 60, 110, 150, 120, 110]
         },
         {
           rotulo: 'Cobranças',
-          contagem: totalCobrancas(),
           para: { name: 'cobrancas' },
           ativa: false,
         },
         {
           rotulo: 'Links de renegociação',
-          contagem: totalLinksDemo(),
           para: { name: 'links' },
           ativa: false,
         },
@@ -390,8 +385,15 @@ const LARGURAS_ESQUELETO = [180, 40, 130, 60, 110, 150, 120, 110]
         <BotaoAcao
           variante="primario"
           :icone="fatura19"
-          desabilitado
-          title="A geração de cobranças entra com o módulo de cobrança (M12)."
+          :desabilitado="!aptasSelecionadas.length"
+          :para="
+            aptasSelecionadas.length
+              ? {
+                  name: 'cobrancas-lote',
+                  query: { competencia: aptasSelecionadas[0]!.competencia },
+                }
+              : undefined
+          "
         >
           Gerar cobranças ({{ aptasSelecionadas.length }})
         </BotaoAcao>
@@ -540,11 +542,7 @@ const LARGURAS_ESQUELETO = [180, 40, 130, 60, 110, 150, 120, 110]
               <td @click.stop>
                 <RouterLink
                   v-if="f.cobranca"
-                  :to="
-                    buscarPorCodigo(f.cobranca)
-                      ? { name: 'cobranca', params: { id: buscarPorCodigo(f.cobranca)!.id } }
-                      : { name: 'cobrancas', query: { busca: f.cobranca } }
-                  "
+                  :to="{ name: 'cobrancas', query: { busca: f.cobranca } }"
                   class="cobranca"
                 >
                   {{ f.cobranca }}

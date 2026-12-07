@@ -7,22 +7,18 @@ import BotaoAcao from '@/shared/components/BotaoAcao.vue'
 import ChipsFiltro from '@/shared/components/ChipsFiltro.vue'
 import JanelaFigma from '@/shared/components/JanelaFigma.vue'
 
-import type { AssociadoCobranca } from './cobrancas.mock'
-
 /**
  * "Disponibilizar fatura ao associado" (OV-F07): nada é enviado sem esta confirmação. Os canais
- * vêm do cadastro (e-mail e WhatsApp mascarados) e começam marcados; sem e-mail cadastrado, só o
- * WhatsApp aparece. O envio é demonstrativo.
+ * começam marcados. A disponibilização fica registrada no histórico da cobrança; o envio da mensagem
+ * pelos canais depende da integração de notificações (ainda não ligada à cobrança).
  */
-const props = defineProps<{ codigo: string; associado: AssociadoCobranca }>()
+defineProps<{ codigo: string; associado: string }>()
 const aberta = defineModel<boolean>('aberta', { required: true })
 const emit = defineEmits<{ confirmar: [canais: string[]] }>()
 
 const canais = computed(() => [
-  ...(props.associado.email
-    ? [{ valor: 'e-mail', rotulo: `E-mail · ${props.associado.email}` }]
-    : []),
-  { valor: 'WhatsApp', rotulo: `WhatsApp · ${props.associado.whatsapp}` },
+  { valor: 'EMAIL', rotulo: 'E-mail' },
+  { valor: 'WHATSAPP', rotulo: 'WhatsApp' },
 ])
 const marcados = ref<string[]>([])
 watch(aberta, (v) => {
@@ -44,12 +40,13 @@ function confirmar() {
     @fechar="aberta = false"
   >
     <p class="texto">
-      Envie a fatura {{ codigo }} e os meios de pagamento para {{ associado.nome }}. Nada é enviado
-      sem esta confirmação.
+      Envie a fatura {{ codigo }} e os meios de pagamento para {{ associado }}. Nada é enviado sem
+      esta confirmação.
     </p>
     <ChipsFiltro v-model="marcados" rotulo="Canais" :opcoes="canais" />
     <AvisoCaixa tom="alerta" suave>
-      Envio demonstrativo — nenhuma mensagem real é enviada no protótipo.
+      A disponibilização fica registrada no histórico. O envio da mensagem pelos canais ainda
+      depende da integração de notificações.
     </AvisoCaixa>
     <template #rodape>
       <span class="espaco" />

@@ -7,7 +7,7 @@ import reticencias19 from '@/shared/assets/figma/reticencias-19-texto2.svg'
 import ItemMenu from '@/shared/components/ItemMenu.vue'
 import PainelFlutuante from '@/shared/components/PainelFlutuante.vue'
 
-import type { Cobranca } from './cobrancas.mock'
+import type { Cobranca } from './cobrancas-api'
 
 /**
  * Menu "⋯" da linha de cobrança (OV-F04, lido pelo MCP figma): 250 px com ver detalhes, baixar a
@@ -22,7 +22,8 @@ function baixar() {
   aberto.value = false
   emit('baixar')
 }
-const comDocumento = () => !!props.cobranca.disponibilizacao
+/** Boleto registrado: tudo menos em processamento, falha e cancelada. */
+const comDocumento = () => !['PROCESSANDO', 'FALHA', 'CANCELADA'].includes(props.cobranca.situacao)
 const renegociavel = () => ['VENCIDA', 'PARCIAL'].includes(props.cobranca.situacao)
 </script>
 
@@ -56,7 +57,7 @@ const renegociavel = () => ['VENCIDA', 'PARCIAL'].includes(props.cobranca.situac
     <ItemMenu
       :icone="renegociar18"
       :desabilitado="!renegociavel()"
-      :para="{ name: 'renegociacao', query: { associado: cobranca.associado } }"
+      :para="{ name: 'renegociacao', query: { associado: String(cobranca.associadoId) } }"
     >
       Renegociar débitos
     </ItemMenu>

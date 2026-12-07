@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { useQueryClient } from '@tanstack/vue-query'
-import { computed, ref } from 'vue'
+import { useQuery, useQueryClient } from '@tanstack/vue-query'
+import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import alerta14 from '@/shared/assets/figma/alerta-14-erro.svg'
@@ -16,77 +16,93 @@ import fechar19 from '@/shared/assets/figma/fechar-19-texto.svg'
 import setaDireita19 from '@/shared/assets/figma/seta-direita-19-branco.svg'
 import setaEsquerda19 from '@/shared/assets/figma/seta-esquerda-19-texto.svg'
 import x14 from '@/shared/assets/figma/x-circulo-14-erro.svg'
-import { chavesFaturas, COMPETENCIAS, faturasDemo } from './faturas-cobranca.mock'
+import { useHttpClient } from '@/app/injection'
+import { competenciasRecentes } from '@/features/financeiro/faturas/faturas-api'
 import AvisoCaixa from '@/shared/components/AvisoCaixa.vue'
 import BotaoAcao from '@/shared/components/BotaoAcao.vue'
 import CampoEscolhaFiltro from '@/shared/components/CampoEscolhaFiltro.vue'
 import CartaoValor from '@/shared/components/CartaoValor.vue'
 import IndicadorEtapas from '@/shared/components/IndicadorEtapas.vue'
 import TrilhaNavegacao from '@/shared/components/TrilhaNavegacao.vue'
+import { avisar } from '@/shared/components/use-avisos'
 
-import { chavesCobrancas, RESPONSAVEIS } from './cobrancas.mock'
 import {
-  conferir,
+  chavesCobrancas,
+  conferirLote,
   gerarLote,
-  MARCADAS_PADRAO,
-  reprocessarFalhas,
-  UCS_LOTE,
-  type Aptidao,
-  type ItemLote,
-  type Lote,
-} from './lote.mock'
+  novaTentativa,
+  ucsDoLote,
+  type Conferencia,
+} from './cobrancas-api'
 
 /**
- * Gerar cobrança em lote (GL-01 a GL-06, pelo PDF e pelos componentes já lidos de FN e GC): seleção
- * das UCs da competência → aptidão individual → revisão → resultado por item, com o reprocessamento
- * só das falhas e com o mesmo identificador. Aberto das Faturas (`?faturas=`), já marca as UCs das
- * faturas escolhidas. A versão anterior da seção ("💰 Financeiro — Geração em lote") foi substituída
- * por esta (ver docs/progresso-figma.md).
+ * Gerar cobrança em lote (GL-01 a GL-06), lido da API (M12): UCs com fatura vigente na competência → aptidão
+ * conferida no backend item a item → revisão → resultado por item. Reprocessar só as falhas reaproveita cada
+ * cobrança (nova tentativa, mesmo identificador). Limite técnico de 200 UCs por lote (decisão provisória).
  */
 const route = useRoute()
 const router = useRouter()
 const queryClient = useQueryClient()
+const http = useHttpClient()
 
 const ETAPAS = ['Seleção', 'Aptidão', 'Revisão do lote', 'Resultado']
+const COMPETENCIAS = competenciasRecentes()
 const etapa = ref(1)
+const MAXIMO = 200
 
-const daFaturas = String(route.query.faturas ?? '')
-  .split(',')
-  .map(Number)
-  .filter(Boolean)
-const faturasEscolhidas = faturasDemo().filter((f) => daFaturas.includes(f.id))
-const competencia = ref(faturasEscolhidas[0]?.competencia ?? '09/2026')
-const usina = ref('')
-const responsavel = ref('')
-const situacaoFatura = ref('Capturada')
-const marcadas = ref<string[]>(
-  faturasEscolhidas.length
-    ? faturasEscolhidas.map((f) => f.uc).filter((uc) => UCS_LOTE.some((u) => u.uc === uc))
-    : [...MARCADAS_PADRAO],
+const competencia = ref(
+  typeof route.query.competencia === 'string' && COMPETENCIAS.includes(route.query.competencia)
+    ? route.query.competencia
+    : COMPETENCIAS[1]!,
 )
-
-const visiveis = computed(() =>
-  UCS_LOTE.filter(
-    (u) =>
-      (!usina.value || u.usina === usina.value) &&
-      (!responsavel.value || u.responsavel === responsavel.value),
-  ),
+const marcadas = ref<number[]>([])
+const ucs = useQuery({
+  queryKey: computed(() => chavesCobrancas.lote(competencia.value)),
+  queryFn: () => ucsDoLote(http, competencia.value),
+})
+const visiveis = computed(() => ucs.data.value ?? [])
+watch(visiveis, (lista) => {
+  marcadas.value = lista.slice(0, MAXIMO).map((u) => u.ucId)
+})
+const todasMarcadas = computed(
+  () => !!visiveis.value.length && visiveis.value.every((u) => marcadas.value.includes(u.ucId)),
 )
-const todasMarcadas = computed(() => visiveis.value.every((u) => marcadas.value.includes(u.uc)))
 function selecionarTodas() {
-  marcadas.value = todasMarcadas.value
-    ? marcadas.value.filter((uc) => !visiveis.value.some((u) => u.uc === uc))
-    : [...new Set([...marcadas.value, ...visiveis.value.map((u) => u.uc)])]
+  marcadas.value = todasMarcadas.value ? [] : visiveis.value.slice(0, MAXIMO).map((u) => u.ucId)
 }
-const todos = (rotulo: string, valores: string[]) => [
-  { valor: '', rotulo },
-  ...valores.map((v) => ({ valor: v, rotulo: v })),
-]
 
+type Aptidao = Conferencia['aptidao']
+interface ItemConferido {
+  ucId: number
+  uc: string
+  associado: string
+  aptidao: Aptidao
+  motivo: string
+  valor: number
+  vencimento: string
+}
 // GL-02 e GL-03.
-const conferidos = computed(() =>
-  etapa.value >= 2 ? conferir(marcadas.value, competencia.value) : [],
-)
+const conferidos = ref<ItemConferido[]>([])
+const conferindo = ref(false)
+async function conferir() {
+  conferindo.value = true
+  try {
+    conferidos.value = (await conferirLote(http, competencia.value, marcadas.value)).map((c) => ({
+      ucId: c.ucId,
+      uc: c.ucNumero,
+      associado: c.associadoNome,
+      aptidao: c.aptidao,
+      motivo: c.motivos.join('; ') || 'Fatura conferida, tarifa, desconto e pagador completos',
+      valor: Number(c.valor ?? 0),
+      vencimento: c.vencimento ? c.vencimento.split('-').reverse().join('/') : '—',
+    }))
+    etapa.value = 2
+  } catch {
+    avisar('Não foi possível conferir o lote', 'Tente de novo.', undefined, 'info')
+  } finally {
+    conferindo.value = false
+  }
+}
 const contar = (a: Aptidao) => conferidos.value.filter((i) => i.aptidao === a).length
 const aEmitir = computed(() =>
   conferidos.value.filter((i) => i.aptidao === 'APTA' || i.aptidao === 'ALERTA'),
@@ -101,42 +117,94 @@ const SELO_APTIDAO: Record<Aptidao, { rotulo: string; tom: string; icone: string
 }
 
 // GL-04 a GL-06.
+type Resultado = 'EMITIDA' | 'PROCESSANDO' | 'REPROCESSADA' | 'FALHA' | 'NAO_GERADA'
+interface ItemLote {
+  uc: string
+  associado: string
+  codigo: string
+  idCobranca: number | null
+  resultado: Resultado
+  erro: string | null
+}
+interface Lote {
+  codigo: string
+  iniciado: string
+  itens: ItemLote[]
+}
 const lote = ref<Lote | null>(null)
 const reprocessando = ref(false)
 const reprocessado = ref(false)
-const falhas = computed(() =>
-  (lote.value?.itens ?? []).filter((i) => i.resultado === 'TEMPO' || i.resultado === 'ENDERECO'),
+const gerando = ref(false)
+const falhas = computed(() => (lote.value?.itens ?? []).filter((i) => i.resultado === 'FALHA'))
+const naoGeradas = computed(() =>
+  (lote.value?.itens ?? []).filter((i) => i.resultado === 'NAO_GERADA'),
 )
-const emitidas = computed(() => (lote.value?.itens.length ?? 0) - falhas.value.length)
+const emitidas = computed(
+  () => (lote.value?.itens.length ?? 0) - falhas.value.length - naoGeradas.value.length,
+)
 
 async function recarregar() {
   await queryClient.invalidateQueries({ queryKey: chavesCobrancas.todas })
-  await queryClient.invalidateQueries({ queryKey: chavesFaturas.todas })
 }
 async function gerar() {
-  lote.value = gerarLote(conferidos.value, competencia.value)
-  etapa.value = 4
-  await recarregar()
+  gerando.value = true
+  try {
+    const porUc = new Map(aEmitir.value.map((i) => [i.ucId, i]))
+    const resultado = await gerarLote(http, competencia.value, [...porUc.keys()])
+    const agora = new Date()
+    lote.value = {
+      codigo: `Lote de ${agora.toLocaleDateString('pt-BR')}`,
+      iniciado: agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+      itens: resultado.map((r) => ({
+        uc: porUc.get(r.ucId)?.uc ?? String(r.ucId),
+        associado: porUc.get(r.ucId)?.associado ?? '—',
+        codigo: r.codigo ?? '—',
+        idCobranca: r.cobrancaId ?? null,
+        resultado: !r.cobrancaId
+          ? 'NAO_GERADA'
+          : r.situacao === 'FALHA'
+            ? 'FALHA'
+            : r.situacao === 'PROCESSANDO'
+              ? 'PROCESSANDO'
+              : 'EMITIDA',
+        erro: r.erro ?? null,
+      })),
+    }
+    etapa.value = 4
+    await recarregar()
+  } catch {
+    avisar(
+      'Não foi possível gerar o lote',
+      'Nenhuma cobrança nova foi confirmada. Tente de novo.',
+      undefined,
+      'info',
+    )
+  } finally {
+    gerando.value = false
+  }
 }
-function reprocessar() {
+async function reprocessar() {
   if (!lote.value) return
   reprocessando.value = true
-  setTimeout(() => {
-    if (lote.value) lote.value = reprocessarFalhas(lote.value, competencia.value)
-    reprocessando.value = false
-    reprocessado.value = true
-    void recarregar()
-  }, 2500)
+  for (const f of falhas.value) {
+    try {
+      const c = await novaTentativa(http, f.idCobranca!)
+      f.resultado = c.situacao === 'FALHA' ? 'FALHA' : 'REPROCESSADA'
+    } catch {
+      f.resultado = 'FALHA'
+    }
+  }
+  reprocessando.value = false
+  reprocessado.value = true
+  await recarregar()
 }
 
-const SELO_RESULTADO: Record<
-  ItemLote['resultado'],
-  { rotulo: string; tom: string; icone: string }
-> = {
+const SELO_RESULTADO: Record<Resultado, { rotulo: string; tom: string; icone: string }> = {
   EMITIDA: { rotulo: 'Emitida', tom: 'destaque', icone: check14 },
+  PROCESSANDO: { rotulo: 'Aguardando boleto e Pix', tom: 'neutro', icone: check14 },
   REPROCESSADA: { rotulo: 'Emitida (reprocessada)', tom: 'destaque', icone: check14 },
-  TEMPO: { rotulo: 'Falha: tempo esgotado', tom: 'erro', icone: x14 },
-  ENDERECO: { rotulo: 'Falha: pagador sem endereço', tom: 'erro', icone: x14 },
+  FALHA: { rotulo: 'Falha na emissão', tom: 'erro', icone: x14 },
+  NAO_GERADA: { rotulo: 'Não gerada', tom: 'erro', icone: x14 },
 }
 const reprocessadas = computed(
   () => lote.value?.itens.filter((i) => i.resultado === 'REPROCESSADA') ?? [],
@@ -145,7 +213,7 @@ const reprocessadas = computed(
 const moeda = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
 function cancelar() {
-  void router.push({ name: daFaturas.length ? 'faturas' : 'cobrancas' })
+  void router.push({ name: 'cobrancas' })
 }
 </script>
 
@@ -178,24 +246,6 @@ function cancelar() {
           :icone="calendario19"
           :opcoes="COMPETENCIAS.map((c) => ({ valor: c, rotulo: c }))"
         />
-        <CampoEscolhaFiltro
-          v-model="usina"
-          rotulo="Usina"
-          formulario
-          :opcoes="todos('Todas', [...new Set(UCS_LOTE.map((u) => u.usina))])"
-        />
-        <CampoEscolhaFiltro
-          v-model="responsavel"
-          rotulo="Responsável"
-          formulario
-          :opcoes="todos('Todos', RESPONSAVEIS)"
-        />
-        <CampoEscolhaFiltro
-          v-model="situacaoFatura"
-          rotulo="Situação da fatura da concessionária"
-          formulario
-          :opcoes="[{ valor: 'Capturada', rotulo: 'Capturada' }]"
-        />
       </div>
       <div class="contagem">
         <strong>
@@ -211,7 +261,6 @@ function cancelar() {
           <col style="width: 44px" />
           <col style="width: 130px" />
           <col style="width: 260px" />
-          <col style="width: 180px" />
           <col />
         </colgroup>
         <thead>
@@ -219,36 +268,34 @@ function cancelar() {
             <th scope="col"><span class="visualmente-oculto">Selecionar</span></th>
             <th scope="col">UC</th>
             <th scope="col">Associado</th>
-            <th scope="col">Usina (vínculo)</th>
             <th scope="col">Fatura da concessionária {{ competencia }}</th>
           </tr>
         </thead>
         <tbody>
-          <tr v-for="u in visiveis" :key="u.uc">
+          <tr v-for="u in visiveis" :key="u.ucId">
             <td>
               <input
                 v-model="marcadas"
                 type="checkbox"
                 class="caixa"
-                :value="u.uc"
-                :aria-label="`Selecionar UC ${u.uc}`"
+                :value="u.ucId"
+                :aria-label="`Selecionar UC ${u.ucNumero}`"
               />
             </td>
-            <td>{{ u.uc }}</td>
-            <td>{{ u.associado }}</td>
-            <td>{{ u.usina }}</td>
+            <td>{{ u.ucNumero }}</td>
+            <td>{{ u.associadoNome }}</td>
             <td>
               <span class="selo selo--destaque">
                 <img :src="check14" alt="" width="14.4" height="14.4" />
-                Capturada
+                Registrada
               </span>
             </td>
           </tr>
         </tbody>
       </table>
       <AvisoCaixa tom="info" compacto>
-        Sem limite fixo de itens no lote: o dimensionamento será definido em homologação
-        (RN-FAT-15). Mostrando {{ visiveis.length }} de {{ UCS_LOTE.length }} UCs.
+        Até {{ MAXIMO }} UCs por lote (limite técnico provisório; RN-FAT-15 não define o número).
+        {{ plural(visiveis.length, 'UC com fatura', 'UCs com fatura') }} em {{ competencia }}.
       </AvisoCaixa>
     </section>
 
@@ -300,7 +347,7 @@ function cancelar() {
             </tr>
           </thead>
           <tbody>
-            <tr v-for="i in conferidos" :key="i.uc">
+            <tr v-for="i in conferidos" :key="i.ucId">
               <td>{{ i.uc }}</td>
               <td>{{ i.associado }}</td>
               <td>
@@ -344,7 +391,7 @@ function cancelar() {
         />
       </section>
       <section class="cartao" aria-labelledby="titulo-composicao">
-        <h2 id="titulo-composicao" class="titulo-tabela">Composição por item (amostra)</h2>
+        <h2 id="titulo-composicao" class="titulo-tabela">Composição por item</h2>
         <table class="tabela">
           <colgroup>
             <col style="width: 130px" />
@@ -361,11 +408,11 @@ function cancelar() {
             </tr>
           </thead>
           <tbody>
-            <tr v-for="i in aEmitir" :key="i.uc">
+            <tr v-for="i in aEmitir" :key="i.ucId">
               <td>{{ i.uc }}</td>
               <td>{{ i.associado }}</td>
               <td>{{ moeda(i.valor) }}</td>
-              <td>10/11/2026 · regra padrão</td>
+              <td>{{ i.vencimento }} · dia configurado</td>
             </tr>
           </tbody>
         </table>
@@ -424,9 +471,7 @@ function cancelar() {
         <CartaoValor
           rotulo="Com falha"
           :valor="falhas.length"
-          :legenda="
-            reprocessado && falhas.length ? 'pagador sem endereço' : 'podem ser reprocessadas'
-          "
+          :legenda="falhas.length ? 'podem ser reprocessadas' : `${naoGeradas.length} não geradas`"
           definicao="Itens que o sistema externo não emitiu."
         />
         <CartaoValor
@@ -449,8 +494,8 @@ function cancelar() {
         {{ reprocessadas.map((i) => i.codigo).join(', ') || 'nenhum item' }}
         emitida{{ reprocessadas.length > 1 ? 's' : '' }}.
         <template v-if="falhas.length">
-          {{ falhas.map((i) => i.codigo).join(', ') }} continua com falha até completar o endereço
-          do pagador.
+          {{ falhas.map((i) => i.codigo).join(', ') }} continua com falha; confira o motivo na
+          cobrança.
         </template>
         <template v-if="falhas.length" #acao>
           <RouterLink :to="{ name: 'pendencias' }" class="link-aviso">Corrigir cadastro</RouterLink>
@@ -482,13 +527,18 @@ function cancelar() {
             </tr>
           </thead>
           <tbody>
-            <tr v-for="i in lote.itens" :key="i.codigo">
+            <tr v-for="i in lote.itens" :key="i.uc">
               <td>{{ i.uc }}</td>
               <td>{{ i.associado }}</td>
               <td>
-                <RouterLink :to="{ name: 'cobranca', params: { id: i.idCobranca } }" class="codigo">
+                <RouterLink
+                  v-if="i.idCobranca"
+                  :to="{ name: 'cobranca', params: { id: i.idCobranca } }"
+                  class="codigo"
+                >
                   {{ i.codigo }}
                 </RouterLink>
+                <span v-else :title="i.erro ?? undefined">—</span>
               </td>
               <td>
                 <span class="selo" :class="`selo--${SELO_RESULTADO[i.resultado].tom}`">
@@ -512,8 +562,8 @@ function cancelar() {
         v-if="etapa === 1"
         variante="primario"
         :icone="setaDireita19"
-        :desabilitado="!marcadas.length"
-        @click="etapa = 2"
+        :desabilitado="!marcadas.length || conferindo"
+        @click="conferir"
       >
         Conferir aptidão ({{ marcadas.length }})
       </BotaoAcao>
@@ -530,7 +580,12 @@ function cancelar() {
       </template>
       <template v-else-if="etapa === 3">
         <BotaoAcao :icone="setaEsquerda19" @click="etapa = 2">Voltar</BotaoAcao>
-        <BotaoAcao variante="primario" :icone="fatura19" :desabilitado="!conferiu" @click="gerar">
+        <BotaoAcao
+          variante="primario"
+          :icone="fatura19"
+          :desabilitado="!conferiu || gerando"
+          @click="gerar"
+        >
           Gerar lote ({{ plural(aEmitir.length, 'cobrança', 'cobranças') }})
         </BotaoAcao>
       </template>
@@ -546,7 +601,6 @@ function cancelar() {
         </BotaoAcao>
       </template>
     </footer>
-    <p class="nota-dados">Dados ilustrativos</p>
   </main>
 </template>
 

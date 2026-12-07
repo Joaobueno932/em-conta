@@ -3,7 +3,7 @@ import tomada34 from '@/shared/assets/figma/tomada-34-destaque.svg'
 import BotaoAcao from '@/shared/components/BotaoAcao.vue'
 import JanelaFigma from '@/shared/components/JanelaFigma.vue'
 
-import { total, type Link } from './links.mock'
+import type { Link } from './links-api'
 
 /**
  * "Prévia do link de renegociação" (OV-F11, lida pelo MCP figma): janela de 480 px com a página de
@@ -31,9 +31,9 @@ const moeda = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', curr
       <img :src="tomada34" alt="" width="33.6" height="33.6" />
       <strong>Em Conta — Energia Renovável</strong>
       <span>{{ link.nome }}</span>
-      <b>{{ moeda(total(link)) }}</b>
+      <b>{{ moeda(link.valor) }}</b>
       <span>{{ link.meio }}{{ link.vencimento ? ` · vence em ${link.vencimento}` : '' }}</span>
-      <span class="pagar">Pagar com {{ link.meio === 'Pix' ? 'Pix' : 'cartão' }}</span>
+      <span class="pagar">Pagar com Pix</span>
     </div>
     <p class="nota">Prévia ilustrativa; a página real é gerada pela Solução 360.</p>
     <template #rodape>

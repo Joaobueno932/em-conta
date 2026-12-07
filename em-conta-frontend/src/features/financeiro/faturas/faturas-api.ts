@@ -5,8 +5,8 @@ import type { HttpClient } from '@/shared/api/http-client'
  * Financeiro — Faturas lido da API (/faturas e as rotas da UC). A lista junta as faturas vigentes, as
  * importações em aberto e os arquivos de lote sem UC; cada linha tem processamento e conferência
  * separados (decisões provisórias de 06/12/2026). Fatura é a conta da concessionária e não copia valor
- * para a cobrança; dado ausente é "Não identificado", nunca zero; segunda via não sobrescreve. As
- * cobranças (M12) ainda não existem: nenhuma fatura tem cobrança vinculada.
+ * para a cobrança; dado ausente é "Não identificado", nunca zero; segunda via não sobrescreve. A
+ * coluna de cobrança ainda não mostra a cobrança vinculada (a lista de faturas não a traz).
  *
  * As telas usam as formas abaixo (competência MM/AAAA, valores em número); este arquivo converte.
  */
@@ -257,7 +257,8 @@ function detalhar(d: DetalheApi, f: FaturaApi): FaturaDetalhada {
           valor: conferida && f.vigente ? 'Apta a gerar' : 'Aguardando conferência',
         },
       ],
-      avisoCobranca: 'A geração de cobranças entra com o módulo de cobrança (M12).',
+      avisoCobranca:
+        'Gere a cobrança em Financeiro › Cobranças › Gerar cobrança (UC e competência).',
       origem: [
         {
           rotulo: 'Origem',

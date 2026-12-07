@@ -7,13 +7,12 @@ import BotaoAcao from '@/shared/components/BotaoAcao.vue'
 import CartaoOpcao from '@/shared/components/CartaoOpcao.vue'
 import JanelaFigma from '@/shared/components/JanelaFigma.vue'
 
-import { associadoCobranca } from './cobrancas.mock'
-import { total, type Link } from './links.mock'
+import type { Link } from './links-api'
 
 /**
  * "Compartilhar link de renegociação" (OV-F12): canal em cartões (WhatsApp, contato principal, e
- * e-mail quando cadastrado), a mensagem pronta e o aviso de que o envio só ocorre após a
- * confirmação. O envio é demonstrativo.
+ * e-mail), a mensagem pronta com o Pix copia e cola. "Copiar mensagem" põe o texto na área de
+ * transferência para o envio pelo canal escolhido; o envio automático ainda não existe.
  */
 const props = defineProps<{ link: Link }>()
 const aberta = defineModel<boolean>('aberta', { required: true })
@@ -22,17 +21,17 @@ const emit = defineEmits<{ confirmar: [canal: string] }>()
 const idCanal = useId()
 const canal = ref('WhatsApp')
 watch(aberta, (v) => v && (canal.value = 'WhatsApp'))
-const cadastro = computed(() => associadoCobranca(props.link.associado))
 const moeda = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const mensagem = computed(() => {
   const l = props.link
   const vence = l.vencimento ? `, vence em ${l.vencimento.slice(0, 5)}` : ''
   const motivo =
     l.finalidade === 'RENEGOCIACAO' ? `regularizar os ${l.descricao.toLowerCase()}` : 'o pagamento'
-  return `Olá, ${l.associado.split(' ')[0]}! Segue o link para ${motivo} (${moeda(total(l))}${vence}): ${l.url}`
+  return `Olá, ${l.associado.split(' ')[0]}! Segue o Pix para ${motivo} (${moeda(l.valor)}${vence}): ${l.pixCopiaCola ?? ''}`
 })
 
-function confirmar() {
+async function confirmar() {
+  await navigator.clipboard?.writeText(mensagem.value).catch(() => undefined)
   aberta.value = false
   emit('confirmar', canal.value)
 }
@@ -53,15 +52,14 @@ function confirmar() {
         valor="WhatsApp"
         nome="canal-link"
         titulo="WhatsApp"
-        :descricao="`${cadastro?.whatsapp ?? 'não cadastrado'} · contato principal`"
+        descricao="Contato principal do cadastro"
       />
       <CartaoOpcao
         v-model="canal"
         valor="e-mail"
         nome="canal-link"
         titulo="E-mail"
-        :descricao="cadastro?.email ?? 'não cadastrado'"
-        :desabilitado="!cadastro?.email"
+        descricao="E-mail do cadastro"
       />
     </div>
     <div class="secao">
@@ -69,13 +67,13 @@ function confirmar() {
       <p class="mensagem">{{ mensagem }}</p>
     </div>
     <AvisoCaixa tom="alerta" suave>
-      O envio só ocorre após sua confirmação. Demonstração — nenhuma mensagem real é enviada.
+      A mensagem é copiada para você enviar pelo canal escolhido; nada é enviado automaticamente.
     </AvisoCaixa>
     <template #rodape>
       <span class="espaco" />
       <BotaoAcao @click="aberta = false">Cancelar</BotaoAcao>
       <BotaoAcao variante="primario" :icone="enviar19" @click="confirmar"
-        >Confirmar envio</BotaoAcao
+        >Copiar mensagem</BotaoAcao
       >
     </template>
   </JanelaFigma>

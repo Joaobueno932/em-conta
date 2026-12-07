@@ -259,26 +259,30 @@ Pendências de backend que ficam registradas:
 O encerramento de vínculo existe na API e não tem quadro: fica no fim do painel da UC (OV-U12). Os
 números de UC aparecem como a API devolve (o protótipo os mascara).
 
-## Financeiro — Cobranças, links e renegociação (`financeiro/cobrancas/*.mock.ts`)
+## Financeiro — Cobranças, links e renegociação (`cobrancas-api.ts`, `links-api.ts`)
 
-Nada disso existe na API: as telas usam `cobrancas.mock.ts`, `links.mock.ts` e `lote.mock.ts`, com a
-nota "Dados ilustrativos". A cobrança nasce de uma fatura conferida e apta, é enviada à Solução 360
-(Devex) e só é disponibilizada ao associado depois do retorno de boleto e Pix.
+Desde o M12 as telas leem a API (`/api/v1/cobrancas`, `/links`, `/renegociacoes`); `cobrancas.mock.ts`,
+`links.mock.ts`, `lote.mock.ts` e `faturas-cobranca.mock.ts` foram removidos. A cobrança nasce de uma fatura
+conferida, é emitida na Solução 360 (Devex) e só é disponibilizada depois do registro do boleto. Decisões
+provisórias do backend: `docs/decisoes-provisorias.md` (07/12/2026).
 
-| Quadro                          | nodeId               | Endpoint necessário                                                                                                       | Campos e regras                                                                                                                                                                                                                                                                 |
-| ------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| FN-01 a FN-06 · listagem        | 115:24354            | `GET /api/v1/cobrancas?inicio&fim&periodoPor&situacao&responsavel&associado&uc&competencia&busca&pagina&tamanho`          | `codigo`, associado (nome, tipo, UCs), `competencia`, `vencimento`, `valor`, `recebido`, `saldo`, `situacao` (PAGA, VENCIDA, PARCIAL, AGUARDANDO, PROCESSANDO, FALHA), observação de renegociação; `resumo` (emitido, recebido, aberto, vencido) só das cobranças de origem     |
-| FD-01 a FD-04 · detalhe         | 115:27739            | `GET /api/v1/cobrancas/{id}`; `POST /api/v1/cobrancas/{id}/reenvio`                                                       | composição (energia compensada, juros e multa), pagamentos com referência e conciliação, histórico de emissão, documento final, boleto e Pix (linha digitável, copia-e-cola, validade), integração (`idExterno`, última sincronização); a nova tentativa reaproveita a cobrança |
-| GC-01 a GC-08 · gerar cobrança  | 116:27136            | `GET /api/v1/cobrancas/contexto?associadoId&competencia`; `POST /api/v1/cobrancas`; retorno assíncrono da emissão         | duplicidade por associado, UC e competência; base de cálculo (fatura, energia, desconto, regra); impeditivos (endereço do pagador, DP-12) e informações incompletas; vencimento sugerido pelo dia preferencial; versão do modelo e da fatura preservadas                        |
-| GL-01 a GL-06 · lote            | 128:33173            | `POST /api/v1/cobrancas/lotes` (UCs, competência); `GET /api/v1/cobrancas/lotes/{id}`; `POST .../reprocessamento`         | aptidão por item (RN-FAT-03: UC, desconto, usina, cadastro, compensação), exclusão das já emitidas, resultado por item, reprocessamento só das falhas com o mesmo identificador; limite do lote (RN-FAT-15)                                                                     |
-| OV-F05 a OV-F07, OV-F18, OV-F19 | 119:31748, 119:31837 | `POST /api/v1/cobrancas/exportacao`; `POST /api/v1/cobrancas/pdfs` (.zip); `POST /api/v1/cobrancas/{id}/disponibilizacao` | canais (e-mail, WhatsApp) com o contato mascarado; o envio é registrado no histórico                                                                                                                                                                                            |
-| LK-01 a LK-03, LD-01, LD-02     | 117:28483            | `GET /api/v1/links?busca&situacao&pagamento&finalidade&meio&criadoEm`; `GET /api/v1/links/{id}`                           | `situacao` do link (ativo, expirado, em processamento, falha) independente do pagamento; débitos de origem, juros, total, URL, `idExterno`; indicadores (ativos, aguardando, pagos) fora dos indicadores de Cobranças                                                           |
-| RN-01 a RN-11 · renegociação    | 118:30069            | `GET /api/v1/renegociacoes/associados?busca` (só com débitos vencidos); `POST /api/v1/links` (finalidade RENEGOCIACAO)    | débitos vencidos elegíveis (todos, sem seleção parcial), juros e multa pela configuração do cliente (fórmula pendente, DP-11) com ajuste justificado (OV-F10), renegociação ativa (RN-10), baixa confirmada depois da busca (RN-11)                                             |
-| OV-F12, OV-F13                  | 119:32063, 119:32104 | `POST /api/v1/links/{id}/compartilhamento`; `POST /api/v1/links` (finalidade AVULSA)                                      | compartilhamento só por ação explícita; prazo em dias úteis                                                                                                                                                                                                                     |
+| Quadro | Situação |
+| --- | --- |
+| ~~FN-01 a FN-06 · listagem~~ | `GET /api/v1/cobrancas` (período por vencimento, situação, competência, associado e UC por id); somas no backend. Filtro por responsável removido (a cobrança guarda quem gerou). |
+| ~~FD-01 a FD-04 · detalhe~~ | `GET /api/v1/cobrancas/{id}`, `POST …/nova-tentativa`; composição DP-11, juros/multa pagos discriminados, histórico, boleto e Pix. |
+| ~~GC-01 a GC-08 · gerar cobrança~~ | `GET /api/v1/cobrancas/contexto`, `POST /api/v1/cobrancas`; uma UC por cobrança; tarifa pedida quando a fatura não traz. |
+| ~~GL-01 a GL-06 · lote~~ | `GET /cobrancas/lotes/ucs`, `POST /cobrancas/lotes/conferencia`, `POST /cobrancas/lotes`; reprocessamento = nova tentativa de cada falha. Até 200 UCs. |
+| ~~OV-F05 · exportação~~ | `GET /api/v1/cobrancas/exportacao` (CSV). |
+| OV-F06, OV-F18, OV-F19 · PDFs | PDF por cobrança (`GET /cobrancas/{id}/pdf`); o .zip em lote ainda não existe — a tela abre até 10 PDFs. |
+| OV-F07 · disponibilizar | `POST /cobrancas/{id}/disponibilizacao` registra os canais; o envio da mensagem ainda não existe. |
+| ~~LK-01 a LK-03, LD-01, LD-02~~ | `GET /api/v1/links`, `GET /links/{id}` (consulta o Pix na Solução 360); só Pix. Export CSV montado na tela. |
+| ~~RN-01 a RN-11 · renegociação~~ | `GET /renegociacoes/associados`, `…/{id}/debitos`, `POST /api/v1/links` (RENEGOCIACAO). Juros e multa começam em zero (fórmula DP-11 da configuração do cliente pendente); ajuste justificado vai na descrição. |
+| OV-F12, OV-F13 | ~~criar link avulso~~ (`POST /links`, AVULSA). Compartilhar copia a mensagem; o registro do compartilhamento no histórico não existe. |
+| Cartão de crédito | Fora do escopo atual: existe na Solução 360 (`links-pagamento/cartao`, `checkout/cartao`, `maxipago`), não exposto; as telas mostram "fora do escopo atual". |
+| Cancelar / novo vencimento | Endpoints prontos (`POST /cobrancas/{id}/cancelamento`, `/vencimento`, com pré-consulta de pagamento); sem prancha, a tela ainda não tem a ação. |
 
-Regras em aberto que as telas só sinalizam: baixa ou substituição das cobranças de origem quando o link
-é pago; reemissão de meios após o vencimento; política para nova negociação de quem tem renegociação
-ativa.
+Regras em aberto: baixa ou substituição das cobranças de origem quando o link é pago; reemissão de meios após o
+vencimento; política para nova negociação de quem tem renegociação ativa; GDI/GDII.
 
 ## Funil de vendas (`funil/funil-api.ts`)
 

@@ -5,7 +5,6 @@ import { useRoute, useRouter, type LocationQuery } from 'vue-router'
 
 import alerta33 from '@/shared/assets/figma/alerta-33-erro.svg'
 import calendario19 from '@/shared/assets/figma/calendario-19-texto2.svg'
-import cartao16 from '@/shared/assets/figma/cartao-16-texto2.svg'
 import copiar19 from '@/shared/assets/figma/copiar-19-destaque.svg'
 import copiar19Apagado from '@/shared/assets/figma/copiar-19-destaque-apagado.svg'
 import informacao14 from '@/shared/assets/figma/informacao-14-texto2.svg'
@@ -16,7 +15,6 @@ import pix16 from '@/shared/assets/figma/pix-16-texto.svg'
 import planilha19 from '@/shared/assets/figma/planilha-19-texto.svg'
 import renegociar16 from '@/shared/assets/figma/renegociar-16-texto.svg'
 import renegociar19 from '@/shared/assets/figma/renegociar-19-branco.svg'
-import { faturasDemo } from './faturas-cobranca.mock'
 import AbasSegmento from '@/shared/components/AbasSegmento.vue'
 import BotaoAcao from '@/shared/components/BotaoAcao.vue'
 import CabecalhoPagina from '@/shared/components/CabecalhoPagina.vue'
@@ -30,58 +28,56 @@ import JanelaExportacao from '@/shared/components/JanelaExportacao.vue'
 import PaginacaoTabela from '@/shared/components/PaginacaoTabela.vue'
 import PopoverFiltros from '@/shared/components/PopoverFiltros.vue'
 import { avisar } from '@/shared/components/use-avisos'
+import { useHttpClient } from '@/app/injection'
 
-import { totalCobrancas } from './cobrancas.mock'
 import JanelaCriarLink from './JanelaCriarLink.vue'
 import {
   chavesLinks,
   listarLinks,
-  total,
   type Finalidade,
   type FiltroLinks,
   type Link,
-  type MeioLink,
   type SituacaoLink,
-} from './links.mock'
+} from './links-api'
 import SeloLink from './SeloLink.vue'
 
 /**
  * Links de renegociação (LK-01 lido pelo MCP figma; LK-02 e LK-03 pelo PDF), com o popover de
  * filtros (OV-F08), a exportação (OV-F09), "Criar link" (OV-F13) e o aviso de link copiado (OV-F15).
- * A situação do link não indica pagamento; os links não somam aos indicadores de Cobranças. Dados de
- * demonstração (links.mock.ts). Busca, filtros e página vivem na URL; `destaque` fixa no topo o link
+ * A situação do link não indica pagamento; os links não somam aos indicadores de Cobranças. Dados da API
+ * (/links, M12); só Pix (cartão fora do escopo atual). Busca, filtros e página vivem na URL; `destaque` fixa no topo o link
  * recém-criado (LK-03).
  */
 const route = useRoute()
 const router = useRouter()
 const queryClient = useQueryClient()
+const http = useHttpClient()
 const TAMANHOS = [10, 20, 50] as const
 
 const FINALIDADES: { valor: Finalidade; rotulo: string }[] = [
   { valor: 'RENEGOCIACAO', rotulo: 'Renegociação' },
   { valor: 'AVULSA', rotulo: 'Cobrança avulsa' },
 ]
-const SITUACOES: { valor: SituacaoLink | 'PROCESSANDO'; rotulo: string }[] = [
+const SITUACOES: { valor: SituacaoLink; rotulo: string }[] = [
   { valor: 'ATIVO', rotulo: 'Ativo' },
   { valor: 'EXPIRADO', rotulo: 'Expirado' },
-  { valor: 'PROCESSANDO', rotulo: 'Em processamento' },
   { valor: 'FALHA', rotulo: 'Falha na criação' },
 ]
 const PAGAMENTOS: { valor: 'NAO_CONFIRMADO' | 'PAGO'; rotulo: string }[] = [
   { valor: 'NAO_CONFIRMADO', rotulo: 'Não confirmado' },
   { valor: 'PAGO', rotulo: 'Pago' },
 ]
-const MEIOS: { valor: MeioLink; rotulo: string }[] = [
-  { valor: 'Pix', rotulo: 'Pix' },
-  { valor: 'Cartão de crédito', rotulo: 'Cartão de crédito' },
-]
+/** Meses de criação: o atual e os 5 anteriores (aaaa-mm). */
 const PERIODOS_CRIACAO = [
   { valor: '', rotulo: 'Todos os períodos' },
-  { valor: '2026-10', rotulo: '01/10/2026 – 19/10/2026' },
-  { valor: '2026-09', rotulo: '01/09/2026 – 30/09/2026' },
+  ...Array.from({ length: 6 }, (_, i) => {
+    const d = new Date(new Date().getFullYear(), new Date().getMonth() - i, 1)
+    const mm = String(d.getMonth() + 1).padStart(2, '0')
+    return { valor: `${d.getFullYear()}-${mm}`, rotulo: `${mm}/${d.getFullYear()}` }
+  }),
 ]
 
-function filtroDaUrl(q: LocationQuery): FiltroLinks & { meio: MeioLink[]; criado: string } {
+function filtroDaUrl(q: LocationQuery): FiltroLinks & { criado: string } {
   const texto = (v: unknown) => (typeof v === 'string' ? v : '')
   const lista = <T extends string>(v: unknown, validos: readonly { valor: T }[]) =>
     texto(v)
@@ -95,9 +91,8 @@ function filtroDaUrl(q: LocationQuery): FiltroLinks & { meio: MeioLink[]; criado
   return {
     busca: texto(q.busca).slice(0, 100),
     finalidade: lista(q.finalidade, FINALIDADES),
-    situacao: lista(q.situacao, SITUACOES).filter((s): s is SituacaoLink => s !== 'PROCESSANDO'),
+    situacao: lista(q.situacao, SITUACOES),
     pagamento: lista(q.pagamento, PAGAMENTOS),
-    meio: lista(q.meio, MEIOS),
     criado: PERIODOS_CRIACAO.some((p) => p.valor === texto(q.criado)) ? texto(q.criado) : '',
     pagina: inteiro(q.pagina, 0),
     tamanho: (TAMANHOS as readonly number[]).includes(tamanho) ? tamanho : TAMANHOS[0],
@@ -118,7 +113,6 @@ function consulta(f: Filtro) {
     finalidade: juntar(f.finalidade),
     situacao: juntar(f.situacao),
     pagamento: juntar(f.pagamento),
-    meio: juntar(f.meio),
     criado: f.criado || undefined,
     pagina: f.pagina ? String(f.pagina) : undefined,
     tamanho: f.tamanho !== TAMANHOS[0] ? String(f.tamanho) : undefined,
@@ -135,19 +129,18 @@ function aplicar(mudancas: Partial<Filtro>) {
 const destaque = computed(() => Number(route.query.destaque) || null)
 const lista = useQuery({
   queryKey: computed(() => chavesLinks.lista(filtro.value)),
-  queryFn: () => listarLinks(filtro.value),
+  queryFn: () => listarLinks(http, filtro.value),
   placeholderData: keepPreviousData,
 })
 const carregando = computed(
   () => !lista.isError.value && (lista.isPending.value || lista.isPlaceholderData.value),
 )
-// Meio de pagamento e data de criação filtram aqui; o mock só conhece os filtros da API proposta.
+// A data de criação filtra aqui (a API filtra busca e finalidade).
 const itens = computed(() =>
   (lista.data.value?.itens ?? []).filter(
     (l) =>
-      (!filtro.value.meio.length || filtro.value.meio.includes(l.meio)) &&
-      (!filtro.value.criado ||
-        l.criado.split('/').reverse().join('-').startsWith(filtro.value.criado)),
+      !filtro.value.criado ||
+      l.criado.split('/').reverse().join('-').startsWith(filtro.value.criado),
   ),
 )
 const resumo = computed(() => lista.data.value?.resumo)
@@ -155,9 +148,8 @@ const resumo = computed(() => lista.data.value?.resumo)
 const filtrosAbertos = ref(false)
 const rascunho = ref({
   finalidade: [] as Finalidade[],
-  situacao: [] as (SituacaoLink | 'PROCESSANDO')[],
+  situacao: [] as SituacaoLink[],
   pagamento: [] as ('PAGO' | 'NAO_CONFIRMADO')[],
-  meio: [] as MeioLink[],
   criado: '',
 })
 function abrirFiltros() {
@@ -166,17 +158,12 @@ function abrirFiltros() {
     finalidade: [...f.finalidade],
     situacao: [...f.situacao],
     pagamento: [...f.pagamento],
-    meio: [...f.meio],
     criado: f.criado,
   }
 }
-const aplicarFiltros = () =>
-  aplicar({
-    ...rascunho.value,
-    situacao: rascunho.value.situacao.filter((s): s is SituacaoLink => s !== 'PROCESSANDO'),
-  })
+const aplicarFiltros = () => aplicar({ ...rascunho.value })
 const limparFiltros = () =>
-  aplicar({ busca: '', finalidade: [], situacao: [], pagamento: [], meio: [], criado: '' })
+  aplicar({ busca: '', finalidade: [], situacao: [], pagamento: [], criado: '' })
 
 const rotulosDe = <T extends string>(v: T[], opcoes: { valor: T; rotulo: string }[]) =>
   v.map((x) => opcoes.find((o) => o.valor === x)?.rotulo ?? x).join(', ')
@@ -192,7 +179,6 @@ const filtrosAtivos = computed(() => {
     ativos.push({ chave: 'situacao', rotulo: `Situação: ${rotulosDe(f.situacao, SITUACOES)}` })
   if (f.pagamento.length)
     ativos.push({ chave: 'pagamento', rotulo: `Pagamento: ${rotulosDe(f.pagamento, PAGAMENTOS)}` })
-  if (f.meio.length) ativos.push({ chave: 'meio', rotulo: `Meio: ${rotulosDe(f.meio, MEIOS)}` })
   if (f.criado)
     ativos.push({
       chave: 'criado',
@@ -205,10 +191,11 @@ function removerFiltro(chave: string) {
 }
 const temFiltro = computed(() => !!(filtro.value.busca || filtrosAtivos.value.length))
 
-const copiavel = (l: Link) => l.situacao === 'ATIVO' && !!l.url && !l.pagamento
-function copiar(l: Link) {
+const copiavel = (l: Link) => l.situacao === 'ATIVO' && !!l.pixCopiaCola && !l.pago
+async function copiar(l: Link) {
   if (!copiavel(l)) return
-  avisar('Link copiado', 'Cole o link no canal combinado com o associado.', undefined, 'info')
+  await navigator.clipboard?.writeText(l.pixCopiaCola!).catch(() => undefined)
+  avisar('Pix copiado', 'Cole o código no canal combinado com o associado.', undefined, 'info')
 }
 
 const criarAberta = ref(false)
@@ -231,13 +218,44 @@ const escoposExportacao = computed(() => [
   },
   { valor: 'todos', titulo: 'Todos os links autorizados', descricao: 'Sem filtros' },
 ])
-function exportado() {
-  avisar(
-    'Exportação gerada',
-    'Arquivo demonstrativo com todas as páginas do escopo.',
-    undefined,
-    'info',
-  )
+/** CSV montado aqui com os links lidos da API (sem o código Pix). */
+async function exportado() {
+  const f =
+    escopo.value === 'todos'
+      ? {
+          ...filtro.value,
+          busca: '',
+          finalidade: [],
+          situacao: [],
+          pagamento: [],
+          pagina: 0,
+          tamanho: 500,
+        }
+      : { ...filtro.value, pagina: 0, tamanho: 500 }
+  const linhas = (await listarLinks(http, f)).itens
+  const celula = (t: string) => `"${(/^[=+\-@]/.test(t) ? `'${t}` : t).replace(/"/g, '""')}"`
+  const csv = [
+    'codigo;associado;finalidade;valor;criado;vencimento;situacao;pago',
+    ...linhas.map((l) =>
+      [
+        l.codigo,
+        celula(l.associado),
+        l.finalidade,
+        String(l.valor).replace('.', ','),
+        l.criado,
+        l.vencimento,
+        l.situacao,
+        l.pago ? 'sim' : 'não',
+      ].join(';'),
+    ),
+  ].join('\n')
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = 'links.csv'
+  a.click()
+  URL.revokeObjectURL(url)
+  avisar('Exportação gerada', `${linhas.length} links no arquivo.`, undefined, 'info')
 }
 
 const moeda = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -263,13 +281,11 @@ const LARGURAS_ESQUELETO = [180, 140, 100, 80, 90, 70, 70, 110, 110]
       :abas="[
         {
           rotulo: 'Faturas',
-          contagem: faturasDemo().length,
           para: { name: 'faturas' },
           ativa: false,
         },
         {
           rotulo: 'Cobranças',
-          contagem: totalCobrancas(),
           para: { name: 'cobrancas' },
           ativa: false,
         },
@@ -298,7 +314,7 @@ const LARGURAS_ESQUELETO = [180, 140, 100, 80, 90, 70, 70, 110, 110]
       <CartaoValor
         rotulo="Pagamentos confirmados em links"
         :valor="resumo ? moeda(resumo.pagos) : '—'"
-        legenda="Confirmados pela integração · outubro/2026"
+        legenda="Confirmados pela integração"
         definicao="Pagamentos de links confirmados pela integração."
       />
     </section>
@@ -318,7 +334,7 @@ const LARGURAS_ESQUELETO = [180, 140, 100, 80, 90, 70, 70, 110, 110]
           rotulo="Filtros de links"
           :largura="360"
           :contagem="filtrosAtivos.length"
-          dica="Filtrar por finalidade, situação, pagamento, meio e data"
+          dica="Filtrar por finalidade, situação, pagamento e data"
           @abrir="abrirFiltros"
           @aplicar="aplicarFiltros"
           @limpar="limparFiltros"
@@ -326,7 +342,6 @@ const LARGURAS_ESQUELETO = [180, 140, 100, 80, 90, 70, 70, 110, 110]
           <ChipsFiltro v-model="rascunho.finalidade" rotulo="Finalidade" :opcoes="FINALIDADES" />
           <ChipsFiltro v-model="rascunho.situacao" rotulo="Situação do link" :opcoes="SITUACOES" />
           <ChipsFiltro v-model="rascunho.pagamento" rotulo="Pagamento" :opcoes="PAGAMENTOS" />
-          <ChipsFiltro v-model="rascunho.meio" rotulo="Meio de pagamento" :opcoes="MEIOS" />
           <CampoEscolhaFiltro
             v-model="rascunho.criado"
             rotulo="Criado em"
@@ -408,22 +423,17 @@ const LARGURAS_ESQUELETO = [180, 140, 100, 80, 90, 70, 70, 110, 110]
                   {{ l.finalidade === 'RENEGOCIACAO' ? 'Renegociação' : 'Cobrança avulsa' }}
                 </span>
               </td>
-              <td class="forte">{{ moeda(total(l)) }}</td>
+              <td class="forte">{{ moeda(l.valor) }}</td>
               <td>
                 <span class="com-icone">
-                  <img
-                    :src="l.meio === 'Pix' ? pix16 : cartao16"
-                    alt=""
-                    width="15.6"
-                    height="15.6"
-                  />
-                  {{ l.meio }}
+                  <img :src="pix16" alt="" width="15.6" height="15.6" />
+                  Pix
                 </span>
               </td>
               <td>{{ l.criado }}</td>
               <td>{{ l.vencimento ?? '—' }}</td>
               <td><SeloLink :situacao="l.situacao" /></td>
-              <td><SeloLink :pago="!!l.pagamento" /></td>
+              <td><SeloLink :pago="l.pago" /></td>
               <td class="col-acoes" @click.stop>
                 <button
                   type="button"
@@ -488,11 +498,9 @@ const LARGURAS_ESQUELETO = [180, 140, 100, 80, 90, 70, 70, 110, 110]
     <footer class="rodape">
       <img :src="informacao14" alt="" width="14.4" height="14.4" />
       <p>
-        Situação do link (ativo, expirado, falha) é diferente do pagamento. Estados exibidos são
-        demonstrativos até a definição do retorno da integração.
+        Situação do link (ativo, expirado, falha) é diferente do pagamento, consultado na Solução
+        360 ao abrir o link. Cartão de crédito: fora do escopo atual.
       </p>
-      <span class="espaco" />
-      <span class="nota-dados">Dados ilustrativos</span>
     </footer>
 
     <JanelaCriarLink v-model:aberta="criarAberta" @criado="aposCriar" />

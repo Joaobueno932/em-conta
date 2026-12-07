@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useQueryClient } from '@tanstack/vue-query'
+import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
@@ -10,7 +10,6 @@ import baixar18 from '@/shared/assets/figma/baixar-18-destaque.svg'
 import baixar19 from '@/shared/assets/figma/baixar-19-destaque.svg'
 import calendario19 from '@/shared/assets/figma/calendario-19-texto2.svg'
 import carregando22 from '@/shared/assets/figma/carregando-22-info.svg'
-import check17 from '@/shared/assets/figma/check-17-branco.svg'
 import check18 from '@/shared/assets/figma/check-18-branco.svg'
 import checkCirculo20 from '@/shared/assets/figma/check-circulo-20-destaque.svg'
 import checkCirculo22 from '@/shared/assets/figma/check-circulo-22-destaque.svg'
@@ -26,213 +25,180 @@ import relogio22 from '@/shared/assets/figma/relogio-22-texto3.svg'
 import setaDireita19 from '@/shared/assets/figma/seta-direita-19-branco.svg'
 import setaEsquerda19 from '@/shared/assets/figma/seta-esquerda-19-texto.svg'
 import x22 from '@/shared/assets/figma/x-circulo-22-erro.svg'
-import { modoSimulado } from '@/features/associados/simulacao.mock'
-import { chavesFaturas, faturasDemo, vincularCobranca, type Fatura } from './faturas-cobranca.mock'
+import { useHttpClient } from '@/app/injection'
+import { competenciasRecentes } from '@/features/financeiro/faturas/faturas-api'
 import AvisoCaixa from '@/shared/components/AvisoCaixa.vue'
 import BotaoAcao from '@/shared/components/BotaoAcao.vue'
 import CampoEscolhaFiltro from '@/shared/components/CampoEscolhaFiltro.vue'
 import CampoSelecao from '@/shared/components/CampoSelecao.vue'
+import CampoTexto from '@/shared/components/CampoTexto.vue'
 import IndicadorEtapas from '@/shared/components/IndicadorEtapas.vue'
 import TrilhaNavegacao from '@/shared/components/TrilhaNavegacao.vue'
 import { avisar } from '@/shared/components/use-avisos'
+import { ApiError } from '@/shared/api/http-client'
 
 import {
-  ASSOCIADOS_COBRANCA,
-  associadoCobranca,
   chavesCobrancas,
-  cobrancaExistente,
-  cobrancasDemo,
-  concluirEmissao,
-  DESCONTO_DEMO,
+  contextoCobranca,
   disponibilizar,
   emitirCobranca,
-  falharEmissao,
-  reenviarEmissao,
+  novaTentativa,
+  obterCobranca,
   ROTULOS_SITUACAO,
-  valorDaRegra,
-  vencimentoSugerido,
-} from './cobrancas.mock'
+  ucsDoLote,
+  urlPdf,
+} from './cobrancas-api'
 import JanelaDisponibilizar from './JanelaDisponibilizar.vue'
 
 /**
- * Gerar cobrança (GC-01, GC-03, GC-05 e GC-07 lidos pelo MCP figma; GC-02, GC-04, GC-06 e GC-08
- * pelo PDF): associado, UCs e competência → base de cálculo → revisão → emissão pelo sistema
- * externo. Uma cobrança por associado, UC e competência (GC-02 bloqueia a duplicidade); impeditivos
- * travam a etapa 2 (GC-04, simulado com `?simular=endereco-ausente`); a emissão leva alguns
- * segundos na demonstração e `?simular=falha-emissao` mostra a falha (GC-08). Aberto de uma fatura
- * (`?fatura=`), já vem com ela escolhida e a vincula à cobrança gerada.
+ * Gerar cobrança (GC-01 a GC-08), lido da API (/cobrancas/contexto e POST /cobrancas, M12): UC e competência →
+ * base de cálculo e impeditivos (conferidos no backend) → revisão → emissão na Solução 360. Uma cobrança por
+ * associado, UC e competência. Cálculo só no modelo Associação (DP-11); sem tarifa na fatura, a tarifa é
+ * informada aqui, pré-preenchida com a última usada na UC. A emissão é assíncrona: a tela consulta a cobrança
+ * até o boleto e o Pix voltarem. Aberto de uma fatura (`?uc=&competencia=`), já vem com ela escolhida.
  */
 const route = useRoute()
 const router = useRouter()
 const queryClient = useQueryClient()
+const http = useHttpClient()
 
 const ETAPAS = ['Associado e competência', 'Base de cálculo', 'Revisão', 'Emissão']
-const COMPETENCIAS = ['10/2026', '09/2026', '08/2026']
+const COMPETENCIAS = competenciasRecentes()
 const etapa = ref(1)
 
-const origem = computed<Fatura | undefined>(() =>
-  faturasDemo().find((f) => f.id === Number(route.query.fatura)),
+const competencia = ref(
+  typeof route.query.competencia === 'string' && COMPETENCIAS.includes(route.query.competencia)
+    ? route.query.competencia
+    : COMPETENCIAS[1]!,
 )
-const associado = ref(origem.value?.associado ?? '')
-const competencia = ref(origem.value?.competencia ?? '09/2026')
-const marcadas = ref<string[]>(origem.value ? [origem.value.uc] : [])
+const ucId = ref(typeof route.query.uc === 'string' ? route.query.uc : '')
+const tarifa = ref('')
+const vencimento = ref('')
 const conferido = ref(false)
 
-const cadastro = computed(() => associadoCobranca(associado.value))
-const existente = computed(() =>
-  associado.value ? cobrancaExistente(associado.value, competencia.value) : undefined,
-)
-const faturaDaUc = (uc: string) =>
-  faturasDemo().find(
-    (f) => f.uc === uc && f.competencia === competencia.value && f.associado === associado.value,
-  )
-
-/** Situação de cada UC do associado na competência: apta, duplicada ou sem base para cobrar. */
-const ucs = computed(() =>
-  (cadastro.value?.ucs ?? []).map((u) => {
-    const f = faturaDaUc(u.uc)
-    const duplicada = !!existente.value?.ucs.some((x) => x.uc === u.uc)
-    const apta = !duplicada && !!f && f.conferencia === 'CONFERIDA' && f.semCobranca === 'APTA'
-    const motivo = duplicada
-      ? `Já possui cobrança na competência ${competencia.value}`
-      : apta
-        ? `${f!.codigo} conferida · base da cobrança`
-        : !f
-          ? `Sem fatura da concessionária na competência ${competencia.value}`
-          : f.conferencia !== 'CONFERIDA'
-            ? `${f.codigo} ainda não conferida`
-            : f.semCobranca === 'A_DEFINIR'
-              ? `${f.codigo} · valor Em Conta a definir`
-              : `${f.codigo} sem cobrança a gerar`
-    return { ...u, fatura: f, duplicada, apta, motivo }
-  }),
-)
-watch([associado, competencia], () => {
-  marcadas.value = ucs.value.filter((u) => u.apta || u.duplicada).map((u) => u.uc)
+const ucs = useQuery({
+  queryKey: computed(() => chavesCobrancas.lote(competencia.value)),
+  queryFn: () => ucsDoLote(http, competencia.value),
 })
-const escolhidas = computed(() => ucs.value.filter((u) => marcadas.value.includes(u.uc)))
-const podeContinuar1 = computed(
-  () => !!cadastro.value && !existente.value && escolhidas.value.some((u) => u.apta),
-)
-
-// Etapa 2: base de cálculo e impeditivos.
-const faturasBase = computed(() => escolhidas.value.flatMap((u) => (u.fatura ? [u.fatura] : [])))
-const energia = computed(() =>
-  faturasBase.value.reduce((s, f) => s + (f.energiaCompensada ?? 0), 0),
-)
-const valorConta = computed(() => faturasBase.value.reduce((s, f) => s + f.valor, 0))
-const semEndereco = computed(() => modoSimulado() === 'endereco-ausente')
-const impeditivos = computed(() => [
-  { texto: 'UC habilitada para faturamento (situação operacional registrada)', ok: true },
-  { texto: 'Usina vinculada e compensação registrada na fatura', ok: energia.value > 0 },
-  { texto: 'Fatura da concessionária capturada', ok: faturasBase.value.length > 0 },
-  { texto: 'Desconto e regra de cobrança definidos', ok: true },
-  semEndereco.value
-    ? {
-        texto:
-          'Endereço do pagador ausente — exigido para o boleto (a confirmar na integração, DP-12)',
-        ok: false,
-      }
-    : { texto: 'Dados do pagador (nome, CPF e endereço)', ok: true },
+const opcoesUc = computed(() => [
+  { valor: '', rotulo: ucs.isPending.value ? 'Carregando…' : 'Selecione a UC' },
+  ...(ucs.data.value ?? []).map((u) => ({
+    valor: String(u.ucId),
+    rotulo: `${u.associadoNome} · UC ${u.ucNumero}`,
+  })),
 ])
-const incompletas = computed(() =>
-  cadastro.value && !cadastro.value.email
-    ? ['E-mail do associado não informado — afeta apenas o envio por e-mail']
-    : [],
-)
-const podeContinuar2 = computed(() => impeditivos.value.every((i) => i.ok))
-
-// Etapa 3: composição e vencimento.
-const valor = computed(() => valorDaRegra(energia.value))
-const vencimento = computed(() =>
-  vencimentoSugerido(competencia.value, cadastro.value?.diaVencimento ?? 10),
-)
-const codigosOrigem = computed(() => faturasBase.value.map((f) => f.codigo).join(', '))
-
-// Etapa 4: emissão (a cobrança criada vive no mock; a tela acompanha pela lista).
-const idCobranca = ref<number | null>(null)
-const versao = ref(0)
-const cobranca = computed(() => {
-  void versao.value
-  return cobrancasDemo().find((c) => c.id === idCobranca.value)
+watch(competencia, () => {
+  ucId.value = ''
+  tarifa.value = ''
+  vencimento.value = ''
 })
-let tentativas = 0
+watch(ucId, () => {
+  tarifa.value = ''
+  vencimento.value = ''
+})
+
+const contexto = useQuery({
+  queryKey: computed(() =>
+    chavesCobrancas.contexto(Number(ucId.value), competencia.value, tarifa.value, vencimento.value),
+  ),
+  queryFn: () =>
+    contextoCobranca(http, Number(ucId.value), competencia.value, tarifa.value, vencimento.value),
+  enabled: computed(() => !!ucId.value),
+  placeholderData: (anterior) => anterior,
+})
+const ctx = computed(() => (ucId.value ? contexto.data.value : undefined))
+// Sem tarifa na fatura: pré-preenche com a última usada na UC.
+watch(ctx, (c) => {
+  if (c && !c.tarifaKwh && !tarifa.value && c.tarifaSugerida)
+    tarifa.value = String(c.tarifaSugerida).replace('.', ',')
+  if (c?.vencimento && !vencimento.value) vencimento.value = c.vencimento
+})
+const pedeTarifa = computed(
+  () => !!ctx.value && (!ctx.value.tarifaKwh || ctx.value.tarifaOrigem === 'INFORMADA'),
+)
+const podeContinuar1 = computed(() => !!ctx.value && ctx.value.aptidao !== 'EMITIDA')
+const impeditivos = computed(() => (ctx.value?.aptidao === 'IMPEDITIVA' ? ctx.value.motivos : []))
+const alertas = computed(() => (ctx.value?.aptidao === 'ALERTA' ? ctx.value.motivos : []))
+const podeContinuar2 = computed(
+  () => !!ctx.value && (ctx.value.aptidao === 'APTA' || ctx.value.aptidao === 'ALERTA'),
+)
+const valor = computed(() => Number(ctx.value?.valor ?? 0))
+const vencimentoTela = computed(() =>
+  vencimento.value ? vencimento.value.split('-').reverse().join('/') : '—',
+)
+
+// Etapa 4: a cobrança criada, consultada até sair de "em processamento".
+const idCobranca = ref<number | null>(null)
+const consultaCobranca = useQuery({
+  queryKey: computed(() => chavesCobrancas.detalhe(idCobranca.value ?? 0)),
+  queryFn: () => obterCobranca(http, idCobranca.value!),
+  enabled: computed(() => idCobranca.value !== null),
+  refetchInterval: (q) => (q.state.data?.situacao === 'PROCESSANDO' ? 5000 : false),
+})
+const cobranca = computed(() => consultaCobranca.data.value)
+const gerando = ref(false)
 
 async function recarregar() {
-  versao.value++
   await queryClient.invalidateQueries({ queryKey: chavesCobrancas.todas })
-  await queryClient.invalidateQueries({ queryKey: chavesFaturas.todas })
-}
-function aguardarRetorno(id: number) {
-  setTimeout(() => {
-    tentativas++
-    if (modoSimulado() === 'falha-emissao' && tentativas === 1) falharEmissao(id)
-    else concluirEmissao(id, vencimento.value)
-    void recarregar()
-  }, 2500)
 }
 async function gerar() {
-  const a = cadastro.value
-  if (!a) return
-  const nova = emitirCobranca({
-    associado: a,
-    ucs: escolhidas.value.map(({ nome, uc }) => ({ nome, uc })),
-    competencia: competencia.value,
-    valor: valor.value,
-    faturaOrigem: faturasBase.value[0]?.codigo ?? null,
-    vencimento: vencimento.value,
-  })
-  for (const f of faturasBase.value) vincularCobranca(f.id, nova.codigo)
-  idCobranca.value = nova.id
-  etapa.value = 4
-  await recarregar()
-  aguardarRetorno(nova.id)
+  if (!ctx.value || gerando.value) return
+  gerando.value = true
+  try {
+    const nova = await emitirCobranca(http, {
+      ucId: ctx.value.ucId,
+      competencia: competencia.value,
+      tarifaKwh: pedeTarifa.value ? tarifa.value : undefined,
+      vencimento: vencimento.value || undefined,
+    })
+    queryClient.setQueryData(chavesCobrancas.detalhe(nova.id), nova)
+    idCobranca.value = nova.id
+    etapa.value = 4
+    await recarregar()
+  } catch (e) {
+    const texto = e instanceof ApiError && e.problem?.detail ? e.problem.detail : 'Tente de novo.'
+    avisar('Não foi possível gerar a cobrança', texto, undefined, 'info')
+    await contexto.refetch()
+  } finally {
+    gerando.value = false
+  }
 }
 async function tentarDeNovo() {
   if (!idCobranca.value) return
-  reenviarEmissao(idCobranca.value)
+  queryClient.setQueryData(
+    chavesCobrancas.detalhe(idCobranca.value),
+    await novaTentativa(http, idCobranca.value),
+  )
   await recarregar()
-  aguardarRetorno(idCobranca.value)
 }
 
 const disponibilizarAberta = ref(false)
 async function aoDisponibilizar(canais: string[]) {
   if (!idCobranca.value) return
-  disponibilizar(idCobranca.value, canais)
+  queryClient.setQueryData(
+    chavesCobrancas.detalhe(idCobranca.value),
+    await disponibilizar(http, idCobranca.value, canais),
+  )
   await recarregar()
-  avisar('Envio confirmado', 'Registro adicionado ao histórico (demonstração).')
+  avisar('Envio confirmado', 'Registro adicionado ao histórico.')
 }
 
 function cancelar() {
-  if (origem.value && etapa.value < 4)
-    void router.push({ name: 'fatura', params: { id: origem.value.id } })
-  else void router.push({ name: 'cobrancas' })
+  void router.push({ name: 'cobrancas' })
 }
 function baixar() {
-  avisar(
-    'Download iniciado',
-    'Arquivo demonstrativo — nenhum documento real é baixado.',
-    undefined,
-    'info',
-  )
+  if (idCobranca.value) window.open(urlPdf(idCobranca.value), '_blank', 'noopener')
 }
-function copiar(meio: string) {
+async function copiar(meio: string, codigo: string | null) {
+  if (codigo) await navigator.clipboard?.writeText(codigo).catch(() => undefined)
   avisar(`Código do ${meio} copiado`, undefined, undefined, 'info')
 }
 
 const moeda = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
-const opcoesAssociado = [
-  { valor: '', rotulo: 'Selecione o associado' },
-  ...ASSOCIADOS_COBRANCA.map((a) => ({
-    valor: a.nome,
-    rotulo: `${a.nome} · ${a.tipo} · ${a.documento}`,
-  })),
-]
-const ucsTexto = computed(() =>
-  escolhidas.value.length
-    ? `${escolhidas.value.length} · ${escolhidas.value.map((u) => `${u.nome} · UC ${u.uc}`).join(', ')}`
-    : '—',
-)
+const numeroBr = (v?: number | null, casas = 6) =>
+  v === undefined || v === null
+    ? '—'
+    : Number(v).toLocaleString('pt-BR', { maximumFractionDigits: casas })
 const ICONE_PASSO = {
   CONCLUIDO: checkCirculo22,
   FALHA: x22,
@@ -271,21 +237,6 @@ const SUBTITULO_EMISSAO: Record<string, string> = {
           <h2 id="titulo-etapa">Selecione o associado, as UCs e a competência</h2>
           <p>Uma cobrança por associado, UC e competência — duplicidades são bloqueadas.</p>
         </div>
-        <CampoSelecao
-          v-model="associado"
-          rotulo="Associado"
-          obrigatorio
-          :opcoes="opcoesAssociado"
-        />
-        <div v-if="origem" class="origem">
-          <span>
-            <small>Fatura de origem</small>
-            <strong>
-              {{ origem.codigo }} · UC {{ origem.uc }} · {{ origem.competencia }} · v1 · conferida
-            </strong>
-          </span>
-          <RouterLink :to="{ name: 'fatura', params: { id: origem.id } }">Ver fatura</RouterLink>
-        </div>
         <CampoEscolhaFiltro
           v-model="competencia"
           rotulo="Competência"
@@ -293,43 +244,18 @@ const SUBTITULO_EMISSAO: Record<string, string> = {
           :icone="calendario19"
           :opcoes="COMPETENCIAS.map((c) => ({ valor: c, rotulo: c }))"
         />
-        <template v-if="cadastro">
-          <p class="rotulo-ucs">Unidades consumidoras</p>
-          <label
-            v-for="u in ucs"
-            :key="u.uc"
-            class="uc"
-            :class="{ marcada: marcadas.includes(u.uc), indisponivel: !u.apta && !u.duplicada }"
-          >
-            <input
-              v-model="marcadas"
-              type="checkbox"
-              class="visualmente-oculto"
-              :value="u.uc"
-              :disabled="!u.apta"
-            />
-            <span class="caixa-uc" aria-hidden="true">
-              <img
-                v-if="marcadas.includes(u.uc)"
-                :src="check17"
-                alt=""
-                width="16.8"
-                height="16.8"
-              />
-            </span>
-            <span class="textos-uc">
-              <strong>{{ u.nome }} · UC {{ u.uc }}</strong>
-              <span>{{ u.motivo }}</span>
-            </span>
-          </label>
-        </template>
-        <AvisoCaixa v-if="existente" tom="erro" compacto>
-          Já existe a cobrança {{ existente.codigo }} para {{ existente.associado }}, UC
-          {{ existente.ucs.map((u) => u.uc).join(', ') }}, competência {{ competencia }}. Não é
-          possível gerar outra para o mesmo contexto.
-          <template #acao>
-            <RouterLink :to="{ name: 'cobranca', params: { id: existente.id } }" class="link-aviso">
-              Abrir {{ existente.codigo }}
+        <CampoSelecao v-model="ucId" rotulo="Unidade consumidora" obrigatorio :opcoes="opcoesUc" />
+        <p v-if="ucs.data.value && !ucs.data.value.length" class="nota">
+          Nenhuma UC tem fatura da concessionária registrada em {{ competencia }}.
+        </p>
+        <AvisoCaixa v-if="ctx?.aptidao === 'EMITIDA'" tom="erro" compacto>
+          {{ ctx.motivos[0] }}. Não é possível gerar outra para o mesmo contexto.
+          <template v-if="ctx.cobrancaExistenteId" #acao>
+            <RouterLink
+              :to="{ name: 'cobranca', params: { id: ctx.cobrancaExistenteId } }"
+              class="link-aviso"
+            >
+              Abrir a cobrança
             </RouterLink>
           </template>
         </AvisoCaixa>
@@ -345,58 +271,71 @@ const SUBTITULO_EMISSAO: Record<string, string> = {
           <div>
             <dt>Fatura da concessionária</dt>
             <dd>
-              {{ faturasBase.map((f) => `${f.codigo} · v1 · conferida · UC ${f.uc}`).join('; ') }}
+              {{ ctx?.faturaId ? `Fatura #${ctx.faturaId} · ${competencia}` : 'Não registrada' }}
             </dd>
           </div>
           <div>
             <dt>Energia compensada</dt>
-            <dd>{{ energia }} kWh (conforme fatura)</dd>
+            <dd>{{ numeroBr(ctx?.energiaKwh, 3) }} kWh (conforme fatura)</dd>
           </div>
           <div>
-            <dt>Valor da conta da concessionária</dt>
-            <dd>{{ moeda(valorConta) }} — informativo, paga separadamente</dd>
+            <dt>Tarifa</dt>
+            <dd>
+              {{
+                ctx?.tarifaOrigem === 'FATURA'
+                  ? `R$ ${numeroBr(ctx.tarifaKwh)} /kWh (preço com tributos da fatura)`
+                  : 'Não consta na fatura — informe abaixo'
+              }}
+            </dd>
           </div>
           <div>
-            <dt>Desconto contratado</dt>
-            <dd>{{ DESCONTO_DEMO * 100 }}% (cadastro da UC)</dd>
+            <dt>Desconto padrão</dt>
+            <dd>{{ ctx?.descontoPercentual ?? '—' }}% (parâmetro do sistema)</dd>
           </div>
           <div>
-            <dt>Regra de cobrança</dt>
-            <dd>Regra padrão — associados PF (configurada)</dd>
+            <dt>Modelo comercial</dt>
+            <dd>{{ ctx?.modeloComercial ?? 'Não informado' }}</dd>
           </div>
           <div>
             <dt>Meios de pagamento</dt>
-            <dd>Boleto e Pix · emitidos pela Solução 360</dd>
+            <dd>Boleto e Pix · emitidos pela Solução 360 (cartão: fora do escopo atual)</dd>
           </div>
         </dl>
+        <CampoTexto
+          v-if="pedeTarifa"
+          id="tarifa-cobranca"
+          v-model="tarifa"
+          rotulo="Tarifa (R$/kWh, até 6 casas)"
+          ajuda="Pré-preenchida com a última tarifa usada nesta UC. Fica gravada na cobrança."
+        />
         <p class="subtitulo">Impeditivos para emissão</p>
         <ul class="checklist">
-          <li v-for="i in impeditivos" :key="i.texto" :class="{ erro: !i.ok }">
-            <img :src="i.ok ? checkCirculo20 : alerta20" alt="" width="20.4" height="20.4" />
-            <span>{{ i.texto }}</span>
-            <strong>{{ i.ok ? 'Concluído' : 'Erro' }}</strong>
+          <li v-if="!impeditivos.length">
+            <img :src="checkCirculo20" alt="" width="20.4" height="20.4" />
+            <span>Fatura conferida, modelo comercial, tarifa, desconto e dados do pagador</span>
+            <strong>Concluído</strong>
+          </li>
+          <li v-for="i in impeditivos" :key="i" class="erro">
+            <img :src="alerta20" alt="" width="20.4" height="20.4" />
+            <span>{{ i }}</span>
+            <strong>Erro</strong>
           </li>
         </ul>
-        <template v-if="incompletas.length">
-          <p class="subtitulo">Informações incompletas — não impedem a emissão</p>
+        <template v-if="alertas.length">
+          <p class="subtitulo">Informações a conferir — não impedem a emissão</p>
           <ul class="checklist">
-            <li v-for="i in incompletas" :key="i" class="pendente">
+            <li v-for="i in alertas" :key="i" class="pendente">
               <img :src="relogio20" alt="" width="20.4" height="20.4" />
               <span>{{ i }}</span>
               <strong>Pendente</strong>
             </li>
           </ul>
         </template>
-        <p class="nota">
-          A situação “Ativo” do associado não é pré-requisito: ela só passa a valer após a 1ª fatura
-          acima de R$ 0,00.
-        </p>
         <AvisoCaixa v-if="!podeContinuar2" tom="erro" compacto>
-          Complete o endereço do associado para continuar. Nenhuma cobrança foi criada.
+          Resolva os impeditivos na origem (cadastro, fatura ou parâmetros). Nenhuma cobrança foi
+          criada.
           <template #acao>
-            <RouterLink :to="{ name: 'pendencias' }" class="link-aviso">
-              Corrigir cadastro
-            </RouterLink>
+            <RouterLink :to="{ name: 'pendencias' }" class="link-aviso">Ver pendências</RouterLink>
           </template>
         </AvisoCaixa>
       </section>
@@ -416,7 +355,8 @@ const SUBTITULO_EMISSAO: Record<string, string> = {
             <dt>
               Valor da energia compensada
               <span
-                >Base: fatura {{ competencia }} · desconto contratado aplicado conforme regra</span
+                >{{ numeroBr(ctx?.energiaKwh, 3) }} kWh × R$ {{ numeroBr(ctx?.tarifaKwh) }} × (1 −
+                {{ ctx?.descontoPercentual }}%)</span
               >
             </dt>
             <dd>{{ moeda(valor) }}</dd>
@@ -433,25 +373,15 @@ const SUBTITULO_EMISSAO: Record<string, string> = {
             <dd>{{ moeda(valor) }}</dd>
           </div>
         </dl>
+        <label class="vencimento">
+          <span>Vencimento</span>
+          <input v-model="vencimento" type="date" :min="new Date().toISOString().slice(0, 10)" />
+          <small>Sugerido pelo dia de vencimento configurado · editável</small>
+        </label>
         <dl class="pares">
           <div>
-            <dt>Vencimento</dt>
-            <dd>
-              {{ vencimento }} — sugerido pela data preferencial do associado (dia
-              {{ cadastro?.diaVencimento }}) · editável
-            </dd>
-          </div>
-          <div>
-            <dt>Modelo do documento</dt>
-            <dd>Fatura Em Conta · versão 2 (versão preservada na emissão)</dd>
-          </div>
-          <div>
-            <dt>Dados de origem</dt>
-            <dd>{{ codigosOrigem }} v1 — versão preservada na cobrança</dd>
-          </div>
-          <div>
             <dt>Após gerar</dt>
-            <dd>Envio ao sistema externo para emissão de boleto e Pix</dd>
+            <dd>Envio à Solução 360 para emissão de boleto e Pix</dd>
           </div>
         </dl>
         <label class="conferido">
@@ -520,7 +450,7 @@ const SUBTITULO_EMISSAO: Record<string, string> = {
                 <button
                   type="button"
                   :aria-label="`Copiar código do ${m.tipo}`"
-                  @click="copiar(m.tipo)"
+                  @click="copiar(m.tipo, m.codigo)"
                 >
                   <img :src="copiar18" alt="" width="18" height="18" />
                 </button>
@@ -532,7 +462,7 @@ const SUBTITULO_EMISSAO: Record<string, string> = {
           </div>
           <button type="button" class="documento" @click="baixar">
             <img :src="arquivo19" alt="" width="19.2" height="19.2" />
-            <span>fatura-{{ cobranca.codigo }}.pdf · documento final pronto</span>
+            <span>boleto-{{ cobranca.codigo }}.pdf · documento final pronto</span>
             <img :src="baixar19" alt="Baixar" width="19.2" height="19.2" />
           </button>
         </template>
@@ -543,19 +473,19 @@ const SUBTITULO_EMISSAO: Record<string, string> = {
         <dl class="pares">
           <div>
             <dt>Associado</dt>
-            <dd>{{ cadastro ? `${cadastro.nome} (${cadastro.tipo})` : '—' }}</dd>
+            <dd>{{ ctx?.associadoNome ?? '—' }}</dd>
           </div>
           <div>
-            <dt>UCs</dt>
-            <dd>{{ ucsTexto }}</dd>
+            <dt>UC</dt>
+            <dd>{{ ctx?.ucNumero ?? '—' }}</dd>
           </div>
           <div>
             <dt>Competência</dt>
             <dd>{{ competencia }}</dd>
           </div>
-          <div v-if="origem">
-            <dt>Fatura de origem</dt>
-            <dd>{{ origem.codigo }} · v1 · conferida</dd>
+          <div v-if="etapa >= 3">
+            <dt>Vencimento</dt>
+            <dd>{{ vencimentoTela }}</dd>
           </div>
           <div v-if="cobranca">
             <dt>Situação</dt>
@@ -565,8 +495,8 @@ const SUBTITULO_EMISSAO: Record<string, string> = {
             <dt>Cobrança existente</dt>
             <dd>
               {{
-                existente
-                  ? `${existente.codigo} · ${ROTULOS_SITUACAO[existente.situacao]}`
+                ctx?.aptidao === 'EMITIDA'
+                  ? 'Já existe para este contexto'
                   : 'Nenhuma para este contexto'
               }}
             </dd>
@@ -577,13 +507,6 @@ const SUBTITULO_EMISSAO: Record<string, string> = {
 
     <footer class="acoes">
       <BotaoAcao variante="texto" :icone="fechar19" @click="cancelar">Cancelar</BotaoAcao>
-      <RouterLink
-        v-if="etapa === 4 && origem && cobranca?.situacao === 'AGUARDANDO'"
-        :to="{ name: 'fatura', params: { id: origem.id } }"
-        class="voltar-origem"
-      >
-        Voltar à fatura de origem
-      </RouterLink>
       <span class="espaco" />
       <template v-if="etapa === 1">
         <BotaoAcao
@@ -608,7 +531,12 @@ const SUBTITULO_EMISSAO: Record<string, string> = {
       </template>
       <template v-else-if="etapa === 3">
         <BotaoAcao :icone="setaEsquerda19" @click="etapa = 2">Voltar</BotaoAcao>
-        <BotaoAcao variante="primario" :icone="fatura19" :desabilitado="!conferido" @click="gerar">
+        <BotaoAcao
+          variante="primario"
+          :icone="fatura19"
+          :desabilitado="!conferido || gerando || !podeContinuar2"
+          @click="gerar"
+        >
           Gerar cobrança
         </BotaoAcao>
       </template>
@@ -628,7 +556,7 @@ const SUBTITULO_EMISSAO: Record<string, string> = {
             Ver cobrança
           </BotaoAcao>
           <BotaoAcao
-            v-if="cobranca.situacao === 'FALHA'"
+            v-if="cobranca.situacao === 'FALHA' || cobranca.emissaoIncerta"
             variante="primario"
             :icone="atualizar19"
             @click="tentarDeNovo"
@@ -647,13 +575,12 @@ const SUBTITULO_EMISSAO: Record<string, string> = {
         </template>
       </template>
     </footer>
-    <p class="nota-dados">Dados ilustrativos</p>
 
     <JanelaDisponibilizar
-      v-if="cadastro && cobranca"
+      v-if="cobranca"
       v-model:aberta="disponibilizarAberta"
       :codigo="cobranca.codigo"
-      :associado="cadastro"
+      :associado="cobranca.associado"
       @confirmar="aoDisponibilizar"
     />
   </main>
@@ -1184,5 +1111,27 @@ const SUBTITULO_EMISSAO: Record<string, string> = {
   color: var(--cor-texto-3);
   font-size: 11px;
   text-align: right;
+}
+</style>
+
+<style scoped>
+.vencimento {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.vencimento input {
+  width: 200px;
+  padding: 8px 10px;
+  border: 1px solid var(--cor-borda);
+  border-radius: 8px;
+  font: inherit;
+}
+
+.vencimento small {
+  color: var(--cor-texto-2);
+  font-size: 12px;
 }
 </style>

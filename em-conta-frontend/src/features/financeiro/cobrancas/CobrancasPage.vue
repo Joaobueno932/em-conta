@@ -13,7 +13,6 @@ import mais19 from '@/shared/assets/figma/mais-circulo-19-branco.svg'
 import mensagem33 from '@/shared/assets/figma/mensagem-33-destaque.svg'
 import planilha19 from '@/shared/assets/figma/planilha-19-texto.svg'
 import setaAbaixo17 from '@/shared/assets/figma/seta-abaixo-17-texto.svg'
-import { faturasDemo } from './faturas-cobranca.mock'
 import AbasSegmento from '@/shared/components/AbasSegmento.vue'
 import BotaoAcao from '@/shared/components/BotaoAcao.vue'
 import CabecalhoPagina from '@/shared/components/CabecalhoPagina.vue'
@@ -27,24 +26,23 @@ import JanelaExportacao from '@/shared/components/JanelaExportacao.vue'
 import PaginacaoTabela from '@/shared/components/PaginacaoTabela.vue'
 import PopoverFiltros from '@/shared/components/PopoverFiltros.vue'
 import { avisar } from '@/shared/components/use-avisos'
+import { useHttpClient } from '@/app/injection'
+import { competenciasRecentes } from '@/features/financeiro/faturas/faturas-api'
 
 import {
-  ASSOCIADOS_COBRANCA,
   chavesCobrancas,
-  cobrancasDemo,
   listarCobrancas,
-  PERIODOS,
-  RESPONSAVEIS,
   ROTULOS_SITUACAO,
   saldo,
   TAMANHOS_COBRANCAS,
+  urlExportacao,
+  urlPdf,
   type Cobranca,
   type FiltroCobrancas,
   type SituacaoFinanceira,
-} from './cobrancas.mock'
+} from './cobrancas-api'
 import DefinicaoIndicadores from './DefinicaoIndicadores.vue'
 import JanelaPdfsLote from './JanelaPdfsLote.vue'
-import { totalLinksDemo } from './links.mock'
 import MenuCobranca from './MenuCobranca.vue'
 import SeloCobranca from './SeloCobranca.vue'
 
@@ -52,13 +50,27 @@ import SeloCobranca from './SeloCobranca.vue'
  * Financeiro — Cobranças (FN-01 a FN-06, FN-01 lido pelo MCP figma; os demais pelo PDF), com o
  * popover de filtros (OV-F01), a definição dos indicadores (OV-F03), o menu da linha (OV-F04), a
  * exportação (OV-F05) e os PDFs em lote (OV-F06). Os indicadores somam as cobranças do período —
- * links de renegociação não entram. Dados de demonstração (cobrancas.mock.ts): o backend de
- * cobranças ainda não existe. Período, busca, filtros e página vivem na URL.
+ * links de renegociação não entram. Dados da API (/cobrancas, M12). Período (por vencimento, mês a mês),
+ * busca, filtros e página vivem na URL; associado e UC chegam por link de outras telas (ids).
  */
 const route = useRoute()
 const router = useRouter()
+const http = useHttpClient()
 
-const PADRAO_PERIODO = PERIODOS[0]!
+/** Meses por vencimento: do próximo até 11 meses atrás (o vencimento é no mês seguinte à competência). */
+function periodosPorMes(hoje = new Date()) {
+  return Array.from({ length: 13 }, (_, i) => {
+    const inicio = new Date(hoje.getFullYear(), hoje.getMonth() + 1 - i, 1)
+    const fim = new Date(inicio.getFullYear(), inicio.getMonth() + 1, 0)
+    const iso = (d: Date) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    const br = (d: Date) => d.toLocaleDateString('pt-BR')
+    return { inicio: iso(inicio), fim: iso(fim), rotulo: `${br(inicio)} – ${br(fim)}` }
+  })
+}
+const PERIODOS = periodosPorMes()
+
+const PADRAO_PERIODO = PERIODOS[1]!
 const PADRAO_TAMANHO = TAMANHOS_COBRANCAS[0]
 const SITUACOES = (Object.keys(ROTULOS_SITUACAO) as SituacaoFinanceira[]).map((valor) => ({
   valor,
@@ -80,7 +92,6 @@ function filtroDaUrl(q: LocationQuery): FiltroCobrancas {
     situacao: texto(q.situacao)
       .split(',')
       .filter((s): s is SituacaoFinanceira => s in ROTULOS_SITUACAO),
-    responsavel: RESPONSAVEIS.includes(texto(q.responsavel)) ? texto(q.responsavel) : '',
     associado: texto(q.associado),
     uc: texto(q.uc),
     competencia: texto(q.competencia),
@@ -101,7 +112,6 @@ function consulta(f: FiltroCobrancas) {
     busca: f.busca || undefined,
     de: f.inicio === PADRAO_PERIODO.inicio ? undefined : f.inicio,
     situacao: f.situacao.length ? f.situacao.join(',') : undefined,
-    responsavel: f.responsavel || undefined,
     associado: f.associado || undefined,
     uc: f.uc || undefined,
     competencia: f.competencia || undefined,
@@ -128,7 +138,7 @@ const curta = (iso: string) => iso.split('-').reverse().slice(0, 2).join('/')
 
 const lista = useQuery({
   queryKey: computed(() => chavesCobrancas.lista(filtro.value)),
-  queryFn: () => listarCobrancas(filtro.value),
+  queryFn: () => listarCobrancas(http, filtro.value),
   placeholderData: keepPreviousData,
 })
 const carregando = computed(
@@ -143,7 +153,6 @@ const rascunho = ref({
   situacao: [] as SituacaoFinanceira[],
   associado: '',
   uc: '',
-  responsavel: '',
   competencia: '',
   inicio: PADRAO_PERIODO.inicio,
 })
@@ -153,7 +162,6 @@ function abrirFiltros() {
     situacao: [...f.situacao],
     associado: f.associado,
     uc: f.uc,
-    responsavel: f.responsavel,
     competencia: f.competencia,
     inicio: f.inicio,
   }
@@ -164,29 +172,13 @@ function aplicarFiltros() {
   aplicar({ ...resto, inicio: p.inicio, fim: p.fim })
 }
 const limparFiltros = () =>
-  aplicar({ busca: '', situacao: [], associado: '', uc: '', responsavel: '', competencia: '' })
+  aplicar({ busca: '', situacao: [], associado: '', uc: '', competencia: '' })
 
 const todos = (rotulo: string, valores: string[]) => [
   { valor: '', rotulo },
   ...valores.map((v) => ({ valor: v, rotulo: v })),
 ]
-const opcoesAssociado = computed(() =>
-  todos(
-    'Todos os associados',
-    [...new Set(cobrancasDemo().map((c) => c.associado))].sort((a, b) => a.localeCompare(b)),
-  ),
-)
-const opcoesUc = computed(() =>
-  todos(
-    'Todas as UCs',
-    ASSOCIADOS_COBRANCA.filter(
-      (a) => !rascunho.value.associado || a.nome === rascunho.value.associado,
-    ).flatMap((a) => a.ucs.map((u) => u.uc)),
-  ),
-)
-const opcoesCompetencia = computed(() =>
-  todos('Todas', [...new Set(cobrancasDemo().map((c) => c.competencia))].sort().reverse()),
-)
+const opcoesCompetencia = todos('Todas', competenciasRecentes())
 
 function listaEmTexto(itens: string[]) {
   if (itens.length < 2) return itens.join('')
@@ -200,9 +192,12 @@ const filtrosAtivos = computed(() => {
       chave: 'situacao',
       rotulo: `Situação: ${listaEmTexto(f.situacao.map((s) => ROTULOS_SITUACAO[s]))}`,
     })
-  if (f.associado) ativos.push({ chave: 'associado', rotulo: `Associado: ${f.associado}` })
-  if (f.uc) ativos.push({ chave: 'uc', rotulo: `UC: ${f.uc}` })
-  if (f.responsavel) ativos.push({ chave: 'responsavel', rotulo: `Responsável: ${f.responsavel}` })
+  if (f.associado)
+    ativos.push({
+      chave: 'associado',
+      rotulo: `Associado: ${itens.value[0]?.associado ?? `#${f.associado}`}`,
+    })
+  if (f.uc) ativos.push({ chave: 'uc', rotulo: `UC: ${itens.value[0]?.ucs[0]?.uc ?? `#${f.uc}`}` })
   if (f.competencia) ativos.push({ chave: 'competencia', rotulo: `Competência: ${f.competencia}` })
   return ativos
 })
@@ -221,10 +216,11 @@ function alternarTodas() {
 }
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
 
-const comDocumento = (lista: readonly Cobranca[]) => lista.filter((c) => c.disponibilizacao).length
+const registrada = (c: Cobranca) => !['PROCESSANDO', 'FALHA', 'CANCELADA'].includes(c.situacao)
+const comDocumento = (lista: readonly Cobranca[]) => lista.filter(registrada).length
 const escopoPdfs = computed(() => {
-  const marcadas = cobrancasDemo().filter((c) => selecionadas.value.includes(c.id))
-  const resultados = lista.data.value?.todos ?? []
+  const marcadas = itens.value.filter((c) => selecionadas.value.includes(c.id))
+  const resultados = itens.value
   return {
     selecionadas: { total: marcadas.length, comDocumento: comDocumento(marcadas) },
     resultados: { total: resultados.length, comDocumento: comDocumento(resultados) },
@@ -248,27 +244,47 @@ const escoposExportacao = computed(() => [
   },
 ])
 
-// OV-F18 e OV-F19: avisos dos downloads demonstrativos.
-function downloadIniciado() {
+// OV-F18 e OV-F19: PDFs do boleto (um por cobrança registrada; o .zip em lote ainda não existe na API).
+function baixarPdfs(lista: readonly Cobranca[]) {
+  const comBoleto = lista.filter(registrada).slice(0, 10)
+  comBoleto.forEach((c) => window.open(urlPdf(c.id), '_blank', 'noopener'))
   avisar(
     'Download iniciado',
-    'Arquivo demonstrativo — nenhum documento real é baixado.',
+    comBoleto.length
+      ? `${plural(comBoleto.length, 'PDF aberto', 'PDFs abertos')} em nova aba (até 10 por vez).`
+      : 'Nenhuma cobrança do escopo tem boleto registrado.',
     undefined,
     'info',
   )
+}
+function baixarEscopoPdfs() {
+  const marcadas = itens.value.filter((c) => selecionadas.value.includes(c.id))
+  baixarPdfs(marcadas.length ? marcadas : itens.value)
 }
 function exportado() {
-  avisar(
-    'Exportação gerada',
-    'Arquivo demonstrativo com todas as páginas do escopo.',
-    undefined,
-    'info',
-  )
+  const f = filtro.value
+  const base =
+    escopo.value === 'todas'
+      ? { ...f, busca: '', situacao: [], associado: '', uc: '', competencia: '' }
+      : f
+  window.location.assign(urlExportacao(base))
+  avisar('Exportação gerada', 'CSV com todas as páginas do escopo.', undefined, 'info')
 }
+const atualizadoEm = computed(() =>
+  lista.dataUpdatedAt.value
+    ? new Date(lista.dataUpdatedAt.value).toLocaleString('pt-BR', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : '—',
+)
 
 const moeda = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const ucsTexto = (c: Cobranca) =>
-  `PF · ${plural(c.ucs.length, 'UC', 'UCs')}${c.observacao ? ` · ${c.observacao}` : ''}`
+  `UC ${c.ucs[0]?.uc ?? '—'}${c.observacao ? ` · ${c.observacao}` : ''}`
 const anterior = computed(() => {
   const ordenados = [...PERIODOS].sort((a, b) => a.inicio.localeCompare(b.inicio))
   return ordenados[ordenados.findIndex((p) => p.inicio === filtro.value.inicio) - 1]
@@ -295,19 +311,17 @@ const LARGURAS_ESQUELETO = [90, 180, 60, 80, 80, 80, 80, 140]
       :abas="[
         {
           rotulo: 'Faturas',
-          contagem: faturasDemo().length,
           para: { name: 'faturas' },
           ativa: false,
         },
         {
           rotulo: 'Cobranças',
-          contagem: lista.data.value?.total,
+          contagem: lista.data.value?.totalItens,
           para: { name: 'cobrancas' },
           ativa: true,
         },
         {
           rotulo: 'Links de renegociação',
-          contagem: totalLinksDemo(),
           para: { name: 'links' },
           ativa: false,
         },
@@ -336,7 +350,7 @@ const LARGURAS_ESQUELETO = [90, 180, 60, 80, 80, 80, 80, 140]
       <span class="espaco" />
       <span class="atualizado">
         <img :src="atualizar14" alt="" width="14.4" height="14.4" />
-        Atualizado em 19/10/2026 às 10:20 · confirmações da integração
+        Atualizado em {{ atualizadoEm }} · confirmações da integração
       </span>
     </div>
 
@@ -380,7 +394,6 @@ const LARGURAS_ESQUELETO = [90, 180, 60, 80, 80, 80, 80, 140]
         }}</strong>
         <span class="espaco" />
         <BotaoAcao :icone="baixar19" @click="pdfsAberta = true">Baixar PDFs da seleção</BotaoAcao>
-        <BotaoAcao :icone="planilha19" @click="exportado">Exportar seleção</BotaoAcao>
         <button type="button" class="limpar-selecao" @click="selecionadas = []">
           Limpar seleção
         </button>
@@ -400,7 +413,7 @@ const LARGURAS_ESQUELETO = [90, 180, 60, 80, 80, 80, 80, 140]
           rotulo="Filtros de cobranças"
           :largura="360"
           :contagem="filtrosAtivos.length"
-          dica="Filtrar por situação, associado, responsável e competência"
+          dica="Filtrar por situação, competência e vencimento"
           @abrir="abrirFiltros"
           @aplicar="aplicarFiltros"
           @limpar="limparFiltros"
@@ -409,17 +422,6 @@ const LARGURAS_ESQUELETO = [90, 180, 60, 80, 80, 80, 80, 140]
             v-model="rascunho.situacao"
             rotulo="Situação financeira"
             :opcoes="SITUACOES"
-          />
-          <CampoEscolhaFiltro
-            v-model="rascunho.associado"
-            rotulo="Associado"
-            :opcoes="opcoesAssociado"
-          />
-          <CampoEscolhaFiltro v-model="rascunho.uc" rotulo="UC" :opcoes="opcoesUc" />
-          <CampoEscolhaFiltro
-            v-model="rascunho.responsavel"
-            rotulo="Responsável"
-            :opcoes="todos('Todos', RESPONSAVEIS)"
           />
           <CampoEscolhaFiltro
             v-model="rascunho.competencia"
@@ -533,7 +535,7 @@ const LARGURAS_ESQUELETO = [90, 180, 60, 80, 80, 80, 80, 140]
                     :cobranca="c"
                     :aberto="menuAberto === c.id"
                     @update:aberto="menuAberto = $event ? c.id : null"
-                    @baixar="downloadIniciado"
+                    @baixar="baixarPdfs([c])"
                   />
                 </span>
               </td>
@@ -604,15 +606,13 @@ const LARGURAS_ESQUELETO = [90, 180, 60, 80, 80, 80, 80, 140]
         Links de renegociação não somam aos indicadores: o valor renegociado continua contado nas
         cobranças de origem.
       </p>
-      <span class="espaco" />
-      <span class="nota-dados">Dados ilustrativos</span>
     </footer>
 
     <JanelaPdfsLote
       v-model:aberta="pdfsAberta"
       :selecionadas="escopoPdfs.selecionadas"
       :resultados="escopoPdfs.resultados"
-      @baixar="downloadIniciado"
+      @baixar="baixarEscopoPdfs"
     />
     <JanelaExportacao
       v-model:aberta="exportarAberta"

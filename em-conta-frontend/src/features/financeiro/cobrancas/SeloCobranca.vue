@@ -6,7 +6,7 @@ import moedas14 from '@/shared/assets/figma/moedas-14-alerta.svg'
 import relogio14 from '@/shared/assets/figma/relogio-14-info.svg'
 import x14 from '@/shared/assets/figma/x-circulo-14-erro.svg'
 
-import { ROTULOS_SITUACAO, type SituacaoFinanceira } from './cobrancas.mock'
+import { ROTULOS_SITUACAO, type SituacaoFinanceira } from './cobrancas-api'
 
 /**
  * Selo "Situação financeira" (FN-01, lido pelo MCP figma): 4 × 9/11 px de respiro, raio de 14 px,
@@ -21,6 +21,8 @@ const SELOS: Record<SituacaoFinanceira, { icone: string; tom: string }> = {
   AGUARDANDO: { icone: relogio14, tom: 'info' },
   PROCESSANDO: { icone: ampulheta14, tom: 'neutro' },
   FALHA: { icone: x14, tom: 'erro' },
+  RENEGOCIADA: { icone: moedas14, tom: 'neutro' },
+  CANCELADA: { icone: x14, tom: 'neutro' },
 }
 </script>
 

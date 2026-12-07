@@ -11,7 +11,7 @@ import type { Fatura } from './faturas-api'
 
 /**
  * Menu "⋯" da linha de fatura (OF-03, lido pelo MCP figma): 254 px com ver detalhes, gerar a
- * cobrança (desabilitado até o módulo de cobrança, M12), reprocessar (abre a conferência da
+ * cobrança (fatura vigente conferida; abre "Gerar cobrança" com a UC e a competência), reprocessar (abre a conferência da
  * importação) e baixar o original (só com arquivo).
  */
 const props = defineProps<{ fatura: Fatura }>()
@@ -59,7 +59,18 @@ const detalhes = () =>
       </button>
     </template>
     <ItemMenu :icone="olho18" :para="detalhes()">Ver detalhes</ItemMenu>
-    <ItemMenu :icone="fatura18" desabilitado @click="escolher('gerar')">
+    <ItemMenu
+      :icone="fatura18"
+      :desabilitado="fatura.tipo !== 'FATURA' || fatura.semCobranca !== 'APTA'"
+      :para="
+        fatura.tipo === 'FATURA' && fatura.semCobranca === 'APTA'
+          ? {
+              name: 'cobranca-nova',
+              query: { uc: String(fatura.ucId), competencia: fatura.competencia },
+            }
+          : undefined
+      "
+    >
       Gerar cobrança Em Conta
     </ItemMenu>
     <ItemMenu

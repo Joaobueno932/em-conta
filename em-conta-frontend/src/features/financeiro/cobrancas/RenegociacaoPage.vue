@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useQueryClient } from '@tanstack/vue-query'
+import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
@@ -24,7 +24,7 @@ import olho19 from '@/shared/assets/figma/olho-19-texto.svg'
 import relogio22 from '@/shared/assets/figma/relogio-22-texto3.svg'
 import setaDireita19 from '@/shared/assets/figma/seta-direita-19-branco.svg'
 import setaEsquerda19 from '@/shared/assets/figma/seta-esquerda-19-texto.svg'
-import { agoraDemo, modoSimulado } from '@/features/associados/simulacao.mock'
+import { useHttpClient } from '@/app/injection'
 import AvisoCaixa from '@/shared/components/AvisoCaixa.vue'
 import BotaoAcao from '@/shared/components/BotaoAcao.vue'
 import CampoEntrada from '@/shared/components/CampoEntrada.vue'
@@ -34,56 +34,70 @@ import EstadoSemResultados from '@/shared/components/EstadoSemResultados.vue'
 import IndicadorEtapas from '@/shared/components/IndicadorEtapas.vue'
 import TrilhaNavegacao from '@/shared/components/TrilhaNavegacao.vue'
 import { avisar } from '@/shared/components/use-avisos'
+import type { components } from '@/shared/api/contract/schema'
 
 import {
-  associadoCobranca,
-  associadosComDebitos,
-  DIA_DEMO,
-  jurosDaRegra,
-  saldo,
-  type Cobranca,
-} from './cobrancas.mock'
+  chavesCobrancas,
+  competenciaTela,
+  dataTela,
+  debitosVencidos,
+  devedores,
+} from './cobrancas-api'
 import JanelaAjusteJuros from './JanelaAjusteJuros.vue'
 import JanelaCompartilharLink from './JanelaCompartilharLink.vue'
 import JanelaPreviaLink from './JanelaPreviaLink.vue'
-import {
-  chavesLinks,
-  criarLink,
-  linkAtivoDe,
-  registrarCompartilhamento,
-  total,
-  vencimentoEmDiasUteis,
-  type Link,
-  type MeioLink,
-} from './links.mock'
+import { chavesLinks, criarLink, vencimentoEmDiasUteis, type Link } from './links-api'
 
 /**
- * Renegociar débitos (RN-01 lido pelo MCP figma; RN-02 a RN-11 pelo PDF): associado e débitos →
- * condições → revisão e criação do link pela Solução 360. Só aparecem associados com cobranças
- * vencidas; todos os débitos vencidos entram (a seleção parcial depende de definição de negócio). A
- * renegociação ativa bloqueia outra (RN-10). Juros e multa são ilustrativos e ajustáveis com
- * justificativa (OV-F10). `?simular=falha-link` mostra a falha na criação (RN-08) e
- * `?simular=baixa-apos-busca`, a baixa confirmada depois da busca (RN-11).
+ * Renegociar débitos (RN-01 a RN-11), lido da API (M12): associado com cobranças vencidas e os débitos →
+ * condições → revisão e criação do link Pix na Solução 360. Todos os débitos vencidos entram (a seleção parcial
+ * depende de definição de negócio). A renegociação ativa bloqueia outra (RN-10). Juros e multa: a fórmula da
+ * configuração do cliente está pendente (DP-11); começam em zero e são ajustáveis com justificativa (OV-F10),
+ * registrada na descrição do link. Cartão: fora do escopo atual.
  */
 const route = useRoute()
 const router = useRouter()
 const queryClient = useQueryClient()
+const http = useHttpClient()
 
 const ETAPAS = ['Associado e débitos', 'Condições', 'Revisão e criação']
 const etapa = ref(1)
 
+interface Debito {
+  id: number
+  codigo: string
+  competencia: string
+  vencimento: string
+  valor: number
+  recebido: number
+  situacao: 'VENCIDA' | 'PARCIAL'
+}
+const saldo = (d: Debito) => d.valor - d.recebido
+
 // Etapa 1 (RN-01, RN-02, RN-03, RN-10 e RN-11).
-const candidatos = associadosComDebitos()
 const busca = ref('')
 const escolhido = ref('')
+const escolhidoId = ref<number | null>(null)
 const listaAberta = ref(false)
+const consultaDevedores = useQuery({
+  queryKey: computed(() => chavesCobrancas.devedores('')),
+  queryFn: () => devedores(http, ''),
+})
 const normalizar = (t: string) =>
   t
     .normalize('NFD')
     .replace(/\p{Diacritic}/gu, '')
     .toLowerCase()
+const candidatos = computed(() =>
+  (consultaDevedores.data.value ?? []).map((d) => ({
+    id: d.associadoId,
+    nome: d.nome,
+    total: Number(d.total),
+    quantidade: d.cobrancas,
+  })),
+)
 const resultados = computed(() =>
-  candidatos.filter((c) => normalizar(c.nome).includes(normalizar(busca.value.trim()))),
+  candidatos.value.filter((c) => normalizar(c.nome).includes(normalizar(busca.value.trim()))),
 )
 const iniciais = (nome: string) =>
   nome
@@ -91,35 +105,62 @@ const iniciais = (nome: string) =>
     .slice(0, 2)
     .map((p) => p[0])
     .join('')
-const cadastro = computed(() => associadoCobranca(escolhido.value))
-const baixaAposBusca = computed(() => modoSimulado() === 'baixa-apos-busca')
-const debitos = computed<Cobranca[]>(() =>
-  baixaAposBusca.value ? [] : (candidatos.find((c) => c.nome === escolhido.value)?.debitos ?? []),
+const cadastro = computed(() => (escolhido.value ? { nome: escolhido.value } : undefined))
+const consultaDebitos = useQuery({
+  queryKey: computed(() => chavesCobrancas.debitos(escolhidoId.value ?? 0)),
+  queryFn: () => debitosVencidos(http, escolhidoId.value!),
+  enabled: computed(() => escolhidoId.value !== null),
+})
+const debitos = computed<Debito[]>(() =>
+  (consultaDebitos.data.value ?? []).map((d: components['schemas']['DebitoVencido']) => ({
+    id: d.id,
+    codigo: d.codigo,
+    competencia: competenciaTela(d.competencia),
+    vencimento: dataTela(d.vencimento),
+    valor: Number(d.valor),
+    recebido: 0,
+    situacao: 'VENCIDA',
+  })),
 )
-const ativo = computed(() => (escolhido.value ? linkAtivoDe(escolhido.value) : undefined))
-const valorDebitos = computed(() => debitos.value.reduce((s, c) => s + (saldo(c) ?? 0), 0))
+// RN-10: renegociação ativa (link de renegociação ativo e sem pagamento) do associado.
+const renegociacoes = useQuery({
+  queryKey: ['links', 'renegociacoes-ativas'],
+  queryFn: () =>
+    http.get<components['schemas']['LinkPagamento'][]>('/v1/links?finalidade=RENEGOCIACAO'),
+})
+const linkAtivoDe = (associadoId: number) =>
+  (renegociacoes.data.value ?? []).find(
+    (l) => l.associadoId === associadoId && l.situacao === 'ATIVO' && !l.pago,
+  )
+const ativo = computed(() => (escolhidoId.value ? linkAtivoDe(escolhidoId.value) : undefined))
+const valorDebitos = computed(() => debitos.value.reduce((s, c) => s + saldo(c), 0))
 
-function escolher(nome: string) {
-  escolhido.value = nome
-  const c = associadoCobranca(nome)
-  busca.value = c ? `${c.nome} · ${c.tipo} · ${c.documento}` : nome
+function escolher(id: number) {
+  const c = candidatos.value.find((x) => x.id === id)
+  escolhidoId.value = id
+  escolhido.value = c?.nome ?? `Associado #${id}`
+  busca.value = escolhido.value
   listaAberta.value = false
-  prepararCondicoes()
 }
+watch(debitos, () => prepararCondicoes())
 function limparBusca() {
   busca.value = ''
   escolhido.value = ''
+  escolhidoId.value = null
   listaAberta.value = true
 }
 watch(busca, (v) => {
-  if (escolhido.value && !v.startsWith(escolhido.value)) escolhido.value = ''
+  if (escolhido.value && !v.startsWith(escolhido.value)) {
+    escolhido.value = ''
+    escolhidoId.value = null
+  }
 })
 const podeContinuar1 = computed(() => !!debitos.value.length && !ativo.value)
 
 // Etapa 2 (RN-04, RN-05 e OV-F10).
 const nome = ref('')
 const descricao = ref('')
-const meio = ref<MeioLink>('Pix')
+const meio = ref('Pix')
 const prazo = ref('5')
 const tipo = ref('Única')
 const produto = ref('')
@@ -136,14 +177,15 @@ function prepararCondicoes() {
   descricao.value = meses.length
     ? `${meses.length > 1 ? 'Débitos' : 'Débito'} de ${meses.join(' e ')}/${ano}`
     : ''
-  juros.value = jurosDaRegra(valorDebitos.value)
+  juros.value = 0
   ajuste.value = null
   tentou.value = false
 }
 const totalAPagar = computed(() => Math.round((valorDebitos.value + juros.value) * 100) / 100)
-const vencimento = computed(() =>
-  Number(prazo.value) > 0 ? vencimentoEmDiasUteis(Number(prazo.value)) : '—',
+const vencimentoIso = computed(() =>
+  Number(prazo.value) > 0 ? vencimentoEmDiasUteis(Number(prazo.value)) : '',
 )
+const vencimento = computed(() => (vencimentoIso.value ? dataTela(vencimentoIso.value) : '—'))
 const erros = computed(() => ({
   nome: nome.value.trim() ? null : 'Informe um nome para identificar o link.',
   prazo: Number(prazo.value) > 0 ? null : 'Informe o prazo em dias úteis.',
@@ -157,63 +199,64 @@ function aoAjustar(valor: number, justificativa: string) {
   const de = ajuste.value?.de ?? juros.value
   juros.value = valor
   ajuste.value = { de, justificativa }
-  avisar(
-    'Juros e multa ajustados',
-    `${moeda(de)} → ${moeda(valor)} · justificativa registrada por João Lucas.`,
-  )
+  avisar('Juros e multa ajustados', `${moeda(de)} → ${moeda(valor)} · justificativa registrada.`)
 }
 
-// Vindo de uma cobrança (OV-F04, FD-01), já escolhe o associado.
-const veioDeUmaCobranca = route.query.associado
-if (typeof veioDeUmaCobranca === 'string' && candidatos.some((c) => c.nome === veioDeUmaCobranca))
-  escolher(veioDeUmaCobranca)
+// Vindo de uma cobrança (OV-F04, FD-01), já escolhe o associado (id).
+const veioDeUmaCobranca = Number(route.query.associado)
+if (Number.isInteger(veioDeUmaCobranca) && veioDeUmaCobranca > 0) {
+  escolhidoId.value = veioDeUmaCobranca
+  watch(
+    candidatos,
+    (lista) => {
+      const c = lista.find((x) => x.id === veioDeUmaCobranca)
+      if (c && !escolhido.value) escolher(c.id)
+    },
+    { immediate: true },
+  )
+}
 
 // Etapa 3 (RN-06 a RN-09).
 const estado = ref<'revisao' | 'criando' | 'falha' | 'criado'>('revisao')
 const criado = ref<Link | null>(null)
 const horaSolicitacao = ref('')
-let tentativas = 0
-function criar() {
+const falha = ref('')
+async function criar() {
+  if (!escolhidoId.value) return
   estado.value = 'criando'
-  horaSolicitacao.value = agoraDemo().slice(11, 16)
-  setTimeout(() => {
-    tentativas++
-    if (modoSimulado() === 'falha-link' && tentativas === 1) {
-      estado.value = 'falha'
-      return
-    }
-    const a = cadastro.value
-    criado.value = criarLink({
-      associado: escolhido.value,
-      documento: a?.documento ?? '',
+  horaSolicitacao.value = new Date().toLocaleTimeString('pt-BR', {
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+  const justificativa = ajuste.value ? ` · encargos ajustados: ${ajuste.value.justificativa}` : ''
+  try {
+    const link = await criarLink(http, {
+      associadoId: escolhidoId.value,
       finalidade: 'RENEGOCIACAO',
-      meio: meio.value,
-      debitos: debitos.value.map((c) => ({
-        codigo: c.codigo,
-        competencia: c.competencia,
-        vencimento: c.vencimento ?? '',
-        valor: c.valor,
-        pago: c.recebido ?? 0,
-      })),
-      juros: juros.value,
-      descricao: descricao.value.trim() || 'Débitos vencidos',
-      vencimento: vencimento.value,
+      valor: totalAPagar.value,
+      descricao: `${descricao.value.trim() || 'Débitos vencidos'}${justificativa}`.slice(0, 300),
+      validoAte: vencimentoIso.value,
+      cobrancaIds: debitos.value.map((d) => d.id),
     })
-    estado.value = 'criado'
-    void queryClient.invalidateQueries({ queryKey: chavesLinks.todas })
-  }, 2500)
+    criado.value = link
+    estado.value = link.situacao === 'FALHA' ? 'falha' : 'criado'
+    falha.value = link.falha ?? ''
+    await queryClient.invalidateQueries({ queryKey: chavesLinks.todas })
+  } catch (e) {
+    falha.value = (e as { problem?: { detail?: string } }).problem?.detail ?? ''
+    estado.value = 'falha'
+  }
 }
 
 const previaAberta = ref(false)
 const compartilharAberta = ref(false)
-function copiar() {
-  avisar('Link copiado', 'Cole o link no canal combinado com o associado.', undefined, 'info')
+async function copiar() {
+  if (criado.value?.pixCopiaCola)
+    await navigator.clipboard?.writeText(criado.value.pixCopiaCola).catch(() => undefined)
+  avisar('Pix copiado', 'Cole o código no canal combinado com o associado.', undefined, 'info')
 }
-async function aoCompartilhar(canal: string) {
-  if (!criado.value) return
-  registrarCompartilhamento(criado.value.id, canal)
-  await queryClient.invalidateQueries({ queryKey: chavesLinks.todas })
-  avisar('Envio confirmado', 'Registro adicionado ao histórico (demonstração).')
+function aoCompartilhar(canal: string) {
+  avisar('Mensagem copiada', `Envie pelo ${canal} combinado com o associado.`, undefined, 'info')
 }
 function editarCondicoes() {
   estado.value = 'revisao'
@@ -239,16 +282,16 @@ const PASSOS_ICONE = { CONCLUIDO: checkCirculo22, ANDAMENTO: carregando22, PENDE
 const passosCriacao = computed(() => [
   {
     titulo: 'Solicitação registrada no Em Conta',
-    detalhe: `${DIA_DEMO} ${horaSolicitacao.value} · João Lucas`,
+    detalhe: `${new Date().toLocaleDateString('pt-BR')} ${horaSolicitacao.value}`,
     estado: 'CONCLUIDO' as const,
   },
   {
-    titulo: 'Aguardando link da Solução 360',
+    titulo: 'Aguardando o Pix da Solução 360',
     detalhe: 'enviado há poucos segundos',
     estado: 'ANDAMENTO' as const,
   },
   {
-    titulo: 'Link disponível para copiar e compartilhar',
+    titulo: 'Pix disponível para copiar e compartilhar',
     detalhe: '',
     estado: 'PENDENTE' as const,
   },
@@ -291,7 +334,7 @@ const passosCriacao = computed(() => [
         </div>
         <AvisoCaixa v-if="ativo" tom="alerta" compacto>
           {{ escolhido.split(' ')[0] }} já possui a renegociação ativa {{ ativo.codigo }} ({{
-            moeda(total(ativo))
+            moeda(Number(ativo.valor))
           }}) com estes débitos. Reenviar a mesma operação não cria outro link. Uma nova negociação
           do mesmo associado depende de política ainda não definida.
           <template #acao>
@@ -328,12 +371,12 @@ const passosCriacao = computed(() => [
           <p>Associados com cobranças vencidas</p>
           <button
             v-for="r in resultados"
-            :key="r.nome"
+            :key="r.id"
             type="button"
             role="option"
             aria-selected="false"
             class="resultado"
-            @click="escolher(r.nome)"
+            @click="escolher(r.id)"
           >
             <span class="linha-resultado">
               <span class="avatar" aria-hidden="true">{{ iniciais(r.nome) }}</span>
@@ -341,13 +384,14 @@ const passosCriacao = computed(() => [
               <b>{{ moeda(r.total) }}</b>
             </span>
             <span class="chips">
-              <span v-for="d in r.debitos" :key="d.codigo">
-                {{ d.competencia }} · venc. {{ d.vencimento }} · {{ moeda(saldo(d) ?? 0) }}
-              </span>
+              <span
+                >{{ r.quantidade }}
+                {{ r.quantidade === 1 ? 'cobrança vencida' : 'cobranças vencidas' }}</span
+              >
             </span>
-            <span v-if="linkAtivoDe(r.nome)" class="ativa">
+            <span v-if="linkAtivoDe(r.id)" class="ativa">
               <img :src="link13" alt="" width="13.2" height="13.2" />
-              Renegociação ativa: {{ linkAtivoDe(r.nome)?.codigo }}
+              Renegociação ativa: {{ linkAtivoDe(r.id)?.codigo }}
             </span>
           </button>
         </div>
@@ -395,8 +439,8 @@ const passosCriacao = computed(() => [
                 <td>{{ d.competencia }}</td>
                 <td>{{ d.vencimento }}</td>
                 <td>{{ moeda(d.valor) }}</td>
-                <td>{{ moeda(d.recebido ?? 0) }}</td>
-                <td class="forte">{{ moeda(saldo(d) ?? 0) }}</td>
+                <td>{{ moeda(d.recebido) }}</td>
+                <td class="forte">{{ moeda(saldo(d)) }}</td>
                 <td>
                   <span class="selo" :class="d.situacao === 'PARCIAL' ? 'parcial' : 'vencida'">
                     <img
@@ -422,9 +466,7 @@ const passosCriacao = computed(() => [
         <div v-else-if="escolhido" class="estado">
           <EstadoSemResultados
             titulo="Sem débitos elegíveis"
-            :texto="`${escolhido} foi localizado, mas a ${
-              candidatos.find((c) => c.nome === escolhido)?.debitos[0]?.codigo ?? 'cobrança'
-            } recebeu baixa confirmada após a busca. Não há cobranças vencidas para renegociar.`"
+            :texto="`${escolhido} foi localizado, mas não tem mais cobranças vencidas (baixa confirmada após a busca).`"
             :icone="checkCirculo31"
             acao="Escolher outro associado"
             @acao="limparBusca"
@@ -476,8 +518,8 @@ const passosCriacao = computed(() => [
                 >Ajustado com justificativa: {{ ajuste.justificativa }}</template
               >
               <template v-else>
-                Ilustrativo: calculado pela configuração do cliente (fórmula pendente, DP-11) ·
-                editável com justificativa
+                Fórmula da configuração do cliente pendente (DP-11): informe com justificativa, se
+                houver
               </template>
             </span>
           </div>
@@ -505,7 +547,8 @@ const passosCriacao = computed(() => [
               valor="Cartão de crédito"
               nome="meio-renegociacao"
               titulo="Cartão de crédito"
-              descricao="À vista"
+              descricao="Fora do escopo atual"
+              desabilitado
             />
           </div>
         </div>
@@ -535,7 +578,7 @@ const passosCriacao = computed(() => [
             <span class="rotulo">Conexão de pagamento</span>
             <span class="caixa">
               <img :src="cadeado16" alt="" width="15.6" height="15.6" />
-              Solução 360 — Em Conta (produção)
+              Solução 360 (Devex)
             </span>
             <span class="ajuda">Integração Devex · ambiente configurado pelo administrador</span>
           </div>
@@ -572,16 +615,16 @@ const passosCriacao = computed(() => [
         <div class="titulo-etapa">
           <h2 id="titulo-etapa">{{ criado.nome }}</h2>
           <p>
-            {{ criado.codigo }} · {{ criado.meio }} · vence em {{ criado.vencimento }} ·
-            {{ moeda(total(criado)) }}
+            {{ criado.codigo }} · Pix · vence em {{ criado.vencimento }} ·
+            {{ moeda(criado.valor) }}
           </p>
         </div>
         <span class="url">
           <img :src="link16" alt="" width="15.6" height="15.6" />
-          {{ criado.url }}
+          {{ criado.pixCopiaCola }}
         </span>
         <div class="acoes-link">
-          <BotaoAcao variante="primario" :icone="copiar19" @click="copiar">Copiar link</BotaoAcao>
+          <BotaoAcao variante="primario" :icone="copiar19" @click="copiar">Copiar Pix</BotaoAcao>
           <BotaoAcao variante="texto" :icone="olho19" @click="previaAberta = true">
             Abrir prévia
           </BotaoAcao>
@@ -612,13 +655,13 @@ const passosCriacao = computed(() => [
           <p v-if="estado !== 'falha'">Nenhum link é criado até você confirmar.</p>
         </div>
         <AvisoCaixa v-if="estado === 'falha'" tom="erro" compacto>
-          A Solução 360 não respondeu (tempo esgotado). Nenhum link foi criado e seus dados foram
-          preservados. “Tentar novamente” reenvia a mesma solicitação, sem duplicar.
+          A Solução 360 não concluiu o link{{ falha ? ` (${falha})` : '' }}. Seus dados foram
+          preservados; confira na lista de links antes de tentar de novo.
         </AvisoCaixa>
         <dl class="pares pares--revisao">
           <div>
             <dt>Associado</dt>
-            <dd>{{ escolhido }} · PF</dd>
+            <dd>{{ escolhido }}</dd>
           </div>
           <div>
             <dt>Débitos abrangidos</dt>
@@ -631,7 +674,7 @@ const passosCriacao = computed(() => [
           <div>
             <dt>Juros e multa</dt>
             <dd>
-              {{ moeda(juros) }} · {{ ajuste ? 'ajustado' : 'ilustrativo' }} ({{
+              {{ moeda(juros) }} · {{ ajuste ? 'ajustado' : 'sem encargos' }} ({{
                 numero(valorDebitos)
               }}
               + {{ numero(juros) }} = {{ numero(totalAPagar) }})
@@ -665,13 +708,13 @@ const passosCriacao = computed(() => [
         <dl class="pares">
           <div>
             <dt>Associado</dt>
-            <dd>{{ cadastro ? `${cadastro.nome} (${cadastro.tipo})` : '—' }}</dd>
+            <dd>{{ cadastro ? cadastro.nome : '—' }}</dd>
           </div>
           <div>
             <dt>Débitos de origem</dt>
             <dd>{{ escolhido || busca.trim() ? codigos || 'Nenhum' : '—' }}</dd>
           </div>
-          <template v-if="escolhido && (etapa > 1 || debitos.length || baixaAposBusca)">
+          <template v-if="escolhido && (etapa > 1 || debitos.length)">
             <div>
               <dt>Valor dos débitos</dt>
               <dd>{{ moeda(valorDebitos) }}</dd>
@@ -744,13 +787,8 @@ const passosCriacao = computed(() => [
         <BotaoAcao :icone="link19Texto" @click="verLinks">Ver links de renegociação</BotaoAcao>
       </template>
     </footer>
-    <p class="nota-dados">Dados ilustrativos</p>
 
-    <JanelaAjusteJuros
-      v-model:aberta="ajusteAberto"
-      :calculado="jurosDaRegra(valorDebitos)"
-      @aplicar="aoAjustar"
-    />
+    <JanelaAjusteJuros v-model:aberta="ajusteAberto" :calculado="0" @aplicar="aoAjustar" />
     <template v-if="criado">
       <JanelaPreviaLink v-model:aberta="previaAberta" :link="criado" />
       <JanelaCompartilharLink

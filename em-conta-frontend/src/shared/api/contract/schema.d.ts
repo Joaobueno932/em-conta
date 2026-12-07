@@ -358,6 +358,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/associados/{id}/modelo-comercial": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Define o modelo comercial do associado (Associação, Locação, Autoconsumo ou Varejo); nulo limpa (associados:editar) */
+        put: operations["definirModeloComercial"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/associados/{id}/contatos/{contatoId}": {
         parameters: {
             query?: never;
@@ -754,6 +771,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Links de pagamento (cobrancas:consultar) */
+        get: operations["listarLinks"];
+        put?: never;
+        /** Cria link Pix na Solução 360 (cobrancas:emitir) */
+        post: operations["criarLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integracoes/devex/eventos/{id}/reprocessamento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Processa de novo um evento guardado (cobrancas:emitir) */
+        post: operations["reprocessarEventoDevex"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/instituicoes": {
         parameters: {
             query?: never;
@@ -1025,6 +1077,126 @@ export interface paths {
         put?: never;
         /** Prévia em PDF com os dados reais, sem gravar (contratos:enviar) */
         post: operations["previaContrato"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cobrancas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lista com filtros e somas (cobrancas:consultar) */
+        get: operations["listarCobrancas"];
+        put?: never;
+        /** Gera a cobrança e envia à Solução 360; o registro do boleto é assíncrono (cobrancas:emitir) */
+        post: operations["emitirCobranca"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cobrancas/{id}/vencimento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Novo vencimento; recusado se o boleto já tem pagamento (cobrancas:cancelar) */
+        post: operations["alterarVencimentoCobranca"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cobrancas/{id}/nova-tentativa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Nova tentativa da emissão com falha ou incerta, na mesma cobrança (cobrancas:emitir) */
+        post: operations["novaTentativaCobranca"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cobrancas/{id}/disponibilizacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Registra a disponibilização ao associado, só depois do registro (cobrancas:disponibilizar) */
+        post: operations["disponibilizarCobranca"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cobrancas/{id}/cancelamento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancela na Solução 360; recusado se o boleto já tem pagamento (cobrancas:cancelar) */
+        post: operations["cancelarCobranca"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cobrancas/lotes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Gera e envia as cobranças das UCs; resultado por UC, sem interromper nas falhas (cobrancas:emitir) */
+        post: operations["gerarLoteCobrancas"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cobrancas/lotes/conferencia": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Aptidão de cada UC do lote (cobrancas:emitir) */
+        post: operations["conferirLoteCobrancas"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1892,6 +2064,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/renegociacoes/associados": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Associados com cobranças vencidas (cobrancas:consultar) */
+        get: operations["associadosComDebitos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/renegociacoes/associados/{id}/debitos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cobranças vencidas do associado (cobrancas:consultar) */
+        get: operations["debitosVencidos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/perfis": {
         parameters: {
             query?: never;
@@ -2003,6 +2209,40 @@ export interface paths {
         };
         /** Tipos de notificação ligados para a sessão */
         get: operations["listarPreferenciasNotificacao"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/links/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detalhe do link, com a situação do Pix consultada na Solução 360 (cobrancas:consultar) */
+        get: operations["obterLink"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integracoes/devex/eventos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Eventos recebidos no webhook, sem o corpo (cobrancas:emitir) */
+        get: operations["listarEventosDevex"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2292,6 +2532,91 @@ export interface paths {
         };
         /** Associados para o novo contrato, com as UCs e o que já está contratado (contratos:enviar) */
         get: operations["candidatosContrato"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cobrancas/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detalhe com composição, pagamento e histórico (cobrancas:consultar) */
+        get: operations["obterCobranca"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cobrancas/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** PDF do boleto, depois do registro (cobrancas:consultar) */
+        get: operations["pdfCobranca"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cobrancas/lotes/ucs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** UCs com fatura vigente na competência (cobrancas:emitir) */
+        get: operations["ucsDoLote"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cobrancas/exportacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** CSV das cobranças do filtro (cobrancas:consultar) */
+        get: operations["exportarCobrancas"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cobrancas/contexto": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Base de cálculo e aptidão para gerar a cobrança de uma UC (cobrancas:emitir) */
+        get: operations["contextoCobranca"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2913,7 +3238,7 @@ export interface components {
             titulo: string;
             descricao: string;
             /** @enum {string} */
-            unidade: "HORAS" | "DIAS";
+            unidade: "HORAS" | "DIAS" | "PERCENTUAL" | "DIA_DO_MES";
             /**
              * Format: int32
              * @description Ausente: o documento não definiu; o administrador precisa preencher
@@ -3376,6 +3701,11 @@ export interface components {
              * @description Enviar de volta nas edições
              */
             versao: number;
+            /**
+             * @description Ausente: não informado (a cobrança fica bloqueada até informar)
+             * @enum {string}
+             */
+            modeloComercial?: "ASSOCIACAO" | "LOCACAO" | "AUTOCONSUMO" | "VAREJO";
         };
         /** @description Usuário interno que realizou a operação */
         Autor: {
@@ -3441,6 +3771,16 @@ export interface components {
             atualizadoEm: string;
             /** Format: int64 */
             versao: number;
+        };
+        /** @description Modelo comercial do associado; nulo limpa */
+        ModeloComercialRequest: {
+            /**
+             * Format: int64
+             * @description Versão da ficha lida
+             */
+            versao: number;
+            /** @enum {string} */
+            modelo?: "ASSOCIACAO" | "LOCACAO" | "AUTOCONSUMO" | "VAREJO";
         };
         EdicaoContatoRequest: {
             /** Format: int64 */
@@ -3579,7 +3919,7 @@ export interface components {
             /** Format: int64 */
             associadoId: number;
             /** @enum {string} */
-            categoria: "DOCUMENTACAO" | "CADASTRO" | "CONTATO" | "UC" | "DUPLICIDADE";
+            categoria: "DOCUMENTACAO" | "CADASTRO" | "CONTATO" | "UC" | "DUPLICIDADE" | "FINANCEIRO";
             descricao: string;
             /** Format: int64 */
             responsavelId?: number;
@@ -3622,7 +3962,7 @@ export interface components {
             id: number;
             associado: components["schemas"]["AssociadoDaPendencia"];
             /** @enum {string} */
-            categoria: "DOCUMENTACAO" | "CADASTRO" | "CONTATO" | "UC" | "DUPLICIDADE";
+            categoria: "DOCUMENTACAO" | "CADASTRO" | "CONTATO" | "UC" | "DUPLICIDADE" | "FINANCEIRO";
             descricao: string;
             /** @description Aberta por regra automática (fecha sozinha) */
             automatica: boolean;
@@ -3791,6 +4131,46 @@ export interface components {
              */
             contratoId: number;
         };
+        NovoLinkRequest: {
+            /** Format: int64 */
+            associadoId: number;
+            /** @enum {string} */
+            finalidade: "RENEGOCIACAO" | "AVULSA";
+            valor: number;
+            descricao: string;
+            /** Format: date */
+            validoAte: string;
+            /** @description Cobranças vencidas renegociadas (finalidade RENEGOCIACAO) */
+            cobrancaIds?: number[];
+        };
+        LinkPagamento: {
+            /** Format: int64 */
+            id: number;
+            /** @example LNK-0001 */
+            codigo: string;
+            /** Format: int64 */
+            associadoId: number;
+            associadoNome: string;
+            /** @enum {string} */
+            finalidade: "RENEGOCIACAO" | "AVULSA";
+            /** @enum {string} */
+            meio: "PIX";
+            valor: number;
+            descricao: string;
+            /** Format: date */
+            validoAte: string;
+            pixCopiaCola?: string;
+            /** @enum {string} */
+            situacao: "ATIVO" | "EXPIRADO" | "FALHA";
+            pago: boolean;
+            falhaMotivo?: string;
+            /** @description Códigos das cobranças renegociadas */
+            cobrancasOrigem?: string;
+            idExterno?: string;
+            /** Format: date-time */
+            criadoEm: string;
+            criadoPor: string;
+        };
         InstituicaoRequest: {
             nome: string;
         };
@@ -3827,6 +4207,8 @@ export interface components {
             consumoKwh?: number;
             /** @description Sem ela, a conferência fica pendente (não vira zero) */
             energiaCompensadaKwh?: number;
+            /** @description Tarifa (R$/kWh, até 6 casas); opcional */
+            tarifaKwh?: number;
         };
         AutorFatura: {
             /** Format: int64 */
@@ -3846,6 +4228,8 @@ export interface components {
             leituraFim?: string;
             consumoKwh?: number;
             energiaCompensadaKwh?: number;
+            /** @description Preço unitário com tributos do consumo (R$/kWh); ausente = não identificado */
+            tarifaKwh?: number;
         };
         DetalheFatura: {
             fatura: components["schemas"]["FaturaConcessionaria"];
@@ -4077,6 +4461,170 @@ export interface components {
             signatarioId: number;
             assinou: boolean;
             motivo?: string;
+        };
+        NovaCobrancaRequest: {
+            /** Format: int64 */
+            ucId: number;
+            /** @example 2026-09 */
+            competencia: string;
+            /** @description Só quando a fatura não traz a tarifa (R$/kWh, até 6 casas) */
+            tarifaKwh?: number;
+            /**
+             * Format: date
+             * @description Ausente: o sugerido pelo dia de vencimento configurado
+             */
+            vencimento?: string;
+        };
+        /** @description Detalhe; linha digitável e Pix só depois do registro */
+        Cobranca: {
+            resumo: components["schemas"]["CobrancaResumo"];
+            /** Format: int64 */
+            faturaId: number;
+            faturaIdentificador?: string;
+            modeloComercial: string;
+            energiaKwh: number;
+            tarifaKwh: number;
+            /** @enum {string} */
+            tarifaOrigem: "FATURA" | "INFORMADA";
+            /** Format: int32 */
+            descontoPercentual: number;
+            linhaDigitavel?: string;
+            codigoBarras?: string;
+            /** @description Pix copia e cola do boleto híbrido; ausente quando não veio */
+            pixCopiaCola?: string;
+            nossoNumero?: string;
+            tituloIdExterno?: string;
+            boletoIdExterno?: string;
+            /** Format: int32 */
+            situacaoTituloS360?: number;
+            /** Format: int32 */
+            situacaoBoletoS360?: number;
+            /** Format: int32 */
+            statusCnabS360?: number;
+            pagamento: components["schemas"]["PagamentoCobranca"];
+            falhaMotivo?: string;
+            /** Format: date-time */
+            disponibilizadaEm?: string;
+            /** Format: date-time */
+            consultadaEm?: string;
+            eventos: components["schemas"]["EventoCobranca"][];
+            /** Format: int64 */
+            versao: number;
+        };
+        CobrancaResumo: {
+            /** Format: int64 */
+            id: number;
+            /** @example COB-2609-0001 */
+            codigo: string;
+            /** Format: int64 */
+            associadoId: number;
+            associadoNome: string;
+            /** Format: int64 */
+            ucId: number;
+            ucNumero: string;
+            /** @example 2026-09 */
+            competencia: string;
+            /** Format: date */
+            vencimento: string;
+            valor: number;
+            recebido?: number;
+            /** @enum {string} */
+            situacao: "PROCESSANDO" | "AGUARDANDO" | "VENCIDA" | "PARCIAL" | "PAGA" | "RENEGOCIADA" | "FALHA" | "CANCELADA";
+            emissaoIncerta: boolean;
+            bloqueadaS360: boolean;
+            faturaSubstituida: boolean;
+            observacao?: string;
+            /** Format: date-time */
+            criadaEm: string;
+            criadaPor: string;
+        };
+        EventoCobranca: {
+            tipo: string;
+            detalhe?: string;
+            /** @description Ausente: o sistema */
+            autor?: string;
+            /** Format: date-time */
+            ocorridoEm: string;
+        };
+        /** @description Valores discriminados pela Solução 360 */
+        PagamentoCobranca: {
+            valorPago?: number;
+            juros?: number;
+            multa?: number;
+            desconto?: number;
+            acrescimo?: number;
+            /** Format: date */
+            dataBaixa?: string;
+            /** Format: date */
+            dataCompensacao?: string;
+        };
+        VencimentoCobrancaRequest: {
+            /** Format: int64 */
+            versao: number;
+            /** Format: date */
+            vencimento: string;
+        };
+        DisponibilizacaoCobrancaRequest: {
+            /** @description EMAIL e/ou WHATSAPP */
+            canais: string[];
+        };
+        CancelamentoCobrancaRequest: {
+            /** Format: int64 */
+            versao: number;
+            motivo: string;
+        };
+        ItemLoteRequest: {
+            /** Format: int64 */
+            ucId: number;
+            tarifaKwh?: number;
+        };
+        LoteCobrancasRequest: {
+            competencia: string;
+            itens: components["schemas"]["ItemLoteRequest"][];
+            /** Format: date */
+            vencimento?: string;
+        };
+        ResultadoLoteCobranca: {
+            /** Format: int64 */
+            ucId: number;
+            /** Format: int64 */
+            cobrancaId?: number;
+            codigo?: string;
+            situacao?: string;
+            erro?: string;
+        };
+        ConferenciaLoteRequest: {
+            competencia: string;
+            ucIds: number[];
+        };
+        /** @description Base de cálculo e aptidão da UC na competência */
+        ConferenciaCobranca: {
+            /** Format: int64 */
+            ucId: number;
+            /** Format: int64 */
+            associadoId: number;
+            associadoNome: string;
+            ucNumero: string;
+            competencia: string;
+            /** @enum {string} */
+            aptidao: "APTA" | "ALERTA" | "IMPEDITIVA" | "EMITIDA";
+            motivos: string[];
+            /** Format: int64 */
+            faturaId?: number;
+            energiaKwh?: number;
+            tarifaKwh?: number;
+            /** @enum {string} */
+            tarifaOrigem?: "FATURA" | "INFORMADA";
+            /** @description Última tarifa usada na UC, para pré-preencher */
+            tarifaSugerida?: number;
+            /** Format: int32 */
+            descontoPercentual?: number;
+            valor?: number;
+            /** Format: date */
+            vencimento?: string;
+            modeloComercial?: string;
+            /** Format: int64 */
+            cobrancaExistenteId?: number;
         };
         ValidacaoTokenRequest: {
             token: string;
@@ -4391,6 +4939,8 @@ export interface components {
             consumoKwh?: number;
             /** @description Energia compensada (kWh); ausente quando não consta (não é zero) */
             energiaCompensadaKwh?: number;
+            /** @description Tarifa (R$/kWh, até 6 casas): preço unitário com tributos do consumo */
+            tarifaKwh?: number;
         };
         NovaTagRequest: {
             nome: string;
@@ -4544,6 +5094,23 @@ export interface components {
              */
             serverTime: string;
         };
+        AssociadoComDebitos: {
+            /** Format: int64 */
+            associadoId: number;
+            nome: string;
+            /** Format: int64 */
+            cobrancas: number;
+            total: number;
+        };
+        DebitoVencido: {
+            /** Format: int64 */
+            id: number;
+            codigo: string;
+            competencia: string;
+            /** Format: date */
+            vencimento: string;
+            valor: number;
+        };
         PerfilDisponivel: {
             /** @enum {string} */
             codigo: "ADMINISTRADOR";
@@ -4646,11 +5213,24 @@ export interface components {
         };
         PreferenciaNotificacao: {
             /** @enum {string} */
-            tipo: "ATENDIMENTO_TRANSFERIDO" | "MENCAO_EM_NOTA" | "PENDENCIA_ATRIBUIDA" | "CONTRATO_ASSINADO" | "CONTRATO_RECUSADO" | "IMPORTACAO_FATURA_COM_ERRO";
+            tipo: "ATENDIMENTO_TRANSFERIDO" | "MENCAO_EM_NOTA" | "PENDENCIA_ATRIBUIDA" | "CONTRATO_ASSINADO" | "CONTRATO_RECUSADO" | "IMPORTACAO_FATURA_COM_ERRO" | "COBRANCA_VENCIDA";
             rotulo: string;
             ativa: boolean;
             /** @description Menção e atribuição: não podem ser desligadas */
             obrigatoria: boolean;
+        };
+        EventoDevex: {
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            situacao: "RECEBIDO" | "PROCESSADO" | "IGNORADO" | "FALHA";
+            /** Format: int32 */
+            tentativas: number;
+            erro?: string;
+            /** Format: date-time */
+            recebidoEm: string;
+            /** Format: date-time */
+            processadoEm?: string;
         };
         InstituicaoResumo: {
             /** Format: int64 */
@@ -4925,6 +5505,29 @@ export interface components {
             denominacao?: string;
             /** @description Já está num contrato assinado */
             contratada: boolean;
+        };
+        PaginaCobrancas: {
+            itens: components["schemas"]["CobrancaResumo"][];
+            /** Format: int64 */
+            total: number;
+            resumo: components["schemas"]["ResumoCobrancas"];
+        };
+        /** @description Somas do filtro; canceladas e com falha fora */
+        ResumoCobrancas: {
+            emitido: number;
+            recebido: number;
+            aberto: number;
+            vencido: number;
+        };
+        UcComFatura: {
+            /** Format: int64 */
+            ucId: number;
+            ucNumero: string;
+            /** Format: int64 */
+            associadoId: number;
+            associadoNome: string;
+            /** Format: int64 */
+            faturaId: number;
         };
         Csrf: {
             /** @example X-XSRF-TOKEN */
@@ -5550,7 +6153,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                chave: "LEMBRETE_ASSINATURA_HORAS" | "INADIMPLENCIA_DESCADASTRAMENTO_DIAS" | "PRAZO_DESCADASTRO_DIAS" | "INADIMPLENCIA_LIMITACAO_RATEIO_DIAS";
+                chave: "LEMBRETE_ASSINATURA_HORAS" | "INADIMPLENCIA_DESCADASTRAMENTO_DIAS" | "PRAZO_DESCADASTRO_DIAS" | "INADIMPLENCIA_LIMITACAO_RATEIO_DIAS" | "COBRANCA_DESCONTO_PERCENTUAL" | "COBRANCA_DIA_VENCIMENTO";
             };
             cookie?: never;
         };
@@ -5576,7 +6179,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                tipo: "ATENDIMENTO_TRANSFERIDO" | "MENCAO_EM_NOTA" | "PENDENCIA_ATRIBUIDA" | "CONTRATO_ASSINADO" | "CONTRATO_RECUSADO" | "IMPORTACAO_FATURA_COM_ERRO";
+                tipo: "ATENDIMENTO_TRANSFERIDO" | "MENCAO_EM_NOTA" | "PENDENCIA_ATRIBUIDA" | "CONTRATO_ASSINADO" | "CONTRATO_RECUSADO" | "IMPORTACAO_FATURA_COM_ERRO" | "COBRANCA_VENCIDA";
             };
             cookie?: never;
         };
@@ -6217,6 +6820,32 @@ export interface operations {
             };
         };
     };
+    definirModeloComercial: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModeloComercialRequest"];
+            };
+        };
+        responses: {
+            /** @description CONFLITO_CONCORRENTE: versão desatualizada */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Associado"];
+                };
+            };
+        };
+    };
     editarContato: {
         parameters: {
             query?: never;
@@ -6588,7 +7217,7 @@ export interface operations {
             query?: {
                 situacao?: "ABERTA" | "RESOLVIDA";
                 busca?: string;
-                categoria?: "DOCUMENTACAO" | "CADASTRO" | "CONTATO" | "UC" | "DUPLICIDADE";
+                categoria?: "DOCUMENTACAO" | "CADASTRO" | "CONTATO" | "UC" | "DUPLICIDADE" | "FINANCEIRO";
                 responsavelId?: number;
                 associadoId?: number;
                 desde?: string;
@@ -7010,6 +7639,78 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    listarLinks: {
+        parameters: {
+            query?: {
+                busca?: string;
+                situacao?: string;
+                finalidade?: "RENEGOCIACAO" | "AVULSA";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkPagamento"][];
+                };
+            };
+        };
+    };
+    criarLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NovoLinkRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkPagamento"];
+                };
+            };
+        };
+    };
+    reprocessarEventoDevex: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
+                };
             };
         };
     };
@@ -7633,6 +8334,208 @@ export interface operations {
                 };
                 content: {
                     "application/pdf": string;
+                };
+            };
+        };
+    };
+    listarCobrancas: {
+        parameters: {
+            query?: {
+                inicio?: string;
+                fim?: string;
+                situacao?: ("PROCESSANDO" | "AGUARDANDO" | "VENCIDA" | "PARCIAL" | "PAGA" | "RENEGOCIADA" | "FALHA" | "CANCELADA")[];
+                associadoId?: number;
+                ucId?: number;
+                competencia?: string;
+                busca?: string;
+                pagina?: number;
+                tamanho?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaCobrancas"];
+                };
+            };
+        };
+    };
+    emitirCobranca: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NovaCobrancaRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cobranca"];
+                };
+            };
+        };
+    };
+    alterarVencimentoCobranca: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VencimentoCobrancaRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cobranca"];
+                };
+            };
+        };
+    };
+    novaTentativaCobranca: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cobranca"];
+                };
+            };
+        };
+    };
+    disponibilizarCobranca: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DisponibilizacaoCobrancaRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cobranca"];
+                };
+            };
+        };
+    };
+    cancelarCobranca: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelamentoCobrancaRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cobranca"];
+                };
+            };
+        };
+    };
+    gerarLoteCobrancas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoteCobrancasRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultadoLoteCobranca"][];
+                };
+            };
+        };
+    };
+    conferirLoteCobrancas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConferenciaLoteRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConferenciaCobranca"][];
                 };
             };
         };
@@ -9509,6 +10412,50 @@ export interface operations {
             };
         };
     };
+    associadosComDebitos: {
+        parameters: {
+            query?: {
+                busca?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssociadoComDebitos"][];
+                };
+            };
+        };
+    };
+    debitosVencidos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DebitoVencido"][];
+                };
+            };
+        };
+    };
     listarPerfis: {
         parameters: {
             query?: never;
@@ -9579,7 +10526,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                chave: "LEMBRETE_ASSINATURA_HORAS" | "INADIMPLENCIA_DESCADASTRAMENTO_DIAS" | "PRAZO_DESCADASTRO_DIAS" | "INADIMPLENCIA_LIMITACAO_RATEIO_DIAS";
+                chave: "LEMBRETE_ASSINATURA_HORAS" | "INADIMPLENCIA_DESCADASTRAMENTO_DIAS" | "PRAZO_DESCADASTRO_DIAS" | "INADIMPLENCIA_LIMITACAO_RATEIO_DIAS" | "COBRANCA_DESCONTO_PERCENTUAL" | "COBRANCA_DIA_VENCIMENTO";
             };
             cookie?: never;
         };
@@ -9658,6 +10605,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PreferenciaNotificacao"][];
+                };
+            };
+        };
+    };
+    obterLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkPagamento"];
+                };
+            };
+        };
+    };
+    listarEventosDevex: {
+        parameters: {
+            query?: {
+                situacao?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventoDevex"][];
                 };
             };
         };
@@ -10043,6 +11034,123 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CandidatoContrato"][];
+                };
+            };
+        };
+    };
+    obterCobranca: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cobranca"];
+                };
+            };
+        };
+    };
+    pdfCobranca: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
+    ucsDoLote: {
+        parameters: {
+            query: {
+                competencia: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UcComFatura"][];
+                };
+            };
+        };
+    };
+    exportarCobrancas: {
+        parameters: {
+            query?: {
+                inicio?: string;
+                fim?: string;
+                situacao?: ("PROCESSANDO" | "AGUARDANDO" | "VENCIDA" | "PARCIAL" | "PAGA" | "RENEGOCIADA" | "FALHA" | "CANCELADA")[];
+                competencia?: string;
+                busca?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+        };
+    };
+    contextoCobranca: {
+        parameters: {
+            query: {
+                ucId: number;
+                competencia: string;
+                tarifaKwh?: number;
+                vencimento?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConferenciaCobranca"];
                 };
             };
         };
