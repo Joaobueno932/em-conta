@@ -16,11 +16,7 @@ import fechar19 from '@/shared/assets/figma/fechar-19-texto.svg'
 import setaDireita19 from '@/shared/assets/figma/seta-direita-19-branco.svg'
 import setaEsquerda19 from '@/shared/assets/figma/seta-esquerda-19-texto.svg'
 import x14 from '@/shared/assets/figma/x-circulo-14-erro.svg'
-import {
-  chavesFaturas,
-  COMPETENCIAS,
-  faturasDemo,
-} from '@/features/financeiro/faturas/faturas.mock'
+import { chavesFaturas, COMPETENCIAS, faturasDemo } from './faturas-cobranca.mock'
 import AvisoCaixa from '@/shared/components/AvisoCaixa.vue'
 import BotaoAcao from '@/shared/components/BotaoAcao.vue'
 import CampoEscolhaFiltro from '@/shared/components/CampoEscolhaFiltro.vue'

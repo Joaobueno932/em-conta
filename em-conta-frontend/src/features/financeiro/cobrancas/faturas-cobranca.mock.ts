@@ -1,9 +1,9 @@
 import { responder } from '@/features/associados/simulacao.mock'
 
 /**
- * Dados de demonstração de Financeiro — Faturas (pranchas FA, FE, IM, MN e OF), que ainda não têm
- * endpoint (docs/lacunas-backend.md). São as faturas dos próprios quadros; nada é lido de arquivo nem
- * enviado a servidor. Regras das notas do protótipo: fatura é a conta da concessionária e não copia
+ * Faturas de demonstração que só Cobranças usa (M12, ainda ilustrativo): as telas de Faturas já leem a
+ * API (faturas/faturas-api.ts), e as cobranças continuam cruzando associado, UC e competência com estas
+ * faturas até o backend de cobrança existir. Nada é lido de arquivo nem enviado a servidor. Regras das notas do protótipo: fatura é a conta da concessionária e não copia
  * valor para a cobrança; processamento e conferência são situações separadas; dado ausente é "Não
  * identificado", nunca zero; duplicata não sobrescreve; cobrança só com fatura conferida.
  */

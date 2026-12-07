@@ -1,8 +1,11 @@
 <script setup lang="ts">
+import { useMutation, useQuery } from '@tanstack/vue-query'
 import { computed, reactive, ref, watch } from 'vue'
 
+import { useHttpClient } from '@/app/injection'
 import { useSessao } from '@/features/auth/auth-api'
-import arquivo19 from '@/shared/assets/figma/arquivo-19-texto2.svg'
+import { camposDoErro } from '@/shared/api/campos'
+import { codigoDoErro, describeApiError } from '@/shared/api/errors'
 import check19 from '@/shared/assets/figma/check-19-branco.svg'
 import seta19 from '@/shared/assets/figma/seta-direita-19-branco.svg'
 import AvisoCaixa from '@/shared/components/AvisoCaixa.vue'
@@ -11,22 +14,39 @@ import CampoEntrada from '@/shared/components/CampoEntrada.vue'
 import CampoEscolhaFiltro from '@/shared/components/CampoEscolhaFiltro.vue'
 import JanelaFigma from '@/shared/components/JanelaFigma.vue'
 
-import { inserirManual, ucsCadastradas } from './faturas.mock'
+import { buscarUcs, inserirManual } from './faturas-api'
 
 /**
  * Inserir dados manualmente (MN-01 a MN-03, lidos pelo MCP figma e pelo PDF da prancha): só UCs já
  * cadastradas; energia compensada em branco fica "Não identificado" (nunca zero) e deixa a fatura com
- * conferência pendente. A revisão mostra a origem "Inserção manual" com autor e data.
+ * conferência pendente. A revisão mostra a origem "Inserção manual" com autor e data. A UC é buscada
+ * na API (número, titular ou CPF/CNPJ) e a fatura é gravada pela API; o documento de origem não é
+ * guardado nesta etapa.
  */
 const aberta = defineModel<boolean>('aberta', { required: true })
 const emit = defineEmits<{ salva: [id: number, pendente: boolean] }>()
 const { data: sessao } = useSessao()
+const http = useHttpClient()
 
-const ucs = ucsCadastradas()
-const OPCOES_UC = [
-  { valor: '', rotulo: 'Escolha a UC' },
-  ...ucs.map((u) => ({ valor: u.uc, rotulo: `${u.uc} · ${u.associado}` })),
-]
+const buscaUc = ref('')
+const termoUc = ref('')
+let espera: ReturnType<typeof setTimeout> | undefined
+watch(buscaUc, (v) => {
+  clearTimeout(espera)
+  espera = setTimeout(() => (termoUc.value = v), 300)
+})
+const ucs = useQuery({
+  queryKey: computed(() => ['faturas', 'ucs', termoUc.value.trim()]),
+  queryFn: () => buscarUcs(http, termoUc.value),
+  enabled: computed(() => termoUc.value.trim().length >= 2),
+})
+const OPCOES_UC = computed(() => [
+  { valor: '', rotulo: termoUc.value.trim().length >= 2 ? 'Escolha a UC' : 'Busque a UC acima' },
+  ...(ucs.data.value ?? []).map((u) => ({
+    valor: String(u.id),
+    rotulo: `${u.numero} · ${u.associadoNome}`,
+  })),
+])
 const dados = reactive({
   uc: '',
   competencia: '',
@@ -35,7 +55,6 @@ const dados = reactive({
   consumo: '',
   energia: '',
 })
-const documento = ref<string | null>(null)
 const etapa = ref<'formulario' | 'revisao'>('formulario')
 const tentou = ref(false)
 
@@ -49,7 +68,8 @@ watch(aberta, (v) => {
     consumo: '',
     energia: '',
   })
-  documento.value = null
+  buscaUc.value = ''
+  salvar.reset()
   etapa.value = 'formulario'
   tentou.value = false
 })
@@ -68,7 +88,9 @@ const erros = computed(() => {
   if (numero(dados.valor) === null) e.valor = 'Valor inválido.'
   if (dados.consumo.trim() && numero(dados.consumo) === null) e.consumo = 'Valor inválido.'
   if (dados.energia.trim() && numero(dados.energia) === null) e.energia = 'Valor inválido.'
-  return e
+  if (dados.vencimento.trim() && !/^\d{2}\/\d{2}\/\d{4}$/.test(dados.vencimento.trim()))
+    e.vencimento = 'Use o formato DD/MM/AAAA.'
+  return { ...e, ...camposDoErro(salvar.error.value) }
 })
 const quantidadeErros = computed(() => Object.keys(erros.value).length)
 
@@ -78,12 +100,12 @@ function revisar() {
 }
 
 const hoje = new Date().toLocaleDateString('pt-BR')
-const uc = computed(() => ucs.find((u) => u.uc === dados.uc))
+const uc = computed(() => (ucs.data.value ?? []).find((u) => String(u.id) === dados.uc))
 const energia = computed(() => (dados.energia.trim() ? numero(dados.energia) : null))
 const moeda = (v: number | null) =>
   v === null ? '—' : v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const REVISAO = computed(() => [
-  { rotulo: 'UC', valor: uc.value ? `${uc.value.uc} · ${uc.value.associado}` : '—' },
+  { rotulo: 'UC', valor: uc.value ? `${uc.value.numero} · ${uc.value.associadoNome}` : '—' },
   { rotulo: 'Competência', valor: dados.competencia },
   { rotulo: 'Valor da conta', valor: moeda(numero(dados.valor)) },
   {
@@ -98,25 +120,35 @@ const REVISAO = computed(() => [
         : `${energia.value} kWh`,
   },
   { rotulo: 'Origem', valor: `Inserção manual · ${sessao.value?.nome ?? 'você'} · ${hoje}` },
-  {
-    rotulo: 'Documento de origem',
-    valor: documento.value ? `${documento.value} (anexado)` : 'Nenhum',
-  },
 ])
 
-function salvar() {
-  const nova = inserirManual({
-    uc: dados.uc,
-    competencia: dados.competencia.trim(),
-    valor: numero(dados.valor)!,
-    vencimento: dados.vencimento.trim(),
-    consumo: dados.consumo.trim() ? numero(dados.consumo) : null,
-    energiaCompensada: energia.value,
-    documento: documento.value,
-  })
-  aberta.value = false
-  emit('salva', nova.id, nova.conferencia === 'PENDENTE')
-}
+const salvar = useMutation({
+  mutationFn: () =>
+    inserirManual(http, {
+      ucId: Number(dados.uc),
+      competencia: dados.competencia.trim(),
+      valor: numero(dados.valor)!,
+      vencimento: dados.vencimento.trim()
+        ? dados.vencimento.trim().split('/').reverse().join('-')
+        : null,
+      consumo: dados.consumo.trim() ? numero(dados.consumo) : null,
+      energiaCompensada: energia.value,
+    }),
+  onSuccess: (nova) => {
+    aberta.value = false
+    emit('salva', nova.id, nova.pendente)
+  },
+  onError: () => {
+    if (Object.keys(camposDoErro(salvar.error.value)).length) etapa.value = 'formulario'
+  },
+})
+const erroSalvar = computed(() => {
+  const erro = salvar.error.value
+  if (!erro || Object.keys(camposDoErro(erro)).length) return ''
+  return codigoDoErro(erro) === 'FATURA_JA_REGISTRADA'
+    ? 'Já existe fatura desta UC nesta competência. A segunda via entra pela importação do arquivo.'
+    : describeApiError(erro)
+})
 </script>
 
 <template>
@@ -134,6 +166,12 @@ function salvar() {
       </AvisoCaixa>
       <div class="par">
         <div class="campo-uc">
+          <CampoEntrada
+            v-model="buscaUc"
+            rotulo="Buscar UC"
+            placeholder="Número, titular ou CPF/CNPJ"
+            :maximo="100"
+          />
           <CampoEscolhaFiltro
             v-model="dados.uc"
             rotulo="UC"
@@ -167,6 +205,7 @@ function salvar() {
           rotulo="Vencimento da conta"
           placeholder="DD/MM/AAAA"
           :maximo="10"
+          :erro="erros.vencimento"
         />
       </div>
       <div class="par">
@@ -184,17 +223,6 @@ function salvar() {
           :erro="erros.energia"
         />
       </div>
-      <label class="anexo">
-        <img :src="arquivo19" alt="" width="19.2" height="19.2" />
-        {{ documento ?? 'Anexar arquivo' }} · documento de origem (opcional)
-        <input
-          class="visualmente-oculto"
-          type="file"
-          accept=".pdf,.xml,image/*"
-          aria-label="Documento de origem (opcional)"
-          @change="documento = ($event.target as HTMLInputElement).files?.[0]?.name ?? null"
-        />
-      </label>
       <AvisoCaixa tom="info" suave>
         Origem registrada como “Inserção manual”, com autoria e data. Não é apresentada como
         extração automática.
@@ -214,6 +242,7 @@ function salvar() {
       </AvisoCaixa>
     </template>
 
+    <AvisoCaixa v-if="erroSalvar" tom="erro" suave>{{ erroSalvar }}</AvisoCaixa>
     <template #rodape>
       <span class="espaco" />
       <template v-if="etapa === 'formulario'">
@@ -222,7 +251,14 @@ function salvar() {
       </template>
       <template v-else>
         <BotaoAcao @click="etapa = 'formulario'">Voltar</BotaoAcao>
-        <BotaoAcao variante="primario" :icone="check19" @click="salvar">Salvar fatura</BotaoAcao>
+        <BotaoAcao
+          variante="primario"
+          :icone="check19"
+          :desabilitado="salvar.isPending.value"
+          @click="salvar.mutate()"
+        >
+          Salvar fatura
+        </BotaoAcao>
       </template>
     </template>
   </JanelaFigma>

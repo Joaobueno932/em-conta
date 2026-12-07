@@ -1,5 +1,5 @@
 import { agoraDemo } from '@/features/associados/simulacao.mock'
-import { faturasDemo, vincularCobranca } from '@/features/financeiro/faturas/faturas.mock'
+import { faturasDemo, vincularCobranca } from './faturas-cobranca.mock'
 
 import {
   associadoCobranca,

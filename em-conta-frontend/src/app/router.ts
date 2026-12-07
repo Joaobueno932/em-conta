@@ -39,7 +39,9 @@ import AlterarSenhaPage from '@/features/auth/AlterarSenhaPage.vue'
 import DefinicaoSenhaPage from '@/features/auth/DefinicaoSenhaPage.vue'
 import LoginPage from '@/features/auth/LoginPage.vue'
 import RecuperarSenhaPage from '@/features/auth/RecuperarSenhaPage.vue'
+import ConferenciaImportacaoPage from '@/features/financeiro/faturas/ConferenciaImportacaoPage.vue'
 import FaturaPage from '@/features/financeiro/faturas/FaturaPage.vue'
+import LoteFaturasPage from '@/features/financeiro/faturas/LoteFaturasPage.vue'
 import CobrancaPage from '@/features/financeiro/cobrancas/CobrancaPage.vue'
 import CobrancasPage from '@/features/financeiro/cobrancas/CobrancasPage.vue'
 import GerarCobrancaPage from '@/features/financeiro/cobrancas/GerarCobrancaPage.vue'
@@ -309,10 +311,32 @@ export const routes: RouteRecordRaw[] = [
         meta: { permissao: 'atendimento:consultar' },
       },
       { path: 'acesso-negado', name: 'acesso-negado', component: AcessoNegadoPage },
-      // Financeiro — Faturas: dados de demonstração (faturas.mock.ts), sem permissão própria ainda.
+      // Financeiro — Faturas: API (faturas-api.ts), com as permissões de faturas da concessionária.
       { path: 'financeiro', redirect: { name: 'faturas' } },
-      { path: 'financeiro/faturas', name: 'faturas', component: FaturasPage },
-      { path: 'financeiro/faturas/:id(\\d+)', name: 'fatura', component: FaturaPage },
+      {
+        path: 'financeiro/faturas',
+        name: 'faturas',
+        component: FaturasPage,
+        meta: { permissao: 'faturas-concessionaria:consultar' },
+      },
+      {
+        path: 'financeiro/faturas/:id(\\d+)',
+        name: 'fatura',
+        component: FaturaPage,
+        meta: { permissao: 'faturas-concessionaria:consultar' },
+      },
+      {
+        path: 'financeiro/faturas/importacoes/:associadoId(\\d+)/:ucId(\\d+)/:importacaoId(\\d+)',
+        name: 'fatura-importacao',
+        component: ConferenciaImportacaoPage,
+        meta: { permissao: 'faturas-concessionaria:consultar' },
+      },
+      {
+        path: 'financeiro/faturas/lotes/:id(\\d+)',
+        name: 'fatura-lote',
+        component: LoteFaturasPage,
+        meta: { permissao: 'faturas-concessionaria:consultar' },
+      },
       // Cobranças, links e renegociação: demonstração (cobrancas.mock.ts, links.mock.ts, lote.mock.ts).
       { path: 'financeiro/cobrancas', name: 'cobrancas', component: CobrancasPage },
       { path: 'financeiro/cobrancas/nova', name: 'cobranca-nova', component: GerarCobrancaPage },

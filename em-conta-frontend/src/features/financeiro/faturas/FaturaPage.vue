@@ -1,102 +1,74 @@
 <script setup lang="ts">
-import { useQuery, useQueryClient } from '@tanstack/vue-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 
+import { useHttpClient } from '@/app/injection'
+import { temPermissao, useSessao } from '@/features/auth/auth-api'
+import { codigoDoErro, describeApiError } from '@/shared/api/errors'
 import alerta13 from '@/shared/assets/figma/alerta-13-alerta.svg'
 import alerta17 from '@/shared/assets/figma/alerta-17-alerta.svg'
-import atualizar19 from '@/shared/assets/figma/atualizar-19-texto.svg'
 import baixar19 from '@/shared/assets/figma/baixar-19-texto.svg'
 import check19 from '@/shared/assets/figma/check-circulo-19-branco.svg'
 import check22 from '@/shared/assets/figma/check-circulo-22-destaque.svg'
 import copiar19 from '@/shared/assets/figma/copiar-19-texto.svg'
-import editar19 from '@/shared/assets/figma/editar-19-texto.svg'
-import fatura19 from '@/shared/assets/figma/fatura-19-texto.svg'
 import informacao17 from '@/shared/assets/figma/informacao-17-info.svg'
 import relogio22 from '@/shared/assets/figma/relogio-22-texto3.svg'
 import x22 from '@/shared/assets/figma/x-circulo-22-erro.svg'
 import AvisoCaixa from '@/shared/components/AvisoCaixa.vue'
 import BotaoAcao from '@/shared/components/BotaoAcao.vue'
-import { buscarPorCodigo } from '@/features/financeiro/cobrancas/cobrancas.mock'
 import TrilhaNavegacao from '@/shared/components/TrilhaNavegacao.vue'
 import { avisar } from '@/shared/components/use-avisos'
 
-import {
-  chavesFaturas,
-  confirmarConferencia,
-  detalheDaV1,
-  obterFatura,
-  reprocessar,
-  type DetalheFatura,
-  type Fatura,
-} from './faturas.mock'
+import { chavesFaturas, conferirFatura, obterFatura, valorTela } from './faturas-api'
 import SelosFatura from './SelosFatura.vue'
 
 /**
  * Detalhe da fatura (FE-01 a FE-04, lidos pelo MCP figma): o documento original à esquerda (a
- * visualização esquemática do protótipo) e os dados à direita — conta da concessionária, dados
- * energéticos, cobrança Em Conta, origem e conferência e o histórico. As fichas de Fernanda, Larissa
- * e Lucas são as do protótipo; as demais faturas montam os mesmos blocos com os dados da linha.
+ * visualização esquemática do protótipo, com o download do original guardado) e os dados à direita —
+ * conta da concessionária, dados energéticos, cobrança Em Conta, origem e conferência e o histórico,
+ * da API. Segunda via: a vigente mostra a anterior preservada ("Comparar com v1", `?versao=1`); a
+ * conferência pendente é confirmada à parte (`faturas-concessionaria:conferir`).
  */
 const route = useRoute()
 const queryClient = useQueryClient()
+const http = useHttpClient()
+const { data: sessao } = useSessao()
 const id = computed(() => Number(route.params.id))
-const verV1 = computed(() => route.query.versao === '1')
+const versaoPedida = computed(() => Number(route.query.versao) || undefined)
 
 const consulta = useQuery({
-  queryKey: computed(() => chavesFaturas.detalhe(id.value)),
-  queryFn: () => obterFatura(id.value),
+  queryKey: computed(() => [...chavesFaturas.detalhe(id.value), versaoPedida.value ?? 0]),
+  queryFn: () => obterFatura(http, id.value, versaoPedida.value),
 })
-const fatura = computed(() => consulta.data.value ?? null)
-
-const moeda = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
-function generico(f: Fatura): DetalheFatura {
-  return {
-    vencimento: '—',
-    leitura: '—',
-    energeticos: [
-      { rotulo: 'Consumo', valor: '—' },
-      {
-        rotulo: 'Energia compensada',
-        valor: f.energiaCompensada === null ? 'Não identificado' : `${f.energiaCompensada} kWh`,
-        alerta: f.energiaCompensada === null,
-      },
-      { rotulo: 'Usina vinculada', valor: f.usina ? `${f.usina} (vínculo cadastral)` : '—' },
-    ],
-    cobranca: [{ rotulo: 'Cobrança vinculada', valor: f.cobranca ?? 'Nenhuma' }],
-    origem: [
-      {
-        rotulo: 'Origem',
-        valor: f.processamento === 'MANUAL' ? 'Inserção manual' : 'Importação de arquivo PDF',
-      },
-    ],
-    historico: [
-      {
-        titulo:
-          f.processamento === 'MANUAL'
-            ? 'Dados inseridos manualmente'
-            : 'Arquivo importado e processado',
-        detalhe: f.competencia,
-        estado: 'CONCLUIDO',
-      },
-      ...(f.conferencia === 'CONFERIDA'
-        ? [{ titulo: 'Dados conferidos', detalhe: f.competencia, estado: 'CONCLUIDO' as const }]
-        : [{ titulo: 'Conferência', detalhe: 'aguardando revisão', estado: 'PENDENTE' as const }]),
-    ],
-  }
-}
-const detalhe = computed<DetalheFatura | null>(() => {
+const atual = computed(() => consulta.data.value ?? null)
+const fatura = computed(() => atual.value?.fatura ?? null)
+const detalhe = computed(() => atual.value?.detalhe ?? null)
+const anterior = computed(() => {
   const f = fatura.value
-  if (!f) return null
-  if (verV1.value && f.detalhe?.versao === 'v2') return detalheDaV1()
-  return f.detalhe ?? generico(f)
+  return f?.versaoDocumento && f.versaoDocumento > 1 ? f.versaoDocumento - 1 : null
 })
-const v2 = computed(() => fatura.value?.detalhe?.versao === 'v2' && !verV1.value)
-const conferida = computed(() => fatura.value?.conferencia === 'CONFERIDA' || verV1.value)
-const conferenciaExibida = computed(() =>
-  verV1.value ? 'CONFERIDA' : (fatura.value?.conferencia ?? 'PENDENTE'),
-)
+const podeConferir = computed(() => temPermissao(sessao.value, 'faturas-concessionaria:conferir'))
+const pendente = computed(() => !!atual.value?.vigente && fatura.value?.conferencia === 'PENDENTE')
 const ICONE_PASSO = { CONCLUIDO: check22, FALHA: x22, PENDENTE: relogio22 }
+
+const conferir = useMutation({
+  mutationFn: () => conferirFatura(http, id.value, atual.value!.versao),
+  onSuccess: async () => {
+    await queryClient.invalidateQueries({ queryKey: chavesFaturas.todas })
+    avisar('Conferência confirmada', `${fatura.value?.codigo} conferida.`)
+  },
+})
+const erroConferir = computed(() => {
+  const erro = conferir.error.value
+  if (!erro) return ''
+  return codigoDoErro(erro) === 'CONFLITO_CONCORRENTE'
+    ? 'A fatura mudou desde que a tela foi aberta. Recarregue e confira de novo.'
+    : describeApiError(erro)
+})
+function baixar() {
+  if (atual.value?.original) window.open(atual.value.original, '_blank', 'noopener')
+}
 
 // "Documento original (visualização)": os retângulos do quadro (posição, tamanho e cor).
 type Retangulo = [number, number, number, number, string]
@@ -119,47 +91,6 @@ const PREVIA: Retangulo[] = [
   ]),
   [23, 519, 422, 80, '#f2f5f2'],
 ]
-
-async function atualizar() {
-  await queryClient.invalidateQueries({ queryKey: chavesFaturas.todas })
-}
-async function aoReprocessar() {
-  const f = fatura.value
-  if (!f) return
-  if (reprocessar(f.id)) {
-    await atualizar()
-    avisar('Fatura reprocessada', 'Segunda via (v2) registrada; a COB-10514 mantém a v1.')
-  } else
-    avisar(
-      'Reprocessamento demonstrativo',
-      'Nenhum arquivo é lido; a fatura não muda.',
-      undefined,
-      'info',
-    )
-}
-async function aoConfirmar() {
-  const f = fatura.value
-  if (!f) return
-  confirmarConferencia(f.id)
-  await atualizar()
-  avisar('Conferência confirmada', `${f.codigo} pronta para gerar a cobrança Em Conta.`)
-}
-function baixar() {
-  avisar(
-    'Download iniciado',
-    `${fatura.value?.arquivo ?? 'Arquivo'} · demonstrativo, nenhum arquivo real é baixado.`,
-    undefined,
-    'info',
-  )
-}
-function corrigir() {
-  avisar(
-    'Correção de dados',
-    'A edição dos dados extraídos depende do backend de faturas.',
-    undefined,
-    'info',
-  )
-}
 </script>
 
 <template>
@@ -185,72 +116,66 @@ function corrigir() {
               <h1>{{ fatura.codigo }} · {{ fatura.associado ?? 'Não identificado' }}</h1>
               <SelosFatura
                 :processamento="fatura.processamento"
-                :conferencia="conferenciaExibida"
+                :conferencia="fatura.conferencia"
               />
-              <span v-if="v2" class="versao">v2 · segunda via</span>
-              <span v-else-if="verV1 && fatura.detalhe?.versao === 'v2'" class="versao">
-                v1 · preservada
+              <span v-if="!atual?.vigente" class="versao">
+                v{{ fatura.versaoDocumento }} · preservada
+              </span>
+              <span v-else-if="detalhe.versao" class="versao">
+                {{ detalhe.versao }} · segunda via
               </span>
             </div>
             <p class="contexto">
               <RouterLink
-                v-if="fatura.associado"
-                :to="{ name: 'associados', query: { busca: fatura.associado } }"
+                v-if="fatura.associadoId"
+                :to="{ name: 'associado', params: { id: fatura.associadoId } }"
                 >{{ fatura.associado }}</RouterLink
               >
               <span v-else class="alerta">Não identificado</span>
               <span>· UC</span>
-              <RouterLink
-                :to="{
-                  name: 'faturas',
-                  query: fatura.associado
-                    ? { associado: fatura.associado, competencia: 'todas' }
-                    : { busca: fatura.uc },
-                }"
-                >{{ fatura.uc }}</RouterLink
+              <RouterLink :to="{ name: 'faturas', query: { busca: fatura.uc } }">{{
+                fatura.uc
+              }}</RouterLink>
+              <span
+                >· {{ atual?.uc.concessionariaNome }} · Competência {{ fatura.competencia }}</span
               >
-              <span>· Energisa MS · Competência {{ fatura.competencia }}</span>
             </p>
           </div>
-          <template v-if="verV1">
-            <BotaoAcao :icone="copiar19" :para="{ name: 'fatura', params: { id: fatura.id } }">
-              Voltar para a v2
-            </BotaoAcao>
-          </template>
-          <template v-else-if="v2">
-            <BotaoAcao
-              :icone="copiar19"
-              :para="{ name: 'fatura', params: { id: fatura.id }, query: { versao: '1' } }"
-            >
-              Comparar com v1
-            </BotaoAcao>
-            <BotaoAcao variante="primario" :icone="check19" @click="aoConfirmar">
-              Confirmar conferência da v2
-            </BotaoAcao>
-          </template>
-          <template v-else-if="!conferida">
-            <BotaoAcao :icone="editar19" @click="corrigir">Corrigir dados</BotaoAcao>
-            <BotaoAcao variante="primario" :icone="check19" @click="aoConfirmar">
-              Confirmar conferência
-            </BotaoAcao>
-          </template>
-          <template v-else>
-            <BotaoAcao :icone="atualizar19" @click="aoReprocessar">Reprocessar</BotaoAcao>
-            <BotaoAcao
-              v-if="fatura.cobranca"
-              :icone="fatura19"
-              :para="
-                buscarPorCodigo(fatura.cobranca)
-                  ? { name: 'cobranca', params: { id: buscarPorCodigo(fatura.cobranca)!.id } }
-                  : { name: 'cobrancas', query: { busca: fatura.cobranca } }
-              "
-            >
-              Ver cobrança {{ fatura.cobranca }}
-            </BotaoAcao>
-          </template>
+          <BotaoAcao
+            v-if="!atual?.vigente"
+            :icone="copiar19"
+            :para="{ name: 'fatura', params: { id: fatura.id } }"
+          >
+            Voltar para a vigente
+          </BotaoAcao>
+          <BotaoAcao
+            v-else-if="anterior"
+            :icone="copiar19"
+            :para="{
+              name: 'fatura',
+              params: { id: fatura.id },
+              query: { versao: String(anterior) },
+            }"
+          >
+            Comparar com v{{ anterior }}
+          </BotaoAcao>
+          <BotaoAcao
+            v-if="pendente && podeConferir"
+            variante="primario"
+            :icone="check19"
+            :desabilitado="conferir.isPending.value"
+            @click="conferir.mutate()"
+          >
+            {{
+              detalhe.versao
+                ? `Confirmar conferência da ${detalhe.versao}`
+                : 'Confirmar conferência'
+            }}
+          </BotaoAcao>
         </div>
       </header>
 
+      <AvisoCaixa v-if="erroConferir" tom="erro" suave>{{ erroConferir }}</AvisoCaixa>
       <div v-if="detalhe.aviso" class="aviso-topo" role="status">
         <img :src="alerta17" alt="" width="16.8" height="16.8" />
         <p>{{ detalhe.aviso.texto }}</p>
@@ -278,7 +203,7 @@ function corrigir() {
             />
             <p>Arquivo original · {{ fatura.arquivo || 'inserção manual (sem arquivo)' }}</p>
           </div>
-          <BotaoAcao :icone="baixar19" :desabilitado="!fatura.arquivo" @click="baixar">
+          <BotaoAcao :icone="baixar19" :desabilitado="!atual?.original" @click="baixar">
             Baixar original
           </BotaoAcao>
         </div>
@@ -289,7 +214,7 @@ function corrigir() {
             <dl>
               <div>
                 <dt>Valor da conta Energisa</dt>
-                <dd>{{ moeda(fatura.valor) }}</dd>
+                <dd>{{ valorTela(fatura.valor) }}</dd>
               </div>
               <div>
                 <dt>Vencimento da conta</dt>
@@ -337,7 +262,11 @@ function corrigir() {
           <section class="cartao" aria-labelledby="titulo-historico">
             <h2 id="titulo-historico">Histórico de conferência e reprocessamento</h2>
             <ol class="passos">
-              <li v-for="p in detalhe.historico" :key="p.titulo" :class="`passo--${p.estado}`">
+              <li
+                v-for="(p, i) in detalhe.historico"
+                :key="`${p.titulo}-${i}`"
+                :class="`passo--${p.estado}`"
+              >
                 <img :src="ICONE_PASSO[p.estado]" alt="" width="21.6" height="21.6" />
                 <span>
                   <strong>{{ p.titulo }}</strong>

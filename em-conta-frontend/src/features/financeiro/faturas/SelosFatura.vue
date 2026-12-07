@@ -8,7 +8,7 @@ import editar13 from '@/shared/assets/figma/editar-13-texto2.svg'
 import relogio13 from '@/shared/assets/figma/relogio-13-alerta.svg'
 import x13 from '@/shared/assets/figma/x-circulo-13-erro.svg'
 
-import type { Conferencia, Processamento } from './faturas.mock'
+import type { Conferencia, Processamento } from './faturas-api'
 
 /**
  * Selos de processamento e de conferência ("ProcessamentoBadge" e "ConferenciaBadge" do protótipo,

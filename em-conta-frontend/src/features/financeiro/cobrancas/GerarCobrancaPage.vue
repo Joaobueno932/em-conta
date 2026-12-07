@@ -27,12 +27,7 @@ import setaDireita19 from '@/shared/assets/figma/seta-direita-19-branco.svg'
 import setaEsquerda19 from '@/shared/assets/figma/seta-esquerda-19-texto.svg'
 import x22 from '@/shared/assets/figma/x-circulo-22-erro.svg'
 import { modoSimulado } from '@/features/associados/simulacao.mock'
-import {
-  chavesFaturas,
-  faturasDemo,
-  vincularCobranca,
-  type Fatura,
-} from '@/features/financeiro/faturas/faturas.mock'
+import { chavesFaturas, faturasDemo, vincularCobranca, type Fatura } from './faturas-cobranca.mock'
 import AvisoCaixa from '@/shared/components/AvisoCaixa.vue'
 import BotaoAcao from '@/shared/components/BotaoAcao.vue'
 import CampoEscolhaFiltro from '@/shared/components/CampoEscolhaFiltro.vue'

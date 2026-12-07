@@ -7,11 +7,12 @@ import reticencias19 from '@/shared/assets/figma/reticencias-19-texto2.svg'
 import ItemMenu from '@/shared/components/ItemMenu.vue'
 import PainelFlutuante from '@/shared/components/PainelFlutuante.vue'
 
-import type { Fatura } from './faturas.mock'
+import type { Fatura } from './faturas-api'
 
 /**
  * Menu "⋯" da linha de fatura (OF-03, lido pelo MCP figma): 254 px com ver detalhes, gerar a
- * cobrança (só para fatura conferida e apta), reprocessar e baixar o original.
+ * cobrança (desabilitado até o módulo de cobrança, M12), reprocessar (abre a conferência da
+ * importação) e baixar o original (só com arquivo).
  */
 const props = defineProps<{ fatura: Fatura }>()
 const aberto = defineModel<boolean>('aberto', { required: true })
@@ -21,7 +22,19 @@ function escolher(acao: 'gerar' | 'reprocessar' | 'baixar') {
   aberto.value = false
   emit('acao', acao)
 }
-const apta = () => !props.fatura.cobranca && props.fatura.semCobranca === 'APTA'
+const detalhes = () =>
+  props.fatura.tipo === 'IMPORTACAO'
+    ? {
+        name: 'fatura-importacao',
+        params: {
+          associadoId: props.fatura.associadoId!,
+          ucId: props.fatura.ucId!,
+          importacaoId: props.fatura.id,
+        },
+      }
+    : props.fatura.tipo === 'ARQUIVO_LOTE'
+      ? { name: 'fatura-lote', params: { id: props.fatura.loteId! } }
+      : { name: 'fatura', params: { id: props.fatura.id } }
 </script>
 
 <template>
@@ -45,14 +58,24 @@ const apta = () => !props.fatura.cobranca && props.fatura.semCobranca === 'APTA'
         <img :src="reticencias19" alt="" />
       </button>
     </template>
-    <ItemMenu :icone="olho18" :para="{ name: 'fatura', params: { id: fatura.id } }">
-      Ver detalhes
-    </ItemMenu>
-    <ItemMenu :icone="fatura18" :desabilitado="!apta()" @click="escolher('gerar')">
+    <ItemMenu :icone="olho18" :para="detalhes()">Ver detalhes</ItemMenu>
+    <ItemMenu :icone="fatura18" desabilitado @click="escolher('gerar')">
       Gerar cobrança Em Conta
     </ItemMenu>
-    <ItemMenu :icone="atualizar18" @click="escolher('reprocessar')">Reprocessar</ItemMenu>
-    <ItemMenu :icone="baixar18" @click="escolher('baixar')">Baixar original</ItemMenu>
+    <ItemMenu
+      :icone="atualizar18"
+      :desabilitado="fatura.tipo !== 'IMPORTACAO'"
+      @click="escolher('reprocessar')"
+    >
+      Reprocessar
+    </ItemMenu>
+    <ItemMenu
+      :icone="baixar18"
+      :desabilitado="!fatura.importacaoId || !fatura.ucId"
+      @click="escolher('baixar')"
+    >
+      Baixar original
+    </ItemMenu>
   </PainelFlutuante>
 </template>
 

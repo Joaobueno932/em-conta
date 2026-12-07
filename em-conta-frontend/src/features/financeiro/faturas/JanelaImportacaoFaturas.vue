@@ -1,70 +1,51 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useQuery } from '@tanstack/vue-query'
+import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
+import { useHttpClient } from '@/app/injection'
+import { describeApiError } from '@/shared/api/errors'
 import atualizar19 from '@/shared/assets/figma/atualizar-19-texto.svg'
 import atualizar19Branco from '@/shared/assets/figma/atualizar-19-branco.svg'
 import check19 from '@/shared/assets/figma/check-19-branco.svg'
-import olho19 from '@/shared/assets/figma/olho-19-texto.svg'
 import seta19 from '@/shared/assets/figma/seta-direita-19-branco.svg'
 import upload19 from '@/shared/assets/figma/upload-19-branco.svg'
 import upload29 from '@/shared/assets/figma/upload-29-destaque-forte.svg'
 import AvisoCaixa from '@/shared/components/AvisoCaixa.vue'
 import BotaoAcao from '@/shared/components/BotaoAcao.vue'
+import CampoEntrada from '@/shared/components/CampoEntrada.vue'
 import JanelaFigma from '@/shared/components/JanelaFigma.vue'
 
-import { concluirImportacaoDemo, ucsCadastradas } from './faturas.mock'
+import { buscarUcs, importarLote, ligarUcArquivo, type ArquivoLote } from './faturas-api'
 import LinhaArquivo, { type EstadoArquivo } from './LinhaArquivo.vue'
 
 /**
  * Importar faturas (IM-01 a IM-07, lidos pelo MCP figma e pelo PDF da prancha): seleção dos
- * arquivos, processamento, resultado do lote e a janela de cada item (UC não localizada, possível
- * duplicidade, arquivo ilegível, fatura importada). Não há backend: o navegador só confere o tipo
- * do arquivo (PDF ou XML); a extração e o resultado seguem o lote do protótipo, na ordem dos arquivos,
- * e "Ver faturas importadas" acrescenta as faturas de 10/2026 do protótipo (FA-06).
+ * arquivos, envio do lote à API (POST /faturas/lotes) e o resultado com o estado de cada arquivo
+ * (decisão provisória de 06/12/2026). A UC é localizada pelo campo "Número da UC"; sem UC única, o
+ * arquivo fica pendente e pode ser ligado a uma UC cadastrada. Importado não é fatura registrada:
+ * segue para a conferência. Só PDF (o layout comprovado é o DANF3E da Energisa MS).
  */
 const aberta = defineModel<boolean>('aberta', { required: true })
-const emit = defineEmits<{ concluida: [ids: number[], pendentes: number] }>()
+const emit = defineEmits<{ concluida: [importadas: number, comAtencao: number] }>()
 const router = useRouter()
+const http = useHttpClient()
 
 interface Item {
   nome: string
   meta: string
+  arquivo: File
   estado: EstadoArquivo
   mensagem?: string
-  /** Mensagem durante o processamento (IM-02) e a final do lote (IM-03). */
-  processando?: string
-  final?: string
-  resultado?: EstadoArquivo
+  resultado?: ArquivoLote
 }
 type Etapa = 'arquivos' | 'processando' | 'resultado'
 const etapa = ref<Etapa>('arquivos')
 const itens = ref<Item[]>([])
 const entrada = ref<HTMLInputElement | null>(null)
 const arrastando = ref(false)
-let relogio: ReturnType<typeof setInterval> | undefined
-
-/** O lote do protótipo (IM-02 e IM-03), na ordem dos arquivos aceitos. */
-const CENARIO: Pick<Item, 'processando' | 'final' | 'resultado'>[] = [
-  {
-    processando: 'UC 6***1510 · Energisa MS · 10/2026',
-    final: 'Importada · conferida automaticamente',
-    resultado: 'PROCESSADO',
-  },
-  {
-    processando: 'UC 6***7342 · Energisa MS · 10/2026',
-    final: 'Importada · conferida automaticamente',
-    resultado: 'PROCESSADO',
-  },
-  {
-    processando: 'UC 6***2210 · 10/2026 · compensação não identificada',
-    final: 'Importada · compensação não identificada (conferir)',
-    resultado: 'PROCESSADO',
-  },
-  { final: 'UC 6***9930 não localizada no cadastro', resultado: 'PENDENTE' },
-  { final: 'Mesmo conteúdo da FAT-2609-0471 · não sobrescrito', resultado: 'DUPLICIDADE' },
-]
-const aceito = (nome: string) => /\.(pdf|xml)$/i.test(nome)
+const lote = ref<number | null>(null)
+const erroEnvio = ref('')
 
 function tamanho(bytes: number) {
   return bytes >= 1024 * 1024
@@ -76,6 +57,7 @@ function adicionar(lista: FileList | null) {
   const novos = [...lista].map((f) => ({
     nome: f.name,
     meta: `${(f.name.split('.').pop() ?? '').toUpperCase()} · ${tamanho(f.size)}`,
+    arquivo: f,
     estado: 'AGUARDANDO_ENVIO' as EstadoArquivo,
   }))
   itens.value = [...itens.value, ...novos]
@@ -85,39 +67,42 @@ function soltar(e: DragEvent) {
   adicionar(e.dataTransfer?.files ?? null)
 }
 
-function importar() {
-  let aceitos = 0
-  itens.value = itens.value.map((i) => {
-    if (!aceito(i.nome))
-      return {
-        ...i,
-        estado: 'AGUARDANDO',
-        resultado: 'FALHA',
-        final: 'Arquivo ilegível ou formato inválido',
-      }
-    const c = CENARIO[aceitos++ % CENARIO.length]!
-    return { ...i, estado: 'AGUARDANDO', ...c }
-  })
-  etapa.value = 'processando'
-  let atual = 0
-  relogio = setInterval(() => {
-    const item = itens.value[atual]
-    if (!item) {
-      clearInterval(relogio)
-      etapa.value = 'resultado'
-      itens.value = itens.value.map((i) => ({ ...i, estado: i.resultado!, mensagem: i.final }))
-      return
-    }
-    if (item.estado === 'AGUARDANDO') {
-      item.estado = 'EXTRAINDO'
-    } else {
-      item.estado = item.resultado === 'PROCESSADO' ? 'PROCESSADO' : item.resultado!
-      item.mensagem = item.processando ?? item.final
-      atual++
-    }
-  }, 350)
+const ESTADO: Record<ArquivoLote['situacao'], EstadoArquivo> = {
+  IMPORTADO: 'PROCESSADO',
+  REPETIDO: 'DUPLICIDADE',
+  JA_REGISTRADO: 'DUPLICIDADE',
+  UC_NAO_LOCALIZADA: 'PENDENTE',
+  FALHA: 'FALHA',
 }
-onBeforeUnmount(() => clearInterval(relogio))
+function mensagem(a: ArquivoLote) {
+  if (a.situacao === 'IMPORTADO') return 'Importada · aguardando conferência'
+  return a.mensagem ?? ''
+}
+function aplicarResultado(arquivos: ArquivoLote[]) {
+  itens.value = itens.value.map((item, n) => {
+    const a = arquivos.find((x) => x.ordem === n + 1)
+    return a ? { ...item, estado: ESTADO[a.situacao], mensagem: mensagem(a), resultado: a } : item
+  })
+}
+
+async function importar() {
+  erroEnvio.value = ''
+  itens.value = itens.value.map((i) => ({ ...i, estado: 'EXTRAINDO', mensagem: undefined }))
+  etapa.value = 'processando'
+  try {
+    const r = await importarLote(
+      http,
+      itens.value.map((i) => i.arquivo),
+    )
+    lote.value = r.id
+    aplicarResultado(r.arquivos)
+    etapa.value = 'resultado'
+  } catch (erro) {
+    erroEnvio.value = describeApiError(erro)
+    itens.value = itens.value.map((i) => ({ ...i, estado: 'AGUARDANDO_ENVIO' }))
+    etapa.value = 'arquivos'
+  }
+}
 
 const processados = computed(
   () => itens.value.filter((i) => !['AGUARDANDO', 'EXTRAINDO'].includes(i.estado)).length,
@@ -132,10 +117,11 @@ const RESUMO = computed(() => [
 ])
 
 function reiniciar() {
-  clearInterval(relogio)
   etapa.value = 'arquivos'
   itens.value = []
   detalhe.value = null
+  lote.value = null
+  erroEnvio.value = ''
 }
 watch(aberta, (v) => {
   if (v) reiniciar()
@@ -145,32 +131,32 @@ function fechar() {
 }
 
 function verFaturas() {
-  const novas = concluirImportacaoDemo()
-  emit(
-    'concluida',
-    novas.map((f) => f.id),
-    novas.filter((f) => f.conferencia === 'PENDENTE').length + contar('PENDENTE'),
-  )
+  emit('concluida', contar('PROCESSADO'), contar('PENDENTE') + contar('FALHA'))
   fechar()
 }
+/** "Tentar novamente as falhas": volta à seleção só com os arquivos que falharam. */
 function tentarFalhas() {
-  itens.value = itens.value.map((i) =>
-    i.estado === 'FALHA' ? { ...i, estado: 'AGUARDANDO_ENVIO', mensagem: undefined } : i,
-  )
-  itens.value = itens.value.filter((i) => i.estado !== 'AGUARDANDO_ENVIO' || aceito(i.nome))
+  itens.value = itens.value
+    .filter((i) => i.estado === 'FALHA')
+    .map((i) => ({ ...i, estado: 'AGUARDANDO_ENVIO', mensagem: undefined, resultado: undefined }))
   etapa.value = 'arquivos'
 }
 
 // IM-04 a IM-07: a janela do item clicado no resultado.
 const detalhe = ref<Item | null>(null)
-const opcaoDuplicidade = ref<'descartar' | 'segunda-via'>('descartar')
+const buscaUc = ref('')
+const ucs = useQuery({
+  queryKey: computed(() => ['faturas', 'ucs', buscaUc.value.trim()]),
+  queryFn: () => buscarUcs(http, buscaUc.value),
+  enabled: computed(() => !!detalhe.value && buscaUc.value.trim().length >= 2),
+})
 const ucEscolhida = ref('')
-const ucs = ucsCadastradas()
-function resolver(mudancas: Partial<Item>) {
-  const alvo = detalhe.value
-  if (alvo) Object.assign(alvo, mudancas)
-  detalhe.value = null
-}
+const erroVinculo = ref('')
+watch(detalhe, () => {
+  buscaUc.value = ''
+  ucEscolhida.value = ''
+  erroVinculo.value = ''
+})
 function removerDoLote() {
   const alvo = detalhe.value
   if (alvo) itens.value = itens.value.filter((i) => i !== alvo)
@@ -180,18 +166,31 @@ function tentarDeNovo() {
   detalhe.value = null
   tentarFalhas()
 }
-function verFatura() {
-  detalhe.value = null
-  verFaturas()
+async function vincularUc() {
+  const alvo = detalhe.value
+  if (!alvo?.resultado || !lote.value || !ucEscolhida.value) return
+  try {
+    const r = await ligarUcArquivo(
+      http,
+      lote.value,
+      alvo.resultado.id,
+      alvo.resultado.versao,
+      Number(ucEscolhida.value),
+    )
+    aplicarResultado(r.arquivos)
+    detalhe.value = null
+  } catch (erro) {
+    erroVinculo.value = describeApiError(erro)
+  }
 }
-function confirmarDuplicidade() {
-  if (opcaoDuplicidade.value === 'descartar')
-    resolver({ estado: 'DUPLICIDADE', mensagem: 'Descartado · mesmo conteúdo já importado' })
-  else resolver({ estado: 'PROCESSADO', mensagem: 'Registrada como segunda via (v2)' })
-}
-function vincularUc() {
-  const uc = ucs.find((u) => u.uc === ucEscolhida.value)
-  if (uc) resolver({ estado: 'PROCESSADO', mensagem: `Vinculada à UC ${uc.uc} · ${uc.associado}` })
+function abrirConferencia() {
+  const a = detalhe.value?.resultado
+  if (!a?.importacaoId || !a.ucId || !a.associadoId) return
+  fechar()
+  void router.push({
+    name: 'fatura-importacao',
+    params: { associadoId: a.associadoId, ucId: a.ucId, importacaoId: a.importacaoId },
+  })
 }
 const titulos: Partial<Record<EstadoArquivo, string>> = {
   PENDENTE: 'UC não localizada',
@@ -226,15 +225,14 @@ const titulos: Partial<Record<EstadoArquivo, string>> = {
         <img :src="upload29" alt="" width="28.8" height="28.8" />
         <span class="chamada">Arraste os arquivos ou <span class="selecione">selecione</span></span>
         <span class="formatos">
-          Formatos de referência: PDF ou XML da concessionária (sujeito à confirmação do suporte).
-          Várias UCs no mesmo lote.
+          PDF da concessionária (até 20 por envio). Várias UCs no mesmo lote.
         </span>
         <input
           ref="entrada"
           class="visualmente-oculto"
           type="file"
           multiple
-          accept=".pdf,.xml,application/pdf,text/xml"
+          accept=".pdf,application/pdf"
           aria-label="Selecionar arquivos de fatura"
           @change="adicionar(($event.target as HTMLInputElement).files)"
         />
@@ -254,6 +252,7 @@ const titulos: Partial<Record<EstadoArquivo, string>> = {
           @remover="itens.splice(n, 1)"
         />
       </template>
+      <AvisoCaixa v-if="erroEnvio" tom="erro" suave>{{ erroEnvio }}</AvisoCaixa>
       <AvisoCaixa tom="info" suave>
         A UC, a concessionária e a competência são identificadas em cada arquivo. Nenhum associado
         ou UC é cadastrado automaticamente.
@@ -276,7 +275,7 @@ const titulos: Partial<Record<EstadoArquivo, string>> = {
         :mensagem="i.mensagem"
       />
       <AvisoCaixa tom="info" suave>
-        Você pode fechar esta janela: o processamento continua e o resultado fica em Faturas.
+        Os arquivos estão sendo lidos. O resultado fica em Faturas mesmo se a janela for fechada.
       </AvisoCaixa>
     </template>
 
@@ -298,7 +297,8 @@ const titulos: Partial<Record<EstadoArquivo, string>> = {
         @abrir="detalhe = i"
       />
       <AvisoCaixa tom="info" suave>
-        Importação concluída não significa cobrança emitida. Os itens válidos já estão em Faturas.
+        Importação concluída não significa fatura registrada: os itens importados seguem para a
+        conferência em Faturas.
       </AvisoCaixa>
     </template>
 
@@ -348,79 +348,67 @@ const titulos: Partial<Record<EstadoArquivo, string>> = {
       <template v-if="detalhe.estado === 'PENDENTE'">
         <dl class="dados-arquivo">
           <dt>UC no arquivo</dt>
-          <dd>6***9930</dd>
-          <dt>Concessionária</dt>
-          <dd>Energisa MS</dd>
-          <dt>Competência</dt>
-          <dd>10/2026</dd>
-          <dt>Titular no arquivo</dt>
-          <dd>Nome mascarado (não usado para cadastro)</dd>
+          <dd>{{ detalhe.resultado?.ucDocumento ?? 'Não lida' }}</dd>
         </dl>
+        <CampoEntrada
+          v-model="buscaUc"
+          rotulo="Vincular a uma UC já cadastrada"
+          placeholder="Número, titular ou CPF/CNPJ"
+          :maximo="100"
+        />
         <label class="vincular">
-          <span class="visualmente-oculto">Vincular a uma UC já cadastrada</span>
-          <select v-model="ucEscolhida" @change="vincularUc">
-            <option value="" disabled>Vincular a uma UC já cadastrada…</option>
-            <option v-for="u in ucs" :key="u.uc" :value="u.uc">
-              {{ u.uc }} · {{ u.associado }}
+          <span class="visualmente-oculto">UC encontrada</span>
+          <select v-model="ucEscolhida">
+            <option value="" disabled>
+              {{ buscaUc.trim().length >= 2 ? 'Escolha a UC…' : 'Busque a UC acima…' }}
+            </option>
+            <option v-for="u in ucs.data.value ?? []" :key="u.id" :value="String(u.id)">
+              {{ u.numero }} · {{ u.associadoNome }}
             </option>
           </select>
         </label>
+        <AvisoCaixa v-if="erroVinculo" tom="erro" suave>{{ erroVinculo }}</AvisoCaixa>
         <AvisoCaixa tom="alerta" suave>
-          A UC não é cadastrada automaticamente. Cadastre-a no associado correspondente e
-          reprocesse, ou mantenha o item pendente.
+          A UC não é cadastrada automaticamente. Cadastre-a no associado correspondente e vincule
+          este arquivo, ou mantenha o item pendente em Faturas.
         </AvisoCaixa>
       </template>
       <template v-else-if="detalhe.estado === 'DUPLICIDADE'">
-        <p class="texto">
-          Já existe fatura para a UC 6***4471 na competência 09/2026 (FAT-2609-0471 · v1), usada na
-          cobrança COB-10514.
-        </p>
-        <label class="opcao" :class="{ marcada: opcaoDuplicidade === 'descartar' }">
-          <input v-model="opcaoDuplicidade" type="radio" value="descartar" />
-          <span>
-            <strong>Descartar este arquivo</strong>
-            <span>O conteúdo é idêntico ao já importado (mesmo arquivo).</span>
-          </span>
-        </label>
-        <label class="opcao" :class="{ marcada: opcaoDuplicidade === 'segunda-via' }">
-          <input v-model="opcaoDuplicidade" type="radio" value="segunda-via" />
-          <span>
-            <strong>Registrar como segunda via (nova versão)</strong>
-            <span>
-              Use quando a concessionária emitiu uma revisão. A v1 é preservada e a cobrança emitida
-              não muda.
-            </span>
-          </span>
-        </label>
-        <AvisoCaixa tom="info" suave>Nenhuma fatura existente é sobrescrita.</AvisoCaixa>
+        <p class="texto">{{ detalhe.mensagem }}</p>
+        <AvisoCaixa tom="info" suave>
+          Nenhuma fatura existente é sobrescrita. Uma segunda via (arquivo diferente para a mesma UC
+          e competência) é registrada na conferência da importação.
+        </AvisoCaixa>
       </template>
       <template v-else-if="detalhe.estado === 'FALHA'">
         <AvisoCaixa tom="erro" suave>
-          Não foi possível ler o arquivo. Os demais itens do lote não foram afetados.
+          {{ detalhe.mensagem || 'Não foi possível ler o arquivo.' }} Os demais itens do lote não
+          foram afetados.
         </AvisoCaixa>
-        <p class="ajuda">Envie o PDF ou XML original da concessionária e tente novamente.</p>
+        <p class="ajuda">Envie o PDF original da concessionária e tente novamente.</p>
       </template>
       <template v-else-if="detalhe.estado === 'PROCESSADO'">
         <AvisoCaixa tom="sucesso" suave>
-          FAT-2610-0151 importada e conferida. A cobrança Em Conta ainda não foi gerada.
+          Importada para a conferência. A fatura é registrada depois que os dados forem conferidos.
         </AvisoCaixa>
       </template>
     </template>
     <template #rodape>
       <template v-if="detalhe?.estado === 'PENDENTE'">
-        <BotaoAcao :icone="olho19" @click="detalhe = null">Ver arquivo</BotaoAcao>
         <span class="espaco" />
         <BotaoAcao variante="texto" @click="detalhe = null">Manter pendente</BotaoAcao>
-        <BotaoAcao variante="primario" @click="router.push({ name: 'associados' })">
-          Abrir Associados
+        <BotaoAcao
+          variante="primario"
+          :icone="check19"
+          :desabilitado="!ucEscolhida"
+          @click="vincularUc"
+        >
+          Vincular à UC
         </BotaoAcao>
       </template>
       <template v-else-if="detalhe?.estado === 'DUPLICIDADE'">
         <span class="espaco" />
-        <BotaoAcao @click="detalhe = null">Cancelar</BotaoAcao>
-        <BotaoAcao variante="primario" :icone="check19" @click="confirmarDuplicidade">
-          Confirmar
-        </BotaoAcao>
+        <BotaoAcao @click="detalhe = null">Fechar</BotaoAcao>
       </template>
       <template v-else-if="detalhe?.estado === 'FALHA'">
         <span class="espaco" />
@@ -432,7 +420,9 @@ const titulos: Partial<Record<EstadoArquivo, string>> = {
       <template v-else>
         <span class="espaco" />
         <BotaoAcao @click="detalhe = null">Fechar</BotaoAcao>
-        <BotaoAcao variante="primario" :icone="seta19" @click="verFatura">Ver fatura</BotaoAcao>
+        <BotaoAcao variante="primario" :icone="seta19" @click="abrirConferencia">
+          Abrir conferência
+        </BotaoAcao>
       </template>
     </template>
   </JanelaFigma>

@@ -28,18 +28,19 @@ import { avisar } from '@/shared/components/use-avisos'
 import { buscarPorCodigo, totalCobrancas } from '@/features/financeiro/cobrancas/cobrancas.mock'
 import { totalLinksDemo } from '@/features/financeiro/cobrancas/links.mock'
 
+import { useHttpClient } from '@/app/injection'
+
 import {
-  associadosComFatura,
   chavesFaturas,
-  COMPETENCIAS,
+  competenciasRecentes,
   listarFaturas,
   TAMANHOS_FATURAS,
-  USINAS_FATURAS,
+  valorTela,
   type Conferencia,
   type Fatura,
   type FiltroFaturas,
   type Processamento,
-} from './faturas.mock'
+} from './faturas-api'
 import JanelaImportacaoFaturas from './JanelaImportacaoFaturas.vue'
 import JanelaInsercaoManual from './JanelaInsercaoManual.vue'
 import MenuFatura from './MenuFatura.vue'
@@ -48,15 +49,18 @@ import SelosFatura from './SelosFatura.vue'
 /**
  * Financeiro — Faturas (FA-01 a FA-08, lidos pelo MCP figma), com o popover de filtros (OF-01),
  * a dica (OF-02), o menu da linha (OF-03), a seleção em lote (FA-05) e o aviso de importação
- * (FA-06). "Gerar cobrança" abre o assistente de Cobranças com a fatura escolhida e "Gerar
- * cobranças (n)", o lote com as UCs das faturas aptas; a cobrança gerada volta vinculada (FA-07). Os dados são de demonstração (faturas.mock.ts): o backend de faturas ainda
- * não existe. Busca, competência, filtros e página vivem na URL.
+ * (FA-06). As linhas vêm da API (faturas-api.ts): faturas vigentes, importações em aberto (abrem a
+ * conferência) e arquivos de lote sem UC (abrem o lote). As cobranças entram no M12: "Gerar
+ * cobrança" fica desabilitado e nenhuma fatura tem cobrança vinculada. Busca, competência, filtros e
+ * página vivem na URL; sem competência na URL, todas aparecem.
  */
 const route = useRoute()
 const router = useRouter()
 const queryClient = useQueryClient()
+const http = useHttpClient()
 
-const PADRAO_COMPETENCIA = '09/2026'
+const COMPETENCIAS = competenciasRecentes()
+const PADRAO_COMPETENCIA = ''
 const PADRAO_TAMANHO = TAMANHOS_FATURAS[0]
 
 function filtroDaUrl(q: LocationQuery): FiltroFaturas {
@@ -73,12 +77,7 @@ function filtroDaUrl(q: LocationQuery): FiltroFaturas {
   const tamanho = inteiro(q.tamanho, PADRAO_TAMANHO)
   return {
     busca: texto(q.busca).slice(0, 100),
-    competencia:
-      competencia === 'todas'
-        ? ''
-        : COMPETENCIAS.includes(competencia)
-          ? competencia
-          : PADRAO_COMPETENCIA,
+    competencia: /^(0[1-9]|1[0-2])\/\d{4}$/.test(competencia) ? competencia : PADRAO_COMPETENCIA,
     processamento: lista(
       q.processamento,
       PROCESSAMENTOS.map((p) => p.valor),
@@ -88,7 +87,7 @@ function filtroDaUrl(q: LocationQuery): FiltroFaturas {
       CONFERENCIAS.map((c) => c.valor),
     ),
     cobranca: lista(q.cobranca, ['COM', 'SEM'] as const),
-    usina: lista(q.usina, USINAS_FATURAS),
+    usina: [],
     associado: texto(q.associado),
     pagina: inteiro(q.pagina, 0),
     tamanho: (TAMANHOS_FATURAS as readonly number[]).includes(tamanho) ? tamanho : PADRAO_TAMANHO,
@@ -122,7 +121,7 @@ function consulta(f: FiltroFaturas, extra: Record<string, string> = {}) {
   const juntar = (v: string[]) => (v.length ? v.join(',') : undefined)
   const q: Record<string, string | undefined> = {
     busca: f.busca || undefined,
-    competencia: f.competencia === PADRAO_COMPETENCIA ? undefined : f.competencia || 'todas',
+    competencia: f.competencia || undefined,
     processamento: juntar(f.processamento),
     conferencia: juntar(f.conferencia),
     cobranca: juntar(f.cobranca),
@@ -142,15 +141,10 @@ function aplicar(mudancas: Partial<FiltroFaturas>) {
   void router.push({ query: consulta({ ...filtro.value, pagina: 0, ...mudancas }) })
 }
 
-const destaque = computed(() =>
-  String(route.query.destaque ?? '')
-    .split(',')
-    .map(Number)
-    .filter(Boolean),
-)
+const destaque = computed(() => String(route.query.destaque ?? '').split(','))
 const lista = useQuery({
-  queryKey: computed(() => chavesFaturas.lista(filtro.value, destaque.value)),
-  queryFn: () => listarFaturas(filtro.value, destaque.value),
+  queryKey: computed(() => chavesFaturas.lista(filtro.value)),
+  queryFn: () => listarFaturas(http, filtro.value),
   placeholderData: keepPreviousData,
 })
 const carregando = computed(
@@ -195,10 +189,16 @@ const limparFiltros = () =>
     associado: '',
     competencia: PADRAO_COMPETENCIA,
   })
-const associados = computed(() => [
-  { valor: '', rotulo: 'Todos' },
-  ...associadosComFatura().map((a) => ({ valor: a, rotulo: a })),
-])
+// Os associados da página atual (e o filtrado, se houver), para o filtro por associado.
+const associados = computed(() => {
+  const vistos = new Map<string, string>()
+  for (const f of lista.data.value?.itens ?? [])
+    if (f.associadoId && f.associado) vistos.set(String(f.associadoId), f.associado)
+  return [
+    { valor: '', rotulo: 'Todos' },
+    ...[...vistos].map(([valor, rotulo]) => ({ valor, rotulo })),
+  ]
+})
 
 function listaEmTexto(itens: string[]) {
   if (itens.length < 2) return itens.join('')
@@ -230,14 +230,13 @@ const filtrosAtivos = computed(() => {
     })
   if (f.usina.length) ativos.push({ chave: 'usina', rotulo: `Usina: ${listaEmTexto(f.usina)}` })
   if (f.associado) {
-    const ucs = [
-      ...new Set(
-        (lista.data.value?.itens ?? []).filter((x) => x.associado === f.associado).map((x) => x.uc),
-      ),
-    ]
+    const doAssociado = (lista.data.value?.itens ?? []).filter(
+      (x) => String(x.associadoId) === f.associado,
+    )
+    const ucs = [...new Set(doAssociado.map((x) => x.uc))]
     ativos.push({
       chave: 'associado',
-      rotulo: `Associado: ${f.associado}${ucs.length === 1 ? ` · UC ${ucs[0]}` : ''}`,
+      rotulo: `Associado: ${doAssociado[0]?.associado ?? f.associado}${ucs.length === 1 ? ` · UC ${ucs[0]}` : ''}`,
     })
   }
   return ativos
@@ -248,37 +247,42 @@ function removerFiltro(chave: string) {
 const temFiltro = computed(() => !!(filtro.value.busca || filtrosAtivos.value.length))
 
 // FA-05: seleção em lote e geração das cobranças das faturas aptas.
-const selecionadas = ref<number[]>([])
+const selecionadas = ref<string[]>([])
 const itens = computed(() => lista.data.value?.itens ?? [])
 const apta = (f: Fatura) => !f.cobranca && f.semCobranca === 'APTA'
 const aptasSelecionadas = computed(() =>
-  itens.value.filter((f) => selecionadas.value.includes(f.id) && apta(f)),
+  itens.value.filter((f) => selecionadas.value.includes(f.chave) && apta(f)),
 )
 const todasMarcadas = computed(
-  () => !!itens.value.length && itens.value.every((f) => selecionadas.value.includes(f.id)),
+  () => !!itens.value.length && itens.value.every((f) => selecionadas.value.includes(f.chave)),
 )
 function alternarTodas() {
-  selecionadas.value = todasMarcadas.value ? [] : itens.value.map((f) => f.id)
+  selecionadas.value = todasMarcadas.value ? [] : itens.value.map((f) => f.chave)
 }
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
 
-function gerarEmLote(ids: number[]) {
-  void router.push({ name: 'cobrancas-lote', query: { faturas: ids.join(',') } })
+/** Fatura abre o detalhe; importação, a conferência; arquivo de lote sem UC, o lote. */
+function destino(f: Fatura) {
+  if (f.tipo === 'IMPORTACAO')
+    return {
+      name: 'fatura-importacao',
+      params: { associadoId: f.associadoId!, ucId: f.ucId!, importacaoId: f.id },
+    }
+  if (f.tipo === 'ARQUIVO_LOTE') return { name: 'fatura-lote', params: { id: f.loteId! } }
+  return { name: 'fatura', params: { id: f.id } }
 }
 
 function acaoDoMenu(f: Fatura, acao: 'gerar' | 'reprocessar' | 'baixar') {
-  if (acao === 'gerar') void router.push({ name: 'cobranca-nova', query: { fatura: f.id } })
-  else if (acao === 'reprocessar') void router.push({ name: 'fatura', params: { id: f.id } })
-  else
-    avisar(
-      'Download iniciado',
-      `${f.arquivo} · demonstrativo, nenhum arquivo real é baixado.`,
-      undefined,
-      'info',
+  if (acao === 'reprocessar') void router.push(destino(f))
+  else if (acao === 'baixar' && f.importacaoId && f.ucId && f.associadoId)
+    window.open(
+      `/api/v1/associados/${f.associadoId}/ucs/${f.ucId}/faturas/importacoes/${f.importacaoId}/arquivo`,
+      '_blank',
+      'noopener',
     )
 }
 
-const menuAberto = ref<number | null>(null)
+const menuAberto = ref<string | null>(null)
 const importarAberta = ref(false)
 const manualAberta = ref(false)
 const exportarAberta = ref(false)
@@ -304,21 +308,22 @@ function exportado() {
   )
 }
 
-async function aposImportar(ids: number[], pendentes: number) {
+async function aposImportar(importadas: number, pendentes: number) {
   await queryClient.invalidateQueries({ queryKey: chavesFaturas.todas })
-  void router.push({
-    query: { ...consulta({ ...filtro.value, pagina: 0 }), destaque: ids.join(',') },
-  })
+  void router.push({ query: consulta({ ...filtro.value, pagina: 0, competencia: '' }) })
   avisar(
     'Importação concluída',
-    `${plural(ids.length, 'fatura importada', 'faturas importadas')} · ${pendentes} pendente de conferência.`,
+    `${plural(importadas, 'fatura importada', 'faturas importadas')} para conferência · ${pendentes} com atenção.`,
   )
 }
 
 async function aposInserir(id: number, pendente: boolean) {
   await queryClient.invalidateQueries({ queryKey: chavesFaturas.todas })
   void router.push({
-    query: { ...consulta({ ...filtro.value, pagina: 0 }), destaque: String(id) },
+    query: {
+      ...consulta({ ...filtro.value, pagina: 0, competencia: '' }),
+      destaque: `FATURA-${id}`,
+    },
   })
   avisar(
     'Fatura registrada',
@@ -331,7 +336,6 @@ const COBRANCA_SEM: Record<string, string> = {
   SEM: 'Sem cobrança',
   A_DEFINIR: 'Valor Em Conta a definir',
 }
-const moeda = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const LARGURAS_ESQUELETO = [180, 40, 130, 60, 110, 150, 120, 110]
 </script>
 
@@ -386,8 +390,8 @@ const LARGURAS_ESQUELETO = [180, 40, 130, 60, 110, 150, 120, 110]
         <BotaoAcao
           variante="primario"
           :icone="fatura19"
-          :desabilitado="!aptasSelecionadas.length"
-          @click="gerarEmLote(aptasSelecionadas.map((f) => f.id))"
+          desabilitado
+          title="A geração de cobranças entra com o módulo de cobrança (M12)."
         >
           Gerar cobranças ({{ aptasSelecionadas.length }})
         </BotaoAcao>
@@ -411,8 +415,8 @@ const LARGURAS_ESQUELETO = [180, 40, 130, 60, 110, 150, 120, 110]
               })
             "
           >
-            <option v-for="c in COMPETENCIAS" :key="c" :value="c">Competência: {{ c }}</option>
             <option value="todas">Competência: todas</option>
+            <option v-for="c in COMPETENCIAS" :key="c" :value="c">Competência: {{ c }}</option>
           </select>
           <img :src="setaAbaixo17" alt="" width="16.8" height="16.8" />
         </label>
@@ -422,7 +426,7 @@ const LARGURAS_ESQUELETO = [180, 40, 130, 60, 110, 150, 120, 110]
           rotulo="Filtros de faturas"
           :largura="360"
           :contagem="filtrosAtivos.length"
-          dica="Filtrar por processamento, conferência, cobrança e usina"
+          dica="Filtrar por processamento, conferência, cobrança e associado"
           @abrir="abrirFiltros"
           @aplicar="aplicarFiltros"
           @limpar="limparFiltros"
@@ -434,11 +438,6 @@ const LARGURAS_ESQUELETO = [180, 40, 130, 60, 110, 150, 120, 110]
           />
           <ChipsFiltro v-model="rascunho.conferencia" rotulo="Conferência" :opcoes="CONFERENCIAS" />
           <ChipsFiltro v-model="rascunho.cobranca" rotulo="Cobrança Em Conta" :opcoes="COBRANCAS" />
-          <ChipsFiltro
-            v-model="rascunho.usina"
-            rotulo="Usina vinculada"
-            :opcoes="USINAS_FATURAS.map((u) => ({ valor: u, rotulo: u }))"
-          />
           <CampoEscolhaFiltro
             v-model="rascunho.associado"
             rotulo="Associado / UC"
@@ -504,16 +503,16 @@ const LARGURAS_ESQUELETO = [180, 40, 130, 60, 110, 150, 120, 110]
           <tbody v-else-if="!lista.isError.value && itens.length">
             <tr
               v-for="f in itens"
-              :key="f.id"
-              :class="{ marcada: selecionadas.includes(f.id) || destaque.includes(f.id) }"
-              @click="router.push({ name: 'fatura', params: { id: f.id } })"
+              :key="f.chave"
+              :class="{ marcada: selecionadas.includes(f.chave) || destaque.includes(f.chave) }"
+              @click="router.push(destino(f))"
             >
               <td @click.stop>
                 <input
                   v-model="selecionadas"
                   type="checkbox"
                   class="caixa"
-                  :value="f.id"
+                  :value="f.chave"
                   :aria-label="`Selecionar ${f.codigo}`"
                 />
               </td>
@@ -527,7 +526,7 @@ const LARGURAS_ESQUELETO = [180, 40, 130, 60, 110, 150, 120, 110]
               </td>
               <td class="medio">{{ f.uc }}</td>
               <td>{{ f.competencia }}</td>
-              <td class="medio">{{ moeda(f.valor) }}</td>
+              <td class="medio" :class="{ alerta: f.valor === null }">{{ valorTela(f.valor) }}</td>
               <td :class="{ alerta: f.energiaCompensada === null }">
                 {{
                   f.energiaCompensada === null ? 'Não identificado' : `${f.energiaCompensada} kWh`
@@ -556,16 +555,13 @@ const LARGURAS_ESQUELETO = [180, 40, 130, 60, 110, 150, 120, 110]
               </td>
               <td class="col-acoes" @click.stop>
                 <span class="acoes">
-                  <RouterLink
-                    :to="{ name: 'fatura', params: { id: f.id } }"
-                    class="ver"
-                    :aria-label="`Ver ${f.codigo}`"
+                  <RouterLink :to="destino(f)" class="ver" :aria-label="`Ver ${f.codigo}`"
                     >Ver</RouterLink
                   >
                   <MenuFatura
                     :fatura="f"
-                    :aberto="menuAberto === f.id"
-                    @update:aberto="menuAberto = $event ? f.id : null"
+                    :aberto="menuAberto === f.chave"
+                    @update:aberto="menuAberto = $event ? f.chave : null"
                     @acao="acaoDoMenu(f, $event)"
                   />
                 </span>
@@ -624,7 +620,6 @@ const LARGURAS_ESQUELETO = [180, 40, 130, 60, 110, 150, 120, 110]
       Valor da conta = fatura da concessionária. A cobrança Em Conta é calculada pelas regras
       contratuais, não copia esse valor. Importar não confirma pagamento nem ativa o associado.
     </p>
-    <p class="nota-dados">Dados ilustrativos</p>
 
     <JanelaImportacaoFaturas v-model:aberta="importarAberta" @concluida="aposImportar" />
     <JanelaInsercaoManual v-model:aberta="manualAberta" @salva="aposInserir" />

@@ -3529,7 +3529,7 @@ export interface components {
         };
         EventoImportacaoFatura: {
             /** @enum {string} */
-            tipo: "IMPORTADA" | "ARQUIVO_REENVIADO" | "UC_IDENTIFICADA_MANUALMENTE" | "CONFLITO_DETECTADO" | "FATURA_REGISTRADA" | "DESCARTADA";
+            tipo: "IMPORTADA" | "ARQUIVO_REENVIADO" | "UC_IDENTIFICADA_MANUALMENTE" | "CONFLITO_DETECTADO" | "FATURA_REGISTRADA" | "DESCARTADA" | "REPROCESSADA" | "SEGUNDA_VIA_REGISTRADA";
             /** Format: date-time */
             ocorridoEm: string;
             autor: components["schemas"]["AutorFatura"];
