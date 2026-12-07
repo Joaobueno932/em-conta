@@ -1,9 +1,13 @@
 package br.com.emconta.notificacoes.nucleo;
 
+import br.com.emconta.notificacoes.TipoNotificacao;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -13,13 +17,21 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Notificações de cada usuário. Cada um só lê e marca as próprias: ler uma notificação de outra pessoa responde
- * como inexistente.
+ * como inexistente. Cada pessoa liga ou desliga os tipos ({@link TipoNotificacao}); sem escolha, o tipo está ligado,
+ * e os obrigatórios (menção e atribuição) não desligam. Desligar não apaga as que já existem.
  */
 @Service
 public class Notificacoes {
 
     public record Nova(
-            long usuarioId, String tipo, String titulo, String detalhe, String referenciaTipo, Long referenciaId) {}
+            long usuarioId,
+            TipoNotificacao tipo,
+            String titulo,
+            String detalhe,
+            String referenciaTipo,
+            Long referenciaId) {}
+
+    public record Preferencia(TipoNotificacao tipo, boolean ativa) {}
 
     public record Notificacao(
             long id,
@@ -39,18 +51,63 @@ public class Notificacoes {
         this.clock = clock;
     }
 
+    /** Registra, salvo se o destinatário desligou o tipo. Verdadeiro se registrou. */
     @Transactional
-    public void registrar(Nova nova) {
+    public boolean registrar(Nova nova) {
+        if (!nova.tipo().obrigatoria() && !ativa(nova.usuarioId(), nova.tipo())) {
+            return false;
+        }
         jdbc.sql("insert into notificacao (usuario_id, tipo, titulo, detalhe, referencia_tipo, referencia_id,"
                         + " criada_em) values (:usuario, :tipo, :titulo, :detalhe, :refTipo, :refId, :agora)")
                 .param("usuario", nova.usuarioId())
-                .param("tipo", nova.tipo())
+                .param("tipo", nova.tipo().name())
                 .param("titulo", limitar(nova.titulo(), 150))
                 .param("detalhe", limitar(nova.detalhe(), 300))
                 .param("refTipo", nova.referenciaTipo())
                 .param("refId", nova.referenciaId())
                 .param("agora", Timestamp.from(clock.instant()))
                 .update();
+        return true;
+    }
+
+    private boolean ativa(long usuario, TipoNotificacao tipo) {
+        return jdbc.sql("select ativa from notificacao_preferencia where usuario_id = :u and tipo = :t")
+                .param("u", usuario)
+                .param("t", tipo.name())
+                .query(Boolean.class)
+                .optional()
+                .orElse(true);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Preferencia> preferencias(long usuario) {
+        Map<String, Boolean> escolhas = jdbc
+                .sql("select tipo, ativa from notificacao_preferencia where usuario_id = :u")
+                .param("u", usuario)
+                .query((rs, linha) -> Map.entry(rs.getString("tipo"), rs.getBoolean("ativa")))
+                .list()
+                .stream()
+                .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+        return Arrays.stream(TipoNotificacao.values())
+                .map(t -> new Preferencia(t, t.obrigatoria() || escolhas.getOrDefault(t.name(), true)))
+                .toList();
+    }
+
+    /** Falso quando o tipo é obrigatório e pediram para desligar. */
+    @Transactional
+    public boolean definirPreferencia(long usuario, TipoNotificacao tipo, boolean ativa) {
+        if (tipo.obrigatoria() && !ativa) {
+            return false;
+        }
+        jdbc.sql("insert into notificacao_preferencia (usuario_id, tipo, ativa, atualizado_em)"
+                        + " values (:u, :t, :ativa, :agora) on duplicate key update ativa = values(ativa),"
+                        + " atualizado_em = values(atualizado_em)")
+                .param("u", usuario)
+                .param("t", tipo.name())
+                .param("ativa", ativa)
+                .param("agora", Timestamp.from(clock.instant()))
+                .update();
+        return true;
     }
 
     @Transactional(readOnly = true)

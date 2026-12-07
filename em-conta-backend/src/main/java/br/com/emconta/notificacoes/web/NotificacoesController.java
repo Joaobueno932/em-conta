@@ -3,22 +3,29 @@ package br.com.emconta.notificacoes.web;
 import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
 import br.com.emconta.acesso.Autoria;
+import br.com.emconta.notificacoes.TipoNotificacao;
 import br.com.emconta.notificacoes.nucleo.Notificacoes;
 import br.com.emconta.notificacoes.nucleo.Notificacoes.Notificacao;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
 import java.time.Instant;
 import java.util.List;
 import org.springframework.data.domain.Page;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -70,6 +77,19 @@ class NotificacoesController {
             @Schema(requiredMode = REQUIRED, description = "Não lidas no total, independente do filtro")
             long naoLidas) {}
 
+    @Schema(name = "PreferenciaNotificacao")
+    record PreferenciaResponse(
+            @Schema(requiredMode = REQUIRED) TipoNotificacao tipo,
+            @Schema(requiredMode = REQUIRED) String rotulo,
+            @Schema(requiredMode = REQUIRED) boolean ativa,
+
+            @Schema(requiredMode = REQUIRED, description = "Menção e atribuição: não podem ser desligadas")
+            boolean obrigatoria) {}
+
+    @Schema(name = "PreferenciaNotificacaoRequest")
+    record PreferenciaRequest(
+            @Schema(requiredMode = REQUIRED) @NotNull Boolean ativa) {}
+
     private final Notificacoes notificacoes;
     private final Autoria autoria;
 
@@ -103,6 +123,31 @@ class NotificacoesController {
         return notificacoes.marcarLida(autoria.usuarioAtual(), id)
                 ? ResponseEntity.noContent().build()
                 : ResponseEntity.notFound().build();
+    }
+
+    @GetMapping("/preferencias")
+    @Operation(operationId = "listarPreferenciasNotificacao", summary = "Tipos de notificação ligados para a sessão")
+    List<PreferenciaResponse> preferencias() {
+        return notificacoes.preferencias(autoria.usuarioAtual()).stream()
+                .map(p -> new PreferenciaResponse(
+                        p.tipo(), p.tipo().rotulo(), p.ativa(), p.tipo().obrigatoria()))
+                .toList();
+    }
+
+    @PutMapping(path = "/preferencias/{tipo}", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(
+            operationId = "definirPreferenciaNotificacao",
+            summary = "Liga ou desliga um tipo de notificação para a sessão; os obrigatórios não desligam")
+    @ApiResponse(responseCode = "422", description = "NOTIFICACAO_OBRIGATORIA")
+    ResponseEntity<?> definirPreferencia(
+            @PathVariable TipoNotificacao tipo, @Valid @RequestBody PreferenciaRequest corpo) {
+        if (!notificacoes.definirPreferencia(autoria.usuarioAtual(), tipo, corpo.ativa())) {
+            ProblemDetail problema = ProblemDetail.forStatusAndDetail(
+                    HttpStatus.UNPROCESSABLE_CONTENT, "Menções e atribuições sempre notificam.");
+            problema.setProperty("codigo", "NOTIFICACAO_OBRIGATORIA");
+            return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT).body(problema);
+        }
+        return ResponseEntity.ok(preferencias());
     }
 
     @PostMapping("/leitura")

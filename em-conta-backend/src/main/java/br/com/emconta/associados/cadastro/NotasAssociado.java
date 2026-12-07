@@ -1,6 +1,7 @@
 package br.com.emconta.associados.cadastro;
 
 import br.com.emconta.acesso.Autoria;
+import br.com.emconta.associados.NotaRegistrada;
 import java.sql.Timestamp;
 import java.text.Normalizer;
 import java.time.Clock;
@@ -12,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -22,7 +24,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Notas da linha do tempo do associado (AD-05, AD-10), com menções a usuários ativos da equipe. Somente
- * inclusão. O texto mantém as quebras de linha; outros caracteres de controle são descartados.
+ * inclusão. O texto mantém as quebras de linha; outros caracteres de controle são descartados. Com menções, publica
+ * {@link NotaRegistrada} (as notificações avisam quem foi mencionado).
  */
 @Service
 public class NotasAssociado {
@@ -38,12 +41,19 @@ public class NotasAssociado {
     private final AssociadoRepository associados;
     private final Autoria autoria;
     private final Clock clock;
+    private final ApplicationEventPublisher eventos;
 
-    NotasAssociado(JdbcClient jdbc, AssociadoRepository associados, Autoria autoria, Clock clock) {
+    NotasAssociado(
+            JdbcClient jdbc,
+            AssociadoRepository associados,
+            Autoria autoria,
+            Clock clock,
+            ApplicationEventPublisher eventos) {
         this.jdbc = jdbc;
         this.associados = associados;
         this.autoria = autoria;
         this.clock = clock;
+        this.eventos = eventos;
     }
 
     public record Nota(long id, String texto, long autorId, Instant criadoEm, List<Long> mencoes) {}
@@ -82,6 +92,14 @@ public class NotasAssociado {
                     .param("nota", id)
                     .param("usuario", usuario)
                     .update();
+        }
+        List<Long> avisar = mencionados.stream().filter(u -> u != autor).toList();
+        if (!avisar.isEmpty()) {
+            String nome = jdbc.sql("select nome from associado where id = :id")
+                    .param("id", associadoId)
+                    .query(String.class)
+                    .single();
+            eventos.publishEvent(new NotaRegistrada(id, associadoId, nome, autor, avisar));
         }
         return new Nota(id, limpo, autor, agora, mencionados);
     }
