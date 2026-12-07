@@ -93,6 +93,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/notificacoes/preferencias/{tipo}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Liga ou desliga um tipo de notificação para a sessão; os obrigatórios não desligam */
+        put: operations["definirPreferenciaNotificacao"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/instituicoes/{id}": {
         parameters: {
             query?: never;
@@ -227,7 +244,7 @@ export interface paths {
         };
         /** Uma resposta rápida (respostas-rapidas:consultar) */
         get: operations["obterRespostaRapida"];
-        /** Edita resposta rápida (respostas-rapidas:editar) */
+        /** Edita resposta rápida: a pessoal só o dono; a compartilhada, atendimento:gerenciar-respostas */
         put: operations["editarRespostaRapida"];
         post?: never;
         delete?: never;
@@ -245,7 +262,7 @@ export interface paths {
         };
         /** Presença do próprio atendente (atendimento:consultar) */
         get: operations["obterPresenca"];
-        /** Escolha manual (Disponível/Ausente) ou volta ao automático; sem efeito em distribuição (atendimento:consultar) */
+        /** Escolha manual (Disponível, Ausente ou Ocupado) ou volta ao automático; Ocupado não recebe distribuição automática, mas aceita transferência (atendimento:consultar) */
         put: operations["definirPresenca"];
         post?: never;
         delete?: never;
@@ -851,7 +868,7 @@ export interface paths {
         /** Catálogo de respostas rápidas, com busca e situação (respostas-rapidas:consultar) */
         get: operations["listarRespostasRapidas"];
         put?: never;
-        /** Cadastra resposta rápida (respostas-rapidas:cadastrar) */
+        /** Cadastra resposta rápida: pessoal (atendimento:responder) ou compartilhada (atendimento:gerenciar-respostas) */
         post: operations["criarRespostaRapida"];
         delete?: never;
         options?: never;
@@ -868,7 +885,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Desativa resposta rápida, preservando o cadastro (respostas-rapidas:alterar-situacao) */
+        /** Desativa resposta rápida, preservando o cadastro (a pessoal só o dono; a compartilhada, atendimento:gerenciar-respostas) */
         post: operations["desativarRespostaRapida"];
         delete?: never;
         options?: never;
@@ -885,7 +902,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Ativa resposta rápida (respostas-rapidas:alterar-situacao) */
+        /** Ativa resposta rápida (a pessoal só o dono; a compartilhada, atendimento:gerenciar-respostas) */
         post: operations["ativarRespostaRapida"];
         delete?: never;
         options?: never;
@@ -1548,6 +1565,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/notificacoes/preferencias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tipos de notificação ligados para a sessão */
+        get: operations["listarPreferenciasNotificacao"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/instituicoes/{id}/historico": {
         parameters: {
             query?: never;
@@ -1725,7 +1759,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Alterações de configuração (empresa e parâmetros), somente leitura; filtros por área, autor e período [desde, ate) (auditoria:consultar) */
+        /** Auditoria unificada, somente leitura: segurança, configurações e cadastro; filtros por tipo, área (EMPRESA e PARAMETROS implicam CONFIGURACOES), autor e período [desde, ate) (auditoria:consultar). Navega até os 5.000 registros mais recentes do filtro */
         get: operations["listarAuditoria"];
         put?: never;
         post?: never;
@@ -2318,6 +2352,9 @@ export interface components {
             /** Format: int64 */
             versao: number;
         };
+        PreferenciaNotificacaoRequest: {
+            ativa: boolean;
+        };
         EdicaoInstituicaoRequest: {
             /** Format: int64 */
             versao: number;
@@ -2573,11 +2610,15 @@ export interface components {
              * @description Versão vista (obrigatória na edição)
              */
             versao?: number;
+            /** @description Só no cadastro: true cria uma resposta pessoal (padrão false, compartilhada) */
+            pessoal?: boolean;
         };
         /** @description Texto reutilizável do catálogo interno */
         RespostaRapida: {
             /** Format: int64 */
             id: number;
+            /** @description Pessoal: só quem criou vê e altera */
+            pessoal: boolean;
             titulo: string;
             /** @description Forma normalizada, sem a barra exibida na interface */
             atalho: string;
@@ -2593,8 +2634,13 @@ export interface components {
             atualizadoPor: components["schemas"]["UsuarioAtendimento"];
         };
         PresencaRequest: {
-            /** @description Obrigatório no modo MANUAL */
+            /** @description Forma antiga da escolha manual (true = DISPONIVEL, false = AUSENTE); prefira situacao */
             disponivel?: boolean;
+            /**
+             * @description Escolha manual; obrigatória no modo MANUAL quando disponivel não vier
+             * @enum {string}
+             */
+            situacao?: "DISPONIVEL" | "AUSENTE" | "OCUPADO";
             /**
              * @description Padrão MANUAL
              * @enum {string}
@@ -2604,6 +2650,11 @@ export interface components {
         /** @description Presença do atendente: escolha manual ou automática (Disponível ao responder) */
         PresencaAtendente: {
             disponivel: boolean;
+            /**
+             * @description Ocupado não recebe distribuição automática, mas aceita transferência manual
+             * @enum {string}
+             */
+            situacao: "DISPONIVEL" | "AUSENTE" | "OCUPADO";
             /**
              * @description MANUAL: a escolha vale até voltar ao automático; AUTOMATICO: Disponível ao começar a responder
              * @enum {string}
@@ -3498,25 +3549,30 @@ export interface components {
             /** Format: int32 */
             totalPaginas: number;
         };
-        /** @description Alteração de configuração; autor ausente = sistema */
+        /** @description Registro da auditoria unificada; autor ausente = sistema. O id é único dentro do tipo */
         RegistroAuditoria: {
+            /** @enum {string} */
+            tipo: "SEGURANCA" | "CONFIGURACOES" | "CADASTRO";
             /** Format: int64 */
             id: number;
             /** Format: date-time */
             ocorridoEm: string;
             autor?: components["schemas"]["AutorConfiguracao"];
-            /** @enum {string} */
-            area: "EMPRESA" | "PARAMETROS";
-            /** @enum {string} */
-            acao: "VALOR_INICIAL" | "ALTERACAO";
-            /** @description EMPRESA ou a chave do parâmetro */
-            referencia: string;
-            /** @description Título do parâmetro, quando a área é PARAMETROS */
+            /** @description CONFIGURACOES: EMPRESA ou PARAMETROS; CADASTRO: a categoria do histórico (CADASTRO, CONTATOS, UNIDADES_CONSUMIDORAS, DOCUMENTOS); SEGURANCA: SEGURANCA */
+            area: string;
+            /** @description CONFIGURACOES: VALOR_INICIAL ou ALTERACAO; SEGURANCA: o tipo do evento (LOGIN_FALHA…); CADASTRO: a ação do histórico (ASSOCIADO_ALTERADO…) */
+            acao: string;
+            /** @description CONFIGURACOES: EMPRESA ou a chave do parâmetro; SEGURANCA: USUARIO:{id} do alvo; CADASTRO: ASSOCIADO:{id} */
+            referencia?: string;
+            /** @description Título do parâmetro, nome do usuário alvo ou nome do associado */
             referenciaRotulo?: string;
             campo?: string;
             antes?: string;
             depois?: string;
-            justificativa: string;
+            /** @description Obrigatória nas configurações */
+            justificativa?: string;
+            /** @description Detalhes do evento de segurança ou referência do item do cadastro */
+            detalhes?: string;
         };
         Notificacao: {
             /** Format: int64 */
@@ -3552,6 +3608,14 @@ export interface components {
              * @description Não lidas no total, independente do filtro
              */
             naoLidas: number;
+        };
+        PreferenciaNotificacao: {
+            /** @enum {string} */
+            tipo: "ATENDIMENTO_TRANSFERIDO" | "MENCAO_EM_NOTA" | "PENDENCIA_ATRIBUIDA" | "CONTRATO_ASSINADO" | "CONTRATO_RECUSADO" | "IMPORTACAO_FATURA_COM_ERRO";
+            rotulo: string;
+            ativa: boolean;
+            /** @description Menção e atribuição: não podem ser desligadas */
+            obrigatoria: boolean;
         };
         InstituicaoResumo: {
             /** Format: int64 */
@@ -3757,6 +3821,11 @@ export interface components {
             primeiraRespostaMedia?: number;
             /**
              * Format: int64
+             * @description Média dos intervalos entre cada mensagem do cliente (depois da atribuição) e a próxima mensagem do atendente
+             */
+            respostaMedia?: number;
+            /**
+             * Format: int64
              * @description Da primeira atribuição até o encerramento
              */
             duracaoMedia?: number;
@@ -3766,7 +3835,7 @@ export interface components {
             id: number;
             nome: string;
             /** @enum {string} */
-            presenca: "DISPONIVEL" | "AUSENTE";
+            presenca: "DISPONIVEL" | "AUSENTE" | "OCUPADO";
             /** Format: int64 */
             emAndamento: number;
             /**
@@ -4331,6 +4400,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ParametroSistema"];
+                };
+            };
+        };
+    };
+    definirPreferenciaNotificacao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tipo: "ATENDIMENTO_TRANSFERIDO" | "MENCAO_EM_NOTA" | "PENDENCIA_ATRIBUIDA" | "CONTRATO_ASSINADO" | "CONTRATO_RECUSADO" | "IMPORTACAO_FATURA_COM_ERRO";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreferenciaNotificacaoRequest"];
+            };
+        };
+        responses: {
+            /** @description NOTIFICACAO_OBRIGATORIA */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
                 };
             };
         };
@@ -6023,6 +6118,8 @@ export interface operations {
                 /** @description Também procurar no conteúdo (tela de gerenciamento) */
                 noConteudo?: boolean;
                 situacao?: "ATIVAS" | "INATIVAS" | "TODAS";
+                /** @description TODAS (compartilhadas e as minhas pessoais), COMPARTILHADAS ou PESSOAIS */
+                escopo?: "TODAS" | "COMPARTILHADAS" | "PESSOAIS";
                 pagina?: number;
                 tamanho?: number;
             };
@@ -6058,6 +6155,15 @@ export interface operations {
         responses: {
             /** @description Cadastrada (ativa) */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RespostaRapida"];
+                };
+            };
+            /** @description SEM_PERMISSAO_COMPARTILHADAS */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7547,6 +7653,26 @@ export interface operations {
             };
         };
     };
+    listarPreferenciasNotificacao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreferenciaNotificacao"][];
+                };
+            };
+        };
+    };
     historicoInstituicao: {
         parameters: {
             query?: {
@@ -7787,7 +7913,8 @@ export interface operations {
     listarAuditoria: {
         parameters: {
             query?: {
-                area?: "EMPRESA" | "PARAMETROS";
+                tipo?: "SEGURANCA" | "CONFIGURACOES" | "CADASTRO";
+                area?: string;
                 autorId?: number;
                 desde?: string;
                 ate?: string;

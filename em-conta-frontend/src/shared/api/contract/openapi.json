@@ -378,6 +378,55 @@
         }
       }
     },
+    "/api/v1/notificacoes/preferencias/{tipo}": {
+      "put": {
+        "tags": [
+          "Notificações"
+        ],
+        "summary": "Liga ou desliga um tipo de notificação para a sessão; os obrigatórios não desligam",
+        "operationId": "definirPreferenciaNotificacao",
+        "parameters": [
+          {
+            "name": "tipo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ATENDIMENTO_TRANSFERIDO",
+                "MENCAO_EM_NOTA",
+                "PENDENCIA_ATRIBUIDA",
+                "CONTRATO_ASSINADO",
+                "CONTRATO_RECUSADO",
+                "IMPORTACAO_FATURA_COM_ERRO"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreferenciaNotificacaoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "422": {
+            "description": "NOTIFICACAO_OBRIGATORIA",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/instituicoes/{id}": {
       "get": {
         "tags": [
@@ -863,7 +912,7 @@
         "tags": [
           "Atendimento"
         ],
-        "summary": "Edita resposta rápida (respostas-rapidas:editar)",
+        "summary": "Edita resposta rápida: a pessoal só o dono; a compartilhada, atendimento:gerenciar-respostas",
         "operationId": "editarRespostaRapida",
         "parameters": [
           {
@@ -924,7 +973,7 @@
         "tags": [
           "Atendimento"
         ],
-        "summary": "Escolha manual (Disponível/Ausente) ou volta ao automático; sem efeito em distribuição (atendimento:consultar)",
+        "summary": "Escolha manual (Disponível, Ausente ou Ocupado) ou volta ao automático; Ocupado não recebe distribuição automática, mas aceita transferência (atendimento:consultar)",
         "operationId": "definirPresenca",
         "requestBody": {
           "content": {
@@ -2954,6 +3003,22 @@
             }
           },
           {
+            "name": "escopo",
+            "in": "query",
+            "description": "TODAS (compartilhadas e as minhas pessoais), COMPARTILHADAS ou PESSOAIS",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "TODAS",
+              "description": "TODAS (compartilhadas e as minhas pessoais), COMPARTILHADAS ou PESSOAIS",
+              "enum": [
+                "TODAS",
+                "COMPARTILHADAS",
+                "PESSOAIS"
+              ]
+            }
+          },
+          {
             "name": "pagina",
             "in": "query",
             "required": false,
@@ -2995,7 +3060,7 @@
         "tags": [
           "Atendimento"
         ],
-        "summary": "Cadastra resposta rápida (respostas-rapidas:cadastrar)",
+        "summary": "Cadastra resposta rápida: pessoal (atendimento:responder) ou compartilhada (atendimento:gerenciar-respostas)",
         "operationId": "criarRespostaRapida",
         "requestBody": {
           "content": {
@@ -3010,6 +3075,16 @@
         "responses": {
           "201": {
             "description": "Cadastrada (ativa)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaRapida"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SEM_PERMISSAO_COMPARTILHADAS",
             "content": {
               "application/json": {
                 "schema": {
@@ -3036,7 +3111,7 @@
         "tags": [
           "Atendimento"
         ],
-        "summary": "Desativa resposta rápida, preservando o cadastro (respostas-rapidas:alterar-situacao)",
+        "summary": "Desativa resposta rápida, preservando o cadastro (a pessoal só o dono; a compartilhada, atendimento:gerenciar-respostas)",
         "operationId": "desativarRespostaRapida",
         "parameters": [
           {
@@ -3078,7 +3153,7 @@
         "tags": [
           "Atendimento"
         ],
-        "summary": "Ativa resposta rápida (respostas-rapidas:alterar-situacao)",
+        "summary": "Ativa resposta rápida (a pessoal só o dono; a compartilhada, atendimento:gerenciar-respostas)",
         "operationId": "ativarRespostaRapida",
         "parameters": [
           {
@@ -5296,6 +5371,30 @@
         }
       }
     },
+    "/api/v1/notificacoes/preferencias": {
+      "get": {
+        "tags": [
+          "Notificações"
+        ],
+        "summary": "Tipos de notificação ligados para a sessão",
+        "operationId": "listarPreferenciasNotificacao",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PreferenciaNotificacao"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/instituicoes/{id}/historico": {
       "get": {
         "tags": [
@@ -5761,19 +5860,28 @@
         "tags": [
           "Configurações"
         ],
-        "summary": "Alterações de configuração (empresa e parâmetros), somente leitura; filtros por área, autor e período [desde, ate) (auditoria:consultar)",
+        "summary": "Auditoria unificada, somente leitura: segurança, configurações e cadastro; filtros por tipo, área (EMPRESA e PARAMETROS implicam CONFIGURACOES), autor e período [desde, ate) (auditoria:consultar). Navega até os 5.000 registros mais recentes do filtro",
         "operationId": "listarAuditoria",
         "parameters": [
           {
-            "name": "area",
+            "name": "tipo",
             "in": "query",
             "required": false,
             "schema": {
               "type": "string",
               "enum": [
-                "EMPRESA",
-                "PARAMETROS"
+                "SEGURANCA",
+                "CONFIGURACOES",
+                "CADASTRO"
               ]
+            }
+          },
+          {
+            "name": "area",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -7543,6 +7651,17 @@
           "versao"
         ]
       },
+      "PreferenciaNotificacaoRequest": {
+        "type": "object",
+        "properties": {
+          "ativa": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ativa"
+        ]
+      },
       "EdicaoInstituicaoRequest": {
         "type": "object",
         "properties": {
@@ -8255,6 +8374,10 @@
             "type": "integer",
             "format": "int64",
             "description": "Versão vista (obrigatória na edição)"
+          },
+          "pessoal": {
+            "type": "boolean",
+            "description": "Só no cadastro: true cria uma resposta pessoal (padrão false, compartilhada)"
           }
         },
         "required": [
@@ -8270,6 +8393,10 @@
           "id": {
             "type": "integer",
             "format": "int64"
+          },
+          "pessoal": {
+            "type": "boolean",
+            "description": "Pessoal: só quem criou vê e altera"
           },
           "titulo": {
             "type": "string"
@@ -8312,6 +8439,7 @@
           "criadoEm",
           "criadoPor",
           "id",
+          "pessoal",
           "titulo",
           "versao"
         ]
@@ -8321,7 +8449,17 @@
         "properties": {
           "disponivel": {
             "type": "boolean",
-            "description": "Obrigatório no modo MANUAL"
+            "description": "Forma antiga da escolha manual (true = DISPONIVEL, false = AUSENTE); prefira situacao"
+          },
+          "situacao": {
+            "type": "string",
+            "description": "Escolha manual; obrigatória no modo MANUAL quando disponivel não vier",
+            "enum": [
+              "DISPONIVEL",
+              "AUSENTE",
+              "OCUPADO"
+            ],
+            "pattern": "DISPONIVEL|AUSENTE|OCUPADO"
           },
           "modo": {
             "type": "string",
@@ -8341,6 +8479,15 @@
           "disponivel": {
             "type": "boolean"
           },
+          "situacao": {
+            "type": "string",
+            "description": "Ocupado não recebe distribuição automática, mas aceita transferência manual",
+            "enum": [
+              "DISPONIVEL",
+              "AUSENTE",
+              "OCUPADO"
+            ]
+          },
           "modo": {
             "type": "string",
             "description": "MANUAL: a escolha vale até voltar ao automático; AUTOMATICO: Disponível ao começar a responder",
@@ -8357,7 +8504,8 @@
         },
         "required": [
           "disponivel",
-          "modo"
+          "modo",
+          "situacao"
         ]
       },
       "ClassificacaoRequest": {
@@ -11028,8 +11176,16 @@
       },
       "RegistroAuditoria": {
         "type": "object",
-        "description": "Alteração de configuração; autor ausente = sistema",
+        "description": "Registro da auditoria unificada; autor ausente = sistema. O id é único dentro do tipo",
         "properties": {
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "SEGURANCA",
+              "CONFIGURACOES",
+              "CADASTRO"
+            ]
+          },
           "id": {
             "type": "integer",
             "format": "int64"
@@ -11043,25 +11199,19 @@
           },
           "area": {
             "type": "string",
-            "enum": [
-              "EMPRESA",
-              "PARAMETROS"
-            ]
+            "description": "CONFIGURACOES: EMPRESA ou PARAMETROS; CADASTRO: a categoria do histórico (CADASTRO, CONTATOS, UNIDADES_CONSUMIDORAS, DOCUMENTOS); SEGURANCA: SEGURANCA"
           },
           "acao": {
             "type": "string",
-            "enum": [
-              "VALOR_INICIAL",
-              "ALTERACAO"
-            ]
+            "description": "CONFIGURACOES: VALOR_INICIAL ou ALTERACAO; SEGURANCA: o tipo do evento (LOGIN_FALHA…); CADASTRO: a ação do histórico (ASSOCIADO_ALTERADO…)"
           },
           "referencia": {
             "type": "string",
-            "description": "EMPRESA ou a chave do parâmetro"
+            "description": "CONFIGURACOES: EMPRESA ou a chave do parâmetro; SEGURANCA: USUARIO:{id} do alvo; CADASTRO: ASSOCIADO:{id}"
           },
           "referenciaRotulo": {
             "type": "string",
-            "description": "Título do parâmetro, quando a área é PARAMETROS"
+            "description": "Título do parâmetro, nome do usuário alvo ou nome do associado"
           },
           "campo": {
             "type": "string"
@@ -11073,16 +11223,20 @@
             "type": "string"
           },
           "justificativa": {
-            "type": "string"
+            "type": "string",
+            "description": "Obrigatória nas configurações"
+          },
+          "detalhes": {
+            "type": "string",
+            "description": "Detalhes do evento de segurança ou referência do item do cadastro"
           }
         },
         "required": [
           "acao",
           "area",
           "id",
-          "justificativa",
           "ocorridoEm",
-          "referencia"
+          "tipo"
         ]
       },
       "Notificacao": {
@@ -11165,6 +11319,38 @@
           "tamanho",
           "totalItens",
           "totalPaginas"
+        ]
+      },
+      "PreferenciaNotificacao": {
+        "type": "object",
+        "properties": {
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "ATENDIMENTO_TRANSFERIDO",
+              "MENCAO_EM_NOTA",
+              "PENDENCIA_ATRIBUIDA",
+              "CONTRATO_ASSINADO",
+              "CONTRATO_RECUSADO",
+              "IMPORTACAO_FATURA_COM_ERRO"
+            ]
+          },
+          "rotulo": {
+            "type": "string"
+          },
+          "ativa": {
+            "type": "boolean"
+          },
+          "obrigatoria": {
+            "type": "boolean",
+            "description": "Menção e atribuição: não podem ser desligadas"
+          }
+        },
+        "required": [
+          "ativa",
+          "obrigatoria",
+          "rotulo",
+          "tipo"
         ]
       },
       "InstituicaoResumo": {
@@ -11775,6 +11961,11 @@
             "format": "int64",
             "description": "Da primeira atribuição até a primeira mensagem do atendente"
           },
+          "respostaMedia": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Média dos intervalos entre cada mensagem do cliente (depois da atribuição) e a próxima mensagem do atendente"
+          },
           "duracaoMedia": {
             "type": "integer",
             "format": "int64",
@@ -11796,7 +11987,8 @@
             "type": "string",
             "enum": [
               "DISPONIVEL",
-              "AUSENTE"
+              "AUSENTE",
+              "OCUPADO"
             ]
           },
           "emAndamento": {
