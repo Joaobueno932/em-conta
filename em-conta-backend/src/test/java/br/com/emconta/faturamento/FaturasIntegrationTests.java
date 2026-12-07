@@ -684,6 +684,189 @@ class FaturasIntegrationTests extends ArmazenamentoIntegracao {
     // ------------------------------------------------------------------ apoio
 
     /** UC cadastrada só com dígitos (12, como no exemplo); a fatura a imprime com pontos e hífen. */
+    // ------------------------------------------------------------------ Financeiro — Faturas (M11)
+
+    @Test
+    void segundaViaPreservaAAnteriorEFicaPendenteAteAConferenciaSeparada() throws Exception {
+        Navegador admin = administrador();
+        Uc uc = novaUcComNumero(admin);
+        long primeira = importarEConfirmar(admin, uc, "2026-09", "412.30");
+
+        JsonNode segunda = corpo(importar(admin, uc, "segunda-via.pdf", fatura(uc, "v2 " + UUID.randomUUID())))
+                .get("importacao");
+        long importacao = segunda.at("/resumo/id").asLong();
+        assertThat(admin.post(
+                                uc.importacao(importacao) + "/segunda-via",
+                                Map.of("versao", segunda.get("versao").asLong()))
+                        .getStatus())
+                .as("sem conflito não há segunda via")
+                .isEqualTo(409);
+        admin.post(
+                uc.importacao(importacao) + "/confirmacao",
+                dados(segunda.get("versao").asLong(), "2026-09", "415.10"));
+        long versaoConflito =
+                corpo(admin.get(uc.importacao(importacao))).get("versao").asLong();
+
+        JsonNode registrada =
+                corpo(admin.post(uc.importacao(importacao) + "/segunda-via", Map.of("versao", versaoConflito)));
+        assertThat(registrada.at("/resumo/situacao").asString()).isEqualTo("CONFIRMADA");
+        assertThat(tipos(registrada)).contains("SEGUNDA_VIA_REGISTRADA");
+        long nova = registrada.at("/resumo/faturaId").asLong();
+
+        JsonNode detalhe = corpo(admin.get("/api/v1/faturas/" + nova));
+        assertThat(detalhe.at("/fatura/versaoDocumento").asInt()).isEqualTo(2);
+        assertThat(detalhe.at("/fatura/conferencia").asString()).isEqualTo("PENDENTE");
+        assertThat(detalhe.at("/fatura/dados/valorConta").decimalValue()).isEqualByComparingTo("415.10");
+        assertThat(detalhe.get("versoes")).hasSize(2);
+        assertThat(detalhe.at("/versoes/1/id").asLong()).isEqualTo(primeira);
+        assertThat(detalhe.at("/versoes/1/vigente").asBoolean()).isFalse();
+        assertThat(detalhe.at("/versoes/1/dados/valorConta").decimalValue()).isEqualByComparingTo("412.30");
+
+        // Na lista só a vigente aparece, pendente de conferência.
+        JsonNode lista = corpo(admin.get("/api/v1/faturas?busca=" + uc.numero() + "&competencia=2026-09"));
+        assertThat(lista.get("totalItens").asLong()).isEqualTo(1);
+        assertThat(lista.at("/itens/0/id").asLong()).isEqualTo(nova);
+        assertThat(lista.at("/itens/0/conferencia").asString()).isEqualTo("PENDENTE");
+        assertThat(lista.at("/itens/0/versaoDocumento").asInt()).isEqualTo(2);
+
+        Navegador soImporta =
+                comPermissoes(Permissao.FATURAS_CONCESSIONARIA_CONSULTAR, Permissao.FATURAS_CONCESSIONARIA_IMPORTAR);
+        long versao = detalhe.at("/fatura/versao").asLong();
+        assertThat(soImporta
+                        .post("/api/v1/faturas/" + nova + "/conferencia", Map.of("versao", versao))
+                        .getStatus())
+                .isEqualTo(403);
+        assertThat(codigo(admin.post("/api/v1/faturas/" + primeira + "/conferencia", Map.of("versao", 1))))
+                .isEqualTo("FATURA_SUBSTITUIDA");
+        JsonNode conferida = corpo(admin.post("/api/v1/faturas/" + nova + "/conferencia", Map.of("versao", versao)));
+        assertThat(conferida.at("/fatura/conferencia").asString()).isEqualTo("CONFERIDA");
+        assertThat(conferida.at("/fatura/conferidaPor/nome").asString()).startsWith("Pessoa ");
+        List<String> eventos = new ArrayList<>();
+        conferida.get("eventos").forEach(e -> eventos.add(e.get("tipo").asString()));
+        assertThat(eventos).containsExactly("SEGUNDA_VIA_REGISTRADA", "CONFERIDA");
+        assertThat(codigo(admin.post(
+                        "/api/v1/faturas/" + nova + "/conferencia",
+                        Map.of("versao", conferida.at("/fatura/versao").asLong()))))
+                .isEqualTo("FATURA_JA_CONFERIDA");
+    }
+
+    @Test
+    void insercaoManualSemEnergiaCompensadaFicaPendenteENaoDuplicaACompetencia() throws Exception {
+        Navegador admin = administrador();
+        Uc uc = novaUcComNumero(admin);
+        Map<String, Object> corpo =
+                new HashMap<>(Map.of("ucId", uc.id(), "competencia", "2026-08", "valorConta", 201.4));
+        MockHttpServletResponse criada = admin.post("/api/v1/faturas", corpo);
+        assertThat(criada.getStatus()).isEqualTo(201);
+        JsonNode fatura = corpo(criada).get("fatura");
+        assertThat(fatura.get("origemRegistro").asString()).isEqualTo("MANUAL");
+        assertThat(fatura.get("conferencia").asString()).isEqualTo("PENDENTE");
+        assertThat(fatura.get("importacaoId").isNull()).isTrue();
+        assertThat(fatura.at("/dados/energiaCompensadaKwh").isNull()).isTrue();
+        assertThat(fatura.at("/origem/valorConta").asString()).isEqualTo("INFORMADO");
+        assertThat(fatura.at("/origem/energiaCompensadaKwh").asString()).isEqualTo("NAO_IDENTIFICADO");
+
+        assertThat(codigo(admin.post("/api/v1/faturas", corpo))).isEqualTo("FATURA_JA_REGISTRADA");
+        corpo.put("competencia", "2026-07");
+        corpo.put("energiaCompensadaKwh", 262);
+        assertThat(corpo(admin.post("/api/v1/faturas", corpo))
+                        .at("/fatura/conferencia")
+                        .asString())
+                .isEqualTo("CONFERIDA");
+        assertThat(campos(admin.post("/api/v1/faturas", Map.of("ucId", uc.id(), "competencia", "x"))))
+                .contains("competencia", "valorConta");
+
+        JsonNode opcoes = corpo(admin.get("/api/v1/faturas/ucs?busca=" + uc.numero()));
+        assertThat(opcoes.at("/0/id").asLong()).isEqualTo(uc.id());
+        JsonNode lista = corpo(admin.get("/api/v1/faturas?busca=" + uc.numero() + "&processamento=MANUAL"));
+        assertThat(lista.get("totalItens").asLong()).isEqualTo(2);
+        assertThat(lista.at("/itens/0/processamento").asString()).isEqualTo("MANUAL");
+        assertThat(lista.at("/itens/0/ucNumero").asString()).isEqualTo(uc.numero());
+        assertThat(corpo(admin.get("/api/v1/faturas?busca=" + uc.numero() + "&conferencia=PENDENTE"))
+                        .get("totalItens")
+                        .asLong())
+                .isEqualTo(1);
+    }
+
+    @Test
+    void loteTemEstadoPorArquivoELigaDepoisOArquivoSemUc() throws Exception {
+        String email = emailUnico("lote");
+        criarAtivo(email, br.com.emconta.acesso.usuarios.Perfil.ADMINISTRADOR);
+        Navegador admin = logado(email);
+        Uc uc = novaUcComNumero(admin);
+        String semCadastro = numeroDe12Digitos();
+        Uc fantasma = new Uc(0, 0, semCadastro, impresso(semCadastro));
+
+        MockHttpServletResponse resposta = admin.multipartVarios(
+                "/api/v1/faturas/lotes",
+                List.of(
+                        lote("da-uc.pdf", "application/pdf", fatura(uc, "lote " + UUID.randomUUID())),
+                        lote("sem-uc.pdf", "application/pdf", fatura(fantasma, "lote " + UUID.randomUUID())),
+                        lote("planilha.pdf", "application/pdf", "nao e pdf".getBytes(StandardCharsets.UTF_8)),
+                        lote("outro-layout.pdf", "application/pdf", foraDoLayout())));
+        assertThat(resposta.getStatus()).isEqualTo(201);
+        JsonNode lote = corpo(resposta);
+        List<String> situacoes = new ArrayList<>();
+        lote.get("arquivos").forEach(a -> situacoes.add(a.get("situacao").asString()));
+        assertThat(situacoes).containsExactly("IMPORTADO", "UC_NAO_LOCALIZADA", "FALHA", "UC_NAO_LOCALIZADA");
+        assertThat(lote.at("/arquivos/0/ucId").asLong()).isEqualTo(uc.id());
+        assertThat(lote.at("/arquivos/1/ucDocumento").asString()).isEqualTo(fantasma.impresso());
+        assertThat(lote.at("/arquivos/3/ucDocumento").isNull()).isTrue();
+
+        // A importação do lote segue para a conferência como a da UC.
+        long importacao = lote.at("/arquivos/0/importacaoId").asLong();
+        assertThat(situacao(admin, uc, importacao)).isEqualTo("AGUARDANDO_CONFERENCIA");
+
+        // Os arquivos sem UC aparecem na lista geral; quem enviou é avisado.
+        JsonNode lista = corpo(admin.get("/api/v1/faturas?busca=" + semCadastro.substring(0, 6)));
+        assertThat(lista.at("/itens/0/conferencia").asString()).isEqualTo("UC_NAO_LOCALIZADA");
+        JsonNode aviso = aguardarNotificacao(admin);
+        assertThat(aviso.at("/itens/0/tipo").asString()).isEqualTo("IMPORTACAO_FATURA_COM_ERRO");
+        assertThat(aviso.at("/itens/0/detalhe").asString()).isEqualTo("3 de 4 arquivos precisam de atenção");
+
+        // Sem UC cadastrada, localizar de novo não resolve; depois do cadastro, sim.
+        long arquivo = lote.at("/arquivos/1/id").asLong();
+        String ligar = "/api/v1/faturas/lotes/" + lote.get("id").asLong() + "/arquivos/" + arquivo + "/uc";
+        assertThat(codigo(admin.post(ligar, Map.of("versao", 0)))).isEqualTo("UC_NAO_LOCALIZADA");
+        Uc cadastrada = novaUc(admin, semCadastro, false);
+        JsonNode depois = corpo(admin.post(ligar, Map.of("versao", 0)));
+        assertThat(depois.at("/arquivos/1/situacao").asString()).isEqualTo("IMPORTADO");
+        assertThat(depois.at("/arquivos/1/ucId").asLong()).isEqualTo(cadastrada.id());
+        assertThat(codigo(admin.post(ligar, Map.of("versao", 1)))).isEqualTo("ARQUIVO_JA_TRATADO");
+    }
+
+    @Test
+    void reprocessarLeDeNovoOOriginalDaImportacaoEmAberto() throws Exception {
+        Navegador admin = administrador();
+        Uc uc = novaUcComNumero(admin);
+        JsonNode importacao = corpo(importar(admin, uc, "f.pdf", fatura(uc, "r " + UUID.randomUUID())))
+                .get("importacao");
+        long id = importacao.at("/resumo/id").asLong();
+        long versao = importacao.get("versao").asLong();
+        JsonNode reprocessada = corpo(admin.post(uc.importacao(id) + "/reprocessamento", Map.of("versao", versao)));
+        assertThat(reprocessada.get("versao").asLong()).isEqualTo(versao + 1);
+        assertThat(tipos(reprocessada)).containsExactly("IMPORTADA", "REPROCESSADA");
+        assertThat(reprocessada.at("/resumo/ucNoDocumento").asString()).isEqualTo("ENCONTRADA");
+        assertThat(codigo(admin.post(uc.importacao(id) + "/reprocessamento", Map.of("versao", versao))))
+                .isEqualTo("CONFLITO_CONCORRENTE");
+    }
+
+    private static MockMultipartFile lote(String nome, String mime, byte[] conteudo) {
+        return new MockMultipartFile("arquivos", nome, mime, conteudo);
+    }
+
+    private JsonNode aguardarNotificacao(Navegador navegador) throws InterruptedException {
+        java.time.Instant limite = java.time.Instant.now().plusSeconds(10);
+        while (java.time.Instant.now().isBefore(limite)) {
+            JsonNode pagina = corpo(navegador.get("/api/v1/notificacoes"));
+            if (pagina.get("totalItens").asLong() > 0) {
+                return pagina;
+            }
+            Thread.sleep(100);
+        }
+        throw new AssertionError("A notificação não chegou em 10 s.");
+    }
+
     private Uc novaUcComNumero(Navegador admin) {
         return novaUc(admin, numeroDe12Digitos(), false);
     }

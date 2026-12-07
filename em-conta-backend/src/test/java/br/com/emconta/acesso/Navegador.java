@@ -68,6 +68,14 @@ public final class Navegador {
         return mutavel(builder);
     }
 
+    /** POST multipart com vários arquivos no mesmo campo, com o cabeçalho CSRF. */
+    public MockHttpServletResponse multipartVarios(
+            String url, java.util.List<org.springframework.mock.web.MockMultipartFile> arquivos) {
+        var builder = MockMvcRequestBuilders.multipart(url);
+        arquivos.forEach(builder::file);
+        return mutavel(builder);
+    }
+
     /** PUT multipart só com o arquivo, com o cabeçalho CSRF. */
     public MockHttpServletResponse multipartPut(String url, org.springframework.mock.web.MockMultipartFile arquivo) {
         var builder = MockMvcRequestBuilders.multipart(url).file(arquivo);
