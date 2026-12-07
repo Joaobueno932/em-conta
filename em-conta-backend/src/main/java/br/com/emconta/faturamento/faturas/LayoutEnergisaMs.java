@@ -46,6 +46,9 @@ final class LayoutEnergisaMs {
     private static final Pattern VALOR = Pattern.compile("\\d+,\\d{2}");
     private static final Pattern TOTAL_A_PAGAR = Pattern.compile("R\\$ (\\d+,\\d{2})");
     private static final Pattern INTEIRO = Pattern.compile("\\d+");
+
+    /** Preço unitário como impresso no exemplo: seis casas decimais, sem separador de milhar. */
+    private static final Pattern PRECO = Pattern.compile("\\d+,\\d{6}");
     private static final DateTimeFormatter DIA = DateTimeFormatter.ofPattern("dd/MM/uuuu");
     private static final List<String> MESES = List.of(
             "janeiro",
@@ -112,9 +115,10 @@ final class LayoutEnergisaMs {
                         .orElse(null),
                 "o consumo dos itens da fatura difere do consumo da tabela do medidor");
         BigDecimal compensada = l.quantidadeDoItem("energiaCompensadaKwh", "Energia Atv Injetada");
+        BigDecimal tarifa = l.precoDoItem("tarifaKwh", "Consumo em kWh");
 
-        DadosFatura dados =
-                new DadosFatura(competencia, valorConta, vencimento, leituraInicio, leituraFim, consumo, compensada);
+        DadosFatura dados = new DadosFatura(
+                competencia, valorConta, vencimento, leituraInicio, leituraFim, consumo, compensada, tarifa);
         if (competencia == null) {
             pendencias.putIfAbsent("competencia", "Referência (mês/ano) não localizada na caixa do cabeçalho.");
         }
@@ -319,6 +323,35 @@ final class LayoutEnergisaMs {
                 return null;
             }
             return valor(quantidades.getFirst());
+        }
+
+        /**
+         * Preço unitário com tributos (coluna "Preço unit (R$) com tributos" dos itens da fatura) da linha
+         * cujo item começa com {@code item}. No exemplo, o consumo vem numa linha só (TUSD e TE juntas); várias
+         * linhas ou preço em outro formato viram pendência, porque somá-las não foi demonstrado.
+         */
+        BigDecimal precoDoItem(String campo, String item) {
+            List<Segmento> linhas = segmentos.stream()
+                    .filter(s -> s.pagina() == 1 && s.texto().startsWith(item))
+                    .toList();
+            if (linhas.isEmpty()) {
+                return null;
+            }
+            if (linhas.size() > 1) {
+                pendencias.put(campo, "Mais de uma linha \"" + item + "\" nos itens da fatura; confira no documento.");
+                return null;
+            }
+            Segmento r = linhas.getFirst();
+            List<String> precos = segmentos.stream()
+                    .filter(s ->
+                            s.pagina() == 1 && Math.abs(s.y() - r.y()) <= MESMA_LINHA && s.x() >= 215f && s.x() <= 250f)
+                    .map(Segmento::texto)
+                    .toList();
+            if (precos.size() != 1 || !PRECO.matcher(precos.getFirst()).matches()) {
+                pendencias.put(campo, "Preço unitário de \"" + item + "\" não reconhecido; confira no documento.");
+                return null;
+            }
+            return valor(precos.getFirst());
         }
     }
 }

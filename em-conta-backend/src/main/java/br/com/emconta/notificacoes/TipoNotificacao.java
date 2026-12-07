@@ -2,7 +2,7 @@ package br.com.emconta.notificacoes;
 
 /**
  * Eventos que geram notificação (decisão provisória de 06/12/2026). Os obrigatórios não podem ser desligados nas
- * preferências. A cobrança vencida entra com o M12.
+ * preferências. A cobrança vencida avisa quem a gerou (M12).
  */
 public enum TipoNotificacao {
     ATENDIMENTO_TRANSFERIDO("Atendimento transferido para você", false),
@@ -10,7 +10,8 @@ public enum TipoNotificacao {
     PENDENCIA_ATRIBUIDA("Pendência atribuída a você", true),
     CONTRATO_ASSINADO("Contrato assinado", false),
     CONTRATO_RECUSADO("Contrato recusado", false),
-    IMPORTACAO_FATURA_COM_ERRO("Importação de fatura com erro", false);
+    IMPORTACAO_FATURA_COM_ERRO("Importação de fatura com erro", false),
+    COBRANCA_VENCIDA("Cobrança vencida", false);
 
     private final String rotulo;
     private final boolean obrigatoria;

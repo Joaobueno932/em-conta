@@ -102,6 +102,67 @@ public class CatalogoAssociados {
                 .optional();
     }
 
+    /**
+     * Dados do pagador da cobrança, com o documento só em dígitos e o endereço em partes. Só para a emissão na
+     * Solução 360; não vai para listas nem logs.
+     */
+    public record Pagador(
+            long id,
+            boolean pessoaJuridica,
+            String nome,
+            String documento,
+            String email,
+            String telefone,
+            String cep,
+            String logradouro,
+            String numero,
+            String complemento,
+            String bairro,
+            String cidade,
+            String uf) {
+
+        /** DP-12: CEP, logradouro, número, bairro, cidade e UF preenchidos. */
+        public boolean enderecoCompleto() {
+            return cep != null && logradouro != null && numero != null && bairro != null && cidade != null && uf != null;
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<Pagador> pagador(long id) {
+        return jdbc.sql("select a.id, a.tipo, a.nome, a.documento, a.endereco_cep, a.endereco_logradouro,"
+                        + " a.endereco_numero, a.endereco_complemento, a.endereco_bairro, a.endereco_cidade,"
+                        + " a.endereco_uf, (select c.telefone from associado_contato c where c.associado_id = a.id"
+                        + " and c.removido_em is null and c.telefone is not null order by c.id limit 1) telefone,"
+                        + " (select c.email from associado_contato c where c.associado_id = a.id"
+                        + " and c.removido_em is null and c.email is not null order by c.id limit 1) email"
+                        + " from associado a where a.id = :id")
+                .param("id", id)
+                .query((rs, n) -> new Pagador(
+                        rs.getLong("id"),
+                        "PJ".equals(rs.getString("tipo")),
+                        rs.getString("nome"),
+                        NAO_DIGITOS.matcher(rs.getString("documento")).replaceAll(""),
+                        rs.getString("email"),
+                        rs.getString("telefone"),
+                        rs.getString("endereco_cep"),
+                        rs.getString("endereco_logradouro"),
+                        rs.getString("endereco_numero"),
+                        rs.getString("endereco_complemento"),
+                        rs.getString("endereco_bairro"),
+                        rs.getString("endereco_cidade"),
+                        rs.getString("endereco_uf")))
+                .optional();
+    }
+
+    /** Modelo comercial; vazio quando não informado (nada é presumido). */
+    @Transactional(readOnly = true)
+    public Optional<ModeloComercial> modeloComercial(long id) {
+        return jdbc.sql("select modelo_comercial from associado where id = :id and modelo_comercial is not null")
+                .param("id", id)
+                .query((rs, n) -> ModeloComercial.valueOf(rs.getString(1)))
+                .optional();
+    }
+
     @Transactional(readOnly = true)
     public Optional<ResumoAssociado> obter(long id) {
         return jdbc.sql(SELECT + " where a.id = :id")

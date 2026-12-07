@@ -41,11 +41,21 @@ final class FaturasApi {
             BigDecimal consumoKwh,
 
             @Schema(description = "Energia compensada (kWh); ausente quando não consta (não é zero)")
-            BigDecimal energiaCompensadaKwh) {
+            BigDecimal energiaCompensadaKwh,
+
+            @Schema(description = "Tarifa (R$/kWh, até 6 casas): preço unitário com tributos do consumo")
+            BigDecimal tarifaKwh) {
 
         DadosFatura dados() {
             return DadosFatura.informados(
-                    competencia, valorConta, vencimento, leituraInicio, leituraFim, consumoKwh, energiaCompensadaKwh);
+                    competencia,
+                    valorConta,
+                    vencimento,
+                    leituraInicio,
+                    leituraFim,
+                    consumoKwh,
+                    energiaCompensadaKwh,
+                    tarifaKwh);
         }
     }
 
@@ -89,7 +99,10 @@ final class FaturasApi {
             LocalDate leituraInicio,
             LocalDate leituraFim,
             BigDecimal consumoKwh,
-            BigDecimal energiaCompensadaKwh) {
+            BigDecimal energiaCompensadaKwh,
+
+            @Schema(description = "Preço unitário com tributos do consumo (R$/kWh); ausente = não identificado")
+            BigDecimal tarifaKwh) {
 
         static DadosResponse de(DadosFatura dados) {
             if (dados == null) {
@@ -102,7 +115,8 @@ final class FaturasApi {
                     dados.leituraInicio(),
                     dados.leituraFim(),
                     dados.consumoKwh(),
-                    dados.energiaCompensadaKwh());
+                    dados.energiaCompensadaKwh(),
+                    dados.tarifaKwh());
         }
     }
 
@@ -167,11 +181,21 @@ final class FaturasApi {
             BigDecimal consumoKwh,
 
             @Schema(description = "Sem ela, a conferência fica pendente (não vira zero)")
-            BigDecimal energiaCompensadaKwh) {
+            BigDecimal energiaCompensadaKwh,
+
+            @Schema(description = "Tarifa (R$/kWh, até 6 casas); opcional")
+            BigDecimal tarifaKwh) {
 
         DadosFatura dados() {
             return DadosFatura.informados(
-                    competencia, valorConta, vencimento, leituraInicio, leituraFim, consumoKwh, energiaCompensadaKwh);
+                    competencia,
+                    valorConta,
+                    vencimento,
+                    leituraInicio,
+                    leituraFim,
+                    consumoKwh,
+                    energiaCompensadaKwh,
+                    tarifaKwh);
         }
     }
 

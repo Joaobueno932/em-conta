@@ -72,13 +72,16 @@ class AssociadosController {
     private final HistoricoCadastro historico;
     private final EquipeAssociado equipes;
     private final Autoria autoria;
+    private final br.com.emconta.associados.cadastro.ModeloComercialAssociado modelos;
 
     AssociadosController(
             CadastroAssociados cadastro,
             ConsultaAssociados consulta,
             HistoricoCadastro historico,
             EquipeAssociado equipes,
-            Autoria autoria) {
+            Autoria autoria,
+            br.com.emconta.associados.cadastro.ModeloComercialAssociado modelos) {
+        this.modelos = modelos;
         this.cadastro = cadastro;
         this.consulta = consulta;
         this.historico = historico;
@@ -156,6 +159,18 @@ class AssociadosController {
                 corpo.nomeFantasia(),
                 corpo.complemento(),
                 corpo.atribuicoes()));
+    }
+
+    @PutMapping(path = "/{id}/modelo-comercial", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(
+            operationId = "definirModeloComercial",
+            summary = "Define o modelo comercial do associado (Associação, Locação, Autoconsumo ou Varejo); nulo limpa"
+                    + " (associados:editar)")
+    @ApiResponse(responseCode = "409", description = "CONFLITO_CONCORRENTE: versão desatualizada")
+    AssociadoResponse definirModeloComercial(
+            @PathVariable long id, @Valid @RequestBody AssociadosApi.ModeloComercialRequest corpo) {
+        modelos.definir(autoria.usuarioAtual(), id, corpo.versao(), corpo.modelo());
+        return resposta(cadastro.obter(id));
     }
 
     @PostMapping(path = "/{id}/contatos", consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -296,7 +311,8 @@ class AssociadosController {
                 autor(associado.getCriadoPor(), nomes),
                 associado.getAtualizadoEm(),
                 autor(associado.getAtualizadoPor(), nomes),
-                associado.getVersao());
+                associado.getVersao(),
+                associado.getModeloComercial());
     }
 
     private static AutorResponse autor(long id, Map<Long, String> nomes) {

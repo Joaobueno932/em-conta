@@ -40,7 +40,7 @@ public class ConsultaFaturas {
 
     static final String SELECT_FATURA = "select f.id, f.uc_id, f.associado_id, f.origem, f.versao_documento,"
             + " f.vigente, f.substituida_por, f.conferencia, f.conferida_em, f.conferida_por, f.versao, f.competencia,"
-            + " f.valor_conta, f.vencimento, f.leitura_inicio, f.leitura_fim, f.consumo_kwh, f.energia_compensada_kwh,"
+            + " f.valor_conta, f.vencimento, f.leitura_inicio, f.leitura_fim, f.consumo_kwh, f.energia_compensada_kwh, f.tarifa_kwh,"
             + " f.origem_dados, f.importacao_id, i.nome_arquivo, f.registrada_em, f.registrada_por"
             + " from fatura_concessionaria f left join fatura_importacao i on i.id = f.importacao_id";
 
@@ -206,6 +206,7 @@ public class ConsultaFaturas {
                 rs.getObject("leitura_fim", LocalDate.class),
                 rs.getBigDecimal("consumo_kwh"),
                 rs.getBigDecimal("energia_compensada_kwh"),
+                rs.getBigDecimal("tarifa_kwh"),
                 origem,
                 rs.getObject("importacao_id", Long.class),
                 rs.getString("nome_arquivo"),

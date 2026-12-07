@@ -87,6 +87,7 @@ public class ImportacoesFatura {
     private final JsonMapper json;
     private final Clock clock;
     private final TransactionTemplate transacao;
+    private final org.springframework.context.ApplicationEventPublisher eventos;
 
     ImportacoesFatura(
             JdbcClient jdbc,
@@ -95,7 +96,9 @@ public class ImportacoesFatura {
             FaturasProperties propriedades,
             JsonMapper json,
             Clock clock,
-            PlatformTransactionManager transacoes) {
+            PlatformTransactionManager transacoes,
+            org.springframework.context.ApplicationEventPublisher eventos) {
+        this.eventos = eventos;
         this.jdbc = jdbc;
         this.ucs = ucs;
         this.armazenamento = armazenamento;
@@ -391,10 +394,10 @@ public class ImportacoesFatura {
         try {
             jdbc.sql("insert into fatura_concessionaria (uc_id, associado_id, origem, concessionaria, competencia,"
                             + " versao_documento, conferencia, valor_conta, vencimento, leitura_inicio, leitura_fim,"
-                            + " consumo_kwh, energia_compensada_kwh, origem_dados, importacao_id, sha256, registrada_em,"
+                            + " consumo_kwh, energia_compensada_kwh, tarifa_kwh, origem_dados, importacao_id, sha256, registrada_em,"
                             + " registrada_por) values (:uc, :associado, 'ARQUIVO', :concessionaria, :competencia,"
                             + " :versaoDocumento, :conferencia, :valor, :vencimento, :inicio, :fim, :consumo, :compensada,"
-                            + " :origem, :importacao, :sha, :agora, :ator)")
+                            + " :tarifa, :origem, :importacao, :sha, :agora, :ator)")
                     .param("versaoDocumento", versaoDocumento)
                     .param("conferencia", conferida ? "CONFERIDA" : "PENDENTE")
                     .param("uc", uc.id())
@@ -407,6 +410,7 @@ public class ImportacoesFatura {
                     .param("fim", dados.leituraFim())
                     .param("consumo", dados.consumoKwh())
                     .param("compensada", dados.energiaCompensadaKwh())
+                    .param("tarifa", dados.tarifaKwh())
                     .param("origem", json.writeValueAsString(origem(dados, extraidos, importacao)))
                     .param("importacao", ((Number) importacao.get("id")).longValue())
                     .param("sha", sha)
@@ -595,6 +599,8 @@ public class ImportacoesFatura {
             evento(importacaoId, TipoEvento.SEGUNDA_VIA_REGISTRADA, ator, agora);
             eventoFatura(jdbc, nova, Faturas.TipoEventoFatura.SEGUNDA_VIA_REGISTRADA, ator, agora);
             eventoFatura(jdbc, vigente.id(), Faturas.TipoEventoFatura.SUBSTITUIDA, ator, agora);
+            eventos.publishEvent(new br.com.emconta.faturamento.FaturaSubstituida(
+                    vigente.id(), nova, ucId, conferidos.competencia().toString()));
             return nova;
         });
     }

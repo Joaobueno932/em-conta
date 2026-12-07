@@ -44,6 +44,7 @@ class SecurityConfiguration {
     };
 
     private static final String WEBHOOK_WHATSAPP = "/api/v1/integracoes/whatsapp/webhook";
+    private static final String WEBHOOK_DEVEX = "/api/v1/integracoes/devex/webhook";
 
     private static final String[] AUTH_PUBLICOS = {
         "/api/v1/auth/login",
@@ -151,7 +152,11 @@ class SecurityConfiguration {
                     .hasAuthority(Permissao.ASSOCIADOS_CONSULTAR.autoridade());
             auth.requestMatchers(HttpMethod.POST, "/api/v1/associados")
                     .hasAuthority(Permissao.ASSOCIADOS_CADASTRAR.autoridade());
-            auth.requestMatchers(HttpMethod.PUT, "/api/v1/associados/*", "/api/v1/associados/*/contatos/*")
+            auth.requestMatchers(
+                            HttpMethod.PUT,
+                            "/api/v1/associados/*",
+                            "/api/v1/associados/*/contatos/*",
+                            "/api/v1/associados/*/modelo-comercial")
                     .hasAuthority(Permissao.ASSOCIADOS_EDITAR.autoridade());
             auth.requestMatchers(
                             HttpMethod.POST, "/api/v1/associados/*/contatos", "/api/v1/associados/*/contatos/*/remocao")
@@ -238,6 +243,38 @@ class SecurityConfiguration {
                     .hasAuthority(Permissao.FUNIL_CONSULTAR.autoridade());
             auth.requestMatchers(HttpMethod.POST, "/api/v1/oportunidades", "/api/v1/oportunidades/**")
                     .hasAuthority(Permissao.FUNIL_EDITAR.autoridade());
+
+            // Cobranças, links e renegociação (M12).
+            auth.requestMatchers(
+                            HttpMethod.GET,
+                            "/api/v1/cobrancas/contexto",
+                            "/api/v1/cobrancas/lotes/ucs",
+                            "/api/v1/integracoes/devex/eventos")
+                    .hasAuthority(Permissao.COBRANCAS_EMITIR.autoridade());
+            auth.requestMatchers(
+                            HttpMethod.GET,
+                            "/api/v1/cobrancas",
+                            "/api/v1/cobrancas/exportacao",
+                            "/api/v1/cobrancas/*",
+                            "/api/v1/cobrancas/*/pdf",
+                            "/api/v1/links",
+                            "/api/v1/links/*",
+                            "/api/v1/renegociacoes/associados",
+                            "/api/v1/renegociacoes/associados/*/debitos")
+                    .hasAuthority(Permissao.COBRANCAS_CONSULTAR.autoridade());
+            auth.requestMatchers(
+                            HttpMethod.POST,
+                            "/api/v1/cobrancas",
+                            "/api/v1/cobrancas/lotes",
+                            "/api/v1/cobrancas/lotes/conferencia",
+                            "/api/v1/cobrancas/*/nova-tentativa",
+                            "/api/v1/links",
+                            "/api/v1/integracoes/devex/eventos/*/reprocessamento")
+                    .hasAuthority(Permissao.COBRANCAS_EMITIR.autoridade());
+            auth.requestMatchers(HttpMethod.POST, "/api/v1/cobrancas/*/cancelamento", "/api/v1/cobrancas/*/vencimento")
+                    .hasAuthority(Permissao.COBRANCAS_CANCELAR.autoridade());
+            auth.requestMatchers(HttpMethod.POST, "/api/v1/cobrancas/*/disponibilizacao")
+                    .hasAuthority(Permissao.COBRANCAS_DISPONIBILIZAR.autoridade());
 
             // Pendências cadastrais (M7).
             auth.requestMatchers(HttpMethod.GET, "/api/v1/pendencias", "/api/v1/pendencias/*")
@@ -421,13 +458,15 @@ class SecurityConfiguration {
             // Webhook da Meta: sem sessão; cada evento é autenticado pela assinatura no controller.
             auth.requestMatchers(HttpMethod.GET, WEBHOOK_WHATSAPP).permitAll();
             auth.requestMatchers(HttpMethod.POST, WEBHOOK_WHATSAPP).permitAll();
+            // Webhook da Devex: só esta rota, só POST; assinatura plugável no controller (desligada por ora).
+            auth.requestMatchers(HttpMethod.POST, WEBHOOK_DEVEX).permitAll();
 
             // Negação por padrão: rota nova sem regra explícita acima não é acessível nem para administrador.
             auth.anyRequest().denyAll();
         });
         // CSRF vale para tudo, exceto o webhook (chamado pela Meta, autenticado por assinatura HMAC).
         http.csrf(
-                csrf -> csrf.spa().csrfTokenRepository(csrfTokenRepository).ignoringRequestMatchers(WEBHOOK_WHATSAPP));
+                csrf -> csrf.spa().csrfTokenRepository(csrfTokenRepository).ignoringRequestMatchers(WEBHOOK_WHATSAPP, WEBHOOK_DEVEX));
         http.addFilterBefore(new SessaoUsuarioFilter(sessoes), AuthorizationFilter.class);
         http.exceptionHandling(exceptions -> exceptions
                 .authenticationEntryPoint((request, response, e) -> naoAutenticado(jsonMapper, request, response))

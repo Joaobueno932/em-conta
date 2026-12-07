@@ -40,11 +40,31 @@ public enum ParametroSistema {
             1,
             365,
             "RN-RAT-03 e RN-RAT-04 (sem valor no documento)",
-            "Sugestões de rateio calculadas depois da alteração.");
+            "Sugestões de rateio calculadas depois da alteração."),
+    COBRANCA_DESCONTO_PERCENTUAL(
+            "Desconto padrão da cobrança",
+            "Percentual de desconto sobre a energia compensada no modelo Associação: valor = kWh compensado ×"
+                    + " tarifa × (1 − desconto). Sem valor, nenhuma cobrança é emitida.",
+            Unidade.PERCENTUAL,
+            0,
+            100,
+            "DP-11 (decisão provisória de 07/12/2026; o documento não dá valor)",
+            "Cobranças calculadas depois da alteração; as já emitidas mantêm o desconto gravado."),
+    COBRANCA_DIA_VENCIMENTO(
+            "Dia de vencimento da cobrança",
+            "Dia do mês seguinte à competência sugerido como vencimento na geração; pode ser alterado em cada"
+                    + " cobrança. Sem valor, a geração pede o vencimento.",
+            Unidade.DIA_DO_MES,
+            1,
+            28,
+            "GC (vencimento sugerido; decisão provisória de 07/12/2026, o documento não dá valor)",
+            "Cobranças geradas depois da alteração.");
 
     public enum Unidade {
         HORAS,
-        DIAS
+        DIAS,
+        PERCENTUAL,
+        DIA_DO_MES
     }
 
     private final String titulo;

@@ -25,6 +25,11 @@ public class FalhaFaturas extends RuntimeException {
         this.extras = extras == null ? Map.of() : Map.copyOf(extras);
     }
 
+    /** Para as cobranças, que usam o mesmo formato de falha. */
+    public static FalhaFaturas de(HttpStatus status, String codigo, String mensagem, Map<String, Object> extras) {
+        return new FalhaFaturas(status, codigo, mensagem, null, extras);
+    }
+
     public static FalhaFaturas camposInvalidos(Map<String, String> campos) {
         String mensagem = campos.size() == 1 ? campos.values().iterator().next() : "Corrija os campos indicados.";
         return new FalhaFaturas(HttpStatus.BAD_REQUEST, "DADOS_INVALIDOS", mensagem, campos, null);

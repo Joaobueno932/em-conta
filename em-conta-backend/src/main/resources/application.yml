@@ -61,6 +61,33 @@ emconta:
     # Hosts HTTPS de onde a mídia pode ser baixada com o token (o da URL devolvida pela consulta de
     # mídia). Qualquer outro destino é recusado sem enviar o token.
     hosts-midia: ${WHATSAPP_HOSTS_MIDIA:lookaside.fbsbx.com}
+  s360:
+    # Solução 360 (Devex). FALSO (padrão): adaptador em memória, nada sai da máquina. REAL exige todos os
+    # valores abaixo, senão a aplicação não sobe (a mensagem lista os nomes, nunca os valores). Os ids vêm da
+    # Devex e ficam só no ambiente. Nunca coloque valores reais aqui.
+    provedor: ${S360_PROVEDOR:FALSO}
+    url: ${S360_URL:}
+    tenant: ${S360_TENANT:}
+    email: ${S360_EMAIL:}
+    telefone: ${S360_TELEFONE:}
+    senha: ${S360_SENHA:}
+    empresa-id: ${S360_EMPRESA_ID:}
+    unidade-negocio-id: ${S360_UNIDADE_NEGOCIO_ID:}
+    tipo-titulo-id: ${S360_TIPO_TITULO_ID:}
+    servico-financeiro-id: ${S360_SERVICO_FINANCEIRO_ID:}
+    forma-pagamento-id: ${S360_FORMA_PAGAMENTO_ID:}
+    conta-corrente-id: ${S360_CONTA_CORRENTE_ID:}
+    convenio-cobranca-id: ${S360_CONVENIO_COBRANCA_ID:}
+    produto-id: ${S360_PRODUTO_ID:}
+    unidade-id: ${S360_UNIDADE_ID:}
+    centro-id: ${S360_CENTRO_ID:}
+    conta-contabil-id: ${S360_CONTA_CONTABIL_ID:}
+    conta-orcamentaria-id: ${S360_CONTA_ORCAMENTARIA_ID:}
+    timeout-conexao: ${S360_TIMEOUT_CONEXAO:5s}
+    timeout-resposta: ${S360_TIMEOUT_RESPOSTA:20s}
+  cobrancas:
+    # Consulta periódica das cobranças em aberto na Solução 360 (caminho principal de retorno).
+    consulta-intervalo: ${COBRANCAS_CONSULTA_INTERVALO:PT10M}
   armazenamento:
     # Armazenamento privado de objetos (S3/MinIO) dos anexos. Sem endpoint, bucket e credenciais os
     # anexos não são recebidos nem enviados. Nunca coloque valores reais aqui.

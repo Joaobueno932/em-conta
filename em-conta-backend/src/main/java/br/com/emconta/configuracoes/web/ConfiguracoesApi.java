@@ -61,7 +61,7 @@ final class ConfiguracoesApi {
 
             @Schema(
                     requiredMode = REQUIRED,
-                    allowableValues = {"HORAS", "DIAS"})
+                    allowableValues = {"HORAS", "DIAS", "PERCENTUAL", "DIA_DO_MES"})
             String unidade,
 
             @Schema(description = "Ausente: o documento não definiu; o administrador precisa preencher")

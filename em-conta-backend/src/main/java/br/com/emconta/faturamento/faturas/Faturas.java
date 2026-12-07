@@ -115,6 +115,7 @@ public final class Faturas {
             LocalDate leituraFim,
             BigDecimal consumoKwh,
             BigDecimal energiaCompensadaKwh,
+            BigDecimal tarifaKwh,
             Map<String, Origem> origem,
             Long importacaoId,
             String nomeArquivo,
@@ -127,7 +128,14 @@ public final class Faturas {
 
         public DadosFatura dados() {
             return new DadosFatura(
-                    competencia, valorConta, vencimento, leituraInicio, leituraFim, consumoKwh, energiaCompensadaKwh);
+                    competencia,
+                    valorConta,
+                    vencimento,
+                    leituraInicio,
+                    leituraFim,
+                    consumoKwh,
+                    energiaCompensadaKwh,
+                    tarifaKwh);
         }
     }
 

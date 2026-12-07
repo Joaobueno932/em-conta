@@ -35,6 +35,8 @@ class LayoutEnergisaMsTests {
         assertThat(d.leituraFim()).isEqualTo(LocalDate.of(2026, 10, 22));
         assertThat(d.consumoKwh()).isEqualByComparingTo("279");
         assertThat(d.energiaCompensadaKwh()).isEqualByComparingTo("229");
+        // Preço unitário com tributos do item de consumo (TUSD e TE numa linha só, como no exemplo).
+        assertThat(d.tarifaKwh()).isEqualByComparingTo("1.309830");
         assertThat(e.pendencias()).isEmpty();
     }
 

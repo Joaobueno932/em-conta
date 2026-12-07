@@ -498,7 +498,17 @@ final class AssociadosApi {
             @Schema(requiredMode = REQUIRED) AutorResponse atualizadoPor,
 
             @Schema(requiredMode = REQUIRED, description = "Enviar de volta nas edições")
-            long versao) {}
+            long versao,
+
+            @Schema(description = "Ausente: não informado (a cobrança fica bloqueada até informar)")
+            br.com.emconta.associados.ModeloComercial modeloComercial) {}
+
+    @Schema(name = "ModeloComercialRequest", description = "Modelo comercial do associado; nulo limpa")
+    record ModeloComercialRequest(
+            @Schema(requiredMode = REQUIRED, description = "Versão da ficha lida") @jakarta.validation.constraints.NotNull
+            Long versao,
+
+            br.com.emconta.associados.ModeloComercial modelo) {}
 
     @Schema(name = "AssociadoResumo", description = "Linha da listagem; documento parcialmente mascarado")
     record AssociadoResumoResponse(

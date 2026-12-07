@@ -27,7 +27,23 @@ public record DadosFatura(
         LocalDate leituraInicio,
         LocalDate leituraFim,
         BigDecimal consumoKwh,
-        BigDecimal energiaCompensadaKwh) {
+        BigDecimal energiaCompensadaKwh,
+        BigDecimal tarifaKwh) {
+
+    /**
+     * Sem a tarifa: as faturas e testes anteriores ao M12 continuam valendo. {@code tarifaKwh} é o preço
+     * unitário com tributos do item de consumo (R$/kWh, até 6 casas), base da cobrança no modelo Associação.
+     */
+    public DadosFatura(
+            YearMonth competencia,
+            BigDecimal valorConta,
+            LocalDate vencimento,
+            LocalDate leituraInicio,
+            LocalDate leituraFim,
+            BigDecimal consumoKwh,
+            BigDecimal energiaCompensadaKwh) {
+        this(competencia, valorConta, vencimento, leituraInicio, leituraFim, consumoKwh, energiaCompensadaKwh, null);
+    }
 
     /** Campos na ordem de apresentação. */
     public static final List<String> CAMPOS = List.of(
@@ -37,14 +53,29 @@ public record DadosFatura(
             "leituraInicio",
             "leituraFim",
             "consumoKwh",
-            "energiaCompensadaKwh");
+            "energiaCompensadaKwh",
+            "tarifaKwh");
 
-    static final DadosFatura VAZIO = new DadosFatura(null, null, null, null, null, null, null);
+    static final DadosFatura VAZIO = new DadosFatura(null, null, null, null, null, null, null, null);
 
     private static final BigDecimal MAXIMO_VALOR = new BigDecimal("9999999999.99");
     private static final BigDecimal MAXIMO_KWH = new BigDecimal("999999999.999");
+    private static final BigDecimal MAXIMO_TARIFA = new BigDecimal("9999.999999");
     private static final int PRIMEIRO_ANO = 2000;
     private static final int ULTIMO_ANO = 2099;
+
+    /** Idem, sem a tarifa. */
+    public static DadosFatura informados(
+            String competencia,
+            BigDecimal valorConta,
+            LocalDate vencimento,
+            LocalDate leituraInicio,
+            LocalDate leituraFim,
+            BigDecimal consumoKwh,
+            BigDecimal energiaCompensadaKwh) {
+        return informados(
+                competencia, valorConta, vencimento, leituraInicio, leituraFim, consumoKwh, energiaCompensadaKwh, null);
+    }
 
     /** Dados enviados na conferência, ainda como texto (competência) para a mensagem ser por campo. */
     public static DadosFatura informados(
@@ -54,7 +85,8 @@ public record DadosFatura(
             LocalDate leituraInicio,
             LocalDate leituraFim,
             BigDecimal consumoKwh,
-            BigDecimal energiaCompensadaKwh) {
+            BigDecimal energiaCompensadaKwh,
+            BigDecimal tarifaKwh) {
         Map<String, String> erros = new LinkedHashMap<>();
         YearMonth mes = null;
         if (competencia == null || competencia.isBlank()) {
@@ -87,6 +119,9 @@ public record DadosFatura(
             conferirNumero(
                     erros, "energiaCompensadaKwh", energiaCompensadaKwh, 3, MAXIMO_KWH, "Energia compensada inválida.");
         }
+        if (tarifaKwh != null) {
+            conferirNumero(erros, "tarifaKwh", tarifaKwh, 6, MAXIMO_TARIFA, "Tarifa inválida.");
+        }
         if (!erros.isEmpty()) {
             throw FalhaFaturas.camposInvalidos(erros);
         }
@@ -97,7 +132,8 @@ public record DadosFatura(
                 leituraInicio,
                 leituraFim,
                 kwh(consumoKwh),
-                kwh(energiaCompensadaKwh));
+                kwh(energiaCompensadaKwh),
+                kwh(tarifaKwh));
     }
 
     private static void conferirNumero(
@@ -141,6 +177,7 @@ public record DadosFatura(
                 mapa,
                 "energiaCompensadaKwh",
                 energiaCompensadaKwh == null ? null : kwh(energiaCompensadaKwh).toPlainString());
+        colocar(mapa, "tarifaKwh", tarifaKwh == null ? null : kwh(tarifaKwh).toPlainString());
         return mapa;
     }
 
@@ -161,7 +198,8 @@ public record DadosFatura(
                 data(mapa.get("leituraInicio")),
                 data(mapa.get("leituraFim")),
                 numero(mapa.get("consumoKwh")),
-                numero(mapa.get("energiaCompensadaKwh")));
+                numero(mapa.get("energiaCompensadaKwh")),
+                numero(mapa.get("tarifaKwh")));
     }
 
     private static BigDecimal numero(String valor) {

@@ -134,10 +134,20 @@ public class Associado {
     @Column(name = "atualizado_por", nullable = false)
     private long atualizadoPor;
 
+    /** Gravado só por {@link ModeloComercialAssociado}; a edição da ficha não o altera. */
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(name = "modelo_comercial", length = 20, insertable = false, updatable = false)
+    private br.com.emconta.associados.ModeloComercial modeloComercial;
+
     @Version
     private long versao;
 
     protected Associado() {}
+
+    public br.com.emconta.associados.ModeloComercial getModeloComercial() {
+        return modeloComercial;
+    }
 
     static Associado novo(
             TipoPessoa tipo,

@@ -260,10 +260,10 @@ public class FaturasRegistradas {
         try {
             jdbc.sql("insert into fatura_concessionaria (uc_id, associado_id, origem, concessionaria, competencia,"
                             + " conferencia, conferida_em, conferida_por, valor_conta, vencimento, leitura_inicio,"
-                            + " leitura_fim, consumo_kwh, energia_compensada_kwh, origem_dados, registrada_em,"
+                            + " leitura_fim, consumo_kwh, energia_compensada_kwh, tarifa_kwh, origem_dados, registrada_em,"
                             + " registrada_por) values (:uc, :associado, 'MANUAL', :concessionaria, :competencia,"
                             + " :conferencia, :conferidaEm, :conferidaPor, :valor, :vencimento, :inicio, :fim, :consumo,"
-                            + " :compensada, :origem, :agora, :ator)")
+                            + " :compensada, :tarifa, :origem, :agora, :ator)")
                     .param("uc", uc.id())
                     .param("associado", uc.associadoId())
                     .param("concessionaria", uc.concessionaria())
@@ -277,6 +277,7 @@ public class FaturasRegistradas {
                     .param("fim", dados.leituraFim())
                     .param("consumo", dados.consumoKwh())
                     .param("compensada", dados.energiaCompensadaKwh())
+                    .param("tarifa", dados.tarifaKwh())
                     .param("origem", json.writeValueAsString(origem))
                     .param("agora", Timestamp.from(agora))
                     .param("ator", ator)

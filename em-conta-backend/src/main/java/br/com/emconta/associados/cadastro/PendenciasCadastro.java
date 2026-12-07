@@ -52,14 +52,23 @@ public class PendenciasCadastro {
         CADASTRO,
         CONTATO,
         UC,
-        DUPLICIDADE
+        DUPLICIDADE,
+        /** Aberta pela cobrança (M12). */
+        FINANCEIRO
     }
 
     public enum Regra {
         DOCUMENTO_OBRIGATORIO,
         SEM_MEIO_DE_CONTATO,
-        DOCUMENTO_DUPLICADO
+        DOCUMENTO_DUPLICADO,
+        /** Cobrança que precisa de revisão (título bloqueado na Solução 360, segunda via de fatura já paga). */
+        REVISAO_COBRANCA,
+        /** Dados do pagador incompletos para emitir a cobrança (DP-12); fecha quando o endereço é completado. */
+        DADOS_PAGADOR
     }
+
+    /** Regras conferidas a cada mudança do cadastro; as da cobrança só abrem pela cobrança. */
+    private static final String REGRAS_CADASTRO = "('DOCUMENTO_OBRIGATORIO', 'SEM_MEIO_DE_CONTATO', 'DOCUMENTO_DUPLICADO')";
 
     public enum Situacao {
         ABERTA,
@@ -236,7 +245,8 @@ public class PendenciasCadastro {
 
         Map<String, Long> abertas = new LinkedHashMap<>();
         jdbc.sql("select id, concat(regra, ':', coalesce(referencia, '')) chave from pendencia"
-                        + " where associado_id = :id and situacao = 'ABERTA' and origem = 'AUTOMATICA'")
+                        + " where associado_id = :id and situacao = 'ABERTA' and origem = 'AUTOMATICA'"
+                        + " and regra in " + REGRAS_CADASTRO)
                 .param("id", associadoId)
                 .query((rs, n) -> abertas.put(rs.getString("chave"), rs.getLong("id")))
                 .list();
@@ -251,7 +261,47 @@ public class PendenciasCadastro {
                 fechar(id, null, "A regra deixou de valer depois da mudança no cadastro.", agora);
             }
         });
+        if (enderecoCompleto(associadoId)) {
+            jdbc.sql("select id from pendencia where associado_id = :id and situacao = 'ABERTA'"
+                            + " and regra = 'DADOS_PAGADOR'")
+                    .param("id", associadoId)
+                    .query(Long.class)
+                    .list()
+                    .forEach(id -> fechar(id, null, "Endereço do pagador completado no cadastro.", agora));
+        }
         return outros;
+    }
+
+    /** CEP, logradouro, número, bairro, cidade e UF: o mínimo para o pagador do boleto (DP-12). */
+    private boolean enderecoCompleto(long associadoId) {
+        return jdbc.sql("select count(*) from associado where id = :id and endereco_cep is not null"
+                        + " and endereco_logradouro is not null and endereco_numero is not null"
+                        + " and endereco_bairro is not null and endereco_cidade is not null and endereco_uf is not null")
+                        .param("id", associadoId)
+                        .query(Long.class)
+                        .single()
+                > 0;
+    }
+
+    /**
+     * Pendência automática aberta por outro módulo (cobrança). Uma aberta por associado, regra e referência: se já
+     * existe, nada muda. Devolve o id (ou -1 se outra transação a abriu ao mesmo tempo).
+     */
+    @Transactional
+    public long abrirAutomatica(long associadoId, Categoria categoria, Regra regra, String referencia, String descricao) {
+        Long existente = jdbc.sql("select id from pendencia where associado_id = :id and situacao = 'ABERTA'"
+                        + " and regra = :regra and coalesce(referencia, '') = :referencia")
+                .param("id", associadoId)
+                .param("regra", regra.name())
+                .param("referencia", referencia == null ? "" : referencia)
+                .query(Long.class)
+                .optional()
+                .orElse(null);
+        if (existente != null) {
+            return existente;
+        }
+        String texto = descricao.length() <= MAXIMO_DESCRICAO ? descricao : descricao.substring(0, MAXIMO_DESCRICAO - 1) + "…";
+        return abrir(associadoId, categoria, texto, regra, referencia, null, clock.instant());
     }
 
     private long abrir(
@@ -360,7 +410,7 @@ public class PendenciasCadastro {
     @Transactional
     public void resolver(long autor, long id, long versao, String motivo) {
         Pendencia p = travarAberta(id, versao);
-        if (p.automatica() && p.regra() != Regra.DOCUMENTO_DUPLICADO) {
+        if (p.automatica() && p.regra() != Regra.DOCUMENTO_DUPLICADO && p.regra() != Regra.REVISAO_COBRANCA) {
             throw FalhaCadastro.conflito(
                     "PENDENCIA_AUTOMATICA",
                     null,

@@ -26,7 +26,9 @@ class ConfiguracoesIntegrationTests extends ApiIntegracao {
                         "LEMBRETE_ASSINATURA_HORAS",
                         "INADIMPLENCIA_DESCADASTRAMENTO_DIAS",
                         "PRAZO_DESCADASTRO_DIAS",
-                        "INADIMPLENCIA_LIMITACAO_RATEIO_DIAS");
+                        "INADIMPLENCIA_LIMITACAO_RATEIO_DIAS",
+                        "COBRANCA_DESCONTO_PERCENTUAL",
+                        "COBRANCA_DIA_VENCIMENTO");
         assertThat(porChave.get("LEMBRETE_ASSINATURA_HORAS").get("unidade").asString())
                 .isEqualTo("HORAS");
         assertThat(porChave.get("LEMBRETE_ASSINATURA_HORAS").get("origem").asString())

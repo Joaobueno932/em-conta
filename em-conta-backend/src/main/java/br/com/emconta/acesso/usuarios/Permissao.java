@@ -58,6 +58,14 @@ public enum Permissao {
     FUNIL_CONSULTAR("funil:consultar"),
     /** Criar oportunidades, movê-las no funil, ligar o contrato, registrar o resultado e as tarefas. */
     FUNIL_EDITAR("funil:editar"),
+    /** Cobranças: lista, detalhe, PDF, exportação, links e renegociações (M12). */
+    COBRANCAS_CONSULTAR("cobrancas:consultar"),
+    /** Gerar cobranças (avulsa e lote), nova tentativa, links Pix e eventos do webhook da Devex. */
+    COBRANCAS_EMITIR("cobrancas:emitir"),
+    /** Cancelar e alterar o vencimento (com pré-consulta de pagamento na Solução 360). */
+    COBRANCAS_CANCELAR("cobrancas:cancelar"),
+    /** Disponibilizar a cobrança registrada ao associado. */
+    COBRANCAS_DISPONIBILIZAR("cobrancas:disponibilizar"),
     /** Pendências cadastrais: lista, detalhe e tratamento registrado. */
     PENDENCIAS_CONSULTAR("pendencias:consultar"),
     /**
