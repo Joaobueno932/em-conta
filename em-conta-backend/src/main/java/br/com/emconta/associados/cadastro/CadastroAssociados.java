@@ -36,6 +36,7 @@ public class CadastroAssociados {
     private final EquipeAssociado equipes;
     private final TagsAssociado tags;
     private final CamposPersonalizados campos;
+    private final PendenciasCadastro pendencias;
     private final Clock clock;
 
     CadastroAssociados(
@@ -46,7 +47,9 @@ public class CadastroAssociados {
             EquipeAssociado equipes,
             TagsAssociado tags,
             CamposPersonalizados campos,
+            PendenciasCadastro pendencias,
             Clock clock) {
+        this.pendencias = pendencias;
         this.associados = associados;
         this.contatos = contatos;
         this.ucs = ucs;
@@ -141,6 +144,7 @@ public class CadastroAssociados {
             gravados.add(contato);
         }
         contatos.flush();
+        pendencias.verificar(associado.getId());
         return ficha(associado, gravados);
     }
 
@@ -232,6 +236,7 @@ public class CadastroAssociados {
         }
         Contato contato = contatos.saveAndFlush(Contato.novo(associadoId, "", dados, clock.instant()));
         registrarInclusaoContato(associadoId, contato, autor);
+        pendencias.verificar(associadoId);
         return contato;
     }
 
@@ -264,6 +269,7 @@ public class CadastroAssociados {
                 AcaoHistorico.CONTATO_REMOVIDO,
                 autor,
                 new Diferencas().comparar("nome", contato.getNome(), null));
+        pendencias.verificar(associadoId);
     }
 
     @Transactional(readOnly = true)

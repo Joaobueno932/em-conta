@@ -45,6 +45,8 @@ public enum Perfil {
                     Permissao.VINCULOS_USINA_CONSULTAR,
                     Permissao.VINCULOS_USINA_CRIAR,
                     Permissao.VINCULOS_USINA_ENCERRAR,
+                    Permissao.PENDENCIAS_CONSULTAR,
+                    Permissao.PENDENCIAS_TRATAR,
                     Permissao.FATURAS_CONCESSIONARIA_CONSULTAR,
                     Permissao.FATURAS_CONCESSIONARIA_IMPORTAR,
                     Permissao.FATURAS_CONCESSIONARIA_CONFERIR,

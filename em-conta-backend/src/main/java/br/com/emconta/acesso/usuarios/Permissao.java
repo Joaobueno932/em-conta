@@ -48,6 +48,13 @@ public enum Permissao {
     VINCULOS_USINA_CRIAR("vinculos-usina:criar"),
     VINCULOS_USINA_ENCERRAR("vinculos-usina:encerrar"),
     /** Faturas da concessionária de uma UC: consultar as registradas, as importações e o arquivo original. */
+    /** Pendências cadastrais: lista, detalhe e tratamento registrado. */
+    PENDENCIAS_CONSULTAR("pendencias:consultar"),
+    /**
+     * Tratar pendências: abrir à mão, atribuir, resolver e corrigir o CPF/CNPJ (só dentro da pendência; decisão
+     * provisória de 06/12/2026).
+     */
+    PENDENCIAS_TRATAR("pendencias:tratar"),
     FATURAS_CONCESSIONARIA_CONSULTAR("faturas-concessionaria:consultar"),
     /** Importar o arquivo da fatura para a UC, conferir e registrar, ou descartar a importação. */
     FATURAS_CONCESSIONARIA_IMPORTAR("faturas-concessionaria:importar"),

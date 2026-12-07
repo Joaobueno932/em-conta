@@ -61,6 +61,7 @@ public class DocumentosAssociado {
     private final HistoricoCadastro historico;
     private final ArmazenamentoObjetos armazenamento;
     private final TransactionTemplate transacao;
+    private final PendenciasCadastro pendencias;
     private final Clock clock;
 
     DocumentosAssociado(
@@ -70,7 +71,9 @@ public class DocumentosAssociado {
             HistoricoCadastro historico,
             ArmazenamentoObjetos armazenamento,
             PlatformTransactionManager transacoes,
+            PendenciasCadastro pendencias,
             Clock clock) {
+        this.pendencias = pendencias;
         this.jdbc = jdbc;
         this.associados = associados;
         this.ucs = ucs;
@@ -207,6 +210,7 @@ public class DocumentosAssociado {
                 AcaoHistorico.DOCUMENTO_ENVIADO,
                 autor,
                 new Diferencas().comparar("tipoDocumento", null, envio.tipo().rotulo()));
+        pendencias.verificar(associadoId);
         return consultar(" where d.chave_objeto = :chave", "chave", chave).orElseThrow();
     }
 
@@ -258,6 +262,7 @@ public class DocumentosAssociado {
                     AcaoHistorico.DOCUMENTO_REMOVIDO,
                     autor,
                     new Diferencas().comparar("tipoDocumento", documento.tipo().rotulo(), null));
+            pendencias.verificar(associadoId);
         });
     }
 

@@ -208,6 +208,18 @@ class SecurityConfiguration {
                             "/api/v1/associados/*/ucs/*/faturas/importacoes/*/descarte")
                     .hasAuthority(Permissao.FATURAS_CONCESSIONARIA_IMPORTAR.autoridade());
 
+            // Pendências cadastrais (M7).
+            auth.requestMatchers(HttpMethod.GET, "/api/v1/pendencias", "/api/v1/pendencias/*")
+                    .hasAuthority(Permissao.PENDENCIAS_CONSULTAR.autoridade());
+            auth.requestMatchers(
+                            HttpMethod.POST,
+                            "/api/v1/pendencias",
+                            "/api/v1/pendencias/verificacao",
+                            "/api/v1/pendencias/*/atribuicao",
+                            "/api/v1/pendencias/*/resolucao",
+                            "/api/v1/pendencias/*/correcao-documento")
+                    .hasAuthority(Permissao.PENDENCIAS_TRATAR.autoridade());
+
             // Financeiro — Faturas: lista geral, detalhe com versões, inserção manual, lote e conferência.
             auth.requestMatchers(HttpMethod.GET, "/api/v1/faturas", "/api/v1/faturas/*", "/api/v1/faturas/lotes/*")
                     .hasAuthority(Permissao.FATURAS_CONCESSIONARIA_CONSULTAR.autoridade());

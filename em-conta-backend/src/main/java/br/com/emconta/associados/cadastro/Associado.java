@@ -166,6 +166,13 @@ public class Associado {
         atualizadoPor = autor;
     }
 
+    /** Correção do CPF/CNPJ, só pela pendência (já conferido e normalizado por quem chama). */
+    void corrigirDocumento(String canonico, long autor, Instant agora) {
+        documento = canonico;
+        atualizadoEm = agora;
+        atualizadoPor = autor;
+    }
+
     /** Registra a alteração de dados ligados ao associado (equipe, tags, campos) sem mudar os próprios. */
     void tocar(long autor, Instant agora) {
         atualizadoEm = agora;
