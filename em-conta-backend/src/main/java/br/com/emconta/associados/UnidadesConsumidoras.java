@@ -83,6 +83,27 @@ public class UnidadesConsumidoras {
                 .list();
     }
 
+    /**
+     * UCs cujo número, sem pontos nem hífen, é igual ao informado (a mesma comparação da leitura da fatura: zeros à
+     * esquerda e demais caracteres contam). Pode haver mais de uma (concessionárias diferentes).
+     */
+    @Transactional(readOnly = true)
+    public List<ResumoUc> porNumero(String numero) {
+        String limpo = numero == null
+                ? ""
+                : numero.strip()
+                        .toUpperCase(java.util.Locale.ROOT)
+                        .replace(".", "")
+                        .replace("-", "");
+        if (limpo.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.sql(SELECT + " where replace(replace(upper(u.numero), '.', ''), '-', '') = :numero order by u.id")
+                .param("numero", limpo)
+                .query(UnidadesConsumidoras::resumo)
+                .list();
+    }
+
     @Transactional(readOnly = true)
     public boolean associadoExiste(long associadoId) {
         return jdbc.sql("select count(*) from associado where id = :id")

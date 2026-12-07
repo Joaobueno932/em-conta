@@ -63,12 +63,51 @@ public final class Faturas {
         UC_IDENTIFICADA_MANUALMENTE,
         CONFLITO_DETECTADO,
         FATURA_REGISTRADA,
-        DESCARTADA
+        DESCARTADA,
+        /** O original foi lido de novo (mesmo arquivo); os dados extraídos e a conferência da UC foram refeitos. */
+        REPROCESSADA,
+        /** A importação em conflito virou a nova versão (segunda via) da fatura da UC e competência. */
+        SEGUNDA_VIA_REGISTRADA
     }
 
+    /** Como a fatura entrou: pela importação de um arquivo ou digitada pelo operador. */
+    public enum OrigemRegistro {
+        ARQUIVO,
+        MANUAL
+    }
+
+    /** Conferência separada do processamento (decisão provisória de 06/12/2026). */
+    public enum Conferencia {
+        PENDENTE,
+        CONFERIDA
+    }
+
+    public enum TipoEventoFatura {
+        REGISTRADA,
+        INSERIDA_MANUALMENTE,
+        SEGUNDA_VIA_REGISTRADA,
+        SUBSTITUIDA,
+        CONFERIDA
+    }
+
+    public record EventoFatura(TipoEventoFatura tipo, Instant ocorridoEm, long autorId) {}
+
+    /**
+     * Fatura registrada. {@code versaoDocumento} conta as vias da mesma UC e competência (1 = primeira);
+     * só uma é {@code vigente}. Manual não tem importação nem arquivo.
+     */
     public record Fatura(
             long id,
             long ucId,
+            long associadoId,
+            OrigemRegistro origemRegistro,
+            int versaoDocumento,
+            boolean vigente,
+            Long substituidaPor,
+            Conferencia conferencia,
+            Instant conferidaEm,
+            Long conferidaPor,
+            long versao,
             YearMonth competencia,
             BigDecimal valorConta,
             LocalDate vencimento,
@@ -77,7 +116,7 @@ public final class Faturas {
             BigDecimal consumoKwh,
             BigDecimal energiaCompensadaKwh,
             Map<String, Origem> origem,
-            long importacaoId,
+            Long importacaoId,
             String nomeArquivo,
             Instant registradaEm,
             long registradaPor) {

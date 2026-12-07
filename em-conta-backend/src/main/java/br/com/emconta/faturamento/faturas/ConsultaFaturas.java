@@ -38,10 +38,11 @@ import tools.jackson.databind.json.JsonMapper;
 @Service
 public class ConsultaFaturas {
 
-    private static final String SELECT_FATURA = "select f.id, f.uc_id, f.competencia, f.valor_conta, f.vencimento,"
-            + " f.leitura_inicio, f.leitura_fim, f.consumo_kwh, f.energia_compensada_kwh, f.origem_dados,"
-            + " f.importacao_id, i.nome_arquivo, f.registrada_em, f.registrada_por from fatura_concessionaria f"
-            + " join fatura_importacao i on i.id = f.importacao_id";
+    static final String SELECT_FATURA = "select f.id, f.uc_id, f.associado_id, f.origem, f.versao_documento,"
+            + " f.vigente, f.substituida_por, f.conferencia, f.conferida_em, f.conferida_por, f.versao, f.competencia,"
+            + " f.valor_conta, f.vencimento, f.leitura_inicio, f.leitura_fim, f.consumo_kwh, f.energia_compensada_kwh,"
+            + " f.origem_dados, f.importacao_id, i.nome_arquivo, f.registrada_em, f.registrada_por"
+            + " from fatura_concessionaria f left join fatura_importacao i on i.id = f.importacao_id";
 
     private static final String SELECT_IMPORTACAO = "select id, situacao, nome_arquivo, tamanho, paginas,"
             + " uc_no_documento, uc_informada, fatura_id, fatura_conflito_id, criado_em, criado_por"
@@ -70,7 +71,7 @@ public class ConsultaFaturas {
 
     @Transactional(readOnly = true)
     public List<Fatura> faturas(long ucId) {
-        return jdbc.sql(SELECT_FATURA + " where f.uc_id = :uc order by f.competencia desc, f.id desc")
+        return jdbc.sql(SELECT_FATURA + " where f.uc_id = :uc and f.vigente order by f.competencia desc, f.id desc")
                 .param("uc", ucId)
                 .query((rs, n) -> fatura(rs, json))
                 .list();
@@ -173,7 +174,7 @@ public class ConsultaFaturas {
     }
 
     static Optional<Fatura> daCompetencia(JdbcClient jdbc, JsonMapper json, long ucId, YearMonth competencia) {
-        return jdbc.sql(SELECT_FATURA + " where f.uc_id = :uc and f.competencia = :competencia")
+        return jdbc.sql(SELECT_FATURA + " where f.uc_id = :uc and f.competencia = :competencia and f.vigente")
                 .param("uc", ucId)
                 .param("competencia", competencia.toString())
                 .query((rs, n) -> fatura(rs, json))
@@ -184,11 +185,20 @@ public class ConsultaFaturas {
         return canonico == null ? null : DadosFatura.deCanonico(json.readValue(canonico, MAPA));
     }
 
-    private static Fatura fatura(ResultSet rs, JsonMapper json) throws SQLException {
+    static Fatura fatura(ResultSet rs, JsonMapper json) throws SQLException {
         Map<String, Origem> origem = new LinkedHashMap<>(json.readValue(rs.getString("origem_dados"), ORIGENS));
         return new Fatura(
                 rs.getLong("id"),
                 rs.getLong("uc_id"),
+                rs.getLong("associado_id"),
+                Faturas.OrigemRegistro.valueOf(rs.getString("origem")),
+                rs.getInt("versao_documento"),
+                rs.getBoolean("vigente"),
+                rs.getObject("substituida_por", Long.class),
+                Faturas.Conferencia.valueOf(rs.getString("conferencia")),
+                instante(rs.getTimestamp("conferida_em")),
+                rs.getObject("conferida_por", Long.class),
+                rs.getLong("versao"),
                 YearMonth.parse(rs.getString("competencia")),
                 rs.getBigDecimal("valor_conta"),
                 rs.getObject("vencimento", LocalDate.class),
@@ -197,7 +207,7 @@ public class ConsultaFaturas {
                 rs.getBigDecimal("consumo_kwh"),
                 rs.getBigDecimal("energia_compensada_kwh"),
                 origem,
-                rs.getLong("importacao_id"),
+                rs.getObject("importacao_id", Long.class),
                 rs.getString("nome_arquivo"),
                 instante(rs.getTimestamp("registrada_em")),
                 rs.getLong("registrada_por"));
@@ -218,7 +228,7 @@ public class ConsultaFaturas {
                 rs.getLong("criado_por"));
     }
 
-    private static Instant instante(Object valor) {
+    static Instant instante(Object valor) {
         if (valor instanceof Timestamp ts) {
             return ts.toInstant();
         }

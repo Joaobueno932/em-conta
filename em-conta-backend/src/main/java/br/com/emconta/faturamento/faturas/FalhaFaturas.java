@@ -25,7 +25,7 @@ public class FalhaFaturas extends RuntimeException {
         this.extras = extras == null ? Map.of() : Map.copyOf(extras);
     }
 
-    static FalhaFaturas camposInvalidos(Map<String, String> campos) {
+    public static FalhaFaturas camposInvalidos(Map<String, String> campos) {
         String mensagem = campos.size() == 1 ? campos.values().iterator().next() : "Corrija os campos indicados.";
         return new FalhaFaturas(HttpStatus.BAD_REQUEST, "DADOS_INVALIDOS", mensagem, campos, null);
     }

@@ -89,7 +89,12 @@ class FaturasController {
         List<Fatura> faturas = consulta.faturas(ucId);
         List<ImportacaoResumo> lista = consulta.importacoes(ucId);
         Set<Long> autores = new HashSet<>();
-        faturas.forEach(f -> autores.add(f.registradaPor()));
+        faturas.forEach(f -> {
+            autores.add(f.registradaPor());
+            if (f.conferidaPor() != null) {
+                autores.add(f.conferidaPor());
+            }
+        });
         lista.forEach(i -> autores.add(i.criadoPor()));
         Map<Long, String> nomes = autoria.nomes(autores);
         return new FaturasDaUcResponse(
@@ -202,6 +207,42 @@ class FaturasController {
             @Valid @RequestBody IdentificacaoUcRequest requisicao) {
         importacoes.identificarUc(
                 autoria.usuarioAtual(), associadoId, ucId, importacaoId, requisicao.versao(), requisicao.ucImpressa());
+        return detalhe(ucId, importacaoId);
+    }
+
+    @PostMapping(path = "/importacoes/{importacaoId}/segunda-via", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(
+            operationId = "registrarSegundaViaFatura",
+            summary =
+                    "A importação em conflito vira a nova versão (segunda via) da fatura da UC e competência; a"
+                            + " anterior fica preservada e a nova, com a conferência pendente (faturas-concessionaria:importar)")
+    @ApiResponse(
+            responseCode = "409",
+            description = "IMPORTACAO_SEM_CONFLITO, UC_DIVERGENTE, UC_NAO_IDENTIFICADA, CONFLITO_CONCORRENTE,"
+                    + " IMPORTACAO_JA_CONFIRMADA ou IMPORTACAO_DESCARTADA")
+    ImportacaoResponse segundaVia(
+            @PathVariable long associadoId,
+            @PathVariable long ucId,
+            @PathVariable long importacaoId,
+            @Valid @RequestBody FaturasApi.VersaoRequest requisicao) {
+        importacoes.registrarSegundaVia(autoria.usuarioAtual(), associadoId, ucId, importacaoId, requisicao.versao());
+        return detalhe(ucId, importacaoId);
+    }
+
+    @PostMapping(path = "/importacoes/{importacaoId}/reprocessamento", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(
+            operationId = "reprocessarImportacaoFatura",
+            summary = "Lê de novo o original guardado da importação em aberto e refaz a extração e a conferência da"
+                    + " UC pelo campo (faturas-concessionaria:importar)")
+    @ApiResponse(
+            responseCode = "409",
+            description = "CONFLITO_CONCORRENTE, IMPORTACAO_JA_CONFIRMADA ou IMPORTACAO_DESCARTADA")
+    ImportacaoResponse reprocessar(
+            @PathVariable long associadoId,
+            @PathVariable long ucId,
+            @PathVariable long importacaoId,
+            @Valid @RequestBody FaturasApi.VersaoRequest requisicao) {
+        importacoes.reprocessar(autoria.usuarioAtual(), associadoId, ucId, importacaoId, requisicao.versao());
         return detalhe(ucId, importacaoId);
     }
 
@@ -324,7 +365,7 @@ class FaturasController {
                         .toList());
     }
 
-    private static FaturaResponse fatura(Fatura f, Map<Long, String> nomes) {
+    static FaturaResponse fatura(Fatura f, Map<Long, String> nomes) {
         return new FaturaResponse(
                 f.id(),
                 f.identificador(),
@@ -333,7 +374,14 @@ class FaturasController {
                 f.importacaoId(),
                 f.nomeArquivo(),
                 f.registradaEm(),
-                autor(f.registradaPor(), nomes));
+                autor(f.registradaPor(), nomes),
+                f.origemRegistro().name(),
+                f.versaoDocumento(),
+                f.vigente(),
+                f.conferencia().name(),
+                f.conferidaEm(),
+                f.conferidaPor() == null ? null : autor(f.conferidaPor(), nomes),
+                f.versao());
     }
 
     private static ImportacaoResumoResponse resumo(ImportacaoResumo i, Map<Long, String> nomes) {

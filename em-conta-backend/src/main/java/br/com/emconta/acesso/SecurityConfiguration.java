@@ -203,8 +203,22 @@ class SecurityConfiguration {
                             "/api/v1/associados/*/ucs/*/faturas/importacoes",
                             "/api/v1/associados/*/ucs/*/faturas/importacoes/*/identificacao-uc",
                             "/api/v1/associados/*/ucs/*/faturas/importacoes/*/confirmacao",
+                            "/api/v1/associados/*/ucs/*/faturas/importacoes/*/segunda-via",
+                            "/api/v1/associados/*/ucs/*/faturas/importacoes/*/reprocessamento",
                             "/api/v1/associados/*/ucs/*/faturas/importacoes/*/descarte")
                     .hasAuthority(Permissao.FATURAS_CONCESSIONARIA_IMPORTAR.autoridade());
+
+            // Financeiro — Faturas: lista geral, detalhe com versões, inserção manual, lote e conferência.
+            auth.requestMatchers(HttpMethod.GET, "/api/v1/faturas", "/api/v1/faturas/*", "/api/v1/faturas/lotes/*")
+                    .hasAuthority(Permissao.FATURAS_CONCESSIONARIA_CONSULTAR.autoridade());
+            auth.requestMatchers(
+                            HttpMethod.POST,
+                            "/api/v1/faturas",
+                            "/api/v1/faturas/lotes",
+                            "/api/v1/faturas/lotes/*/arquivos/*/uc")
+                    .hasAuthority(Permissao.FATURAS_CONCESSIONARIA_IMPORTAR.autoridade());
+            auth.requestMatchers(HttpMethod.POST, "/api/v1/faturas/*/conferencia")
+                    .hasAuthority(Permissao.FATURAS_CONCESSIONARIA_CONFERIR.autoridade());
 
             // Qualquer outra rota de associados sem regra acima é negada, mesmo com sessão.
             auth.requestMatchers("/api/v1/associados/**").denyAll();

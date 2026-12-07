@@ -51,6 +51,11 @@ public enum Permissao {
     FATURAS_CONCESSIONARIA_CONSULTAR("faturas-concessionaria:consultar"),
     /** Importar o arquivo da fatura para a UC, conferir e registrar, ou descartar a importação. */
     FATURAS_CONCESSIONARIA_IMPORTAR("faturas-concessionaria:importar"),
+    /**
+     * Conferir a fatura registrada com a conferência pendente (segunda via ou inserção manual sem energia
+     * compensada); separada do processamento (decisão provisória de 06/12/2026).
+     */
+    FATURAS_CONCESSIONARIA_CONFERIR("faturas-concessionaria:conferir"),
     /** Fila, conversa, linha do tempo, histórico, estado do canal e a própria presença. */
     ATENDIMENTO_CONSULTAR("atendimento:consultar"),
     ATENDIMENTO_ASSUMIR("atendimento:assumir"),

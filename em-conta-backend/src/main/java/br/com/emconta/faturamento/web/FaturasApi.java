@@ -118,10 +118,62 @@ final class FaturasApi {
             @Schema(requiredMode = REQUIRED, description = "Origem de cada campo (campo → origem)")
             Map<String, Origem> origem,
 
-            @Schema(requiredMode = REQUIRED) long importacaoId,
-            @Schema(requiredMode = REQUIRED) String nomeArquivo,
+            @Schema(description = "Ausente na inserção manual")
+            Long importacaoId,
+
+            @Schema(description = "Ausente na inserção manual")
+            String nomeArquivo,
+
             @Schema(requiredMode = REQUIRED) Instant registradaEm,
-            @Schema(requiredMode = REQUIRED) AutorResponse registradaPor) {}
+            @Schema(requiredMode = REQUIRED) AutorResponse registradaPor,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    allowableValues = {"ARQUIVO", "MANUAL"})
+            String origemRegistro,
+
+            @Schema(requiredMode = REQUIRED, description = "1 = primeira via; 2 ou mais = segunda via")
+            int versaoDocumento,
+
+            @Schema(requiredMode = REQUIRED, description = "Falso: substituída por uma segunda via")
+            boolean vigente,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    allowableValues = {"PENDENTE", "CONFERIDA"})
+            String conferencia,
+
+            Instant conferidaEm,
+            AutorResponse conferidaPor,
+
+            @Schema(requiredMode = REQUIRED, description = "Versão do registro, para a conferência")
+            long versao) {}
+
+    @Schema(name = "VersaoImportacaoRequest")
+    record VersaoRequest(
+            @Schema(requiredMode = REQUIRED) @NotNull Long versao) {}
+
+    @Schema(name = "FaturaManualRequest", description = "Fatura digitada numa UC cadastrada, sem arquivo")
+    record ManualRequest(
+            @Schema(requiredMode = REQUIRED) @NotNull Long ucId,
+
+            @Schema(requiredMode = REQUIRED, example = "2026-09") @Size(max = 20)
+            String competencia,
+
+            @Schema(requiredMode = REQUIRED) BigDecimal valorConta,
+            LocalDate vencimento,
+            LocalDate leituraInicio,
+            LocalDate leituraFim,
+            BigDecimal consumoKwh,
+
+            @Schema(description = "Sem ela, a conferência fica pendente (não vira zero)")
+            BigDecimal energiaCompensadaKwh) {
+
+        DadosFatura dados() {
+            return DadosFatura.informados(
+                    competencia, valorConta, vencimento, leituraInicio, leituraFim, consumoKwh, energiaCompensadaKwh);
+        }
+    }
 
     @Schema(name = "ImportacaoFaturaResumo")
     record ImportacaoResumoResponse(

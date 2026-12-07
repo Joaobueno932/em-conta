@@ -112,10 +112,10 @@ public class ImportacoesFatura {
     /** @param repetida o mesmo arquivo já estava em aberto nesta UC: é a importação existente */
     public record Importada(long importacaoId, boolean repetida) {}
 
-    private record Copia(long tamanho, String sha256, boolean cabecalhoPdf) {}
+    record Copia(long tamanho, String sha256, boolean cabecalhoPdf) {}
 
     /** Resultado da leitura do documento para a UC da rota. */
-    private record Lida(
+    record Lida(
             UcNoDocumento ucNoDocumento,
             String ucDocumento,
             Faturas.Leitura leitura,
@@ -141,6 +141,7 @@ public class ImportacoesFatura {
             if (!copia.cabecalhoPdf()) {
                 throw FalhaFaturas.arquivoInvalido("O conteúdo do arquivo não é um PDF.");
             }
+            LeituraPdf.Resultado leitura;
             Optional<Importada> repetida = transacao.execute(status -> {
                 travarUc(associadoId, ucId);
                 return emAberto(ator, ucId, copia.sha256());
@@ -148,37 +149,12 @@ public class ImportacoesFatura {
             if (repetida.isPresent()) {
                 return repetida.get();
             }
-            LeituraPdf.Resultado leitura;
             try {
                 leitura = LeituraPdf.ler(temporario, propriedades.maximoPaginas());
             } catch (LeituraPdf.Invalido e) {
                 throw FalhaFaturas.arquivoInvalido(e.getMessage());
             }
-            if (!armazenamento.configurado()) {
-                throw FalhaFaturas.indisponivel(
-                        "ARMAZENAMENTO_NAO_CONFIGURADO", "O armazenamento de arquivos não está configurado.");
-            }
-            String chave = PREFIXO_CHAVE + UUID.randomUUID();
-            try {
-                armazenamento.gravar(chave, temporario, MIME_PDF);
-            } catch (FalhaArmazenamento e) {
-                throw FalhaFaturas.indisponivel(
-                        "ARMAZENAMENTO_INDISPONIVEL",
-                        "Não foi possível armazenar o arquivo. Nada foi registrado; tente de novo.");
-            }
-            Lida lida = lida(leitura, uc);
-            Importada importada;
-            try {
-                importada = transacao.execute(
-                        status -> registrar(ator, associadoId, ucId, nome, copia, chave, leitura.paginas(), lida));
-            } catch (RuntimeException e) {
-                removerObjeto(chave);
-                throw e;
-            }
-            if (importada.repetida()) {
-                removerObjeto(chave); // um envio simultâneo do mesmo arquivo registrou primeiro
-            }
-            return importada;
+            return importarLido(ator, uc, null, nome, temporario, copia, leitura, null);
         } catch (IOException e) {
             throw FalhaFaturas.indisponivel(
                     "ARQUIVO_NAO_RECEBIDO", "Não foi possível receber o arquivo. Tente de novo.");
@@ -187,8 +163,72 @@ public class ImportacoesFatura {
         }
     }
 
+    /**
+     * Guarda o original (ou reaproveita {@code chaveExistente}, já guardada pelo lote) e abre a importação para a
+     * UC. O arquivo já foi copiado, conferido como PDF e lido.
+     */
+    Importada importarLido(
+            long ator,
+            ResumoUc uc,
+            Long lote,
+            String nome,
+            Path temporario,
+            Copia copia,
+            LeituraPdf.Resultado leitura,
+            String chaveExistente) {
+        long associadoId = uc.associadoId();
+        long ucId = uc.id();
+        {
+            if (!armazenamento.configurado()) {
+                throw FalhaFaturas.indisponivel(
+                        "ARMAZENAMENTO_NAO_CONFIGURADO", "O armazenamento de arquivos não está configurado.");
+            }
+            String chave = chaveExistente != null ? chaveExistente : PREFIXO_CHAVE + UUID.randomUUID();
+            if (chaveExistente == null) {
+                gravarObjeto(chave, temporario);
+            }
+            Lida lida = lida(leitura, uc);
+            Importada importada;
+            try {
+                importada = transacao.execute(status ->
+                        registrar(ator, associadoId, ucId, lote, nome, copia, chave, leitura.paginas(), lida));
+            } catch (RuntimeException e) {
+                if (chaveExistente == null) {
+                    removerObjeto(chave);
+                }
+                throw e;
+            }
+            if (importada.repetida() && chaveExistente == null) {
+                removerObjeto(chave); // um envio simultâneo do mesmo arquivo registrou primeiro
+            }
+            return importada;
+        }
+    }
+
+    void gravarObjeto(String chave, Path temporario) {
+        try {
+            armazenamento.gravar(chave, temporario, MIME_PDF);
+        } catch (FalhaArmazenamento e) {
+            throw FalhaFaturas.indisponivel(
+                    "ARMAZENAMENTO_INDISPONIVEL",
+                    "Não foi possível armazenar o arquivo. Nada foi registrado; tente de novo.");
+        }
+    }
+
+    static String novaChave() {
+        return PREFIXO_CHAVE + UUID.randomUUID();
+    }
+
     private Importada registrar(
-            long ator, long associadoId, long ucId, String nome, Copia copia, String chave, int paginas, Lida lida) {
+            long ator,
+            long associadoId,
+            long ucId,
+            Long lote,
+            String nome,
+            Copia copia,
+            String chave,
+            int paginas,
+            Lida lida) {
         ResumoUc uc = travarUc(associadoId, ucId);
         Optional<Importada> repetida = emAberto(ator, ucId, copia.sha256());
         if (repetida.isPresent()) {
@@ -196,12 +236,13 @@ public class ImportacoesFatura {
         }
         Instant agora = clock.instant();
         try {
-            jdbc.sql("insert into fatura_importacao (uc_id, associado_id, situacao, nome_arquivo, tamanho, sha256,"
-                            + " chave_objeto, paginas, uc_no_documento, uc_documento, leitura, dados_extraidos,"
-                            + " pendencias_extracao, criado_em, criado_por, atualizado_em) values (:uc, :associado,"
+            jdbc.sql("insert into fatura_importacao (uc_id, lote_id, associado_id, situacao, nome_arquivo, tamanho,"
+                            + " sha256, chave_objeto, paginas, uc_no_documento, uc_documento, leitura, dados_extraidos,"
+                            + " pendencias_extracao, criado_em, criado_por, atualizado_em) values (:uc, :lote, :associado,"
                             + " 'AGUARDANDO_CONFERENCIA', :nome, :tamanho, :sha, :chave, :paginas, :ucDoc, :ucDocumento,"
                             + " :leitura, :extraidos, :pendencias, :agora, :ator, :agora)")
                     .param("uc", ucId)
+                    .param("lote", lote)
                     .param("associado", uc.associadoId())
                     .param("nome", nome)
                     .param("tamanho", copia.tamanho())
@@ -232,7 +273,7 @@ public class ImportacoesFatura {
      * Arquivo (SHA-256) já registrado como fatura: recusado, com a fatura existente. Já em aberto nesta UC:
      * a importação existente, com um evento de reenvio. Exige a UC travada pelo chamador.
      */
-    private Optional<Importada> emAberto(long ator, long ucId, String sha256) {
+    Optional<Importada> emAberto(long ator, long ucId, String sha256) {
         Optional<Map<String, Object>> fatura = jdbc
                 .sql("select id, uc_id, associado_id, competencia, importacao_id from fatura_concessionaria"
                         + " where sha256 = :sha")
@@ -334,13 +375,28 @@ public class ImportacoesFatura {
             DadosFatura dados,
             DadosFatura extraidos,
             Instant agora) {
+        return inserirFatura(ator, uc, importacao, dados, extraidos, agora, 1, true);
+    }
+
+    private long inserirFatura(
+            long ator,
+            ResumoUc uc,
+            Map<String, Object> importacao,
+            DadosFatura dados,
+            DadosFatura extraidos,
+            Instant agora,
+            int versaoDocumento,
+            boolean conferida) {
         String sha = (String) importacao.get("sha256");
         try {
-            jdbc.sql("insert into fatura_concessionaria (uc_id, associado_id, concessionaria, competencia, valor_conta,"
-                            + " vencimento, leitura_inicio, leitura_fim, consumo_kwh, energia_compensada_kwh, origem_dados,"
-                            + " importacao_id, sha256, registrada_em, registrada_por) values (:uc, :associado,"
-                            + " :concessionaria, :competencia, :valor, :vencimento, :inicio, :fim, :consumo, :compensada,"
+            jdbc.sql("insert into fatura_concessionaria (uc_id, associado_id, origem, concessionaria, competencia,"
+                            + " versao_documento, conferencia, valor_conta, vencimento, leitura_inicio, leitura_fim,"
+                            + " consumo_kwh, energia_compensada_kwh, origem_dados, importacao_id, sha256, registrada_em,"
+                            + " registrada_por) values (:uc, :associado, 'ARQUIVO', :concessionaria, :competencia,"
+                            + " :versaoDocumento, :conferencia, :valor, :vencimento, :inicio, :fim, :consumo, :compensada,"
                             + " :origem, :importacao, :sha, :agora, :ator)")
+                    .param("versaoDocumento", versaoDocumento)
+                    .param("conferencia", conferida ? "CONFERIDA" : "PENDENTE")
                     .param("uc", uc.id())
                     .param("associado", uc.associadoId())
                     .param("concessionaria", uc.concessionaria())
@@ -373,10 +429,30 @@ public class ImportacoesFatura {
             }
             throw FalhaFaturas.conflitoConcorrente();
         }
-        return jdbc.sql("select id from fatura_concessionaria where importacao_id = :importacao")
+        long faturaId = jdbc.sql("select id from fatura_concessionaria where importacao_id = :importacao")
                 .param("importacao", ((Number) importacao.get("id")).longValue())
                 .query(Long.class)
                 .single();
+        if (conferida) {
+            // A confirmação da importação é a conferência dos dados (quem registra confere).
+            jdbc.sql("update fatura_concessionaria set conferida_em = :agora, conferida_por = :ator where id = :id")
+                    .param("agora", Timestamp.from(agora))
+                    .param("ator", ator)
+                    .param("id", faturaId)
+                    .update();
+            eventoFatura(jdbc, faturaId, Faturas.TipoEventoFatura.REGISTRADA, ator, agora);
+        }
+        return faturaId;
+    }
+
+    static void eventoFatura(JdbcClient jdbc, long fatura, Faturas.TipoEventoFatura tipo, long ator, Instant agora) {
+        jdbc.sql("insert into fatura_registro_evento (fatura_id, tipo, autor_usuario_id, ocorrido_em)"
+                        + " values (:fatura, :tipo, :ator, :agora)")
+                .param("fatura", fatura)
+                .param("tipo", tipo.name())
+                .param("ator", ator)
+                .param("agora", Timestamp.from(agora))
+                .update();
     }
 
     /** Origem de cada campo e da UC: lida no campo da fatura ({@code EXTRAIDO}) ou informada pelo operador. */
@@ -478,10 +554,129 @@ public class ImportacoesFatura {
     }
 
     /**
+     * Importação em conflito vira a nova versão (segunda via) da fatura da mesma UC e competência (decisão
+     * provisória de 06/12/2026): a vigente passa a substituída e é preservada; a nova fica com a conferência
+     * PENDENTE, separada do registro. Os dados são os conferidos na confirmação que gerou o conflito.
+     */
+    public long registrarSegundaVia(long ator, long associadoId, long ucId, long importacaoId, long versao) {
+        return transacao.execute(status -> {
+            ResumoUc uc = travarUc(associadoId, ucId);
+            Map<String, Object> importacao = travarImportacao(ucId, importacaoId);
+            exigirEmAberto(importacao, versao);
+            if (!Situacao.EM_CONFLITO.name().equals(importacao.get("situacao"))) {
+                throw FalhaFaturas.conflito(
+                        "IMPORTACAO_SEM_CONFLITO",
+                        "Só a importação em conflito com uma fatura registrada pode virar segunda via.",
+                        Map.of("importacaoId", importacaoId));
+            }
+            exigirUcConferida(uc, importacao, importacaoId);
+            DadosFatura conferidos = ConsultaFaturas.dados(json, (String) importacao.get("dados_conferidos"));
+            Faturas.Fatura vigente = ConsultaFaturas.daCompetencia(jdbc, json, ucId, conferidos.competencia())
+                    .orElseThrow(FalhaFaturas::conflitoConcorrente);
+            Instant agora = clock.instant();
+            jdbc.sql("update fatura_concessionaria set vigente = false, versao = versao + 1 where id = :id")
+                    .param("id", vigente.id())
+                    .update();
+            DadosFatura extraidos = ConsultaFaturas.dados(json, (String) importacao.get("dados_extraidos"));
+            long nova = inserirFatura(
+                    ator, uc, importacao, conferidos, extraidos, agora, vigente.versaoDocumento() + 1, false);
+            jdbc.sql("update fatura_concessionaria set substituida_por = :nova where id = :id")
+                    .param("nova", nova)
+                    .param("id", vigente.id())
+                    .update();
+            jdbc.sql(
+                            "update fatura_importacao set situacao = 'CONFIRMADA', fatura_id = :fatura, atualizado_em = :agora,"
+                                    + " encerrado_em = :agora, encerrado_por = :ator, versao = versao + 1 where id = :id")
+                    .param("fatura", nova)
+                    .param("agora", Timestamp.from(agora))
+                    .param("ator", ator)
+                    .param("id", importacaoId)
+                    .update();
+            evento(importacaoId, TipoEvento.SEGUNDA_VIA_REGISTRADA, ator, agora);
+            eventoFatura(jdbc, nova, Faturas.TipoEventoFatura.SEGUNDA_VIA_REGISTRADA, ator, agora);
+            eventoFatura(jdbc, vigente.id(), Faturas.TipoEventoFatura.SUBSTITUIDA, ator, agora);
+            return nova;
+        });
+    }
+
+    /**
+     * Lê de novo o original guardado da importação em aberto (decisão provisória: reprocessar refaz a extração e
+     * a conferência da UC pelo campo, mas não muda o que o operador já informou; a UC informada só vale se a
+     * leitura continuar sem identificar o campo).
+     */
+    public void reprocessar(long ator, long associadoId, long ucId, long importacaoId, long versao) {
+        Path temporario = null;
+        try {
+            transacao.executeWithoutResult(status -> {
+                travarUc(associadoId, ucId);
+                exigirEmAberto(travarImportacao(ucId, importacaoId), versao);
+            });
+            String chave = jdbc.sql("select chave_objeto from fatura_importacao where id = :id")
+                    .param("id", importacaoId)
+                    .query(String.class)
+                    .single();
+            temporario = Files.createTempFile("emconta-fatura-", ".tmp");
+            baixar(chave, temporario);
+            LeituraPdf.Resultado leitura;
+            try {
+                leitura = LeituraPdf.ler(temporario, propriedades.maximoPaginas());
+            } catch (LeituraPdf.Invalido e) {
+                throw FalhaFaturas.arquivoInvalido(e.getMessage());
+            }
+            transacao.executeWithoutResult(status -> {
+                ResumoUc uc = travarUc(associadoId, ucId);
+                Map<String, Object> importacao = travarImportacao(ucId, importacaoId);
+                exigirEmAberto(importacao, versao);
+                Lida lida = lida(leitura, uc);
+                boolean manterInformada = lida.ucNoDocumento() == UcNoDocumento.NAO_IDENTIFICADA;
+                Instant agora = clock.instant();
+                jdbc.sql("update fatura_importacao set uc_no_documento = :ucDoc, uc_documento = :ucDocumento,"
+                                + " leitura = :leitura, dados_extraidos = :extraidos, pendencias_extracao = :pendencias,"
+                                + (manterInformada
+                                        ? ""
+                                        : " uc_informada = null, uc_informada_por = null, uc_informada_em = null,")
+                                + " atualizado_em = :agora, versao = versao + 1 where id = :id")
+                        .param("ucDoc", lida.ucNoDocumento().name())
+                        .param("ucDocumento", lida.ucDocumento())
+                        .param("leitura", lida.leitura().name())
+                        .param(
+                                "extraidos",
+                                json.writeValueAsString(lida.extraidos().canonico()))
+                        .param("pendencias", json.writeValueAsString(lida.pendencias()))
+                        .param("agora", Timestamp.from(agora))
+                        .param("id", importacaoId)
+                        .update();
+                evento(importacaoId, TipoEvento.REPROCESSADA, ator, agora);
+            });
+        } catch (IOException e) {
+            throw FalhaFaturas.indisponivel(
+                    "ARMAZENAMENTO_INDISPONIVEL", "Não foi possível ler o original guardado. Tente de novo.");
+        } finally {
+            apagar(temporario);
+        }
+    }
+
+    /** Copia o objeto guardado para o temporário. */
+    void baixar(String chave, Path destino) throws IOException {
+        Optional<ArmazenamentoObjetos.Objeto> objeto;
+        try {
+            objeto = armazenamento.abrir(chave, null);
+        } catch (FalhaArmazenamento e) {
+            throw FalhaFaturas.indisponivel(
+                    "ARMAZENAMENTO_INDISPONIVEL", "Não foi possível ler o original guardado. Tente de novo.");
+        }
+        try (ArmazenamentoObjetos.Objeto o = objeto.orElseThrow(() -> FalhaFaturas.indisponivel(
+                        "ARQUIVO_INDISPONIVEL", "O original desta fatura não está no armazenamento."));
+                OutputStream saida = Files.newOutputStream(destino)) {
+            o.conteudo().transferTo(saida);
+        }
+    }
+
+    /**
      * Lê os campos pelo layout reconhecido e confere a UC pelo campo "Número da UC". Layout não reconhecido
      * ou campo não lido: {@code NAO_IDENTIFICADA}, sem extrair nada.
      */
-    private static Lida lida(LeituraPdf.Resultado leitura, ResumoUc uc) {
+    static Lida lida(LeituraPdf.Resultado leitura, ResumoUc uc) {
         Optional<LayoutEnergisaMs.Extracao> extracao = LayoutEnergisaMs.ler(leitura.segmentos());
         if (extracao.isEmpty()) {
             return new Lida(
@@ -528,7 +723,7 @@ public class ImportacoesFatura {
         }
     }
 
-    private ResumoUc travarUc(long associadoId, long ucId) {
+    ResumoUc travarUc(long associadoId, long ucId) {
         return ConsultaFaturas.daRota(ucs.travar(ucId), associadoId);
     }
 
@@ -536,7 +731,7 @@ public class ImportacoesFatura {
         return jdbc
                 .sql(
                         "select id, situacao, versao, uc_no_documento, uc_documento, uc_informada, sha256, dados_extraidos,"
-                                + " fatura_id"
+                                + " dados_conferidos, fatura_id"
                                 + " from fatura_importacao where id = :id and uc_id = :uc for update")
                 .param("id", importacaoId)
                 .param("uc", ucId)
@@ -575,7 +770,7 @@ public class ImportacoesFatura {
 
     // ------------------------------------------------------------------ arquivo
 
-    private Copia copiar(InputStream origem, Path destino, long limite) throws IOException {
+    Copia copiar(InputStream origem, Path destino, long limite) throws IOException {
         MessageDigest digest;
         try {
             digest = MessageDigest.getInstance("SHA-256");
@@ -648,7 +843,7 @@ public class ImportacoesFatura {
         return nome;
     }
 
-    private void removerObjeto(String chave) {
+    void removerObjeto(String chave) {
         try {
             armazenamento.remover(chave);
         } catch (RuntimeException e) {
@@ -658,7 +853,7 @@ public class ImportacoesFatura {
         }
     }
 
-    private static void apagar(Path temporario) {
+    static void apagar(Path temporario) {
         if (temporario == null) {
             return;
         }
