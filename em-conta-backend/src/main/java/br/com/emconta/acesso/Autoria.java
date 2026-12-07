@@ -69,6 +69,14 @@ public class Autoria {
 
     public record UsuarioResumo(long id, String nome) {}
 
+    /** Nome e e-mail do usuário (ex.: o signatário da Em Conta num contrato). Vazio se não existir. */
+    public record UsuarioContato(long id, String nome, String email) {}
+
+    @Transactional(readOnly = true)
+    public java.util.Optional<UsuarioContato> contato(long id) {
+        return usuarios.findById(id).map(u -> new UsuarioContato(u.getId(), u.getNome(), u.getEmail()));
+    }
+
     /** Usuários ativos que têm a permissão (pelo valor da autoridade, ex.: {@code atendimento:responder}). */
     @Transactional(readOnly = true)
     public List<UsuarioResumo> ativosComPermissao(String autoridade) {

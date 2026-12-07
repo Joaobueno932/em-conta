@@ -48,6 +48,12 @@ public enum Permissao {
     VINCULOS_USINA_CRIAR("vinculos-usina:criar"),
     VINCULOS_USINA_ENCERRAR("vinculos-usina:encerrar"),
     /** Faturas da concessionária de uma UC: consultar as registradas, as importações e o arquivo original. */
+    /** Contratos: lista, detalhe, documento e trilha. */
+    CONTRATOS_CONSULTAR("contratos:consultar"),
+    /** Gerar, enviar e reenviar contratos para assinatura (e a prévia com os dados reais). */
+    CONTRATOS_ENVIAR("contratos:enviar"),
+    /** Cancelar a solicitação de assinatura ainda não concluída. */
+    CONTRATOS_CANCELAR("contratos:cancelar"),
     /** Pendências cadastrais: lista, detalhe e tratamento registrado. */
     PENDENCIAS_CONSULTAR("pendencias:consultar"),
     /**

@@ -208,6 +208,26 @@ class SecurityConfiguration {
                             "/api/v1/associados/*/ucs/*/faturas/importacoes/*/descarte")
                     .hasAuthority(Permissao.FATURAS_CONCESSIONARIA_IMPORTAR.autoridade());
 
+            // Contratos (M9).
+            auth.requestMatchers(HttpMethod.GET, "/api/v1/contratos/candidatos")
+                    .hasAuthority(Permissao.CONTRATOS_ENVIAR.autoridade());
+            auth.requestMatchers(
+                            HttpMethod.GET,
+                            "/api/v1/contratos",
+                            "/api/v1/contratos/motivos-cancelamento",
+                            "/api/v1/contratos/*",
+                            "/api/v1/contratos/*/documento")
+                    .hasAuthority(Permissao.CONTRATOS_CONSULTAR.autoridade());
+            auth.requestMatchers(
+                            HttpMethod.POST,
+                            "/api/v1/contratos",
+                            "/api/v1/contratos/previa",
+                            "/api/v1/contratos/*/envio",
+                            "/api/v1/contratos/*/assinaturas/simulacao")
+                    .hasAuthority(Permissao.CONTRATOS_ENVIAR.autoridade());
+            auth.requestMatchers(HttpMethod.POST, "/api/v1/contratos/*/cancelamento")
+                    .hasAuthority(Permissao.CONTRATOS_CANCELAR.autoridade());
+
             // Pendências cadastrais (M7).
             auth.requestMatchers(HttpMethod.GET, "/api/v1/pendencias", "/api/v1/pendencias/*")
                     .hasAuthority(Permissao.PENDENCIAS_CONSULTAR.autoridade());

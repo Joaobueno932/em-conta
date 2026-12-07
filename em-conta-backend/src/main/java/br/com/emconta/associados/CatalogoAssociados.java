@@ -36,6 +36,72 @@ public class CatalogoAssociados {
 
     public record ResumoAssociado(long id, String tipo, String nome, String documentoMascarado) {}
 
+    /**
+     * Dados do contratante para o documento do contrato (o documento completo, formatado). Só para gerar o
+     * contrato; não vai para listas nem logs. Telefone e e-mail são do primeiro contato que os tem.
+     */
+    public record Contratante(
+            long id,
+            String tipo,
+            String nome,
+            String documento,
+            String endereco,
+            String cep,
+            String cidadeUf,
+            String telefone,
+            String email) {}
+
+    @Transactional(readOnly = true)
+    public Optional<Contratante> contratante(long id) {
+        return jdbc.sql("select a.id, a.tipo, a.nome, a.documento, a.endereco_cep, a.endereco_logradouro,"
+                        + " a.endereco_numero, a.endereco_complemento, a.endereco_bairro, a.endereco_cidade,"
+                        + " a.endereco_uf, (select c.telefone from associado_contato c where c.associado_id = a.id"
+                        + " and c.removido_em is null and c.telefone is not null order by c.id limit 1) telefone,"
+                        + " (select c.email from associado_contato c where c.associado_id = a.id"
+                        + " and c.removido_em is null and c.email is not null order by c.id limit 1) email"
+                        + " from associado a where a.id = :id")
+                .param("id", id)
+                .query((rs, n) -> {
+                    String tipo = rs.getString("tipo");
+                    String doc = rs.getString("documento");
+                    String documento = "PF".equals(tipo) && doc.length() == 11
+                            ? doc.substring(0, 3) + "." + doc.substring(3, 6) + "." + doc.substring(6, 9) + "-"
+                                    + doc.substring(9)
+                            : doc.length() == 14
+                                    ? doc.substring(0, 2) + "." + doc.substring(2, 5) + "." + doc.substring(5, 8) + "/"
+                                            + doc.substring(8, 12) + "-" + doc.substring(12)
+                                    : doc;
+                    String logradouro = rs.getString("endereco_logradouro");
+                    StringBuilder endereco = new StringBuilder();
+                    if (logradouro != null) {
+                        endereco.append(logradouro);
+                        if (rs.getString("endereco_numero") != null) {
+                            endereco.append(", ").append(rs.getString("endereco_numero"));
+                        }
+                        if (rs.getString("endereco_complemento") != null) {
+                            endereco.append(" · ").append(rs.getString("endereco_complemento"));
+                        }
+                        if (rs.getString("endereco_bairro") != null) {
+                            endereco.append(" · ").append(rs.getString("endereco_bairro"));
+                        }
+                    }
+                    String cidade = rs.getString("endereco_cidade");
+                    String uf = rs.getString("endereco_uf");
+                    String cep = rs.getString("endereco_cep");
+                    return new Contratante(
+                            rs.getLong("id"),
+                            tipo,
+                            rs.getString("nome"),
+                            documento,
+                            endereco.isEmpty() ? null : endereco.toString(),
+                            cep == null ? null : cep.substring(0, 5) + "-" + cep.substring(5),
+                            cidade == null ? null : cidade + (uf == null ? "" : "/" + uf),
+                            rs.getString("telefone"),
+                            rs.getString("email"));
+                })
+                .optional();
+    }
+
     @Transactional(readOnly = true)
     public Optional<ResumoAssociado> obter(long id) {
         return jdbc.sql(SELECT + " where a.id = :id")

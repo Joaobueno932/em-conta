@@ -27,7 +27,7 @@ public class UnidadesConsumidoras {
     private static final int MINIMO_PARA_BUSCAR = 2;
     private static final Pattern DOCUMENTO_PARCIAL = Pattern.compile("[0-9A-Z]{3,}");
     private static final String SELECT = "select u.id, u.associado_id, a.nome, a.tipo, a.documento, u.concessionaria,"
-            + " u.numero, u.denominacao from unidade_consumidora u join associado a on a.id = u.associado_id";
+            + " u.numero, u.denominacao, u.endereco from unidade_consumidora u join associado a on a.id = u.associado_id";
 
     private final JdbcClient jdbc;
 
@@ -49,7 +49,8 @@ public class UnidadesConsumidoras {
             String concessionaria,
             String concessionariaNome,
             String numero,
-            String denominacao) {}
+            String denominacao,
+            String endereco) {}
 
     @Transactional(readOnly = true)
     public Optional<ResumoUc> obter(long ucId) {
@@ -186,6 +187,7 @@ public class UnidadesConsumidoras {
                 rs.getString("concessionaria"),
                 Concessionaria.valueOf(rs.getString("concessionaria")).nome(),
                 rs.getString("numero"),
-                rs.getString("denominacao"));
+                rs.getString("denominacao"),
+                rs.getString("endereco"));
     }
 }

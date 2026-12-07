@@ -1,0 +1,61 @@
+package br.com.emconta.documentos;
+
+import br.com.emconta.documentos.nucleo.ModelosDocumento;
+import br.com.emconta.documentos.nucleo.PreviaDocumento;
+import java.util.List;
+import java.util.Map;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * API pública para outros módulos (hoje: contratos) gerarem o documento real a partir da versão disponível de um
+ * modelo, com os valores dos campos do catálogo. O PDF não é guardado aqui; quem gera guarda e preserva a versão
+ * usada.
+ */
+@Component
+public class GeracaoDocumentos {
+
+    public enum Tipo {
+        ADESAO,
+        ADITIVO,
+        CANCELAMENTO
+    }
+
+    public record Modelo(long id, String nome, Tipo tipo, int versao) {}
+
+    public record Gerado(Modelo modelo, byte[] pdf) {}
+
+    private final ModelosDocumento modelos;
+    private final PreviaDocumento renderizador;
+
+    GeracaoDocumentos(ModelosDocumento modelos, PreviaDocumento renderizador) {
+        this.modelos = modelos;
+        this.renderizador = renderizador;
+    }
+
+    /** Modelo com a versão disponível; vazio se não houver modelo ou versão disponível. */
+    @Transactional(readOnly = true)
+    public java.util.Optional<Modelo> disponivel(long modeloId) {
+        try {
+            ModelosDocumento.Modelo m = modelos.modelo(modeloId);
+            return m.resumo().versaoDisponivel() == null
+                    ? java.util.Optional.empty()
+                    : java.util.Optional.of(new Modelo(
+                            m.resumo().id(),
+                            m.resumo().nome(),
+                            Tipo.valueOf(m.resumo().tipo().name()),
+                            m.resumo().versaoDisponivel()));
+        } catch (RuntimeException naoEncontrado) {
+            return java.util.Optional.empty();
+        }
+    }
+
+    /** Gera o PDF da versão disponível do modelo com os valores informados (chave do campo → texto). */
+    @Transactional(readOnly = true)
+    public Gerado gerar(long modeloId, String titulo, Map<String, String> valores, List<Map<String, String>> ucs) {
+        Modelo modelo = disponivel(modeloId)
+                .orElseThrow(() -> new IllegalStateException("Modelo sem versão disponível: " + modeloId));
+        ModelosDocumento.Versao versao = modelos.versao(modeloId, modelo.versao());
+        return new Gerado(modelo, renderizador.documento(titulo, versao.blocos(), valores, ucs));
+    }
+}
