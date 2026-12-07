@@ -3,6 +3,7 @@ package br.com.emconta.atendimento;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.emconta.acesso.Navegador;
+import br.com.emconta.acesso.usuarios.Perfil;
 import br.com.emconta.acesso.usuarios.Permissao;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -47,6 +48,30 @@ class PresencaIntegrationTests extends AtendimentoIntegracao {
         // Disponível manual também vale até voltar ao automático; o formato antigo (só disponivel) é manual.
         assertThat(definir(atendente, Map.of("disponivel", true)))
                 .isEqualTo(Map.of("disponivel", true, "modo", "MANUAL"));
+    }
+
+    @Test
+    void ocupadoEManualNaoViraDisponivelComAtividadeEAceitaTransferencia() throws Exception {
+        String email = emailUnico("ocupado");
+        long ocupadoId = criarAtivo(email, Perfil.ADMINISTRADOR).getId();
+        Navegador ocupado = logado(email);
+        long proprio = assumido(ocupado, numeroUnico());
+
+        var resposta = ocupado.put(PRESENCA, Map.of("modo", "MANUAL", "situacao", "OCUPADO"));
+        assertThat(resposta.getStatus()).isEqualTo(200);
+        assertThat(corpo(resposta).get("situacao").asString()).isEqualTo("OCUPADO");
+        assertThat(atividade(ocupado, proprio)).isEqualTo(Map.of("disponivel", false, "modo", "MANUAL"));
+        assertThat(corpo(ocupado.get(PRESENCA)).get("situacao").asString()).isEqualTo("OCUPADO");
+
+        // Transferência manual para quem está Ocupado continua permitida (decisão provisória de 06/12/2026).
+        Navegador outro = administrador();
+        long deOutro = assumido(outro, numeroUnico());
+        assertThat(outro.post(url(deOutro, "transferencia"), Map.of("destinoId", ocupadoId, "versao", versao(deOutro)))
+                        .getStatus())
+                .isEqualTo(204);
+        assertThat(ocupado.put(PRESENCA, Map.of("modo", "MANUAL", "situacao", "OUTRA"))
+                        .getStatus())
+                .isEqualTo(400);
     }
 
     @Test

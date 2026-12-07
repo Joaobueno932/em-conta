@@ -31,6 +31,11 @@ class IndicadoresIntegrationTests extends AtendimentoIntegracao {
         responder(admin, a1, "Olá, já vejo");
         encerrar(admin, a1);
         reescrever(a1, setor, T0, T0.plusSeconds(180), T0.plusSeconds(300), T0.plusSeconds(1200));
+        // O cliente volta a escrever às 09:04 (depois da atribuição); a resposta das 09:05 conta 60 s na média.
+        jdbc.sql("update atd_mensagem set criado_em = :quando where atendimento_id = :id and direcao = 'ENTRADA'")
+                .param("quando", Timestamp.from(T0.plusSeconds(240)))
+                .param("id", a1)
+                .update();
 
         // Atendimento 2: entra 10:00, assumido 10:01, encerrado 10:11 sem resposta do atendente.
         long a2 = assumido(admin, numeroUnico());
@@ -45,6 +50,7 @@ class IndicadoresIntegrationTests extends AtendimentoIntegracao {
         assertThat(tempos.get("esperaMedia").asLong()).isEqualTo(120); // (180 + 60) / 2
         assertThat(tempos.get("primeiraRespostaMedia").asLong()).isEqualTo(120); // só o 1º respondeu
         assertThat(tempos.get("duracaoMedia").asLong()).isEqualTo(810); // (1020 + 600) / 2
+        assertThat(tempos.get("respostaMedia").asLong()).isEqualTo(60); // 09:04 → 09:05; o 2º não teve resposta
         assertThat(p.get("finalizadosPorHoraDeAbertura").get(9).asLong()).isEqualTo(1);
         assertThat(p.get("finalizadosPorHoraDeAbertura").get(10).asLong()).isEqualTo(1);
         assertThat(p.get("porSetor").get(0).get("quantidade").asLong()).isEqualTo(2);

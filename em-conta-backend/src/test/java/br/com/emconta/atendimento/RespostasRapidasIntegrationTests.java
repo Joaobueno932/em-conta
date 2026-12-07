@@ -243,22 +243,49 @@ class RespostasRapidasIntegrationTests extends AtendimentoIntegracao {
             assertThat(codigo(negada)).isEqualTo("ACESSO_NEGADO");
         }
 
-        Navegador cadastra = comPermissoes(Permissao.RESPOSTAS_RAPIDAS_CADASTRAR);
-        assertThat(cadastra.post(BASE, dados("Nova", "nova-" + unico(), "x")).getStatus())
+        // Atendente: cria e altera as pessoais; a compartilhada, não (decisão provisória de 06/12/2026).
+        Navegador atendente = comPermissoes(Permissao.RESPOSTAS_RAPIDAS_CONSULTAR, Permissao.ATENDIMENTO_RESPONDER);
+        MockHttpServletResponse compartilhada = atendente.post(BASE, dados("Nova", "nova-" + unico(), "x"));
+        assertThat(compartilhada.getStatus()).isEqualTo(403);
+        assertThat(codigo(compartilhada)).isEqualTo("SEM_PERMISSAO_COMPARTILHADAS");
+        assertThat(codigo(atendente.put(id, edicao))).isEqualTo("SEM_PERMISSAO_COMPARTILHADAS");
+        assertThat(codigo(atendente.post(id + "/desativacao", versao))).isEqualTo("SEM_PERMISSAO_COMPARTILHADAS");
+
+        Map<String, Object> pessoal = dados("Minha", criada.get("atalho").asString(), "Só minha");
+        pessoal.put("pessoal", true);
+        MockHttpServletResponse criadaPessoal = atendente.post(BASE, pessoal);
+        assertThat(criadaPessoal.getStatus()).isEqualTo(201);
+        JsonNode minha = corpo(criadaPessoal);
+        assertThat(minha.get("pessoal").asBoolean()).isTrue();
+        String idMinha = BASE + "/" + minha.get("id").asLong();
+        assertThat(atendente
+                        .post(
+                                idMinha + "/desativacao",
+                                Map.of("versao", minha.get("versao").asLong()))
+                        .getStatus())
+                .isEqualTo(200);
+
+        // A pessoal de outra pessoa não aparece nem pode ser alterada, nem pelo administrador.
+        assertThat(admin.get(idMinha).getStatus()).isEqualTo(404);
+        assertThat(admin.put(idMinha, edicao).getStatus()).isEqualTo(404);
+        JsonNode lista = corpo(admin.get(BASE + "?escopo=PESSOAIS&tamanho=100"));
+        lista.get("itens")
+                .forEach(r -> assertThat(r.get("id").asLong())
+                        .isNotEqualTo(minha.get("id").asLong()));
+        JsonNode minhas = corpo(atendente.get(BASE + "?escopo=PESSOAIS&tamanho=100"));
+        assertThat(minhas.get("itens"))
+                .allSatisfy(r -> assertThat(r.get("pessoal").asBoolean()).isTrue());
+
+        Navegador gerencia = comPermissoes(Permissao.ATENDIMENTO_GERENCIAR_RESPOSTAS);
+        assertThat(gerencia.post(BASE, dados("Nova", "nova-" + unico(), "x")).getStatus())
                 .isEqualTo(201);
-        assertThat(cadastra.put(id, edicao).getStatus()).isEqualTo(403);
-        assertThat(cadastra.get(BASE).getStatus()).isEqualTo(403);
-
-        Navegador edita = comPermissoes(Permissao.RESPOSTAS_RAPIDAS_EDITAR);
-        assertThat(edita.post(id + "/desativacao", versao).getStatus()).isEqualTo(403);
-        assertThat(edita.put(id, edicao).getStatus()).isEqualTo(200);
-
-        Navegador situacao = comPermissoes(Permissao.RESPOSTAS_RAPIDAS_ALTERAR_SITUACAO);
-        assertThat(situacao.post(
+        assertThat(gerencia.put(id, edicao).getStatus()).isEqualTo(200);
+        assertThat(gerencia.post(
                                 id + "/desativacao",
                                 Map.of("versao", criada.get("versao").asLong() + 1))
                         .getStatus())
                 .isEqualTo(200);
+        assertThat(gerencia.get(BASE).getStatus()).isEqualTo(403);
         assertThat(new Navegador(mvc, json).get(BASE).getStatus()).isEqualTo(401);
     }
 

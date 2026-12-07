@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import br.com.emconta.ApiIntegracao;
 import br.com.emconta.acesso.Navegador;
 import br.com.emconta.acesso.usuarios.Permissao;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -122,14 +123,27 @@ class ConfiguracoesIntegrationTests extends ApiIntegracao {
         JsonNode atual = corpo(admin.get("/api/v1/empresa"));
         String url = "/api/v1/empresa";
 
-        assertThat(corpo(admin.put(url, Map.of("versao", atual.get("versao").asLong(), "cnpj", "11.222.333/0001-80")))
-                        .get("campos")
-                        .has("cnpj"))
-                .isTrue();
-        assertThat(corpo(admin.put(url, Map.of("versao", atual.get("versao").asLong(), "email", "sem-arroba")))
-                        .get("campos")
-                        .has("email"))
-                .isTrue();
+        long versao = atual.get("versao").asLong();
+        String razao = "Em Conta Energia Ltda";
+        // Razão social e CNPJ são obrigatórios (decisão provisória de 06/12/2026).
+        assertThat(campoComErro(admin, Map.of("versao", versao, "cnpj", "11.222.333/0001-81")))
+                .isEqualTo("razaoSocial");
+        assertThat(campoComErro(admin, Map.of("versao", versao, "razaoSocial", razao)))
+                .isEqualTo("cnpj");
+        assertThat(campoComErro(admin, Map.of("versao", versao, "razaoSocial", razao, "cnpj", "11.222.333/0001-80")))
+                .isEqualTo("cnpj");
+        assertThat(campoComErro(
+                        admin,
+                        Map.of(
+                                "versao",
+                                versao,
+                                "razaoSocial",
+                                razao,
+                                "cnpj",
+                                "11222333000181",
+                                "email",
+                                "sem-arroba")))
+                .isEqualTo("email");
 
         Map<String, Object> dados = new HashMap<>();
         dados.put("versao", atual.get("versao").asLong());
@@ -157,8 +171,49 @@ class ConfiguracoesIntegrationTests extends ApiIntegracao {
             }
         });
         assertThat(campos).contains("razaoSocial", "cnpj", "email", "telefone", "cidade", "uf", "cep");
-        assertThat(codigo(admin.put(url, Map.of("versao", atual.get("versao").asLong()))))
+        assertThat(codigo(admin.put(url, Map.of("versao", versao, "razaoSocial", razao, "cnpj", "11222333000181"))))
                 .isEqualTo("CONFLITO_CONCORRENTE");
+    }
+
+    @Test
+    void auditoriaUnificadaJuntaSegurancaConfiguracoesECadastroEFiltraPorTipo() {
+        Navegador admin = administrador();
+        // O login do administrador já gerou eventos de segurança; a especificação, os valores iniciais.
+        JsonNode todos = corpo(admin.get("/api/v1/auditoria?tamanho=100"));
+        List<String> tipos = new ArrayList<>();
+        todos.get("itens").forEach(r -> tipos.add(r.get("tipo").asString()));
+        assertThat(tipos).contains("SEGURANCA");
+        long seguranca = corpo(admin.get("/api/v1/auditoria?tipo=SEGURANCA&tamanho=1"))
+                .get("totalItens")
+                .asLong();
+        long configuracoes = corpo(admin.get("/api/v1/auditoria?tipo=CONFIGURACOES&tamanho=1"))
+                .get("totalItens")
+                .asLong();
+        long cadastro = corpo(admin.get("/api/v1/auditoria?tipo=CADASTRO&tamanho=1"))
+                .get("totalItens")
+                .asLong();
+        assertThat(configuracoes).isGreaterThanOrEqualTo(3);
+        // Contado depois das partes: registros novos só podem aumentar o total.
+        long total = corpo(admin.get("/api/v1/auditoria?tamanho=1"))
+                .get("totalItens")
+                .asLong();
+        assertThat(total).isGreaterThanOrEqualTo(seguranca + configuracoes + cadastro);
+
+        JsonNode soSeguranca = corpo(admin.get("/api/v1/auditoria?tipo=SEGURANCA&tamanho=20"));
+        soSeguranca.get("itens").forEach(r -> {
+            assertThat(r.get("tipo").asString()).isEqualTo("SEGURANCA");
+            assertThat(r.has("ip")).isFalse();
+        });
+        // Da mais recente para a mais antiga, juntando as fontes.
+        List<String> datas = new ArrayList<>();
+        todos.get("itens").forEach(r -> datas.add(r.get("ocorridoEm").asString()));
+        assertThat(datas).isSortedAccordingTo((a, b) -> Instant.parse(b).compareTo(Instant.parse(a)));
+        assertThat(admin.get("/api/v1/auditoria?tipo=OUTRO").getStatus()).isEqualTo(400);
+    }
+
+    private String campoComErro(Navegador admin, Map<String, Object> corpo) {
+        JsonNode problema = corpo(admin.put("/api/v1/empresa", corpo));
+        return problema.get("campos").propertyNames().iterator().next();
     }
 
     @Test

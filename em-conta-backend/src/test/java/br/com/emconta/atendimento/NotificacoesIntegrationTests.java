@@ -7,7 +7,9 @@ import br.com.emconta.acesso.usuarios.Perfil;
 import br.com.emconta.acesso.usuarios.Usuario;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 
@@ -93,6 +95,68 @@ class NotificacoesIntegrationTests extends AtendimentoIntegracao {
     }
 
     /** O ouvinte roda depois do commit, em outra thread: espera até 10 s. */
+    @Test
+    void mencaoEmNotaNotificaQuemFoiMencionadoMenosOAutor() throws Exception {
+        Navegador autor = administrador();
+        String email = emailUnico("mencionada");
+        Usuario mencionada = criarAtivo(email, Perfil.ADMINISTRADOR);
+        Navegador ela = logado(email);
+        long associado = corpo(autor.post(
+                        "/api/v1/associados",
+                        Map.of("tipo", "PJ", "documento", cnpjValido(), "nome", "Empresa " + UUID.randomUUID())))
+                .get("id")
+                .asLong();
+
+        assertThat(autor.post(
+                                "/api/v1/associados/" + associado + "/notas",
+                                Map.of("texto", "Confira o contrato", "mencoes", List.of(mencionada.getId())))
+                        .getStatus())
+                .isEqualTo(201);
+
+        JsonNode n = aguardarNotificacao(ela).get("itens").get(0);
+        assertThat(n.get("tipo").asString()).isEqualTo("MENCAO_EM_NOTA");
+        assertThat(n.get("titulo").asString()).endsWith("mencionou você numa nota");
+        assertThat(n.get("referenciaTipo").asString()).isEqualTo("ASSOCIADO");
+        assertThat(n.get("referenciaId").asLong()).isEqualTo(associado);
+        assertThat(n.toString()).doesNotContain("Confira o contrato");
+    }
+
+    @Test
+    void preferenciasDesligamOTipoMenosOsObrigatorios() throws Exception {
+        String email = emailUnico("prefere");
+        Usuario destino = criarAtivo(email, Perfil.ADMINISTRADOR);
+        Navegador eu = logado(email);
+
+        JsonNode preferencias = corpo(eu.get("/api/v1/notificacoes/preferencias"));
+        assertThat(preferencias).hasSize(6);
+        preferencias.forEach(p -> assertThat(p.get("ativa").asBoolean()).isTrue());
+
+        assertThat(codigo(eu.put("/api/v1/notificacoes/preferencias/MENCAO_EM_NOTA", Map.of("ativa", false))))
+                .isEqualTo("NOTIFICACAO_OBRIGATORIA");
+        assertThat(codigo(eu.put("/api/v1/notificacoes/preferencias/PENDENCIA_ATRIBUIDA", Map.of("ativa", false))))
+                .isEqualTo("NOTIFICACAO_OBRIGATORIA");
+        JsonNode depois =
+                corpo(eu.put("/api/v1/notificacoes/preferencias/ATENDIMENTO_TRANSFERIDO", Map.of("ativa", false)));
+        depois.forEach(p -> assertThat(p.get("ativa").asBoolean())
+                .isEqualTo(!p.get("tipo").asString().equals("ATENDIMENTO_TRANSFERIDO")));
+
+        // Transferência para quem desligou o tipo: a transferência acontece, a notificação não.
+        Navegador origem = administrador();
+        long atendimento = assumido(origem, numeroUnico());
+        assertThat(origem.post(
+                                url(atendimento, "transferencia"),
+                                Map.of("versao", versao(atendimento), "destinoId", destino.getId()))
+                        .getStatus())
+                .isEqualTo(204);
+        Thread.sleep(1500);
+        assertThat(corpo(eu.get("/api/v1/notificacoes")).get("totalItens").asLong())
+                .isZero();
+        assertThat(new Navegador(mvc, json)
+                        .get("/api/v1/notificacoes/preferencias")
+                        .getStatus())
+                .isEqualTo(401);
+    }
+
     private JsonNode aguardarNotificacao(Navegador navegador) throws InterruptedException {
         Instant limite = Instant.now().plus(Duration.ofSeconds(10));
         while (Instant.now().isBefore(limite)) {
