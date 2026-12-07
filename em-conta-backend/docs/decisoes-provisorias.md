@@ -18,4 +18,10 @@ código; mudar a decisão é mudar ali (e no teste que a fixa). Datas no fuso de
 | M4 | Metas e comissões: ficam para o M13. | — |
 | M4 | Tempos em tempo corrido, sem horário comercial. | `IndicadoresAtendimento` |
 | M6 | Eventos que notificam: transferência de atendimento, menção em nota, pendência atribuída, contrato assinado ou recusado, importação de fatura com erro. Cobrança vencida entra no M12. Ligados hoje: transferência e menção; os demais entram com os módulos que os publicam. | `TipoNotificacao`, `AvisosDe*` |
+| M11 | Segunda via: a importação em conflito vira a nova versão da fatura da UC e competência; a anterior fica preservada (não vigente) e a nova nasce com a conferência pendente. | `ImportacoesFatura.registrarSegundaVia`, V36 |
+| M11 | Conferência separada do processamento: a fatura pendente (segunda via ou manual sem energia compensada) é conferida à parte, com a permissão nova `faturas-concessionaria:conferir` (só ADMINISTRADOR). Não exige outra pessoa. | `FaturasRegistradas.conferir` |
+| M11 | Inserção manual só numa UC cadastrada e sem documento anexado; sem energia compensada fica pendente; não cria segunda via (já havendo vigente, 409). | `FaturasRegistradas.inserirManual` |
+| M11 | Reprocessar refaz a leitura do original guardado só nas importações em aberto; fatura registrada não é reprocessada. | `ImportacoesFatura.reprocessar` |
+| M11 | Lote: até 20 PDFs por envio, tratados um a um no próprio pedido; a UC é localizada pelo campo "Número da UC" e só uma UC com o número vale; sem isso, o arquivo fica "UC não localizada" até ser ligado a uma UC. Só PDF (XML sem formato confirmado). | `LotesFatura` |
+| M11 | Cobrança (M12) ainda não existe: na tela, "Gerar cobrança" fica desabilitado e a coluna mostra "Apta a gerar" para a fatura vigente conferida. | `faturas-api.ts` |
 | M6 | Preferências por tipo; menção e atribuição são obrigatórias (não desligam). Sem escolha, o tipo está ligado. Desligar não apaga as que já existem. | `Notificacoes`, V35 |

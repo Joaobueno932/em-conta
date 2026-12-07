@@ -175,16 +175,52 @@ dados extraídos e conferidos, conflito, autor e instantes. `fatura_evento` (som
 `IMPORTADA`, `ARQUIVO_REENVIADO`, `CONFLITO_DETECTADO`, `FATURA_REGISTRADA` e `DESCARTADA` com autor e
 instante UTC. A conferência mostra esse histórico.
 
+## Financeiro — Faturas (M11, V36)
+
+Decisões provisórias de 06/12/2026 (ver decisoes-provisorias.md):
+
+- **Lista geral** (`GET /api/v1/faturas`): junta as faturas **vigentes**, as importações em aberto e os
+  arquivos de lote que não viraram importação, da mais recente. Cada linha tem duas situações
+  independentes: **processamento** (`ARQUIVO`, `MANUAL`, `FALHA`) e **conferência** (`CONFERIDA`,
+  `PENDENTE`, `DIVERGENCIA` — conflito com fatura registrada ou outra UC no campo — e
+  `UC_NAO_LOCALIZADA`). Filtros: busca (UC, titular, nome do arquivo ou número lido), competência,
+  processamento, conferência e associado.
+- **Versões e segunda via**: uma importação em conflito (mesma UC e competência de uma fatura
+  registrada) pode virar a nova versão (`POST …/importacoes/{id}/segunda-via`). A vigente passa a
+  substituída e é preservada; a nova (versão 2, 3…) fica com a conferência **pendente**. Só uma versão é
+  vigente por UC e competência (índice `fatura_vigente_uk`). O detalhe (`GET /api/v1/faturas/{id}`) traz
+  todas as vias e a trilha (`fatura_registro_evento`).
+- **Inserção manual** (`POST /api/v1/faturas`): numa UC cadastrada, sem arquivo; origem `MANUAL`, campos
+  `INFORMADO` ou `NAO_IDENTIFICADO`. Sem energia compensada, a conferência fica pendente; com ela, quem
+  digitou conferiu. Já havendo fatura vigente da UC e competência, nada é gravado
+  (`FATURA_JA_REGISTRADA`): a segunda via só entra por arquivo. O documento de origem não é guardado.
+- **Conferência separada** (`POST /api/v1/faturas/{id}/conferencia`, permissão nova
+  `faturas-concessionaria:conferir`): a fatura pendente passa a conferida, com autor e instante. A
+  confirmação de uma importação continua sendo a conferência dos dados de quem registra.
+- **Reprocessamento** (`POST …/importacoes/{id}/reprocessamento`): lê de novo o original guardado da
+  importação em aberto e refaz a extração e a conferência da UC pelo campo; o que o operador informou
+  continua valendo só se a leitura seguir sem identificar o campo.
+- **Lote** (`POST /api/v1/faturas/lotes`, até 20 PDFs): cada arquivo é tratado sozinho e tem o seu estado
+  (`IMPORTADO`, `REPETIDO`, `JA_REGISTRADO`, `UC_NAO_LOCALIZADA`, `FALHA`). A UC é localizada pelo campo
+  "Número da UC" no cadastro (mesma comparação da leitura); achando uma só, abre a importação dela, que
+  segue para a conferência. Sem UC única, o original fica guardado e o arquivo pode ser ligado a uma UC
+  (`POST …/lotes/{id}/arquivos/{arquivoId}/uc`, com `ucId` ou sem ele para localizar de novo). Arquivos
+  com falha ou sem UC notificam quem enviou ("importação de fatura com erro").
+- **Busca de UCs** (`GET /api/v1/faturas/ucs?busca=`), para a inserção manual e para ligar o arquivo.
+
 ## Rotas e permissões
 
 | Método e caminho (base `/api/v1/associados/{id}/ucs/{ucId}/faturas`) | Permissão |
 |---|---|
-| `GET` (faturas registradas e importações da UC) | `faturas-concessionaria:consultar` |
+| `GET` (faturas vigentes e importações da UC) | `faturas-concessionaria:consultar` |
 | `GET /importacoes/{importacaoId}`, `GET /importacoes/{importacaoId}/arquivo` | `faturas-concessionaria:consultar` |
 | `POST /importacoes` (multipart `arquivo`) | `faturas-concessionaria:importar` |
-| `POST /importacoes/{importacaoId}/identificacao-uc`, `POST …/confirmacao`, `POST …/descarte` | `faturas-concessionaria:importar` |
+| `POST /importacoes/{importacaoId}/identificacao-uc`, `…/confirmacao`, `…/segunda-via`, `…/reprocessamento`, `…/descarte` | `faturas-concessionaria:importar` |
+| `GET /api/v1/faturas`, `GET /api/v1/faturas/{id}`, `GET /api/v1/faturas/ucs`, `GET /api/v1/faturas/lotes/{id}` | `faturas-concessionaria:consultar` |
+| `POST /api/v1/faturas` (manual), `POST /api/v1/faturas/lotes`, `POST …/lotes/{id}/arquivos/{arquivoId}/uc` | `faturas-concessionaria:importar` |
+| `POST /api/v1/faturas/{id}/conferencia` | `faturas-concessionaria:conferir` |
 
-Só o administrador técnico recebe as duas permissões até a matriz de perfis (DP-16) ser aprovada.
+Só o administrador técnico recebe as permissões até a matriz de perfis (DP-16) ser aprovada.
 
 ## Pendências e o que depende de uma fatura real
 
@@ -196,8 +232,7 @@ Só o administrador técnico recebe as duas permissões até a matriz de perfis 
 - XML da concessionária: o protótipo cita "PDF ou XML (sujeito à confirmação do suporte)"; sem formato
   confirmado nem exemplo, só PDF é aceito.
 - Formatos e limites oficiais de importação; captura automática junto à concessionária (fonte
-  autorizada); importação em lote em Financeiro › Faturas.
-- Política de segunda via e de revisão após cobrança emitida; critérios de divergência que bloqueiam a
-  cobrança (ex.: endereço da UC); "UC não localizada" para arquivos sem UC escolhida (importação
-  central).
+  autorizada).
+- Revisão de cobrança já emitida quando chega uma segunda via (depende do M12); critérios de
+  divergência que bloqueiam a cobrança (ex.: endereço da UC).
 - Aptidão de faturamento, cálculo da cobrança e GDI/GDII (DP-11).
