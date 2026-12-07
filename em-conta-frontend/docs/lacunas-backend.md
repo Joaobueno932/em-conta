@@ -119,25 +119,21 @@ só com o texto.
 
 "Adicionar signatário" (NC-04) fica desabilitado: a prancha não mostra como incluir um signatário.
 
-## Associados — Pendências cadastrais (`pendencias/pendencias.mock.ts`)
+## Associados — Pendências cadastrais e painéis de revisão (`pendencias/pendencias-api.ts`)
 
-| Quadro                                         | nodeId              | Endpoint necessário                                                                                                     | Campos                                                                                                                                                                                                                                                   |
-| ---------------------------------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| PC-01 a PC-11 · lista, abas, filtros e estados | 86:14243 a 86:19597 | `GET /api/v1/pendencias?situacao=abertas\|resolvidas&busca=&categoria=&responsavel=&associado=&ordem=&pagina=&tamanho=` | itens: `id`, associado (`id`, `nome`, `tipo`), `descricao`, `categoria` (DOCUMENTACAO, CADASTRO, CONTATO, UC, DUPLICIDADE), `responsavel`, `identificadaEm`, `resolvidaEm`, `resolvidaPor`; `contagens` (abertas, associados distintos, documentos, UCs) |
-| PC-08 · pendência resolvida                    | 86:17920            | resultado das ações abaixo                                                                                              | a pendência resolvida vai para as resolvidas e gera um registro no histórico de alterações                                                                                                                                                               |
+Desde o M7 a lista, as contagens, o tratamento e os painéis leem a API (`/api/v1/pendencias`); os itens resolvidos
+estão riscados.
 
-## Associados — Pendências: painéis de revisão (`pendencias/revisao.mock.ts`)
+| Quadro                                         | nodeId              | Endpoint necessário                                                                                                     | Campos                                                                                           |
+| ---------------------------------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| PC-01 a PC-11 · lista, abas, filtros e estados | 86:14243 a 86:19597 | ~~`GET /api/v1/pendencias`~~ (resolvido: situação, busca, categoria, responsável, associado, período, ordem, contagens) | —                                                                                                |
+| PC-08 · pendência resolvida                    | 86:17920            | ~~resultado das ações~~ (resolvido: resolvida por pessoa ou pelo sistema, com o motivo)                                 | a resolução não entra no histórico do associado; só a correção de CPF/CNPJ entra                 |
+| RV-C1 a RV-C6 · contato e cadastro             | 89:19793 a 89:20190 | ~~correção do contato~~ (resolvido para "sem meio de contato": cadastra o contato pela API de associados)               | correção de endereço e de outros campos do cadastro pela pendência (a manual resolve com motivo) |
+| RV-D1 a RV-D6 · documento                      | 89:20214 a 89:20683 | ~~envio do documento faltante~~ (resolvido: vai para os documentos do associado e a pendência fecha sozinha)            | conferência e complemento do documento recebido antes de fechar a pendência                      |
+| RV-U1 e RV-U2 · UC                             | 89:20784, 89:20883  | `PUT /api/v1/associados/{id}/ucs/{ucId}` ligado à pendência                                                             | hoje a pendência de UC é manual e resolve com motivo                                             |
+| RV-X1 a RV-X3 · duplicidade                    | 89:20988 a 89:21146 | ~~`GET /api/v1/pendencias/{id}` com os cadastros e `POST …/correcao-documento`~~ (resolvido)                            | situação do cliente nos cadastros em conflito                                                    |
 
-| Quadro                             | nodeId              | Endpoint necessário                                                                                | Campos                                                                                                                                                                                                                          |
-| ---------------------------------- | ------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| RV-C1 a RV-C6 · contato e cadastro | 89:19793 a 89:20190 | `GET /api/v1/pendencias/{id}` e `POST /api/v1/pendencias/{id}/correcao`                            | resumo (documento mascarado, registro afetado, como foi identificada), `historico[]` do tratamento; correção: campo e valor. Pode reaproveitar `PUT /associados/{id}/contatos/{contatoId}` quando a pendência apontar o contato |
-| RV-D1 a RV-D6 · documento          | 89:20214 a 89:20683 | `POST /api/v1/pendencias/{id}/arquivo` (multipart), `POST .../conferencia`, `POST .../complemento` | documento solicitado (`titulo`, `descricao`, situação SOLICITADO, RECEBIDO, CONFERIDO, COMPLEMENTO), arquivo (`nome`, `tamanho`, quem enviou, quando, endereço da prévia), justificativa do complemento                         |
-| RV-U1 e RV-U2 · UC                 | 89:20784, 89:20883  | `PUT /api/v1/associados/{id}/ucs/{ucId}` (já existe) ligado à pendência                            | UCs do associado com a afetada marcada; distribuidora, endereço da instalação e CEP                                                                                                                                             |
-| RV-X1 a RV-X3 · duplicidade        | 89:20988 a 89:21146 | `GET /api/v1/pendencias/{id}/conflito` e `POST .../correcao-cpf`                                   | os dois cadastros (nome, CPF mascarado, origem e data do cadastro, situação, quantidade de UCs); CPF correto e motivo. Nada é mesclado                                                                                          |
-
-O arquivo enviado em RV-D fica só no navegador (endereço local para "Abrir prévia"). A zona de envio
-diz "PDF, JPG ou PNG — até 10 MB": no quadro ela repete o texto padrão do componente (".csv ou .xlsx —
-até 5 MB"), que contradiz a nota logo abaixo. `?simular=falha-revisao` força a falha de RV-C5.
+Abrir pendência manual: botão "Abrir pendência" (com `pendencias:tratar`); o protótipo não tem o quadro.
 
 ## Associados — Pendências e histórico: overlays (`pendencias/PendenciasPage.vue`, `historico/HistoricoAlteracoesPage.vue`)
 
