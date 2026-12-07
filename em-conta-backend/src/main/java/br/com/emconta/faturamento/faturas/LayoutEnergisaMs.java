@@ -298,61 +298,92 @@ final class LayoutEnergisaMs {
         }
 
         /**
-         * Quantidade (coluna "Quant." dos itens da fatura) da linha cujo item começa com {@code item}. Mais
-         * de uma linha: pendência (somar ou escolher não foi demonstrado). Nenhuma: nulo.
+         * Linhas dos itens da fatura cujo item começa com {@code item}: uma só, ou exatamente duas que se
+         * distinguem só pelo componente tarifário (uma terminada em "TUSD" e outra em "TE"). Qualquer outra
+         * repetição vira pendência, porque somar ou escolher não foi demonstrado. Nenhuma: lista vazia.
          */
-        BigDecimal quantidadeDoItem(String campo, String item) {
+        private List<Segmento> linhasDoItem(String campo, String item) {
             List<Segmento> linhas = segmentos.stream()
                     .filter(s -> s.pagina() == 1 && s.texto().startsWith(item))
                     .toList();
-            if (linhas.isEmpty()) {
-                return null;
+            if (linhas.size() <= 1 || separadasEmTusdETe(linhas, item)) {
+                return linhas;
             }
-            if (linhas.size() > 1) {
-                pendencias.put(campo, "Mais de uma linha \"" + item + "\" nos itens da fatura; confira no documento.");
-                return null;
+            pendencias.put(campo, "Mais de uma linha \"" + item + "\" nos itens da fatura; confira no documento.");
+            return null;
+        }
+
+        private static boolean separadasEmTusdETe(List<Segmento> linhas, String item) {
+            if (linhas.size() != 2) {
+                return false;
             }
-            Segmento r = linhas.getFirst();
-            List<String> quantidades = segmentos.stream()
-                    .filter(s ->
-                            s.pagina() == 1 && Math.abs(s.y() - r.y()) <= MESMA_LINHA && s.x() >= 180f && s.x() <= 215f)
+            List<String> componentes = linhas.stream()
+                    .map(s -> s.texto()
+                            .substring(item.length())
+                            .replaceFirst("^[\\s\\-–]+", "")
+                            .strip()
+                            .toUpperCase(Locale.ROOT))
+                    .sorted()
+                    .toList();
+            return componentes.equals(List.of("TE", "TUSD"));
+        }
+
+        /** Único valor no formato, na linha de {@code r}, entre {@code xMinimo} e {@code xMaximo}. */
+        private Optional<BigDecimal> naColuna(Segmento r, float xMinimo, float xMaximo, Pattern formato) {
+            List<String> achados = segmentos.stream()
+                    .filter(s -> s.pagina() == 1
+                            && Math.abs(s.y() - r.y()) <= MESMA_LINHA
+                            && s.x() >= xMinimo
+                            && s.x() <= xMaximo)
                     .map(Segmento::texto)
                     .toList();
-            if (quantidades.size() != 1
-                    || !VALOR.matcher(quantidades.getFirst()).matches()) {
-                pendencias.put(campo, "Quantidade de \"" + item + "\" não reconhecida; confira no documento.");
+            if (achados.size() != 1 || !formato.matcher(achados.getFirst()).matches()) {
+                return Optional.empty();
+            }
+            return Optional.of(valor(achados.getFirst()));
+        }
+
+        /**
+         * Quantidade (coluna "Quant." dos itens da fatura) da linha cujo item começa com {@code item}. Com o
+         * consumo separado em TUSD e TE, as duas quantidades medem a mesma energia: têm de ser iguais.
+         */
+        BigDecimal quantidadeDoItem(String campo, String item) {
+            List<Segmento> linhas = linhasDoItem(campo, item);
+            if (linhas == null || linhas.isEmpty()) {
                 return null;
             }
-            return valor(quantidades.getFirst());
+            BigDecimal quantidade = null;
+            for (Segmento r : linhas) {
+                Optional<BigDecimal> q = naColuna(r, 180f, 215f, VALOR);
+                if (q.isEmpty() || (quantidade != null && quantidade.compareTo(q.get()) != 0)) {
+                    pendencias.put(campo, "Quantidade de \"" + item + "\" não reconhecida; confira no documento.");
+                    return null;
+                }
+                quantidade = q.get();
+            }
+            return quantidade;
         }
 
         /**
          * Preço unitário com tributos (coluna "Preço unit (R$) com tributos" dos itens da fatura) da linha
-         * cujo item começa com {@code item}. No exemplo, o consumo vem numa linha só (TUSD e TE juntas); várias
-         * linhas ou preço em outro formato viram pendência, porque somá-las não foi demonstrado.
+         * cujo item começa com {@code item}. No exemplo, o consumo vem numa linha só (TUSD e TE juntas);
+         * quando vem em duas linhas, TUSD e TE, a tarifa é a soma dos dois preços.
          */
         BigDecimal precoDoItem(String campo, String item) {
-            List<Segmento> linhas = segmentos.stream()
-                    .filter(s -> s.pagina() == 1 && s.texto().startsWith(item))
-                    .toList();
-            if (linhas.isEmpty()) {
+            List<Segmento> linhas = linhasDoItem(campo, item);
+            if (linhas == null || linhas.isEmpty()) {
                 return null;
             }
-            if (linhas.size() > 1) {
-                pendencias.put(campo, "Mais de uma linha \"" + item + "\" nos itens da fatura; confira no documento.");
-                return null;
+            BigDecimal soma = BigDecimal.ZERO;
+            for (Segmento r : linhas) {
+                Optional<BigDecimal> p = naColuna(r, 215f, 250f, PRECO);
+                if (p.isEmpty()) {
+                    pendencias.put(campo, "Preço unitário de \"" + item + "\" não reconhecido; confira no documento.");
+                    return null;
+                }
+                soma = soma.add(p.get());
             }
-            Segmento r = linhas.getFirst();
-            List<String> precos = segmentos.stream()
-                    .filter(s ->
-                            s.pagina() == 1 && Math.abs(s.y() - r.y()) <= MESMA_LINHA && s.x() >= 215f && s.x() <= 250f)
-                    .map(Segmento::texto)
-                    .toList();
-            if (precos.size() != 1 || !PRECO.matcher(precos.getFirst()).matches()) {
-                pendencias.put(campo, "Preço unitário de \"" + item + "\" não reconhecido; confira no documento.");
-                return null;
-            }
-            return valor(precos.getFirst());
+            return soma;
         }
     }
 }

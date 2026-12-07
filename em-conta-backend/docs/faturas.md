@@ -91,7 +91,7 @@ dado aparece em outro lugar do documento, as duas fontes precisam coincidir:
 | Leitura (início e fim) | caixa "Datas de Leituras" | `dd/mm/aaaa` | "Leitura Anterior/Atual" da página 2 |
 | Consumo (kWh) | item "Consumo em kWh", coluna Quant. | `279,00` | coluna Consumo kWh da tabela do medidor |
 | Energia compensada (kWh) | item "Energia Atv Injetada …", coluna Quant. | `229,00` | — |
-| Tarifa (R$/kWh) | item "Consumo em kWh", coluna "Preço unit (R$) com tributos" (seis casas; TUSD e TE numa linha só, como no exemplo; várias linhas viram pendência) | `1,309830` | — |
+| Tarifa (R$/kWh) | item "Consumo em kWh", coluna "Preço unit (R$) com tributos" (seis casas; TUSD e TE numa linha só, como no exemplo; em duas linhas, terminadas em "TUSD" e "TE", soma os dois preços e exige quantidades iguais (amostra sintética); outras repetições viram pendência) | `1,309830` | — |
 
 "Referência: 08/2026" da página 2 é dos indicadores de qualidade e **não** é usada como competência.
 

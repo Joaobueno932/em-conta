@@ -91,6 +91,32 @@ class LayoutEnergisaMsTests {
     }
 
     @Test
+    void consumoSeparadoEmTusdETeSomaOsPrecos() throws Exception {
+        // Amostra sintética: o exemplo real traz uma linha só; aqui a mesma energia vem em duas linhas.
+        LayoutEnergisaMs.Extracao e = ler(PdfTeste.faturaEnergisa(
+                        consumoEmTusdETe("0,612340"),
+                        "1	28.0	384.0	4.0	{CONSUMO_TE}",
+                        "1	194.4	384.0	4.0	279,00",
+                        "1	221.2	384.0	4.0	0,697490"))
+                .orElseThrow();
+        assertThat(e.dados().tarifaKwh()).isEqualByComparingTo("1.309830");
+        assertThat(e.dados().consumoKwh()).isEqualByComparingTo("279");
+        assertThat(e.pendencias()).isEmpty();
+    }
+
+    @Test
+    void tusdETeComQuantidadesDiferentesFicamPendentes() throws Exception {
+        LayoutEnergisaMs.Extracao e = ler(PdfTeste.faturaEnergisa(
+                        consumoEmTusdETe("1,309830"),
+                        "1	28.0	384.0	4.0	{CONSUMO_TE}",
+                        "1	194.4	384.0	4.0	280,00",
+                        "1	221.2	384.0	4.0	0,697490"))
+                .orElseThrow();
+        assertThat(e.dados().consumoKwh()).isNull();
+        assertThat(e.pendencias()).containsKey("consumoKwh");
+    }
+
+    @Test
     void valorComSeparadorDeMilharNaoDemonstradoFicaPendente() throws Exception {
         LayoutEnergisaMs.Extracao e = ler(PdfTeste.faturaEnergisa(
                         Map.of("R$ 191,93", "R$ 1.191,93", "{TOTAL}", "1.191,93")))
@@ -103,6 +129,18 @@ class LayoutEnergisaMsTests {
     void documentoForaDoLayoutNaoEReconhecido() throws Exception {
         assertThat(ler(PdfTeste.comTexto("Unidade consumidora 1.234.567.890-12", "Outubro / 2026")))
                 .isEmpty();
+    }
+
+    /**
+     * Trocas que renomeiam a linha de consumo do exemplo para TUSD (com o preço dado) e criam a linha TE a
+     * partir do marcador. A ordem importa: as trocas também valem para os segmentos extras.
+     */
+    private static Map<String, String> consumoEmTusdETe(String precoTusd) {
+        Map<String, String> trocas = new java.util.LinkedHashMap<>();
+        trocas.put("Consumo em kWh", "Consumo em kWh TUSD");
+        trocas.put("{CONSUMO_TE}", "Consumo em kWh TE");
+        trocas.put("1,309830", precoTusd);
+        return trocas;
     }
 
     private java.util.Optional<LayoutEnergisaMs.Extracao> ler(byte[] pdf) throws IOException, LeituraPdf.Invalido {
