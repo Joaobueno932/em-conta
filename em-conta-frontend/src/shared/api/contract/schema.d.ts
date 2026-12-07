@@ -600,6 +600,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/oportunidades": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Oportunidades (até 500, as mais recentes na etapa primeiro) com busca e filtros (funil:consultar) */
+        get: operations["listarOportunidades"];
+        put?: never;
+        /** Cria a oportunidade; recusa a duplicidade sem criar nem sobrescrever nada (funil:editar) */
+        post: operations["criarOportunidade"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/oportunidades/{id}/tarefas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cria uma tarefa (funil:editar) */
+        post: operations["criarTarefaOportunidade"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/oportunidades/{id}/tarefas/{tarefaId}/conclusao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Conclui a tarefa (funil:editar) */
+        post: operations["concluirTarefaOportunidade"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/oportunidades/{id}/perda": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Marca como perdida, com o motivo (funil:editar) */
+        post: operations["marcarOportunidadePerdida"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/oportunidades/{id}/negociacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Inicia a negociação; exige responsável (funil:editar) */
+        post: operations["iniciarNegociacao"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/oportunidades/{id}/nao-encaixa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Registra que não se encaixa, com o critério e a evidência (funil:editar) */
+        post: operations["registrarNaoEncaixa"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/oportunidades/{id}/contrato": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Liga o contrato gerado em Contratos: a oportunidade passa a Pendente assinatura (funil:editar) */
+        post: operations["ligarContratoOportunidade"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notificacoes/{id}/leitura": {
         parameters: {
             query?: never;
@@ -1840,6 +1960,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/oportunidades/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Oportunidade com tarefas e histórico (funil:consultar) */
+        get: operations["obterOportunidade"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notificacoes": {
         parameters: {
             query?: never;
@@ -1934,6 +2071,40 @@ export interface paths {
         };
         /** Um registro do histórico, para o detalhe (associados:consultar-historico) */
         get: operations["obterRegistroHistorico"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/funil/resumo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Visão geral das oportunidades criadas no período (funil:consultar) */
+        get: operations["resumirFunil"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/funil/configuracao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Etapas, motivos de perda e critérios de "não se encaixa" (funil:consultar) */
+        get: operations["obterConfiguracaoFunil"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3499,6 +3670,127 @@ export interface components {
             /** Format: int32 */
             associadosConferidos: number;
         };
+        NovaOportunidadeRequest: {
+            nome: string;
+            telefone: string;
+            cpf?: string;
+            email?: string;
+            /** @enum {string} */
+            origem: "WHATSAPP" | "LP" | "INDICACAO";
+            /** Format: int64 */
+            responsavelId?: number;
+        };
+        AutorOportunidade: {
+            /** Format: int64 */
+            id: number;
+            nome: string;
+        };
+        EventoOportunidade: {
+            /** @enum {string} */
+            tipo: "ETAPA" | "NOTA" | "ATIVIDADE";
+            etapa?: string;
+            texto: string;
+            corpo?: string;
+            /** @description Ausente: o sistema */
+            autor?: components["schemas"]["AutorOportunidade"];
+            /** Format: date-time */
+            ocorridoEm: string;
+        };
+        Oportunidade: {
+            /** Format: int64 */
+            id: number;
+            /** @example OP-0001 */
+            codigo: string;
+            nome: string;
+            /** @description Somente dígitos, com DDD */
+            telefone: string;
+            cpfMascarado?: string;
+            email?: string;
+            /** @enum {string} */
+            origem: "WHATSAPP" | "LP" | "INDICACAO";
+            responsavel?: components["schemas"]["AutorOportunidade"];
+            /** @description Código da etapa (ConfiguracaoFunil) */
+            etapa: string;
+            /** Format: date-time */
+            etapaDesde: string;
+            /** Format: int64 */
+            motivoPerdaId?: number;
+            /** Format: int64 */
+            criterioId?: number;
+            /** @description Observação da perda ou evidência do "não se encaixa" */
+            resultadoTexto?: string;
+            /** Format: date-time */
+            resultadoEm?: string;
+            /** Format: int64 */
+            contratoId?: number;
+            /**
+             * Format: int64
+             * @description Preenchido na conversão (contrato assinado)
+             */
+            associadoId?: number;
+            pendencia?: string;
+            /** Format: date-time */
+            criadoEm: string;
+            /** Format: int64 */
+            versao: number;
+            tarefas: components["schemas"]["TarefaOportunidade"][];
+            /** @description Vazio na lista */
+            eventos: components["schemas"]["EventoOportunidade"][];
+        };
+        TarefaOportunidade: {
+            /** Format: int64 */
+            id: number;
+            titulo: string;
+            descricao?: string;
+            /** Format: date */
+            prazo: string;
+            responsavel: components["schemas"]["AutorOportunidade"];
+            /** Format: date-time */
+            concluidaEm?: string;
+        };
+        TarefaOportunidadeRequest: {
+            titulo: string;
+            descricao?: string;
+            /** Format: date */
+            prazo: string;
+            /**
+             * Format: int64
+             * @description Ausente: quem cria
+             */
+            responsavelId?: number;
+        };
+        PerdaOportunidadeRequest: {
+            /** Format: int64 */
+            versao: number;
+            /** Format: int64 */
+            motivoId: number;
+            observacao?: string;
+        };
+        NegociacaoOportunidadeRequest: {
+            /** Format: int64 */
+            versao: number;
+            /**
+             * Format: int64
+             * @description Ausente: mantém o responsável atual
+             */
+            responsavelId?: number;
+        };
+        NaoEncaixaOportunidadeRequest: {
+            /** Format: int64 */
+            versao: number;
+            /** Format: int64 */
+            criterioId: number;
+            evidencia: string;
+        };
+        ContratoOportunidadeRequest: {
+            /** Format: int64 */
+            versao: number;
+            /**
+             * Format: int64
+             * @description Contrato gerado em Contratos
+             */
+            contratoId: number;
+        };
         InstituicaoRequest: {
             nome: string;
         };
@@ -4437,6 +4729,56 @@ export interface components {
             referencia?: string;
             autor: components["schemas"]["Autor"];
             alteracoes: components["schemas"]["AlteracaoHistorico"][];
+        };
+        /** @description Oportunidades criadas no período */
+        ResumoFunil: {
+            /** Format: int64 */
+            entradas: number;
+            /** Format: int64 */
+            convertidas: number;
+            /** Format: int64 */
+            abertas: number;
+            /** Format: int64 */
+            perdidas: number;
+            /** Format: int64 */
+            naoEncaixam: number;
+            /** Format: int64 */
+            alcancaramNegociacao: number;
+            /** Format: int64 */
+            alcancaramPendente: number;
+            /** @description Por rótulo do motivo */
+            perdas: {
+                [key: string]: number;
+            };
+            /** @description Por rótulo de resumo do critério */
+            naoEncaixa: {
+                [key: string]: number;
+            };
+            /** @description Por código da etapa */
+            porEtapa: {
+                [key: string]: number;
+            };
+        };
+        ConfiguracaoFunil: {
+            etapas: components["schemas"]["EtapaFunil"][];
+            motivosPerda: components["schemas"]["ItemFunil"][];
+            criterios: components["schemas"]["ItemFunil"][];
+        };
+        EtapaFunil: {
+            codigo: string;
+            rotulo: string;
+            /** Format: int32 */
+            ordem: number;
+            /** @description Resultado final: não volta ao funil */
+            resultado: boolean;
+        };
+        /** @description Motivo de perda ou critério de "não se encaixa" */
+        ItemFunil: {
+            /** Format: int64 */
+            id: number;
+            rotulo: string;
+            /** @description Rótulo na visão geral */
+            rotuloResumo: string;
         };
         FazendaResumo: {
             /** Format: int64 */
@@ -6400,6 +6742,228 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VerificacaoPendencias"];
+                };
+            };
+        };
+    };
+    listarOportunidades: {
+        parameters: {
+            query?: {
+                busca?: string;
+                etapa?: string[];
+                origem?: ("WHATSAPP" | "LP" | "INDICACAO")[];
+                responsavelId?: number[];
+                /** @description Com tarefa aberta ou vencida */
+                tarefas?: "PENDENTE" | "VENCIDA";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Oportunidade"][];
+                };
+            };
+        };
+    };
+    criarOportunidade: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NovaOportunidadeRequest"];
+            };
+        };
+        responses: {
+            /** @description Criada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Oportunidade"];
+                };
+            };
+            /** @description DUPLICIDADE (associado com o telefone ou o CPF, ou oportunidade aberta com o telefone) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Oportunidade"];
+                };
+            };
+        };
+    };
+    criarTarefaOportunidade: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TarefaOportunidadeRequest"];
+            };
+        };
+        responses: {
+            /** @description Criada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Oportunidade"];
+                };
+            };
+        };
+    };
+    concluirTarefaOportunidade: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                tarefaId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description TAREFA_NAO_ENCONTRADA */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Oportunidade"];
+                };
+            };
+        };
+    };
+    marcarOportunidadePerdida: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PerdaOportunidadeRequest"];
+            };
+        };
+        responses: {
+            /** @description RESULTADO_FINAL ou CONFLITO_CONCORRENTE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Oportunidade"];
+                };
+            };
+        };
+    };
+    iniciarNegociacao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NegociacaoOportunidadeRequest"];
+            };
+        };
+        responses: {
+            /** @description ETAPA_INVALIDA, RESULTADO_FINAL ou CONFLITO_CONCORRENTE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Oportunidade"];
+                };
+            };
+        };
+    };
+    registrarNaoEncaixa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NaoEncaixaOportunidadeRequest"];
+            };
+        };
+        responses: {
+            /** @description RESULTADO_FINAL ou CONFLITO_CONCORRENTE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Oportunidade"];
+                };
+            };
+        };
+    };
+    ligarContratoOportunidade: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContratoOportunidadeRequest"];
+            };
+        };
+        responses: {
+            /** @description CONTRATO_NAO_ENCONTRADO */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Oportunidade"];
+                };
+            };
+            /** @description ETAPA_INVALIDA, CONTRATO_ENCERRADO, CONTRATO_JA_LIGADO, RESULTADO_FINAL ou CONFLITO_CONCORRENTE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Oportunidade"];
                 };
             };
         };
@@ -9032,6 +9596,28 @@ export interface operations {
             };
         };
     };
+    obterOportunidade: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OPORTUNIDADE_NAO_ENCONTRADA */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Oportunidade"];
+                };
+            };
+        };
+    };
     listarNotificacoes: {
         parameters: {
             query?: {
@@ -9172,6 +9758,51 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RegistroHistoricoGeral"];
+                };
+            };
+        };
+    };
+    resumirFunil: {
+        parameters: {
+            query: {
+                inicio: string;
+                fim: string;
+                responsavelId?: number;
+                origem?: "WHATSAPP" | "LP" | "INDICACAO";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResumoFunil"];
+                };
+            };
+        };
+    };
+    obterConfiguracaoFunil: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfiguracaoFunil"];
                 };
             };
         };

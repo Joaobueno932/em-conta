@@ -141,6 +141,20 @@ public class CatalogoAssociados {
                 .list();
     }
 
+    /** Associado com exatamente este CPF/CNPJ (com ou sem pontuação). */
+    @Transactional(readOnly = true)
+    public Optional<ResumoAssociado> porDocumento(String documento) {
+        String normalizado =
+                documento == null ? "" : Documentos.normalizar(documento).toUpperCase(Locale.ROOT);
+        if (normalizado.isEmpty()) {
+            return Optional.empty();
+        }
+        return jdbc.sql(SELECT + " where a.documento = :documento")
+                .param("documento", normalizado)
+                .query(CatalogoAssociados::resumo)
+                .optional();
+    }
+
     /**
      * Critério de consulta (projeção só de ids) para outro módulo filtrar pelo nome do associado sem
      * conhecer a tabela: {@code subconsulta} é um SELECT de ids, a ser usado em {@code coluna in (...)}, e

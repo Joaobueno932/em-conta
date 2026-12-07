@@ -48,6 +48,8 @@ public enum Perfil {
                     Permissao.CONTRATOS_CONSULTAR,
                     Permissao.CONTRATOS_ENVIAR,
                     Permissao.CONTRATOS_CANCELAR,
+                    Permissao.FUNIL_CONSULTAR,
+                    Permissao.FUNIL_EDITAR,
                     Permissao.PENDENCIAS_CONSULTAR,
                     Permissao.PENDENCIAS_TRATAR,
                     Permissao.FATURAS_CONCESSIONARIA_CONSULTAR,

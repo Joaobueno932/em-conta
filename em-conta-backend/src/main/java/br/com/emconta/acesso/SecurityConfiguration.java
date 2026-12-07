@@ -228,6 +228,17 @@ class SecurityConfiguration {
             auth.requestMatchers(HttpMethod.POST, "/api/v1/contratos/*/cancelamento")
                     .hasAuthority(Permissao.CONTRATOS_CANCELAR.autoridade());
 
+            // Funil de vendas (M10).
+            auth.requestMatchers(
+                            HttpMethod.GET,
+                            "/api/v1/oportunidades",
+                            "/api/v1/oportunidades/*",
+                            "/api/v1/funil/resumo",
+                            "/api/v1/funil/configuracao")
+                    .hasAuthority(Permissao.FUNIL_CONSULTAR.autoridade());
+            auth.requestMatchers(HttpMethod.POST, "/api/v1/oportunidades", "/api/v1/oportunidades/**")
+                    .hasAuthority(Permissao.FUNIL_EDITAR.autoridade());
+
             // Pendências cadastrais (M7).
             auth.requestMatchers(HttpMethod.GET, "/api/v1/pendencias", "/api/v1/pendencias/*")
                     .hasAuthority(Permissao.PENDENCIAS_CONSULTAR.autoridade());

@@ -47,6 +47,10 @@
       "description": "Verificações técnicas"
     },
     {
+      "name": "Funil",
+      "description": "Funil de vendas: oportunidades, etapas, resultado e visão geral"
+    },
+    {
       "name": "Contratos",
       "description": "Contratos, assinatura eletrônica e cancelamento"
     },
@@ -2299,6 +2303,395 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/VerificacaoPendencias"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/oportunidades": {
+      "get": {
+        "tags": [
+          "Funil"
+        ],
+        "summary": "Oportunidades (até 500, as mais recentes na etapa primeiro) com busca e filtros (funil:consultar)",
+        "operationId": "listarOportunidades",
+        "parameters": [
+          {
+            "name": "busca",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "minLength": 0
+            }
+          },
+          {
+            "name": "etapa",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "origem",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "WHATSAPP",
+                  "LP",
+                  "INDICACAO"
+                ]
+              }
+            }
+          },
+          {
+            "name": "responsavelId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int64"
+              }
+            }
+          },
+          {
+            "name": "tarefas",
+            "in": "query",
+            "description": "Com tarefa aberta ou vencida",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Com tarefa aberta ou vencida",
+              "enum": [
+                "PENDENTE",
+                "VENCIDA"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Oportunidade"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Funil"
+        ],
+        "summary": "Cria a oportunidade; recusa a duplicidade sem criar nem sobrescrever nada (funil:editar)",
+        "operationId": "criarOportunidade",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NovaOportunidadeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Criada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Oportunidade"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "DUPLICIDADE (associado com o telefone ou o CPF, ou oportunidade aberta com o telefone)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Oportunidade"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/oportunidades/{id}/tarefas": {
+      "post": {
+        "tags": [
+          "Funil"
+        ],
+        "summary": "Cria uma tarefa (funil:editar)",
+        "operationId": "criarTarefaOportunidade",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TarefaOportunidadeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Criada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Oportunidade"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/oportunidades/{id}/tarefas/{tarefaId}/conclusao": {
+      "post": {
+        "tags": [
+          "Funil"
+        ],
+        "summary": "Conclui a tarefa (funil:editar)",
+        "operationId": "concluirTarefaOportunidade",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "tarefaId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "TAREFA_NAO_ENCONTRADA",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Oportunidade"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/oportunidades/{id}/perda": {
+      "post": {
+        "tags": [
+          "Funil"
+        ],
+        "summary": "Marca como perdida, com o motivo (funil:editar)",
+        "operationId": "marcarOportunidadePerdida",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PerdaOportunidadeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "409": {
+            "description": "RESULTADO_FINAL ou CONFLITO_CONCORRENTE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Oportunidade"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/oportunidades/{id}/negociacao": {
+      "post": {
+        "tags": [
+          "Funil"
+        ],
+        "summary": "Inicia a negociação; exige responsável (funil:editar)",
+        "operationId": "iniciarNegociacao",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NegociacaoOportunidadeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "409": {
+            "description": "ETAPA_INVALIDA, RESULTADO_FINAL ou CONFLITO_CONCORRENTE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Oportunidade"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/oportunidades/{id}/nao-encaixa": {
+      "post": {
+        "tags": [
+          "Funil"
+        ],
+        "summary": "Registra que não se encaixa, com o critério e a evidência (funil:editar)",
+        "operationId": "registrarNaoEncaixa",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NaoEncaixaOportunidadeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "409": {
+            "description": "RESULTADO_FINAL ou CONFLITO_CONCORRENTE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Oportunidade"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/oportunidades/{id}/contrato": {
+      "post": {
+        "tags": [
+          "Funil"
+        ],
+        "summary": "Liga o contrato gerado em Contratos: a oportunidade passa a Pendente assinatura (funil:editar)",
+        "operationId": "ligarContratoOportunidade",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContratoOportunidadeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "404": {
+            "description": "CONTRATO_NAO_ENCONTRADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Oportunidade"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ETAPA_INVALIDA, CONTRATO_ENCERRADO, CONTRATO_JA_LIGADO, RESULTADO_FINAL ou CONFLITO_CONCORRENTE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Oportunidade"
                 }
               }
             }
@@ -6418,6 +6811,38 @@
         }
       }
     },
+    "/api/v1/oportunidades/{id}": {
+      "get": {
+        "tags": [
+          "Funil"
+        ],
+        "summary": "Oportunidade com tarefas e histórico (funil:consultar)",
+        "operationId": "obterOportunidade",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "OPORTUNIDADE_NAO_ENCONTRADA",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Oportunidade"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/notificacoes": {
       "get": {
         "tags": [
@@ -6758,6 +7183,90 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RegistroHistoricoGeral"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/funil/resumo": {
+      "get": {
+        "tags": [
+          "Funil"
+        ],
+        "summary": "Visão geral das oportunidades criadas no período (funil:consultar)",
+        "operationId": "resumirFunil",
+        "parameters": [
+          {
+            "name": "inicio",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "fim",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "responsavelId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "origem",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "WHATSAPP",
+                "LP",
+                "INDICACAO"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResumoFunil"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/funil/configuracao": {
+      "get": {
+        "tags": [
+          "Funil"
+        ],
+        "summary": "Etapas, motivos de perda e critérios de \"não se encaixa\" (funil:consultar)",
+        "operationId": "obterConfiguracaoFunil",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfiguracaoFunil"
                 }
               }
             }
@@ -11133,6 +11642,346 @@
           "associadosConferidos"
         ]
       },
+      "NovaOportunidadeRequest": {
+        "type": "object",
+        "properties": {
+          "nome": {
+            "type": "string",
+            "maxLength": 400,
+            "minLength": 0
+          },
+          "telefone": {
+            "type": "string",
+            "maxLength": 30,
+            "minLength": 0
+          },
+          "cpf": {
+            "type": "string",
+            "maxLength": 30,
+            "minLength": 0
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "minLength": 0
+          },
+          "origem": {
+            "type": "string",
+            "enum": [
+              "WHATSAPP",
+              "LP",
+              "INDICACAO"
+            ]
+          },
+          "responsavelId": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "nome",
+          "origem",
+          "telefone"
+        ]
+      },
+      "AutorOportunidade": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nome": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "nome"
+        ]
+      },
+      "EventoOportunidade": {
+        "type": "object",
+        "properties": {
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "ETAPA",
+              "NOTA",
+              "ATIVIDADE"
+            ]
+          },
+          "etapa": {
+            "type": "string"
+          },
+          "texto": {
+            "type": "string"
+          },
+          "corpo": {
+            "type": "string"
+          },
+          "autor": {
+            "$ref": "#/components/schemas/AutorOportunidade",
+            "description": "Ausente: o sistema"
+          },
+          "ocorridoEm": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "ocorridoEm",
+          "texto",
+          "tipo"
+        ]
+      },
+      "Oportunidade": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "codigo": {
+            "type": "string",
+            "example": "OP-0001"
+          },
+          "nome": {
+            "type": "string"
+          },
+          "telefone": {
+            "type": "string",
+            "description": "Somente dígitos, com DDD"
+          },
+          "cpfMascarado": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "origem": {
+            "type": "string",
+            "enum": [
+              "WHATSAPP",
+              "LP",
+              "INDICACAO"
+            ]
+          },
+          "responsavel": {
+            "$ref": "#/components/schemas/AutorOportunidade"
+          },
+          "etapa": {
+            "type": "string",
+            "description": "Código da etapa (ConfiguracaoFunil)"
+          },
+          "etapaDesde": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "motivoPerdaId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "criterioId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "resultadoTexto": {
+            "type": "string",
+            "description": "Observação da perda ou evidência do \"não se encaixa\""
+          },
+          "resultadoEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "contratoId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "associadoId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Preenchido na conversão (contrato assinado)"
+          },
+          "pendencia": {
+            "type": "string"
+          },
+          "criadoEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "versao": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tarefas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TarefaOportunidade"
+            }
+          },
+          "eventos": {
+            "type": "array",
+            "description": "Vazio na lista",
+            "items": {
+              "$ref": "#/components/schemas/EventoOportunidade"
+            }
+          }
+        },
+        "required": [
+          "codigo",
+          "criadoEm",
+          "etapa",
+          "etapaDesde",
+          "eventos",
+          "id",
+          "nome",
+          "origem",
+          "tarefas",
+          "telefone",
+          "versao"
+        ]
+      },
+      "TarefaOportunidade": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "titulo": {
+            "type": "string"
+          },
+          "descricao": {
+            "type": "string"
+          },
+          "prazo": {
+            "type": "string",
+            "format": "date"
+          },
+          "responsavel": {
+            "$ref": "#/components/schemas/AutorOportunidade"
+          },
+          "concluidaEm": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "prazo",
+          "responsavel",
+          "titulo"
+        ]
+      },
+      "TarefaOportunidadeRequest": {
+        "type": "object",
+        "properties": {
+          "titulo": {
+            "type": "string",
+            "maxLength": 240,
+            "minLength": 0
+          },
+          "descricao": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 0
+          },
+          "prazo": {
+            "type": "string",
+            "format": "date"
+          },
+          "responsavelId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Ausente: quem cria"
+          }
+        },
+        "required": [
+          "prazo",
+          "titulo"
+        ]
+      },
+      "PerdaOportunidadeRequest": {
+        "type": "object",
+        "properties": {
+          "versao": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "motivoId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "observacao": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "motivoId",
+          "versao"
+        ]
+      },
+      "NegociacaoOportunidadeRequest": {
+        "type": "object",
+        "properties": {
+          "versao": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "responsavelId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Ausente: mantém o responsável atual"
+          }
+        },
+        "required": [
+          "versao"
+        ]
+      },
+      "NaoEncaixaOportunidadeRequest": {
+        "type": "object",
+        "properties": {
+          "versao": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "criterioId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "evidencia": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "criterioId",
+          "evidencia",
+          "versao"
+        ]
+      },
+      "ContratoOportunidadeRequest": {
+        "type": "object",
+        "properties": {
+          "versao": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "contratoId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Contrato gerado em Contratos"
+          }
+        },
+        "required": [
+          "contratoId",
+          "versao"
+        ]
+      },
       "InstituicaoRequest": {
         "type": "object",
         "properties": {
@@ -13926,6 +14775,151 @@
           "evento",
           "id",
           "ocorridoEm"
+        ]
+      },
+      "ResumoFunil": {
+        "type": "object",
+        "description": "Oportunidades criadas no período",
+        "properties": {
+          "entradas": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "convertidas": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "abertas": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "perdidas": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "naoEncaixam": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "alcancaramNegociacao": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "alcancaramPendente": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "perdas": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "Por rótulo do motivo"
+          },
+          "naoEncaixa": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "Por rótulo de resumo do critério"
+          },
+          "porEtapa": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "Por código da etapa"
+          }
+        },
+        "required": [
+          "abertas",
+          "alcancaramNegociacao",
+          "alcancaramPendente",
+          "convertidas",
+          "entradas",
+          "naoEncaixa",
+          "naoEncaixam",
+          "perdas",
+          "perdidas",
+          "porEtapa"
+        ]
+      },
+      "ConfiguracaoFunil": {
+        "type": "object",
+        "properties": {
+          "etapas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EtapaFunil"
+            }
+          },
+          "motivosPerda": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ItemFunil"
+            }
+          },
+          "criterios": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ItemFunil"
+            }
+          }
+        },
+        "required": [
+          "criterios",
+          "etapas",
+          "motivosPerda"
+        ]
+      },
+      "EtapaFunil": {
+        "type": "object",
+        "properties": {
+          "codigo": {
+            "type": "string"
+          },
+          "rotulo": {
+            "type": "string"
+          },
+          "ordem": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "resultado": {
+            "type": "boolean",
+            "description": "Resultado final: não volta ao funil"
+          }
+        },
+        "required": [
+          "codigo",
+          "ordem",
+          "resultado",
+          "rotulo"
+        ]
+      },
+      "ItemFunil": {
+        "type": "object",
+        "description": "Motivo de perda ou critério de \"não se encaixa\"",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "rotulo": {
+            "type": "string"
+          },
+          "rotuloResumo": {
+            "type": "string",
+            "description": "Rótulo na visão geral"
+          }
+        },
+        "required": [
+          "id",
+          "rotulo",
+          "rotuloResumo"
         ]
       },
       "FazendaResumo": {

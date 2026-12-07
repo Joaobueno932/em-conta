@@ -54,6 +54,10 @@ public enum Permissao {
     CONTRATOS_ENVIAR("contratos:enviar"),
     /** Cancelar a solicitação de assinatura ainda não concluída. */
     CONTRATOS_CANCELAR("contratos:cancelar"),
+    /** Funil de vendas: oportunidades, detalhe, visão geral e a configuração (etapas, motivos e critérios). */
+    FUNIL_CONSULTAR("funil:consultar"),
+    /** Criar oportunidades, movê-las no funil, ligar o contrato, registrar o resultado e as tarefas. */
+    FUNIL_EDITAR("funil:editar"),
     /** Pendências cadastrais: lista, detalhe e tratamento registrado. */
     PENDENCIAS_CONSULTAR("pendencias:consultar"),
     /**
