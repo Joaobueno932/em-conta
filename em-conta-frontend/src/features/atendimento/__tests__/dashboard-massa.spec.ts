@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { apiFalsa, montarApp, usuarioAtual } from '@/test/api-falsa'
 import { jsonResponse } from '@/test/render-with-providers'
 
-const tempos = { esperaMedia: 225, primeiraRespostaMedia: 80, duracaoMedia: 690 }
+const tempos = { esperaMedia: 225, primeiraRespostaMedia: 80, respostaMedia: 95, duracaoMedia: 690 }
 const aoVivo = {
   calculadoEm: '2026-12-05T15:00:00Z',
   emEspera: 2,
@@ -101,7 +101,7 @@ describe('Dashboard de atendimento (DA-01..DA-04)', () => {
     await montarApp(fetchFn, '/atendimento/dashboard?aba=historico')
     const linha = () => screen.getByRole('row', { name: /Paula Martins/ })
     await waitFor(() => expect(linha().textContent).toContain('9'))
-    expect(screen.getByText('definição pendente')).toBeTruthy()
+    expect(screen.getByText('cliente → próxima resposta')).toBeTruthy()
 
     await fireEvent.update(screen.getByLabelText('Setor'), '1')
     await waitFor(() => expect(linha().textContent).toMatch(/Paula Martins\s*4/))

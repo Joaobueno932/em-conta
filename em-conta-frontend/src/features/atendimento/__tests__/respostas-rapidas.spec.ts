@@ -11,12 +11,7 @@ const ATENDIMENTO = [
   'atendimento:transferir',
   'atendimento:encerrar',
 ]
-const CATALOGO = [
-  'respostas-rapidas:consultar',
-  'respostas-rapidas:cadastrar',
-  'respostas-rapidas:editar',
-  'respostas-rapidas:alterar-situacao',
-]
+const CATALOGO = ['respostas-rapidas:consultar', 'atendimento:gerenciar-respostas']
 const EU = { id: 8, nome: 'Pessoa adm@x.br' }
 const BASE = '/api/v1/atendimento'
 const RR = `${BASE}/respostas-rapidas`
@@ -28,6 +23,7 @@ function resposta(sobrescrever: Record<string, unknown> = {}) {
     atalho: 'segunda-via',
     conteudo: 'Olá!\nSegue a segunda via 😊',
     ativa: true,
+    pessoal: false,
     versao: 0,
     criadoEm: '2026-10-29T12:00:00Z',
     criadoPor: EU,
@@ -386,7 +382,35 @@ describe('Catálogo de respostas rápidas', () => {
       titulo: 'Boas-vindas',
       atalho: '/Ola',
       conteudo: 'Linha 1\nLinha 2',
+      pessoal: false,
     })
+  })
+
+  it('sem gerenciar as da equipe, cria só pessoais e não altera as compartilhadas', async () => {
+    const corpos: unknown[] = []
+    const { fetchFn } = apiFalsa(
+      rotas(['respostas-rapidas:consultar', ...ATENDIMENTO], {
+        [`GET ${RR}`]: () =>
+          pagina([
+            resposta(),
+            resposta({ id: 6, titulo: 'Minha', atalho: 'minha', pessoal: true }),
+          ]),
+        [`POST ${RR}`]: (init) => {
+          corpos.push(JSON.parse(String(init?.body)))
+          return jsonResponse(resposta({ id: 7, pessoal: true }), 201)
+        },
+      }),
+    )
+    await montarApp(fetchFn, '/atendimento/respostas-rapidas')
+    expect(await screen.findByRole('button', { name: 'Editar Minha' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Editar Segunda via' })).not.toBeInTheDocument()
+    await fireEvent.click(screen.getByRole('button', { name: 'Nova resposta' }))
+    expect(screen.getByText(/Respostas novas ficam pessoais/)).toBeInTheDocument()
+    await fireEvent.update(screen.getByLabelText(/^Título/), 'Retorno')
+    await fireEvent.update(screen.getByLabelText(/^Atalho/), 'retorno')
+    await fireEvent.update(screen.getByLabelText(/^Texto/), 'Já retorno')
+    await fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
+    await waitFor(() => expect(corpos).toEqual([expect.objectContaining({ pessoal: true })]))
   })
 
   it('edição em conflito pede para recarregar', async () => {

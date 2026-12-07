@@ -60,7 +60,7 @@ function rotas(det: unknown, permissoes = TODAS, adicionais: Rotas = {}): Rotas 
     ...csrf(),
     'GET /api/v1/auth/sessao': () => jsonResponse(usuarioAtual('adm@x.br', permissoes)),
     [`GET ${BASE}/canal`]: () => jsonResponse({ canal: 'WHATSAPP', configurado: true }),
-    [`GET ${BASE}/presenca`]: () => jsonResponse({ disponivel: true }),
+    [`GET ${BASE}/presenca`]: () => jsonResponse({ disponivel: true, situacao: 'DISPONIVEL' }),
     [`GET ${BASE}/atendimentos`]: () =>
       jsonResponse({
         itens: [resumo()],

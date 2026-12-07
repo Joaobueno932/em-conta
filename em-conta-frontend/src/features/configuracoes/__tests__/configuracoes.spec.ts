@@ -1,10 +1,8 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/vue'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import { apiFalsa, csrf, montarApp, usuarioAtual } from '@/test/api-falsa'
 import { jsonResponse } from '@/test/render-with-providers'
-
-import { reiniciarConfiguracoesDemo } from '../configuracoes.mock'
 
 const ADMIN = [
   'usuarios:consultar',
@@ -73,10 +71,6 @@ const api = (permissoes = ADMIN, extras: Parameters<typeof apiFalsa>[0] = {}) =>
       ]),
   })
 
-beforeEach(() => {
-  reiniciarConfiguracoesDemo()
-})
-
 describe('Configurações (CF-06..CF-13, CF-XX)', () => {
   it('perfil restrito só vê as seções pessoais (CF-09)', async () => {
     await montarApp(api([]).fetchFn, '/configuracoes/conta')
@@ -128,6 +122,18 @@ describe('Configurações (CF-06..CF-13, CF-XX)', () => {
       'GET /api/v1/auditoria': () =>
         paginaAuditoria([
           {
+            tipo: 'SEGURANCA',
+            id: 9,
+            ocorridoEm: '2026-12-05T14:00:00Z',
+            autor,
+            area: 'SEGURANCA',
+            acao: 'PERFIS_ALTERADOS',
+            referencia: 'USUARIO:7',
+            referenciaRotulo: 'Pessoa b@x.br',
+            detalhes: 'ADMINISTRADOR',
+          },
+          {
+            tipo: 'CONFIGURACOES',
             id: 9,
             ocorridoEm: '2026-12-05T13:00:00Z',
             autor,
@@ -141,6 +147,7 @@ describe('Configurações (CF-06..CF-13, CF-XX)', () => {
             justificativa: 'Ajuste da coordenação',
           },
           {
+            tipo: 'CONFIGURACOES',
             id: 1,
             ocorridoEm: '2026-12-05T12:00:00Z',
             area: 'PARAMETROS',
@@ -180,6 +187,10 @@ describe('Configurações (CF-06..CF-13, CF-XX)', () => {
     expect(await screen.findByText('Alterou lembrete de assinatura pendente')).toBeInTheDocument()
     expect(screen.getByText('Definiu o valor inicial')).toBeInTheDocument()
     expect(screen.getByText('Sistema')).toBeInTheDocument()
+    // Auditoria unificada: o evento de segurança aparece junto, com o rótulo da tela.
+    expect(screen.getByText('Alterou perfis')).toBeInTheDocument()
+    expect(screen.getByText('Pessoa b@x.br')).toBeInTheDocument()
+    expect(screen.getByRole('combobox')).toHaveDisplayValue('Todos os tipos')
   })
 
   it('empresa vazia pede preenchimento e mostra o erro de campo da API (CF-06, CF-07)', async () => {
@@ -196,13 +207,13 @@ describe('Configurações (CF-06..CF-13, CF-XX)', () => {
     await montarApp(fetchFn, '/configuracoes/empresa')
     expect(await screen.findByText(/ainda não foram preenchidos/)).toBeInTheDocument()
     await fireEvent.click(screen.getByRole('button', { name: /Editar/ }))
-    await fireEvent.update(screen.getByLabelText('Razão social'), 'Em Conta Energia Ltda')
-    await fireEvent.update(screen.getByLabelText('CNPJ'), '11.222.333/0001-80')
+    await fireEvent.update(screen.getByLabelText(/Razão social/), 'Em Conta Energia Ltda')
+    await fireEvent.update(screen.getByLabelText(/^CNPJ/), '11.222.333/0001-80')
     await fireEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }))
     expect(await screen.findByText('Informe um CNPJ válido.')).toBeInTheDocument()
     expect(corpos[0]).toMatchObject({ versao: 0, razaoSocial: 'Em Conta Energia Ltda' })
 
-    await fireEvent.update(screen.getByLabelText('CNPJ'), '11.222.333/0001-81')
+    await fireEvent.update(screen.getByLabelText(/^CNPJ/), '11.222.333/0001-81')
     await fireEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }))
     expect(await screen.findByText('Dados da empresa salvos')).toBeInTheDocument()
     expect(await screen.findByText('11.222.333/0001-81')).toBeInTheDocument()
@@ -245,14 +256,43 @@ describe('Configurações (CF-06..CF-13, CF-XX)', () => {
     expect(screen.getByRole('button', { name: /Enviar foto/ })).toBeInTheDocument()
   })
 
-  it('preferência obrigatória não desliga; as demais salvam na hora (CF-10)', async () => {
-    await montarApp(api().fetchFn, '/configuracoes/preferencias')
-    expect(await screen.findByRole('switch', { name: 'Falha de integração' })).toBeDisabled()
-    const pagamento = screen.getByRole('switch', { name: 'Pagamento confirmado' })
-    expect(pagamento.getAttribute('aria-checked')).toBe('false')
-    await fireEvent.click(pagamento)
+  it('preferência obrigatória não desliga; as demais salvam na hora pela API (CF-10)', async () => {
+    const tipos = [
+      ['ATENDIMENTO_TRANSFERIDO', 'Atendimento transferido para você', false],
+      ['MENCAO_EM_NOTA', 'Menção em nota', true],
+      ['PENDENCIA_ATRIBUIDA', 'Pendência atribuída a você', true],
+      ['CONTRATO_ASSINADO', 'Contrato assinado', false],
+      ['CONTRATO_RECUSADO', 'Contrato recusado', false],
+      ['IMPORTACAO_FATURA_COM_ERRO', 'Importação de fatura com erro', false],
+    ] as const
+    const desligados = new Set<string>(['CONTRATO_ASSINADO'])
+    const lista = () =>
+      jsonResponse(
+        tipos.map(([tipo, rotulo, obrigatoria]) => ({
+          tipo,
+          rotulo,
+          obrigatoria,
+          ativa: obrigatoria || !desligados.has(tipo),
+        })),
+      )
+    const corpos: unknown[] = []
+    const { fetchFn } = api(ADMIN, {
+      'GET /api/v1/notificacoes/preferencias': lista,
+      'PUT /api/v1/notificacoes/preferencias/CONTRATO_ASSINADO': (init) => {
+        corpos.push(JSON.parse(String(init?.body)))
+        desligados.delete('CONTRATO_ASSINADO')
+        return lista()
+      },
+    })
+    await montarApp(fetchFn, '/configuracoes/preferencias')
+    expect(await screen.findByRole('switch', { name: 'Menção em nota' })).toBeDisabled()
+    expect(screen.getByRole('switch', { name: 'Pendência atribuída a você' })).toBeDisabled()
+    const assinado = screen.getByRole('switch', { name: 'Contrato assinado' })
+    expect(assinado.getAttribute('aria-checked')).toBe('false')
+    await fireEvent.click(assinado)
     expect(await screen.findByText('Preferências salvas')).toBeInTheDocument()
-    await waitFor(() => expect(pagamento.getAttribute('aria-checked')).toBe('true'))
+    await waitFor(() => expect(assinado.getAttribute('aria-checked')).toBe('true'))
+    expect(corpos).toEqual([{ ativa: true }])
   })
 })
 

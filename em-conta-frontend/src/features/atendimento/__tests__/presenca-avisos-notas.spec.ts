@@ -64,12 +64,13 @@ describe('Presença do atendente', () => {
     const { fetchFn } = apiFalsa(
       rotas(
         [],
-        { disponivel: false, modo: 'AUTOMATICO' },
+        { disponivel: false, situacao: 'AUSENTE' as const, modo: 'AUTOMATICO' },
         {
           [`POST ${BASE}/presenca/atividade`]: (init) => {
             pedidos.push(JSON.parse(String(init?.body)))
             return jsonResponse({
               disponivel: true,
+              situacao: 'DISPONIVEL' as const,
               modo: 'AUTOMATICO',
               atualizadoEm: '2026-11-11T12:00:00Z',
             })
@@ -95,19 +96,20 @@ describe('Presença do atendente', () => {
     const { fetchFn } = apiFalsa(
       rotas(
         [],
-        { disponivel: true, modo: 'AUTOMATICO' },
+        { disponivel: true, situacao: 'DISPONIVEL' as const, modo: 'AUTOMATICO' },
         {
           [`PUT ${BASE}/presenca`]: (init) => {
             escolhas.push(JSON.parse(String(init?.body)))
             return jsonResponse({
               disponivel: false,
+              situacao: 'AUSENTE' as const,
               modo: 'MANUAL',
               atualizadoEm: '2026-11-11T12:00:00Z',
             })
           },
           [`POST ${BASE}/presenca/atividade`]: () => {
             atividades++
-            return jsonResponse({ disponivel: false, modo: 'MANUAL' })
+            return jsonResponse({ disponivel: false, situacao: 'AUSENTE' as const, modo: 'MANUAL' })
           },
         },
       ),
@@ -115,7 +117,7 @@ describe('Presença do atendente', () => {
     await montarApp(fetchFn, '/atendimento?id=1')
     const presenca = (await screen.findByLabelText('Sua presença')) as HTMLSelectElement
     await fireEvent.update(presenca, 'AUSENTE')
-    await waitFor(() => expect(escolhas).toEqual([{ modo: 'MANUAL', disponivel: false }]))
+    await waitFor(() => expect(escolhas).toEqual([{ modo: 'MANUAL', situacao: 'AUSENTE' }]))
     await waitFor(() => expect(presenca.value).toBe('AUSENTE'))
     const campo = (await screen.findByLabelText('Mensagem')) as HTMLTextAreaElement
     await fireEvent.update(campo, 'Olá')
@@ -124,14 +126,43 @@ describe('Presença do atendente', () => {
     expect(presenca.value).toBe('AUSENTE')
   })
 
+  it('Ocupado é uma escolha manual e aparece no topo da tela', async () => {
+    const escolhas: unknown[] = []
+    const { fetchFn } = apiFalsa(
+      rotas(
+        [],
+        { disponivel: true, situacao: 'DISPONIVEL' as const, modo: 'MANUAL' },
+        {
+          [`PUT ${BASE}/presenca`]: (init) => {
+            escolhas.push(JSON.parse(String(init?.body)))
+            return jsonResponse({
+              disponivel: false,
+              situacao: 'OCUPADO',
+              modo: 'MANUAL',
+              atualizadoEm: '2026-11-11T12:00:00Z',
+            })
+          },
+        },
+      ),
+    )
+    await montarApp(fetchFn, '/atendimento?id=1')
+    const presenca = (await screen.findByLabelText('Sua presença')) as HTMLSelectElement
+    await fireEvent.update(presenca, 'OCUPADO')
+    await waitFor(() => expect(escolhas).toEqual([{ modo: 'MANUAL', situacao: 'OCUPADO' }]))
+    await waitFor(() => expect(presenca.value).toBe('OCUPADO'))
+    expect(screen.getByText('Ocupado', { selector: '.situacao-presenca' })).toBeInTheDocument()
+  })
+
   it('resposta atrasada não volta a presença e outra aba é avisada da mudança', async () => {
     const manual = {
       disponivel: false,
+      situacao: 'AUSENTE' as const,
       modo: 'MANUAL' as const,
       atualizadoEm: '2026-11-11T12:00:05Z',
     }
     const atrasada = {
       disponivel: true,
+      situacao: 'DISPONIVEL' as const,
       modo: 'AUTOMATICO' as const,
       atualizadoEm: '2026-11-11T12:00:01Z',
     }
@@ -145,9 +176,10 @@ describe('Presença do atendente', () => {
     const { fetchFn } = apiFalsa(
       rotas(
         [],
-        { disponivel: true, modo: 'MANUAL' },
+        { disponivel: true, situacao: 'DISPONIVEL' as const, modo: 'MANUAL' },
         {
-          [`PUT ${BASE}/presenca`]: () => jsonResponse({ disponivel: true, modo: 'AUTOMATICO' }),
+          [`PUT ${BASE}/presenca`]: () =>
+            jsonResponse({ disponivel: true, situacao: 'DISPONIVEL' as const, modo: 'AUTOMATICO' }),
         },
       ),
     )
@@ -190,7 +222,7 @@ describe('Avisos e notas internas', () => {
     const { fetchFn } = apiFalsa(
       rotas(
         itens,
-        { disponivel: true, modo: 'MANUAL' },
+        { disponivel: true, situacao: 'DISPONIVEL' as const, modo: 'MANUAL' },
         {
           [`POST ${BASE}/atendimentos/1/notas`]: (init) => {
             notas.push(JSON.parse(String(init?.body)))
@@ -234,7 +266,7 @@ describe('Avisos e notas internas', () => {
     const { fetchFn } = apiFalsa(
       rotas(
         [],
-        { disponivel: true, modo: 'MANUAL' },
+        { disponivel: true, situacao: 'DISPONIVEL' as const, modo: 'MANUAL' },
         {
           [`GET ${BASE}/atendimentos/1`]: () =>
             jsonResponse({ ...deOutra, resumo: { ...deOutra.resumo, responsavel: OUTRA } }),
@@ -250,7 +282,7 @@ describe('Avisos e notas internas', () => {
     const { fetchFn: janelaFechada } = apiFalsa(
       rotas(
         [],
-        { disponivel: true, modo: 'MANUAL' },
+        { disponivel: true, situacao: 'DISPONIVEL' as const, modo: 'MANUAL' },
         {
           [`GET ${BASE}/atendimentos/1`]: () =>
             jsonResponse(detalhe({ janelaAbertaAte: '2026-01-01T00:00:00Z' })),
