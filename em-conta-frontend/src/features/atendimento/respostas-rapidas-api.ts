@@ -4,11 +4,16 @@ import type { HttpClient } from '@/shared/api/http-client'
 /**
  * Respostas rápidas: textos internos do catálogo da equipe. Só preenchem o campo de resposta para o
  * atendente revisar e enviar pelo fluxo normal — não são templates da Meta, não enviam nada sozinhos e
- * não liberam envio fora da janela de 24 horas.
+ * não liberam envio fora da janela de 24 horas. Pessoais: só quem criou vê e altera (qualquer
+ * atendente cria); compartilhadas: a equipe vê e só `atendimento:gerenciar-respostas` altera (decisão
+ * provisória de 06/12/2026).
  */
 export type RespostaRapida = components['schemas']['RespostaRapida']
 export type PaginaRespostasRapidas = components['schemas']['PaginaRespostasRapidas']
 export type SituacaoFiltro = 'ATIVAS' | 'INATIVAS' | 'TODAS'
+export type EscopoFiltro = 'TODAS' | 'COMPARTILHADAS' | 'PESSOAIS'
+export const GERENCIAR_COMPARTILHADAS = 'atendimento:gerenciar-respostas'
+export const CRIAR_PESSOAIS = 'atendimento:responder'
 
 export const TAMANHO_MAXIMO_TITULO = 80
 export const TAMANHO_MAXIMO_ATALHO = 30
@@ -19,8 +24,8 @@ const BASE = '/v1/atendimento/respostas-rapidas'
 
 export const chavesRespostas = {
   todas: ['respostas-rapidas'] as const,
-  lista: (busca: string, situacao: SituacaoFiltro, pagina: number) =>
-    ['respostas-rapidas', 'lista', busca, situacao, pagina] as const,
+  lista: (busca: string, situacao: SituacaoFiltro, escopo: EscopoFiltro, pagina: number) =>
+    ['respostas-rapidas', 'lista', busca, situacao, escopo, pagina] as const,
   seletor: (busca: string) => ['respostas-rapidas', 'seletor', busca] as const,
 }
 
@@ -29,6 +34,7 @@ export function listarRespostas(
   opcoes: {
     busca?: string
     situacao?: SituacaoFiltro
+    escopo?: EscopoFiltro
     pagina?: number
     tamanho?: number
     noConteudo?: boolean
@@ -36,6 +42,7 @@ export function listarRespostas(
 ) {
   const params = new URLSearchParams({
     situacao: opcoes.situacao ?? 'TODAS',
+    escopo: opcoes.escopo ?? 'TODAS',
     pagina: String(opcoes.pagina ?? 0),
     tamanho: String(opcoes.tamanho ?? 20),
     noConteudo: String(opcoes.noConteudo ?? true),
@@ -54,8 +61,8 @@ export interface DadosResposta {
   conteudo: string
 }
 
-export function criarResposta(http: HttpClient, dados: DadosResposta) {
-  return http.request<RespostaRapida>('POST', BASE, { body: dados })
+export function criarResposta(http: HttpClient, dados: DadosResposta, pessoal = false) {
+  return http.request<RespostaRapida>('POST', BASE, { body: { ...dados, pessoal } })
 }
 
 export function editarResposta(http: HttpClient, id: number, versao: number, dados: DadosResposta) {

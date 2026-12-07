@@ -125,6 +125,7 @@ const naoInformado = (v: string | null | undefined) => v || 'Não informado'
           <CampoEntrada
             v-model="rascunho.razaoSocial"
             rotulo="Razão social"
+            obrigatorio
             :maximo="200"
             :erro="erros.razaoSocial"
           />
@@ -134,7 +135,13 @@ const naoInformado = (v: string | null | undefined) => v || 'Não informado'
             :maximo="150"
             :erro="erros.nomeFantasia"
           />
-          <CampoEntrada v-model="rascunho.cnpj" rotulo="CNPJ" :maximo="18" :erro="erros.cnpj" />
+          <CampoEntrada
+            v-model="rascunho.cnpj"
+            rotulo="CNPJ"
+            obrigatorio
+            :maximo="18"
+            :erro="erros.cnpj"
+          />
           <CampoEntrada
             v-model="rascunho.email"
             rotulo="E-mail institucional"

@@ -32,7 +32,7 @@ import { useHttpClient } from '@/app/injection'
 import { describeApiError } from '@/shared/api/errors'
 import AlertaMensagem from '@/shared/components/AlertaMensagem.vue'
 
-import { iniciais } from '../atendimento-api'
+import { iniciais, ROTULO_PRESENCA } from '../atendimento-api'
 import { listarCadastro } from '../classificacoes-api'
 import BarrasVolume from './BarrasVolume.vue'
 import CartaoEstatistica from './CartaoEstatistica.vue'
@@ -187,8 +187,8 @@ const contem = (nome: string, termo: string) =>
 const equipe = computed(() =>
   (vivo.value?.equipe ?? []).map((a) => ({
     ...a,
-    ausente: a.presenca === 'AUSENTE',
-    status: a.presenca === 'AUSENTE' ? 'Ausente' : 'Disponível',
+    ausente: a.presenca !== 'DISPONIVEL',
+    status: ROTULO_PRESENCA[a.presenca],
     tempo: a.maisAntigoDesde
       ? duracao((Date.parse(vivo.value!.calculadoEm) - Date.parse(a.maisAntigoDesde)) / 1000)
       : '—',
@@ -211,7 +211,16 @@ const distribuicao = computed(() => {
       valor: equipe.value.filter((p) => p.emAndamento > 0).length,
       cinza: false,
     },
-    { rotulo: 'Ausentes', valor: equipe.value.filter((p) => p.ausente).length, cinza: true },
+    {
+      rotulo: 'Ocupados',
+      valor: equipe.value.filter((p) => p.presenca === 'OCUPADO').length,
+      cinza: true,
+    },
+    {
+      rotulo: 'Ausentes',
+      valor: equipe.value.filter((p) => p.presenca === 'AUSENTE').length,
+      cinza: true,
+    },
   ].map((d) => ({ ...d, largura: `${(d.valor / total) * 100}%` }))
 })
 const registrosExportacao = computed<Record<Aba, number>>(() => ({
@@ -739,8 +748,8 @@ const totalQuantidade = COMERCIAL.rankingQuantidade.reduce((s, r) => s + r.valor
           <CartaoEstatistica
             :icone="conversa24"
             rotulo="Resposta média"
-            valor="—"
-            detalhe="definição pendente"
+            :valor="duracao(hist?.tempos.respostaMedia)"
+            detalhe="cliente → próxima resposta"
           />
           <CartaoEstatistica
             :icone="relogio24"
@@ -819,7 +828,7 @@ const totalQuantidade = COMERCIAL.rankingQuantidade.reduce((s, r) => s + r.valor
               <td>{{ p.finalizados }}</td>
               <td>{{ duracao(p.tempos.esperaMedia) }}</td>
               <td>{{ duracao(p.tempos.primeiraRespostaMedia) }}</td>
-              <td>—</td>
+              <td>{{ duracao(p.tempos.respostaMedia) }}</td>
               <td>{{ duracao(p.tempos.duracaoMedia) }}</td>
             </tr>
             <tr v-if="!desempenhoFiltrado.length">

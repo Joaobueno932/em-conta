@@ -1,38 +1,57 @@
 <script setup lang="ts">
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
+import { computed } from 'vue'
 
+import { useHttpClient } from '@/app/injection'
+import { describeApiError } from '@/shared/api/errors'
 import desligado40 from '@/shared/assets/figma/interruptor-40-desligado.svg'
 import ligado40 from '@/shared/assets/figma/interruptor-40-ligado.svg'
 import obrigatorio40 from '@/shared/assets/figma/interruptor-40-obrigatorio.svg'
+import AvisoCaixa from '@/shared/components/AvisoCaixa.vue'
 import { avisar } from '@/shared/components/use-avisos'
 
 import AvisoConfiguracao from './AvisoConfiguracao.vue'
 import CartaoConfiguracao from './CartaoConfiguracao.vue'
-import { alterarPreferencia, listarPreferencias, type Preferencia } from './configuracoes.mock'
+import {
+  AREA_NOTIFICACAO,
+  chavesConfiguracoes,
+  definirPreferenciaNotificacao,
+  listarPreferenciasNotificacao,
+  type PreferenciaNotificacao,
+} from './configuracoes-api'
 
 /**
- * Preferências de notificações (CF-10, lido pelo MCP figma): por área, cada aviso pessoal com o
- * canal "No sistema" e o interruptor de 40 px (Ligado/Desligado/Obrigatória). Mudar salva na hora e
- * avisa pelo toast ST-15. Afetam só avisos pessoais; os obrigatórios não desligam. Sem endpoint:
- * ficam no navegador (configuracoes.mock.ts).
+ * Preferências de notificações (CF-10, lido pelo MCP figma): por área, cada tipo de aviso com o
+ * canal "No sistema" e o interruptor de 40 px (Ligado/Desligado/Obrigatória). Os tipos e os
+ * obrigatórios (menção e atribuição) vêm da API (decisão provisória de 06/12/2026). Mudar salva na
+ * hora e avisa pelo toast ST-15.
  */
+const http = useHttpClient()
 const queryClient = useQueryClient()
-const grupos = useQuery({
-  queryKey: ['configuracoes', 'preferencias'],
-  queryFn: listarPreferencias,
+const preferencias = useQuery({
+  queryKey: chavesConfiguracoes.notificacoes,
+  queryFn: () => listarPreferenciasNotificacao(http),
+})
+const grupos = computed(() => {
+  const porArea = new Map<string, PreferenciaNotificacao[]>()
+  for (const p of preferencias.data.value ?? []) {
+    const area = AREA_NOTIFICACAO[p.tipo]
+    porArea.set(area, [...(porArea.get(area) ?? []), p])
+  }
+  return [...porArea].map(([titulo, itens]) => ({ titulo, itens }))
 })
 
 const alternar = useMutation({
-  mutationFn: (p: Preferencia) => alterarPreferencia(p.id, !p.ligada),
-  onSuccess: () => {
-    void queryClient.invalidateQueries({ queryKey: ['configuracoes', 'preferencias'] })
+  mutationFn: (p: PreferenciaNotificacao) => definirPreferenciaNotificacao(http, p.tipo, !p.ativa),
+  onSuccess: (lista) => {
+    queryClient.setQueryData(chavesConfiguracoes.notificacoes, lista)
     avisar('Preferências salvas', 'Valem apenas para os seus avisos.')
   },
 })
-const estado = (p: Preferencia) =>
-  p.obrigatoria ? 'Obrigatória' : p.ligada ? 'Ligado' : 'Desligado'
-const icone = (p: Preferencia) =>
-  p.obrigatoria ? obrigatorio40 : p.ligada ? ligado40 : desligado40
+const estado = (p: PreferenciaNotificacao) =>
+  p.obrigatoria ? 'Obrigatória' : p.ativa ? 'Ligado' : 'Desligado'
+const icone = (p: PreferenciaNotificacao) =>
+  p.obrigatoria ? obrigatorio40 : p.ativa ? ligado40 : desligado40
 </script>
 
 <template>
@@ -41,35 +60,47 @@ const icone = (p: Preferencia) =>
       Canal disponível nesta etapa: notificações dentro do sistema. E-mail, WhatsApp e push dependem
       de configuração e não aparecem aqui.
     </AvisoConfiguracao>
-    <p v-if="grupos.isPending.value" role="status">Carregando…</p>
+    <AvisoCaixa v-if="preferencias.isError.value" tom="erro" suave>
+      {{ describeApiError(preferencias.error.value) }}
+    </AvisoCaixa>
+    <p v-else-if="preferencias.isPending.value" role="status">Carregando…</p>
     <template v-else>
       <CartaoConfiguracao
-        v-for="g in grupos.data.value"
+        v-for="g in grupos"
         :key="g.titulo"
         :titulo="g.titulo"
-        :subtitulo="g.subtitulo"
+        subtitulo="Avisos pessoais"
       >
-        <div v-for="p in g.itens" :key="p.id" class="preferencia">
+        <div v-for="p in g.itens" :key="p.tipo" class="preferencia">
           <span class="textos">
-            <span class="titulo">{{ p.titulo }}</span>
-            <span class="descricao">{{ p.descricao }}</span>
+            <span class="titulo">{{ p.rotulo }}</span>
+            <span class="descricao">
+              {{
+                p.obrigatoria
+                  ? 'Aviso pessoal · não pode ser desligado'
+                  : 'Aviso pessoal no sistema'
+              }}
+            </span>
           </span>
           <span class="canal">No sistema</span>
           <button
             type="button"
             role="switch"
             class="interruptor"
-            :aria-checked="p.ligada"
-            :aria-label="p.titulo"
+            :aria-checked="p.ativa"
+            :aria-label="p.rotulo"
             :disabled="p.obrigatoria || alternar.isPending.value"
             @click="alternar.mutate(p)"
           >
             <img :src="icone(p)" alt="" width="40" height="22" />
           </button>
-          <span class="estado" :class="{ desligado: !p.ligada }">{{ estado(p) }}</span>
+          <span class="estado" :class="{ desligado: !p.ativa }">{{ estado(p) }}</span>
         </div>
       </CartaoConfiguracao>
     </template>
+    <AvisoCaixa v-if="alternar.isError.value" tom="erro" suave>
+      {{ describeApiError(alternar.error.value) }}
+    </AvisoCaixa>
     <AvisoConfiguracao tom="alerta">
       Estas preferências afetam apenas avisos para você. Comunicações enviadas a clientes
       (cobranças, lembretes de assinatura) seguem as rotinas do negócio e não são alteradas aqui.

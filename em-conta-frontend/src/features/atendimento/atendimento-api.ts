@@ -455,7 +455,15 @@ export function estadoCanal(http: HttpClient) {
 
 export type Presenca = components['schemas']['PresencaAtendente']
 /** Escolha manual (vale até voltar ao automático) ou volta ao automático. */
-export type EscolhaPresenca = { modo: 'MANUAL'; disponivel: boolean } | { modo: 'AUTOMATICO' }
+export type SituacaoPresenca = Presenca['situacao']
+/** Ocupado (decisão provisória de 06/12/2026): fora da distribuição automática, aceita transferência. */
+export const ROTULO_PRESENCA: Record<SituacaoPresenca, string> = {
+  DISPONIVEL: 'Disponível',
+  AUSENTE: 'Ausente',
+  OCUPADO: 'Ocupado',
+}
+export type EscolhaPresenca =
+  { modo: 'MANUAL'; situacao: SituacaoPresenca } | { modo: 'AUTOMATICO' }
 
 export function obterPresenca(http: HttpClient) {
   return http.get<Presenca>('/v1/atendimento/presenca')

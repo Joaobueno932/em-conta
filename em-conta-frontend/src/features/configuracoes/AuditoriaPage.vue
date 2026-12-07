@@ -14,39 +14,50 @@ import CartaoConfiguracao from './CartaoConfiguracao.vue'
 import {
   chavesConfiguracoes,
   listarAuditoria,
+  ROTULO_ACAO,
   ROTULO_AREA,
   ROTULO_CAMPO_EMPRESA,
-  type AreaAuditoria,
+  ROTULO_TIPO,
   type RegistroAuditoria,
+  type TipoAuditoria,
 } from './configuracoes-api'
 
 /**
- * Auditoria (CF-12 e o painel ST-10, lidos pelo MCP figma): alterações de configuração (empresa e
- * parâmetros), somente leitura, paginadas no servidor, com filtro por área e "Ver detalhes" (autor,
- * justificativa e antes/depois). Autor ausente é o sistema (valor inicial da especificação).
- * Separada do Histórico de alterações de Associados.
+ * Auditoria (CF-12 e o painel ST-10, lidos pelo MCP figma): auditoria unificada (decisão provisória
+ * de 06/12/2026) com segurança, configurações e cadastro de associados, somente leitura, paginada no
+ * servidor, com filtro por tipo e "Ver detalhes". Autor ausente é o sistema. O cadastro mostra só o
+ * resumo; os valores alterados ficam no Histórico de alterações de Associados.
  */
 const http = useHttpClient()
 const TAMANHO = 20
-const area = ref<AreaAuditoria | ''>('')
+const tipo = ref<TipoAuditoria | ''>('')
 const pagina = ref(0)
-watch(area, () => (pagina.value = 0))
+watch(tipo, () => (pagina.value = 0))
 const auditoria = useQuery({
-  queryKey: computed(() => chavesConfiguracoes.auditoria(area.value, pagina.value)),
+  queryKey: computed(() => chavesConfiguracoes.auditoria(tipo.value, pagina.value)),
   queryFn: () =>
-    listarAuditoria(http, { area: area.value, pagina: pagina.value, tamanho: TAMANHO }),
+    listarAuditoria(http, { tipo: tipo.value, pagina: pagina.value, tamanho: TAMANHO }),
   placeholderData: keepPreviousData,
 })
 const registros = computed(() => auditoria.data.value?.itens ?? [])
 const detalhe = ref<RegistroAuditoria | null>(null)
 
 function acao(r: RegistroAuditoria) {
+  if (r.tipo !== 'CONFIGURACOES') return ROTULO_ACAO[r.acao] ?? r.acao
   if (r.acao === 'VALOR_INICIAL') return 'Definiu o valor inicial'
   if (r.area === 'PARAMETROS') return `Alterou ${r.referenciaRotulo?.toLowerCase() ?? 'parâmetro'}`
   return `Alterou ${(ROTULO_CAMPO_EMPRESA[r.campo ?? ''] ?? r.campo ?? 'dado').toLowerCase()}`
 }
 function registro(r: RegistroAuditoria) {
+  if (r.tipo !== 'CONFIGURACOES') return r.referenciaRotulo ?? '—'
   return r.area === 'PARAMETROS' ? (r.referenciaRotulo ?? r.referencia) : 'Dados da empresa'
+}
+function origem(r: RegistroAuditoria) {
+  if (r.tipo === 'SEGURANCA') return 'Acesso e usuários'
+  if (r.tipo === 'CADASTRO') return 'Associados › Histórico de alterações'
+  return r.area === 'PARAMETROS'
+    ? 'Configurações › Parâmetros do sistema'
+    : 'Configurações › Empresa'
 }
 </script>
 
@@ -54,13 +65,13 @@ function registro(r: RegistroAuditoria) {
   <div class="secao-config">
     <CartaoConfiguracao
       titulo="Auditoria"
-      subtitulo="Alterações administrativas e de configuração · somente leitura"
+      subtitulo="Segurança, configurações e cadastro · somente leitura"
     >
       <label class="busca">
-        <span class="visualmente-oculto">Área</span>
-        <select v-model="area">
-          <option value="">Todas as áreas</option>
-          <option v-for="(rotulo, valor) in ROTULO_AREA" :key="valor" :value="valor">
+        <span class="visualmente-oculto">Tipo</span>
+        <select v-model="tipo">
+          <option value="">Todos os tipos</option>
+          <option v-for="(rotulo, valor) in ROTULO_TIPO" :key="valor" :value="valor">
             {{ rotulo }}
           </option>
         </select>
@@ -81,10 +92,10 @@ function registro(r: RegistroAuditoria) {
           </tr>
         </thead>
         <tbody>
-          <tr v-for="r in registros" :key="r.id">
+          <tr v-for="r in registros" :key="`${r.tipo}-${r.id}`">
             <td>{{ formatarDataHora(r.ocorridoEm) }}</td>
             <td :class="{ sistema: !r.autor }">{{ r.autor?.nome ?? 'Sistema' }}</td>
-            <td>{{ ROTULO_AREA[r.area] }}</td>
+            <td>{{ ROTULO_AREA[r.area] ?? r.area }}</td>
             <td class="acao">{{ acao(r) }}</td>
             <td>{{ registro(r) }}</td>
             <td>
@@ -108,7 +119,8 @@ function registro(r: RegistroAuditoria) {
       />
     </CartaoConfiguracao>
     <AvisoConfiguracao tom="info">
-      O histórico de alterações de cada associado continua em Associados › Histórico de alterações.
+      Os valores alterados no cadastro de cada associado ficam em Associados › Histórico de
+      alterações.
     </AvisoConfiguracao>
 
     <JanelaFigma
@@ -126,17 +138,15 @@ function registro(r: RegistroAuditoria) {
         </div>
         <div>
           <dt>Origem</dt>
-          <dd>
-            {{
-              detalhe.area === 'PARAMETROS'
-                ? 'Configurações › Parâmetros do sistema'
-                : 'Configurações › Empresa'
-            }}
-          </dd>
+          <dd>{{ origem(detalhe) }}</dd>
         </div>
-        <div>
+        <div v-if="detalhe.justificativa">
           <dt>Justificativa</dt>
           <dd>{{ detalhe.justificativa }}</dd>
+        </div>
+        <div v-if="detalhe.detalhes">
+          <dt>Detalhes</dt>
+          <dd>{{ detalhe.detalhes }}</dd>
         </div>
       </dl>
       <div v-if="detalhe?.antes || detalhe?.depois" class="antes-depois">

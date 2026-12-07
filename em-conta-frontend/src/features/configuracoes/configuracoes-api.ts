@@ -7,6 +7,9 @@ export type Parametro = components['schemas']['ParametroSistema']
 export type RegistroAuditoria = components['schemas']['RegistroAuditoria']
 export type PaginaAuditoria = components['schemas']['PaginaAuditoria']
 export type AreaAuditoria = RegistroAuditoria['area']
+export type TipoAuditoria = RegistroAuditoria['tipo']
+export type PreferenciaNotificacao = components['schemas']['PreferenciaNotificacao']
+export type TipoNotificacao = PreferenciaNotificacao['tipo']
 export type MinhaConta = components['schemas']['MinhaConta']
 export type Tema = NonNullable<components['schemas']['PreferenciasUsuario']['tema']>
 
@@ -16,15 +19,59 @@ export const chavesConfiguracoes = {
   parametros: ['configuracoes', 'parametros'] as const,
   historicoParametro: (chave: string) =>
     ['configuracoes', 'parametros', chave, 'historico'] as const,
-  auditoria: (area: AreaAuditoria | '', pagina: number) =>
-    ['configuracoes', 'auditoria', area, pagina] as const,
+  auditoria: (tipo: TipoAuditoria | '', pagina: number) =>
+    ['configuracoes', 'auditoria', tipo, pagina] as const,
+  notificacoes: ['configuracoes', 'notificacoes'] as const,
   minhaConta: ['configuracoes', 'minha-conta'] as const,
   tema: ['configuracoes', 'tema'] as const,
 }
 
-export const ROTULO_AREA: Record<AreaAuditoria, string> = {
+/** Auditoria unificada (decisão provisória de 06/12/2026): segurança, configurações e cadastro. */
+export const ROTULO_TIPO: Record<TipoAuditoria, string> = {
+  SEGURANCA: 'Segurança',
+  CONFIGURACOES: 'Configurações',
+  CADASTRO: 'Cadastro de associados',
+}
+
+export const ROTULO_AREA: Record<string, string> = {
   EMPRESA: 'Empresa',
   PARAMETROS: 'Parâmetros',
+  SEGURANCA: 'Segurança',
+  CADASTRO: 'Cadastro',
+  CONTATOS: 'Contatos',
+  UNIDADES_CONSUMIDORAS: 'UCs',
+  DOCUMENTOS: 'Documentos',
+}
+
+/** Eventos de segurança e do cadastro, em linguagem da tela; o desconhecido aparece como veio. */
+export const ROTULO_ACAO: Record<string, string> = {
+  ADMINISTRADOR_INICIAL_CRIADO: 'Administrador inicial criado',
+  LOGIN_SUCESSO: 'Entrou no sistema',
+  LOGIN_FALHA: 'Tentativa de entrada recusada',
+  LOGIN_BLOQUEADO: 'Entrada bloqueada por tentativas',
+  LOGOUT: 'Saiu do sistema',
+  CONVITE_CRIADO: 'Convidou usuário',
+  CONVITE_REENVIADO: 'Reenviou convite',
+  CONVITE_ACEITO: 'Aceitou convite',
+  CONVITE_EMAIL_FALHOU: 'Falha no e-mail de convite',
+  RECUPERACAO_SOLICITADA: 'Pediu recuperação de senha',
+  RECUPERACAO_EMAIL_FALHOU: 'Falha no e-mail de recuperação',
+  SENHA_REDEFINIDA: 'Redefiniu a senha',
+  SENHA_ALTERADA: 'Alterou a senha',
+  SENHA_ATUAL_INCORRETA: 'Senha atual incorreta',
+  USUARIO_RENOMEADO: 'Renomeou usuário',
+  PERFIS_ALTERADOS: 'Alterou perfis',
+  USUARIO_DESATIVADO: 'Desativou usuário',
+  USUARIO_REATIVADO: 'Reativou usuário',
+  ASSOCIADO_CADASTRADO: 'Cadastrou associado',
+  ASSOCIADO_ALTERADO: 'Alterou associado',
+  CONTATO_ADICIONADO: 'Adicionou contato',
+  CONTATO_ALTERADO: 'Alterou contato',
+  CONTATO_REMOVIDO: 'Removeu contato',
+  UC_CADASTRADA: 'Cadastrou UC',
+  UC_ALTERADA: 'Alterou UC',
+  DOCUMENTO_ENVIADO: 'Enviou documento',
+  DOCUMENTO_REMOVIDO: 'Removeu documento',
 }
 
 export const ROTULO_UNIDADE: Record<Parametro['unidade'], [string, string]> = {
@@ -88,14 +135,38 @@ export function historicoParametro(http: HttpClient, chave: string) {
 
 export function listarAuditoria(
   http: HttpClient,
-  filtro: { area?: AreaAuditoria | ''; pagina?: number; tamanho?: number } = {},
+  filtro: { tipo?: TipoAuditoria | ''; pagina?: number; tamanho?: number } = {},
 ) {
   const params = new URLSearchParams({
     pagina: String(filtro.pagina ?? 0),
     tamanho: String(filtro.tamanho ?? 20),
   })
-  if (filtro.area) params.set('area', filtro.area)
+  if (filtro.tipo) params.set('tipo', filtro.tipo)
   return http.get<PaginaAuditoria>(`/v1/auditoria?${params}`)
+}
+
+export function listarPreferenciasNotificacao(http: HttpClient) {
+  return http.get<PreferenciaNotificacao[]>('/v1/notificacoes/preferencias')
+}
+
+export function definirPreferenciaNotificacao(
+  http: HttpClient,
+  tipo: TipoNotificacao,
+  ativa: boolean,
+) {
+  return http.request<PreferenciaNotificacao[]>('PUT', `/v1/notificacoes/preferencias/${tipo}`, {
+    body: { ativa },
+  })
+}
+
+/** Área de cada tipo na tela de preferências. */
+export const AREA_NOTIFICACAO: Record<TipoNotificacao, string> = {
+  ATENDIMENTO_TRANSFERIDO: 'Atendimento',
+  MENCAO_EM_NOTA: 'Associados',
+  PENDENCIA_ATRIBUIDA: 'Associados',
+  CONTRATO_ASSINADO: 'Contratos e assinaturas',
+  CONTRATO_RECUSADO: 'Contratos e assinaturas',
+  IMPORTACAO_FATURA_COM_ERRO: 'Faturas',
 }
 
 export function obterMinhaConta(http: HttpClient) {

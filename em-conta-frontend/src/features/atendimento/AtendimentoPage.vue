@@ -8,7 +8,12 @@ import { describeApiError } from '@/shared/api/errors'
 import AlertaMensagem from '@/shared/components/AlertaMensagem.vue'
 import IconeTraco from '@/shared/components/IconeTraco.vue'
 
-import { chavesAtendimento, estadoCanal } from './atendimento-api'
+import {
+  chavesAtendimento,
+  estadoCanal,
+  ROTULO_PRESENCA,
+  type SituacaoPresenca,
+} from './atendimento-api'
 import ConversaAtendimento from './ConversaAtendimento.vue'
 import FilaAtendimento from './FilaAtendimento.vue'
 import PainelAssociado from './PainelAssociado.vue'
@@ -55,21 +60,18 @@ function selecionar(id: number | null) {
 
 const canal = useQuery({ queryKey: chavesAtendimento.canal, queryFn: () => estadoCanal(http) })
 // Presença do atendente: automática (Disponível ao começar a responder) ou escolha manual, que vale
-// até voltar ao automático. Separada do estado das conversas e sem efeito em distribuição.
+// até voltar ao automático. Ocupado não recebe distribuição automática, mas aceita transferência.
 const { consulta: presenca, escolher: alterarPresenca } = usePresenca()
 const disponivel = computed(() => presenca.data.value?.disponivel)
+const situacao = computed(() => ROTULO_PRESENCA[presenca.data.value?.situacao ?? 'AUSENTE'])
 const valorPresenca = computed(() =>
-  presenca.data.value?.modo === 'AUTOMATICO'
-    ? 'AUTOMATICO'
-    : disponivel.value
-      ? 'DISPONIVEL'
-      : 'AUSENTE',
+  presenca.data.value?.modo === 'AUTOMATICO' ? 'AUTOMATICO' : presenca.data.value?.situacao,
 )
 function escolherPresenca(valor: string) {
   alterarPresenca.mutate(
     valor === 'AUTOMATICO'
       ? { modo: 'AUTOMATICO' }
-      : { modo: 'MANUAL', disponivel: valor === 'DISPONIVEL' },
+      : { modo: 'MANUAL', situacao: valor as SituacaoPresenca },
   )
 }
 </script>
@@ -86,7 +88,7 @@ function escolherPresenca(valor: string) {
       <p v-if="presenca.data.value" class="situacao-presenca">
         <span class="ponto" :class="{ ausente: !disponivel }" aria-hidden="true"></span>
         <span class="visualmente-oculto">Sua presença:</span>
-        {{ disponivel ? 'Disponível' : 'Ausente' }}
+        {{ situacao }}
       </p>
     </header>
     <p v-if="canal.data.value && !canal.data.value.configurado" class="aviso-canal" role="status">
@@ -114,10 +116,9 @@ function escolherPresenca(valor: string) {
               :disabled="alterarPresenca.isPending.value"
               @change="escolherPresenca(($event.target as HTMLSelectElement).value)"
             >
-              <option value="AUTOMATICO">
-                Automático · {{ disponivel ? 'Disponível' : 'Ausente' }}
-              </option>
+              <option value="AUTOMATICO">Automático · {{ situacao }}</option>
               <option value="DISPONIVEL">Disponível</option>
+              <option value="OCUPADO">Ocupado</option>
               <option value="AUSENTE">Ausente</option>
             </select>
           </div>

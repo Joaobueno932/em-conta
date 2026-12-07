@@ -21,24 +21,37 @@ import {
   obterResposta,
   TAMANHO_MAXIMO_ATALHO,
   TAMANHO_MAXIMO_TITULO,
+  CRIAR_PESSOAIS,
+  GERENCIAR_COMPARTILHADAS,
+  type EscopoFiltro,
   type RespostaRapida,
   type SituacaoFiltro,
 } from './respostas-rapidas-api'
 
 /**
- * Catálogo de respostas rápidas (gerenciamento). Ações aparecem só para quem tem a permissão
- * correspondente; o servidor confere de novo. Desativar preserva o cadastro.
+ * Catálogo de respostas rápidas (gerenciamento). Pessoais: cada atendente cria e altera as suas;
+ * compartilhadas: só quem gerencia as respostas da equipe altera (decisão provisória de 06/12/2026).
+ * O servidor confere de novo. Desativar preserva o cadastro.
  */
 const TAMANHO_MAXIMO_CONTEUDO = 4096
 const http = useHttpClient()
 const queryClient = useQueryClient()
 const { data: usuario } = useSessao()
 const pode = (p: string) => temPermissao(usuario.value, p)
+const gerencia = computed(() => pode(GERENCIAR_COMPARTILHADAS))
+const criaPessoais = computed(() => pode(CRIAR_PESSOAIS))
+const podeAlterar = (r: RespostaRapida) => (r.pessoal ? criaPessoais.value : gerencia.value)
 
 const termo = ref('')
 const busca = ref('')
 const situacao = ref<SituacaoFiltro>('ATIVAS')
+const escopo = ref<EscopoFiltro>('TODAS')
 const pagina = ref(0)
+const escopos: { valor: EscopoFiltro; rotulo: string }[] = [
+  { valor: 'TODAS', rotulo: 'Todas' },
+  { valor: 'COMPARTILHADAS', rotulo: 'Da equipe' },
+  { valor: 'PESSOAIS', rotulo: 'Minhas' },
+]
 const filtros: { valor: SituacaoFiltro; rotulo: string }[] = [
   { valor: 'ATIVAS', rotulo: 'Ativas' },
   { valor: 'INATIVAS', rotulo: 'Inativas' },
@@ -46,9 +59,16 @@ const filtros: { valor: SituacaoFiltro; rotulo: string }[] = [
 ]
 
 const lista = useQuery({
-  queryKey: computed(() => chavesRespostas.lista(busca.value, situacao.value, pagina.value)),
+  queryKey: computed(() =>
+    chavesRespostas.lista(busca.value, situacao.value, escopo.value, pagina.value),
+  ),
   queryFn: () =>
-    listarRespostas(http, { busca: busca.value, situacao: situacao.value, pagina: pagina.value }),
+    listarRespostas(http, {
+      busca: busca.value,
+      situacao: situacao.value,
+      escopo: escopo.value,
+      pagina: pagina.value,
+    }),
   placeholderData: keepPreviousData,
 })
 
@@ -60,12 +80,18 @@ function filtrar(valor: SituacaoFiltro) {
   situacao.value = valor
   pagina.value = 0
 }
+function filtrarEscopo(valor: EscopoFiltro) {
+  escopo.value = valor
+  pagina.value = 0
+}
 const atualizar = () => queryClient.invalidateQueries({ queryKey: chavesRespostas.todas })
 
 // ---------------------------------------------------------------- formulário
 const editando = ref<RespostaRapida | null>(null)
 const aberto = ref(false)
 const form = ref({ titulo: '', atalho: '', conteudo: '' })
+/** Só no cadastro; sem permissão de gerenciar, toda resposta nova é pessoal. */
+const pessoal = ref(false)
 const campoTitulo = ref<HTMLInputElement | null>(null)
 
 async function abrir(resposta: RespostaRapida | null) {
@@ -73,6 +99,7 @@ async function abrir(resposta: RespostaRapida | null) {
   form.value = resposta
     ? { titulo: resposta.titulo, atalho: resposta.atalho, conteudo: resposta.conteudo }
     : { titulo: '', atalho: '', conteudo: '' }
+  pessoal.value = !gerencia.value
   salvar.reset()
   aberto.value = true
   await nextTick()
@@ -88,7 +115,7 @@ const salvar = useMutation({
   mutationFn: () =>
     editando.value
       ? editarResposta(http, editando.value.id, editando.value.versao, form.value)
-      : criarResposta(http, form.value),
+      : criarResposta(http, form.value, pessoal.value),
   onSuccess: () => fechar(),
   onSettled: atualizar,
 })
@@ -130,12 +157,7 @@ const situacaoMut = useMutation({
           modelos aprovados pela Meta e não liberam envio fora da janela de 24 horas.
         </p>
       </div>
-      <button
-        v-if="pode('respostas-rapidas:cadastrar')"
-        type="button"
-        class="com-icone"
-        @click="abrir(null)"
-      >
+      <button v-if="gerencia || criaPessoais" type="button" class="com-icone" @click="abrir(null)">
         Nova resposta
       </button>
     </header>
@@ -154,6 +176,18 @@ const situacaoMut = useMutation({
           />
           <button type="submit" class="secundario">Buscar</button>
         </form>
+        <div class="filtros" role="group" aria-label="Filtrar por dono">
+          <button
+            v-for="f in escopos"
+            :key="f.valor"
+            type="button"
+            class="chip"
+            :aria-pressed="escopo === f.valor"
+            @click="filtrarEscopo(f.valor)"
+          >
+            {{ f.rotulo }}
+          </button>
+        </div>
         <div class="filtros" role="group" aria-label="Filtrar por situação">
           <button
             v-for="f in filtros"
@@ -188,6 +222,7 @@ const situacaoMut = useMutation({
               <div class="cabeca">
                 <strong>{{ r.titulo }}</strong>
                 <code class="atalho">/{{ r.atalho }}</code>
+                <span class="etiqueta">{{ r.pessoal ? 'Pessoal' : 'Equipe' }}</span>
                 <span class="etiqueta" :class="{ inativa: !r.ativa }">{{
                   r.ativa ? 'Ativa' : 'Inativa'
                 }}</span>
@@ -198,7 +233,7 @@ const situacaoMut = useMutation({
               </p>
               <div class="acoes">
                 <button
-                  v-if="pode('respostas-rapidas:editar')"
+                  v-if="podeAlterar(r)"
                   type="button"
                   class="secundario"
                   :aria-label="`Editar ${r.titulo}`"
@@ -207,7 +242,7 @@ const situacaoMut = useMutation({
                   Editar
                 </button>
                 <button
-                  v-if="pode('respostas-rapidas:alterar-situacao')"
+                  v-if="podeAlterar(r)"
                   type="button"
                   class="secundario"
                   :aria-label="`${r.ativa ? 'Desativar' : 'Ativar'} ${r.titulo}`"
@@ -254,6 +289,21 @@ const situacaoMut = useMutation({
           {{ describeApiError(salvar.error.value) }}
         </AlertaMensagem>
         <form novalidate @submit.prevent="salvar.mutate()">
+          <fieldset v-if="!editando && gerencia && criaPessoais" class="campo">
+            <legend>Quem vê</legend>
+            <label>
+              <input v-model="pessoal" type="radio" :value="false" name="rr-dono" />
+              Equipe (compartilhada)
+            </label>
+            <label>
+              <input v-model="pessoal" type="radio" :value="true" name="rr-dono" />
+              Só eu (pessoal)
+            </label>
+          </fieldset>
+          <p v-else-if="!editando && !gerencia" class="ajuda">
+            Respostas novas ficam pessoais: só você vê. As da equipe são cadastradas por quem
+            gerencia as respostas.
+          </p>
           <div class="campo">
             <label for="rr-titulo"
               >Título<span class="obrigatorio" aria-hidden="true"> *</span></label
