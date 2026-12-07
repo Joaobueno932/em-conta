@@ -248,12 +248,12 @@ envia autoridades: o `Ator` de cada operação é montado das permissões calcul
 | `instituicoes:consultar` | `GET /api/v1/instituicoes`, `GET /api/v1/instituicoes/{id}` |
 | `configuracoes:consultar` | `GET /api/v1/empresa`, `GET /api/v1/parametros`, `GET /api/v1/parametros/{chave}/historico` |
 | `configuracoes:editar` | `PUT /api/v1/empresa`, `PUT /api/v1/parametros/{chave}` (exigem `versao`; parâmetro exige justificativa) |
-| `auditoria:consultar` | `GET /api/v1/auditoria` (somente leitura) |
+| `auditoria:consultar` | `GET /api/v1/auditoria`, auditoria unificada de segurança, configurações e cadastro (somente leitura) |
 | `atendimento:consultar-indicadores` | `GET /api/v1/atendimento/indicadores/ao-vivo` e `…/periodo` |
 | `documentos:consultar` | `GET /api/v1/documentos/campos`, `GET …/modelos`, `GET …/modelos/{id}`, as prévias em PDF |
 | `documentos:editar` | `POST …/modelos`, `PUT …/modelos/{id}`, `POST`/`PUT …/modelos/{id}/rascunho` |
 | `documentos:disponibilizar` | `POST …/modelos/{id}/disponibilizacao` |
-| (sessão válida) | `GET /api/v1/notificacoes`, `POST /api/v1/notificacoes/{id}/leitura` e `…/leitura` (só as próprias; a de outra pessoa responde 404) |
+| (sessão válida) | `GET /api/v1/notificacoes`, `POST /api/v1/notificacoes/{id}/leitura` e `…/leitura` (só as próprias; a de outra pessoa responde 404); `GET /api/v1/notificacoes/preferencias` e `PUT …/preferencias/{tipo}` (menção e atribuição não desligam: 422 `NOTIFICACAO_OBRIGATORIA`) |
 | (sessão válida) | `GET`/`PATCH /api/v1/usuarios/eu`, `PUT`/`GET`/`DELETE /api/v1/usuarios/eu/foto`, `GET`/`PUT /api/v1/usuarios/eu/preferencias` (só a própria conta) |
 | `usinas:consultar`, `usinas:cadastrar`, `usinas:editar` ou `instituicoes:consultar` (qualquer uma) | `GET /api/v1/instituicoes/opcoes` (id, nome e situação, para seletores e filtros) |
 | `instituicoes:cadastrar` | `POST /api/v1/instituicoes` |
@@ -280,9 +280,8 @@ envia autoridades: o `Ator` de cada operação é montado das permissões calcul
 | `etiquetas:alterar-situacao` | `POST …/etiquetas/{id}/ativacao` e `…/desativacao` (exigem `versao`) |
 | `triagem:configurar` | `PUT /api/v1/atendimento/triagem`: liga ou desliga a triagem inicial e escolhe o setor de cada opção (exige `versao`) |
 | `respostas-rapidas:consultar` | `GET /api/v1/atendimento/respostas-rapidas` e `GET …/respostas-rapidas/{id}` |
-| `respostas-rapidas:cadastrar` | `POST /api/v1/atendimento/respostas-rapidas` |
-| `respostas-rapidas:editar` | `PUT …/respostas-rapidas/{id}` (exige `versao`) |
-| `respostas-rapidas:alterar-situacao` | `POST …/respostas-rapidas/{id}/ativacao` e `…/desativacao` (exigem `versao`) |
+| `atendimento:gerenciar-respostas` | `POST`, `PUT` e ativação/desativação das respostas rápidas **compartilhadas** (substitui `respostas-rapidas:cadastrar`, `editar` e `alterar-situacao`) |
+| `atendimento:responder` | as mesmas rotas para as respostas **pessoais**, só as próprias (a de outra pessoa responde 404) |
 | (público, assinatura HMAC) | `GET`/`POST /api/v1/integracoes/whatsapp/webhook` — ver [atendimento.md](atendimento.md#provedor) |
 | (sessão válida) | `GET /api/v1/auth/sessao`, `POST /api/v1/auth/senha/alteracao` |
 

@@ -1,0 +1,21 @@
+# Decisões provisórias
+
+Padrões adotados para seguir com a implementação, **para revisão do João**. Cada linha diz onde a regra está no
+código; mudar a decisão é mudar ali (e no teste que a fixa). Datas no fuso de Campo Grande.
+
+## 06/12/2026 — respostas às pendências do M5, M4 e M6
+
+| Módulo | Decisão | Onde |
+| --- | --- | --- |
+| M5 | Razão social e CNPJ da empresa são obrigatórios. | `Empresas.alterar` |
+| M5 | Auditoria unificada: `GET /auditoria` junta segurança, configurações e cadastro de associados, com filtro `tipo` (`SEGURANCA`, `CONFIGURACOES`, `CADASTRO`). Do cadastro sai só o resumo (ação, categoria, associado); os valores alterados ficam no histórico do associado. Do evento de segurança não sai o IP. A paginação navega até os 5.000 registros mais recentes do filtro. | `AuditoriaUnificada`, `FonteAuditoria` e as fontes de cada módulo |
+| M5 | Limitação de rateio (RN-RAT-03/04): o parâmetro continua sem valor até a regra ser definida. | `ParametroSistema.INADIMPLENCIA_LIMITACAO_RATEIO_DIAS` |
+| M5 | Prazo de descadastro: dias corridos, contados a partir do vencimento da fatura mais antiga em aberto. Nenhum módulo calcula o prazo ainda; a regra vale quando a cobrança (M12) existir. | `ParametroSistema.PRAZO_DESCADASTRO_DIAS` |
+| M4 | Resposta média: média dos intervalos entre cada mensagem do cliente recebida depois da primeira atribuição e a próxima mensagem do atendente; mensagens seguidas do cliente contam cada uma; sem resposta até o encerramento, não entra. No período, junta os intervalos de todos os atendimentos (não é média de médias). | `IndicadoresAtendimento` |
+| M4 | Respostas rápidas: qualquer atendente (`atendimento:responder`) cria respostas pessoais, que só ele vê e altera; as compartilhadas exigem `atendimento:gerenciar-respostas` (só ADMINISTRADOR). Substitui `respostas-rapidas:cadastrar`, `editar` e `alterar-situacao`. A pessoal de outra pessoa responde 404, inclusive para o administrador. | `RespostasRapidas`, V35 |
+| M4 | "Ocupado": escolha manual de presença; não recebe distribuição automática, mas aceita transferência manual. Hoje não há distribuição automática: a situação aparece para a equipe e no Dashboard. | `Atendimentos.definirPresenca`, `ConsultaAtendimento.Presenca`, V35 |
+| M4 | Filtro por instituição no Atendimento: não por enquanto. | — |
+| M4 | Metas e comissões: ficam para o M13. | — |
+| M4 | Tempos em tempo corrido, sem horário comercial. | `IndicadoresAtendimento` |
+| M6 | Eventos que notificam: transferência de atendimento, menção em nota, pendência atribuída, contrato assinado ou recusado, importação de fatura com erro. Cobrança vencida entra no M12. Ligados hoje: transferência e menção; os demais entram com os módulos que os publicam. | `TipoNotificacao`, `AvisosDe*` |
+| M6 | Preferências por tipo; menção e atribuição são obrigatórias (não desligam). Sem escolha, o tipo está ligado. Desligar não apaga as que já existem. | `Notificacoes`, V35 |

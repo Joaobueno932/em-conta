@@ -599,6 +599,7 @@ Definições (decisão de 05/12/2026; todas em `IndicadoresAtendimento`, para mu
 | Primeira atribuição | primeiro evento `ASSUMIDO` ou `TRANSFERIDO`; devolver à fila não a apaga |
 | Espera | da entrada na fila até a primeira atribuição; na fila agora, até o instante da consulta |
 | 1ª resposta | da primeira atribuição até a primeira mensagem do atendente (`SAIDA`, origem `ATENDENTE`) depois dela; avisos e triagem não contam |
+| Resposta média | média dos intervalos entre cada mensagem do cliente (depois da primeira atribuição) e a próxima mensagem do atendente; mensagens seguidas contam cada uma; sem resposta, não entra; no período, junta os intervalos de todos os atendimentos (decisão provisória de 06/12/2026) |
 | Duração | da primeira atribuição até o encerramento |
 | Tempo | corrido, em segundos, **sem horário comercial nem dias úteis** |
 | Período | atendimentos **encerrados** em `[de, ate]`, dias no fuso de negócio (`emconta.negocio.fuso`); "por hora" usa a hora de abertura nesse fuso |
@@ -609,8 +610,14 @@ também as médias dos encerrados hoje, a fila e o andamento por setor, os abert
 hora, a equipe (quem tem `atendimento:responder`, com a presença e quantos atendimentos tem) e os 5 há mais tempo
 na fila.
 
-Fora por enquanto (decisão pendente): "resposta média" entre mensagens, respostas pessoais, a situação
-"Ocupado" do atendente, o filtro por instituição do protótipo e metas e comissões (bloco Comercial).
+A presença da equipe inclui "Ocupado" (V35): escolha manual, fora de qualquer distribuição automática, mas aceita
+transferência manual. O filtro por instituição não entra por enquanto, e metas e comissões (bloco Comercial) ficam
+para o M13. As decisões estão em decisoes-provisorias.md.
+
+**Respostas pessoais (V35).** `atd_resposta_rapida.dono_id`: preenchido, só o dono vê e altera (qualquer atendente
+com `atendimento:responder` cria); nulo, compartilhada, alterada só por `atendimento:gerenciar-respostas`. O atalho é
+único entre as compartilhadas e, para cada pessoa, entre as dela. `GET …/respostas-rapidas?escopo=TODAS|
+COMPARTILHADAS|PESSOAIS`; a pessoal de outra pessoa responde 404.
 
 ## Triagem inicial (V17)
 

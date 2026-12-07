@@ -12,7 +12,7 @@ Módulo `configuracoes`: dados da empresa, parâmetros do sistema (US-POR-05) e 
 | `GET /api/v1/parametros` | `configuracoes:consultar` | parâmetros do catálogo com o valor vigente |
 | `PUT /api/v1/parametros/{chave}` | `configuracoes:editar` | altera o valor; exige `versao` e justificativa (10 a 500 caracteres) |
 | `GET /api/v1/parametros/{chave}/historico` | `configuracoes:consultar` | alterações do parâmetro, da mais recente |
-| `GET /api/v1/auditoria` | `auditoria:consultar` | somente leitura; filtros `area`, `autorId`, `desde`, `ate` (`[desde, ate)`), paginada |
+| `GET /api/v1/auditoria` | `auditoria:consultar` | auditoria unificada, somente leitura; filtros `tipo`, `area`, `autorId`, `desde`, `ate` (`[desde, ate)`), paginada |
 | `GET`/`PATCH /api/v1/usuarios/eu` | sessão válida | dados da própria conta; `PATCH` altera só o telefone |
 | `PUT`/`GET`/`DELETE /api/v1/usuarios/eu/foto` | sessão válida | foto JPG ou PNG até 2 MB, no armazenamento de objetos |
 | `GET`/`PUT /api/v1/usuarios/eu/preferencias` | sessão válida | tema (`CLARO`, `ESCURO`, `SISTEMA`) |
@@ -28,7 +28,7 @@ guarda só o valor vigente (`parametro_sistema`). Os valores iniciais vêm da Es
 |---|---|---|---|
 | `LEMBRETE_ASSINATURA_HORAS` | 24 | horas | RN-CON-06: "Após 24 horas sem assinatura, registrar e encaminhar lembrete" |
 | `INADIMPLENCIA_DESCADASTRAMENTO_DIAS` | 60 | dias | RN-SAI-01 e RN-SAI-04: "inadimplência superior a 60 dias" segue a régua e o descadastramento |
-| `PRAZO_DESCADASTRO_DIAS` | 90 | dias | RN-SAI-06: "prazo de até 90 dias para descadastro; forma de contagem … precisa ser confirmada" |
+| `PRAZO_DESCADASTRO_DIAS` | 90 | dias | RN-SAI-06: "prazo de até 90 dias para descadastro"; contagem em dias corridos a partir do vencimento da fatura mais antiga em aberto (decisão provisória de 06/12/2026) |
 | `INADIMPLENCIA_LIMITACAO_RATEIO_DIAS` | sem valor | dias | RN-RAT-03 e RN-RAT-04: "critérios parametrizados de inadimplência", "conforme parâmetro definido"; o documento não dá valor |
 
 Parâmetro sem valor aparece como pendente e a tela pede que o administrador o preencha; depois de preenchido,
@@ -42,8 +42,14 @@ ação (`VALOR_INICIAL`, `ALTERACAO`), referência (`EMPRESA` ou a chave do par�
 justificativa. A empresa gera um registro por campo alterado; sem justificativa, fica "Edição dos dados da
 empresa.". Os valores iniciais dos parâmetros entram como `VALOR_INICIAL`, pelo sistema, citando a regra.
 
-Os eventos de segurança e de administração de usuários continuam em `auditoria_seguranca` (módulo `acesso`) e não
-aparecem em `GET /auditoria`; unir as duas fontes numa só tela é decisão pendente.
+`GET /auditoria` é a auditoria unificada (decisão provisória de 06/12/2026, ver decisoes-provisorias.md): junta
+esta tabela, a `auditoria_seguranca` (módulo `acesso`, sem o IP) e o resumo do `historico_cadastro` (módulo
+`associados`, sem os valores alterados). Cada módulo publica uma `FonteAuditoria` (contrato em
+`plataforma.auditoria`); `AuditoriaUnificada` junta as escolhidas pela data. `tipo` escolhe a fonte; `area`
+`EMPRESA` ou `PARAMETROS` sem `tipo` implica `CONFIGURACOES`. A paginação navega até os 5.000 registros mais
+recentes do filtro; o total continua exato.
+
+Razão social e CNPJ são obrigatórios na gravação da empresa (decisão provisória de 06/12/2026).
 
 ## Minha conta
 
