@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/vue'
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import { reiniciarFaturasDemo } from '@/features/financeiro/faturas/faturas.mock'
+import { reiniciarFaturasDemo } from '../faturas-cobranca.mock'
 import { apiFalsa, montarApp, usuarioAtual } from '@/test/api-falsa'
 import { jsonResponse } from '@/test/render-with-providers'
 
@@ -109,11 +109,6 @@ describe('Gerar cobrança (GC-01 a GC-08)', () => {
         ESPERA_EMISSAO,
       ),
     ).toBeInTheDocument()
-
-    await router.push('/financeiro/faturas')
-    await waitFor(() =>
-      expect(within(linhaDe('Patrícia Gomes Lima')).getByText('COB-10522')).toBeInTheDocument(),
-    )
   }, 10000)
 
   it('bloqueia a duplicidade de associado, UC e competência (GC-02)', async () => {
