@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { CATEGORIAS } from './categoria'
-import type { CategoriaPendencia } from './pendencias.mock'
+import type { CategoriaPendencia } from './pendencias-api'
 
 /**
  * Selo de categoria da pendência (lido pelo MCP figma em PC-01): raio de 8 px, ícone de 14,4 px e

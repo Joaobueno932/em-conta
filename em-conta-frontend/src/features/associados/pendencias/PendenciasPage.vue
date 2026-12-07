@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { keepPreviousData, useQuery } from '@tanstack/vue-query'
+
+import { useHttpClient } from '@/app/injection'
+import { temPermissao, useSessao } from '@/features/auth/auth-api'
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter, type LocationQuery } from 'vue-router'
 
@@ -39,21 +42,22 @@ import reticencias20 from '@/shared/assets/figma/reticencias-20-texto2.svg'
 import revisar18 from '@/shared/assets/figma/revisar-18-texto.svg'
 import setaDireita20 from '@/shared/assets/figma/seta-direita-20-texto2.svg'
 
+import { listarAssociados } from '../associados-api'
+import { listarEquipe } from '../cadastro/cadastro-api'
 import { opcoesDePeriodo, periodoDoValor, rotuloPeriodo } from '../periodos'
-import { dataCurta, HOJE_DEMO } from '../simulacao.mock'
+import { dataCurta } from '../simulacao.mock'
 import { CATEGORIAS, categoriaDoSlug } from './categoria'
+import JanelaNovaPendencia from './JanelaNovaPendencia.vue'
 import {
-  associadosComPendencias,
   chavesPendencias,
   contarParaExportacao,
   listarPendencias,
-  RESPONSAVEIS,
   TAMANHOS_PAGINA_PENDENCIAS,
   type CategoriaPendencia,
   type AbaPendencias,
   type FiltroPendencias,
   type Pendencia,
-} from './pendencias.mock'
+} from './pendencias-api'
 import PainelRevisao from './PainelRevisao.vue'
 import SeloCategoria from './SeloCategoria.vue'
 
@@ -62,11 +66,29 @@ import SeloCategoria from './SeloCategoria.vue'
  * overlays OV-P01 a OV-P05, lidos pelo MCP figma): indicadores, abas Em aberto e Resolvidas, busca,
  * popover de filtros, menu de ações da linha, exportação, filtros aplicados e os estados vazio,
  * carregando e de erro. Aba, busca, filtros, período, ordem e página ficam na URL; `destaque` marca
- * a pendência recém-resolvida na aba Resolvidas (PC-09). Dados de pendencias.mock.ts: o backend
- * ainda não identifica pendências (docs/lacunas-backend.md).
+ * a pendência recém-resolvida na aba Resolvidas (PC-09). Dados da API (pendencias-api.ts):
+ * abertas à mão ("Abrir pendência", com `pendencias:tratar`) ou pelas regras automáticas.
  */
 const route = useRoute()
 const router = useRouter()
+const http = useHttpClient()
+const { data: sessao } = useSessao()
+const podeTratar = computed(() => temPermissao(sessao.value, 'pendencias:tratar'))
+const novaAberta = ref(false)
+// Opções dos filtros: os 100 primeiros associados da listagem e a equipe.
+const associadosOpcoes = useQuery({
+  queryKey: ['pendencias', 'opcoes', 'associados'],
+  queryFn: () =>
+    listarAssociados(http, { busca: '', tipo: '', ordenacao: 'NOME', pagina: 0, tamanho: 100 }),
+})
+const equipe = useQuery({
+  queryKey: ['pendencias', 'opcoes', 'equipe'],
+  queryFn: () => listarEquipe(http),
+})
+const nomeAssociado = (id: string) =>
+  associadosOpcoes.data.value?.itens.find((a) => String(a.id) === id)?.nome ?? `#${id}`
+const nomeResponsavel = (id: string) =>
+  equipe.data.value?.find((u) => String(u.id) === id)?.nome ?? `#${id}`
 const TAMANHO_PADRAO = 8
 
 interface Estado extends FiltroPendencias {
@@ -145,7 +167,7 @@ function aplicar(mudancas: Partial<Estado>) {
 
 const lista = useQuery({
   queryKey: computed(() => chavesPendencias.lista(filtro.value)),
-  queryFn: () => listarPendencias(filtro.value),
+  queryFn: () => listarPendencias(http, filtro.value),
   placeholderData: keepPreviousData,
 })
 const contagens = computed(() => lista.data.value?.contagens)
@@ -156,8 +178,12 @@ const filtrosAtivos = computed(() => {
     ...(e.categoria
       ? [{ chave: 'categoria', rotulo: `Categoria: ${CATEGORIAS[e.categoria].rotulo}` }]
       : []),
-    ...(e.responsavel ? [{ chave: 'responsavel', rotulo: `Responsável: ${e.responsavel}` }] : []),
-    ...(e.associado ? [{ chave: 'associado', rotulo: `Associado: ${e.associado}` }] : []),
+    ...(e.responsavel
+      ? [{ chave: 'responsavel', rotulo: `Responsável: ${nomeResponsavel(e.responsavel)}` }]
+      : []),
+    ...(e.associado
+      ? [{ chave: 'associado', rotulo: `Associado: ${nomeAssociado(e.associado)}` }]
+      : []),
     ...(e.de || e.ate
       ? [{ chave: 'periodo', rotulo: `Identificada: ${rotuloPeriodo(e.de, e.ate)}` }]
       : []),
@@ -181,7 +207,10 @@ const opcoesFiltro = computed(() => {
   return {
     associados: [
       { valor: '', rotulo: 'Todos os associados' },
-      ...associadosComPendencias().map((a) => ({ valor: a, rotulo: a })),
+      ...(associadosOpcoes.data.value?.itens ?? []).map((a) => ({
+        valor: String(a.id),
+        rotulo: a.nome,
+      })),
     ],
     categorias: (Object.keys(CATEGORIAS) as CategoriaPendencia[]).map((c) => ({
       valor: c,
@@ -189,7 +218,7 @@ const opcoesFiltro = computed(() => {
     })),
     responsaveis: [
       { valor: '', rotulo: 'Todos' },
-      ...RESPONSAVEIS.map((r) => ({ valor: r, rotulo: r })),
+      ...(equipe.data.value ?? []).map((u) => ({ valor: String(u.id), rotulo: u.nome })),
     ],
     periodos: opcoesDePeriodo(estado.value.de, estado.value.ate),
   }
@@ -260,7 +289,11 @@ const vazio = computed(() => {
       icone: busca31,
       acao: 'Limpar busca',
     }
-  const quem = e.associado || e.responsavel
+  const quem = e.associado
+    ? nomeAssociado(e.associado)
+    : e.responsavel
+      ? nomeResponsavel(e.responsavel)
+      : ''
   return {
     titulo: abertas.value ? 'Nenhuma pendência em aberto' : 'Nenhuma pendência resolvida',
     texto: quem
@@ -290,7 +323,7 @@ const situacao = ref<Situacao>('abertas')
 const escopo = ref('atuais')
 const totais = useQuery({
   queryKey: computed(() => chavesPendencias.exportacao(filtro.value)),
-  queryFn: () => contarParaExportacao(filtro.value),
+  queryFn: () => contarParaExportacao(http, filtro.value),
   enabled: exportarAberta,
 })
 function totalDe(sit: Situacao, todos = escopo.value === 'todos') {
@@ -331,7 +364,7 @@ function abrirExportacao() {
 }
 function mensagemPronta(formato: 'csv' | 'xlsx') {
   const nome = { abertas: 'em-aberto', resolvidas: 'resolvidas', ambas: 'todas' }[situacao.value]
-  const dia = HOJE_DEMO.split('-').reverse().join('-')
+  const dia = new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')
   return `“pendencias-${nome}-${dia}.${formato}” gerado com ${registros(totalDe(situacao.value) ?? 0)}. Download demonstrativo — nenhum arquivo real é gerado no protótipo.`
 }
 </script>
@@ -342,7 +375,11 @@ function mensagemPronta(formato: 'csv' | 'xlsx') {
       variante="modulo"
       titulo="Pendências cadastrais"
       subtitulo="Identifique informações incompletas e acompanhe a regularização dos cadastros."
-    />
+    >
+      <template v-if="podeTratar" #acoes>
+        <BotaoAcao variante="primario" @click="novaAberta = true">Abrir pendência</BotaoAcao>
+      </template>
+    </CabecalhoPagina>
 
     <section class="indicadores" aria-label="Indicadores de pendências">
       <CartaoIndicadorFiltro
@@ -531,13 +568,16 @@ function mensagemPronta(formato: 'csv' | 'xlsx') {
                       </ItemMenu>
                       <ItemMenu
                         :icone="historico18"
-                        :para="{ name: 'historico-alteracoes', query: { busca: p.associado } }"
+                        :para="{
+                          name: 'historico-alteracoes',
+                          query: { associado: String(p.associadoId) },
+                        }"
                       >
                         Ver histórico do associado
                       </ItemMenu>
                       <ItemMenu
                         :icone="cadastro18"
-                        :para="{ name: 'associados', query: { busca: p.associado } }"
+                        :para="{ name: 'associado', params: { id: p.associadoId } }"
                       >
                         Ver cadastro
                       </ItemMenu>
@@ -620,6 +660,7 @@ function mensagemPronta(formato: 'csv' | 'xlsx') {
     </footer>
 
     <PainelRevisao />
+    <JanelaNovaPendencia v-model:aberta="novaAberta" />
     <JanelaExportacao
       v-model:aberta="exportarAberta"
       v-model:escopo="escopo"

@@ -3,194 +3,168 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
-import { useSessao } from '@/features/auth/auth-api'
+import { useHttpClient } from '@/app/injection'
+import { temPermissao, useSessao } from '@/features/auth/auth-api'
+import { camposDoErro } from '@/shared/api/campos'
+import { codigoDoErro, describeApiError } from '@/shared/api/errors'
 import AvisoCaixa from '@/shared/components/AvisoCaixa.vue'
 import BotaoAcao from '@/shared/components/BotaoAcao.vue'
 import CampoEntrada from '@/shared/components/CampoEntrada.vue'
+import CampoEscolhaFiltro from '@/shared/components/CampoEscolhaFiltro.vue'
 import JanelaFigma from '@/shared/components/JanelaFigma.vue'
-import SeloContorno from '@/shared/components/SeloContorno.vue'
 import SeloEstado from '@/shared/components/SeloEstado.vue'
 import { avisar } from '@/shared/components/use-avisos'
 import alerta17 from '@/shared/assets/figma/alerta-17-destaque.svg'
 import alerta31 from '@/shared/assets/figma/alerta-31_2-erro.svg'
-import alerta14 from '@/shared/assets/figma/alerta-14-alerta.svg'
-import anel9 from '@/shared/assets/figma/anel-9-texto2.svg'
-import aprovar19 from '@/shared/assets/figma/aprovar-19-branco.svg'
-import arquivoCheck14 from '@/shared/assets/figma/arquivo-check-14-destaque-forte.svg'
 import arquivoCheck17 from '@/shared/assets/figma/arquivo-check-17-destaque.svg'
 import arquivoX14 from '@/shared/assets/figma/arquivo-x-14-erro.svg'
-import atualizar19 from '@/shared/assets/figma/atualizar-19-branco.svg'
 import carregando18 from '@/shared/assets/figma/carregando-18-branco.svg'
 import check17 from '@/shared/assets/figma/check-17-destaque.svg'
 import check19 from '@/shared/assets/figma/check-19-branco.svg'
-import enviar19 from '@/shared/assets/figma/enviar-19-branco.svg'
-import fechar19 from '@/shared/assets/figma/fechar-19-branco.svg'
 import identidade22 from '@/shared/assets/figma/identidade-22-texto2.svg'
 import lapis19 from '@/shared/assets/figma/lapis-19-branco.svg'
 import pessoa17 from '@/shared/assets/figma/pessoa-17-destaque.svg'
-import ponto9 from '@/shared/assets/figma/ponto-9-destaque.svg'
 import relogio14 from '@/shared/assets/figma/relogio-14-texto2.svg'
-import setaEsquerda19 from '@/shared/assets/figma/seta-esquerda-19-texto.svg'
-import solicitar19 from '@/shared/assets/figma/solicitar-19-texto.svg'
-import substituir18 from '@/shared/assets/figma/substituir-18-texto2.svg'
-import upload14 from '@/shared/assets/figma/upload-14-info.svg'
-import upload17 from '@/shared/assets/figma/upload-17-destaque.svg'
 import upload19 from '@/shared/assets/figma/upload-19-branco.svg'
 import upload31 from '@/shared/assets/figma/upload-31-destaque.svg'
 
+import { listarEquipe } from '../cadastro/cadastro-api'
 import { dataHora } from '../simulacao.mock'
-import { chavesPendencias } from './pendencias.mock'
 import {
-  aprovarDocumento,
-  chavesRevisao,
-  corrigirCpf,
-  enviarArquivo,
+  adicionarMeioDeContato,
+  atribuirPendencia,
+  chavesPendencias,
+  corrigirDocumento,
+  enviarDocumentoFaltante,
   LIMITE_BYTES,
   obterRevisao,
-  salvarCorrecao,
-  salvarDadosUc,
-  solicitarComplemento,
+  resolverPendencia,
   TIPOS_ACEITOS,
-  type DetalheRevisao,
-  type SituacaoDocumento,
-  type TipoTratamento,
-} from './revisao.mock'
+  type Revisao,
+} from './pendencias-api'
 import SeloCategoria from './SeloCategoria.vue'
 
 /**
  * Painel lateral de revisão de pendência (prancha "🪟 Associados — Pendências: painéis de
- * revisão", RV-C1 a RV-X3, lida pelo MCP figma). Abre com `?revisar=<id>` sobre a lista; o conteúdo
- * depende da categoria: correção de contato ou cadastro, documento (envio, conferência e
- * complemento), dados da UC e duplicidade de CPF. Dados de revisao.mock.ts.
+ * revisão", RV-C1 a RV-X3, lida pelo MCP figma), sobre a API (M7). Abre com `?revisar=<id>` sobre a
+ * lista. Pendência automática fecha sozinha quando o cadastro é corrigido aqui: sem meio de contato
+ * (RV-C, cadastra o telefone ou o e-mail) e documento obrigatório faltando (RV-D, envia o arquivo).
+ * Duplicidade (RV-X) mostra os dois cadastros e permite corrigir o CPF/CNPJ — só aqui, com
+ * `pendencias:tratar` e registro no histórico — ou resolver com motivo. A manual é resolvida com
+ * motivo; a de cadastro também aceita a correção do documento.
  */
 const route = useRoute()
 const router = useRouter()
 const queryClient = useQueryClient()
+const http = useHttpClient()
 const { data: sessao } = useSessao()
-const quem = computed(() => sessao.value?.nome ?? 'Usuário')
+const podeTratar = computed(() => temPermissao(sessao.value, 'pendencias:tratar'))
 
 const id = computed(() => {
   const n = Number(route.query.revisar)
   return Number.isInteger(n) && n > 0 ? n : null
 })
 const consulta = useQuery({
-  queryKey: computed(() => chavesRevisao.detalhe(id.value ?? 0)),
-  queryFn: () => obterRevisao(id.value!),
+  queryKey: computed(() => chavesPendencias.detalhe(id.value ?? 0)),
+  queryFn: () => obterRevisao(http, id.value!),
   enabled: computed(() => id.value !== null),
 })
-const revisao = ref<DetalheRevisao | null>(null)
+const revisao = ref<Revisao | null>(null)
 watch(
   () => consulta.data.value,
   (d) => (revisao.value = d ?? null),
   { immediate: true },
 )
 const p = computed(() => revisao.value?.pendencia)
+const resolvida = computed(() => !!p.value?.resolvidaEm)
+const semContato = computed(() => p.value?.regra === 'SEM_MEIO_DE_CONTATO')
+const documentoFaltante = computed(() => p.value?.regra === 'DOCUMENTO_OBRIGATORIO')
+const duplicidade = computed(() => p.value?.categoria === 'DUPLICIDADE')
+/** Resolver com motivo: manual ou documento duplicado (as demais automáticas fecham sozinhas). */
+const resolveComMotivo = computed(
+  () => !!p.value && (!p.value.automatica || p.value.regra === 'DOCUMENTO_DUPLICADO'),
+)
+const corrigeDocumento = computed(
+  () => p.value?.categoria === 'DUPLICIDADE' || p.value?.categoria === 'CADASTRO',
+)
 
-// Estado de cada tipo de revisão; volta ao início quando outra pendência é aberta.
 const valor = ref('')
 const erroCampo = ref<string | null>(null)
-const descartar = ref(false)
 const arquivo = ref<File | null>(null)
 const erroArquivo = ref<string | null>(null)
-const pedindoComplemento = ref(false)
-const justificativa = ref('')
-const erroJustificativa = ref<string | null>(null)
-const dadosUc = ref({ distribuidora: '', endereco: '', cep: '' })
-const tentouSalvarUc = ref(false)
-const corrigindoCpf = ref(false)
-const cpfNovo = ref('')
 const motivo = ref('')
-const errosCpf = ref<{ cpf?: string; motivo?: string }>({})
+const corrigindo = ref(false)
+const documentoNovo = ref('')
+const responsavel = ref('')
 watch(id, () => {
   valor.value = ''
   erroCampo.value = null
-  descartar.value = false
   arquivo.value = null
   erroArquivo.value = null
-  pedindoComplemento.value = false
-  justificativa.value = ''
-  tentouSalvarUc.value = false
-  corrigindoCpf.value = false
-  cpfNovo.value = ''
   motivo.value = ''
-  errosCpf.value = {}
+  corrigindo.value = false
+  documentoNovo.value = ''
   acao.reset()
 })
-watch(
-  () => revisao.value?.dadosUc,
-  (d) => {
-    if (d && !tentouSalvarUc.value) dadosUc.value = { ...d }
-  },
-  { immediate: true },
-)
+watch(p, (pend) => (responsavel.value = pend?.responsavelId ? String(pend.responsavelId) : ''), {
+  immediate: true,
+})
+const equipe = useQuery({
+  queryKey: ['pendencias', 'opcoes', 'equipe'],
+  queryFn: () => listarEquipe(http),
+  enabled: computed(() => id.value !== null && podeTratar.value),
+})
+const opcoesResponsavel = computed(() => [
+  { valor: '', rotulo: 'Sem responsável' },
+  ...(equipe.data.value ?? []).map((u) => ({ valor: String(u.id), rotulo: u.nome })),
+])
 
-function fechar(forcar = false) {
-  if (!forcar && revisao.value?.campo && valor.value.trim() && !resolvida.value) {
-    descartar.value = true
-    return
-  }
-  descartar.value = false
+function fechar() {
   const query = { ...route.query }
   delete query.revisar
   void router.push({ query })
 }
 
-const resolvida = computed(() => !!p.value?.resolvidaEm)
-
 const acao = useMutation({
-  mutationFn: (fazer: () => Promise<DetalheRevisao>) => fazer(),
+  mutationFn: (fazer: () => Promise<Revisao>) => fazer(),
   onSuccess: (d) => {
     revisao.value = d
     void queryClient.invalidateQueries({ queryKey: chavesPendencias.todas })
+    if (d.pendencia.resolvidaEm)
+      avisar('Pendência resolvida', `${d.pendencia.associado} · ${d.pendencia.descricao}`, {
+        name: 'pendencias',
+        query: { aba: 'resolvidas', destaque: String(d.pendencia.id) },
+      })
   },
 })
+const errosApi = computed(() => camposDoErro(acao.error.value))
+const erroAcao = computed(() => {
+  const erro = acao.error.value
+  if (!erro || Object.keys(errosApi.value).length) return ''
+  return codigoDoErro(erro) === 'CONFLITO_CONCORRENTE'
+    ? 'A pendência mudou desde que o painel foi aberto. Feche e abra de novo.'
+    : describeApiError(erro)
+})
 
-// ——— Contato e cadastro (RV-C) ———
-function validarCampo(): boolean {
-  const campo = revisao.value?.campo
+// ——— Sem meio de contato (RV-C) ———
+function salvarContato() {
   const texto = valor.value.trim()
-  if (!campo) return false
-  if (campo.chave === 'telefone') {
-    const digitos = texto.replace(/\D/g, '').length
-    erroCampo.value =
-      digitos === 10 || digitos === 11 ? null : 'Telefone incompleto. Informe DDD + 8 ou 9 dígitos.'
-  } else if (campo.chave === 'email') {
-    erroCampo.value = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(texto) ? null : 'Informe um e-mail válido.'
-  } else {
-    erroCampo.value = texto.length >= 8 ? null : 'Informe o endereço completo.'
-  }
-  return !erroCampo.value
-}
-
-function salvarCampo() {
-  if (!validarCampo() || !id.value || !p.value) return
+  const email = texto.includes('@')
+  const digitos = texto.replace(/\D/g, '').length
+  erroCampo.value = email
+    ? /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(texto)
+      ? null
+      : 'Informe um e-mail válido.'
+    : digitos === 10 || digitos === 11
+      ? null
+      : 'Informe o telefone com DDD (10 ou 11 dígitos) ou um e-mail.'
+  if (erroCampo.value || !p.value) return
   const pendencia = p.value
-  const campo = revisao.value!.campo!
-  acao.mutate(() => salvarCorrecao(id.value!, valor.value.trim(), quem.value), {
-    onSuccess: () => {
-      avisar(
-        'Pendência resolvida',
-        `${pendencia.associado} · ${campo.rotulo.toLowerCase()} atualizado. Registro adicionado ao histórico.`,
-        { name: 'pendencias', query: { aba: 'resolvidas', destaque: String(pendencia.id) } },
-      )
-      fechar(true)
-    },
-  })
+  acao.mutate(() => adicionarMeioDeContato(http, pendencia, texto))
 }
 
-// ——— Documento (RV-D) ———
-const SELO_DOCUMENTO: Record<
-  SituacaoDocumento,
-  { rotulo: string; tom: 'neutro' | 'info' | 'destaque' | 'alerta'; icone: string }
-> = {
-  SOLICITADO: { rotulo: 'Solicitado', tom: 'neutro', icone: relogio14 },
-  RECEBIDO: { rotulo: 'Arquivo recebido', tom: 'info', icone: upload14 },
-  CONFERIDO: { rotulo: 'Conferido', tom: 'destaque', icone: arquivoCheck14 },
-  COMPLEMENTO: { rotulo: 'Complemento solicitado', tom: 'alerta', icone: alerta14 },
-}
-const seletor = ref<HTMLInputElement | null>(null)
+// ——— Documento obrigatório (RV-D) ———
 const arrastando = ref(false)
-
 function escolher(lista: FileList | null | undefined) {
   const escolhido = lista?.[0]
   if (!escolhido) return
@@ -202,85 +176,54 @@ function escolher(lista: FileList | null | undefined) {
     erroArquivo.value = null
   }
 }
-
 function soltar(evento: DragEvent) {
   arrastando.value = false
   escolher(evento.dataTransfer?.files)
 }
-
 function enviar() {
-  if (!arquivo.value || !id.value) return
+  if (!arquivo.value || !p.value) return
   const escolhido = arquivo.value
-  acao.mutate(() => enviarArquivo(id.value!, escolhido, quem.value), {
+  const pendencia = p.value
+  acao.mutate(() => enviarDocumentoFaltante(http, pendencia, escolhido), {
     onSuccess: () => (arquivo.value = null),
   })
 }
 
-function substituir() {
-  if (!revisao.value?.documento) return
-  revisao.value = {
-    ...revisao.value,
-    documento: { ...revisao.value.documento, situacao: 'SOLICITADO', arquivo: null, aviso: null },
-  }
+// ——— Resolução com motivo, correção de CPF/CNPJ e atribuição ———
+function resolver() {
+  if (!p.value || !motivo.value.trim()) return
+  const pendencia = p.value
+  acao.mutate(() => resolverPendencia(http, pendencia, motivo.value.trim()))
+}
+function corrigir() {
+  if (!p.value || !documentoNovo.value.trim() || !motivo.value.trim()) return
+  const pendencia = p.value
+  acao.mutate(() =>
+    corrigirDocumento(http, pendencia, documentoNovo.value.trim(), motivo.value.trim()),
+  )
+}
+function atribuir() {
+  if (!p.value) return
+  const pendencia = p.value
+  acao.mutate(() =>
+    atribuirPendencia(http, pendencia, responsavel.value ? Number(responsavel.value) : null),
+  )
 }
 
-function enviarComplemento() {
-  if (!justificativa.value.trim()) {
-    erroJustificativa.value = 'Informe a justificativa.'
-    return
-  }
-  erroJustificativa.value = null
-  acao.mutate(() => solicitarComplemento(id.value!, justificativa.value.trim(), quem.value), {
-    onSuccess: () => (pedindoComplemento.value = false),
-  })
-}
-
-// ——— UC (RV-U) ———
-const errosUc = computed(() =>
-  tentouSalvarUc.value
-    ? {
-        distribuidora: dadosUc.value.distribuidora.trim()
-          ? null
-          : 'Campo obrigatório para esta UC.',
-        endereco: dadosUc.value.endereco.trim() ? null : 'Campo obrigatório para esta UC.',
-        cep: dadosUc.value.cep.trim() ? null : 'Campo obrigatório para esta UC.',
-      }
-    : { distribuidora: null, endereco: null, cep: null },
-)
-function salvarUc() {
-  tentouSalvarUc.value = true
-  if (Object.values(errosUc.value).some(Boolean)) return
-  acao.mutate(() => salvarDadosUc(id.value!, { ...dadosUc.value }, quem.value))
-}
-
-// ——— Duplicidade (RV-X) ———
-function salvarCpf() {
-  const digitos = cpfNovo.value.replace(/\D/g, '').length
-  errosCpf.value = {
-    cpf: digitos === 11 || /\*/.test(cpfNovo.value) ? undefined : 'Informe os 11 dígitos do CPF.',
-    motivo: motivo.value.trim()
-      ? undefined
-      : 'Obrigatório para alterar documento de identificação.',
-  }
-  if (errosCpf.value.cpf || errosCpf.value.motivo) return
-  acao.mutate(() => corrigirCpf(id.value!, cpfNovo.value.trim(), quem.value), {
-    onSuccess: () => (corrigindoCpf.value = false),
-  })
-}
-
-const ICONE_EVENTO: Record<TipoTratamento, string> = {
+const ICONE_EVENTO: Record<string, string> = {
   IDENTIFICADA: alerta17,
   ATRIBUIDA: pessoa17,
-  ARQUIVO: upload17,
-  CONFERIDO: arquivoCheck17,
-  COMPLEMENTO: alerta17,
-  ATUALIZADO: check17,
+  DOCUMENTO_CORRIGIDO: check17,
+  RESOLVIDA: arquivoCheck17,
+  RESOLVIDA_PELO_SISTEMA: arquivoCheck17,
 }
-
-const SELO_UC = {
-  FATURANDO: { rotulo: 'Faturando', tom: 'destaque' },
-  EM_CONTRATACAO: { rotulo: 'Em contratação', tom: 'neutro' },
-} as const
+const TITULO_EVENTO: Record<string, string> = {
+  IDENTIFICADA: 'Pendência identificada',
+  ATRIBUIDA: 'Responsável alterado',
+  DOCUMENTO_CORRIGIDO: 'CPF/CNPJ corrigido',
+  RESOLVIDA: 'Pendência resolvida',
+  RESOLVIDA_PELO_SISTEMA: 'Resolvida pelo sistema',
+}
 </script>
 
 <template>
@@ -292,15 +235,19 @@ const SELO_UC = {
     @fechar="fechar()"
   >
     <p v-if="consulta.isPending.value" class="texto-secundario" role="status">Carregando…</p>
+    <AvisoCaixa v-else-if="consulta.isError.value" tom="erro" compacto>
+      {{ describeApiError(consulta.error.value) }}
+    </AvisoCaixa>
     <template v-else-if="revisao && p">
       <dl class="resumo">
         <div>
           <dt>Associado</dt>
-          <dd>{{ revisao.associadoResumo }}</dd>
-        </div>
-        <div>
-          <dt>Registro afetado</dt>
-          <dd>{{ revisao.registroAfetado }}</dd>
+          <dd>
+            <RouterLink :to="{ name: 'associado', params: { id: p.associadoId } }" class="link">
+              {{ p.associado }}
+            </RouterLink>
+            · {{ p.tipo }}
+          </dd>
         </div>
         <div>
           <dt>Categoria</dt>
@@ -308,7 +255,10 @@ const SELO_UC = {
         </div>
         <div>
           <dt>Identificada em</dt>
-          <dd>{{ revisao.identificacao }}</dd>
+          <dd>
+            {{ dataHora(p.identificadaEm) }} ·
+            {{ p.automatica ? 'regra automática' : 'abertura manual' }}
+          </dd>
         </div>
         <div>
           <dt>Responsável</dt>
@@ -316,63 +266,46 @@ const SELO_UC = {
         </div>
       </dl>
 
-      <!-- RV-C: correção de contato ou cadastro -->
-      <section v-if="revisao.campo" class="secao" aria-labelledby="secao-correcao">
-        <h3 id="secao-correcao">Corrigir informação</h3>
-        <AvisoCaixa
-          v-if="acao.isError.value"
-          tom="erro"
-          compacto
-          acao="Tentar novamente"
-          @acao="salvarCampo"
-        >
-          Não foi possível salvar a correção. Nenhum dado foi alterado.
-        </AvisoCaixa>
-        <p class="valor-atual">
-          Valor atual:
-          <strong>{{ revisao.campo.valorAtual ?? 'não informado' }}</strong>
-        </p>
-        <CampoEntrada
-          v-model="valor"
-          :rotulo="revisao.campo.rotulo"
-          obrigatorio
-          :tipo="
-            revisao.campo.chave === 'telefone'
-              ? 'tel'
-              : revisao.campo.chave === 'email'
-                ? 'email'
-                : 'text'
-          "
-          :ajuda="revisao.campo.ajuda"
-          :erro="erroCampo"
-          autofoco
-          @blur="valor.trim() && validarCampo()"
-        />
-      </section>
+      <AvisoCaixa v-if="erroAcao" tom="erro" compacto>{{ erroAcao }}</AvisoCaixa>
+      <AvisoCaixa v-if="resolvida" tom="sucesso" compacto>
+        Resolvida em {{ dataHora(p.resolvidaEm!) }} por {{ p.resolvidaPor
+        }}{{ p.resolucao ? ` · ${p.resolucao}` : '' }}
+      </AvisoCaixa>
 
-      <!-- RV-D: documento -->
-      <section v-if="revisao.documento" class="secao" aria-labelledby="secao-documento">
-        <h3 id="secao-documento">Documento solicitado</h3>
-        <div class="documento">
-          <img :src="identidade22" alt="" />
-          <span class="textos">
-            <strong>{{ revisao.documento.titulo }}</strong>
-            <span>{{ revisao.documento.descricao }}</span>
-          </span>
-          <SeloEstado
-            v-if="erroArquivo && revisao.documento.situacao === 'SOLICITADO'"
-            rotulo="Arquivo inválido"
-            tom="erro"
-            :icone="arquivoX14"
+      <template v-if="!resolvida && podeTratar">
+        <!-- RV-C: sem meio de contato -->
+        <section v-if="semContato" class="secao" aria-labelledby="secao-correcao">
+          <h3 id="secao-correcao">Informar meio de contato</h3>
+          <p class="valor-atual">Valor atual: <strong>nenhum contato</strong></p>
+          <CampoEntrada
+            v-model="valor"
+            rotulo="Telefone ou e-mail"
+            obrigatorio
+            ajuda="Cadastra um contato com o nome do associado; a pendência fecha sozinha."
+            :erro="erroCampo"
+            autofoco
           />
-          <SeloEstado
-            v-else
-            :rotulo="SELO_DOCUMENTO[revisao.documento.situacao].rotulo"
-            :tom="SELO_DOCUMENTO[revisao.documento.situacao].tom"
-            :icone="SELO_DOCUMENTO[revisao.documento.situacao].icone"
-          />
-        </div>
-        <template v-if="revisao.documento.situacao === 'SOLICITADO'">
+        </section>
+
+        <!-- RV-D: documento obrigatório -->
+        <section v-if="documentoFaltante" class="secao" aria-labelledby="secao-documento">
+          <h3 id="secao-documento">Documento solicitado</h3>
+          <div class="documento">
+            <img :src="identidade22" alt="" />
+            <span class="textos">
+              <strong>{{ p.descricao.replace(/ ausente$/, '') }}</strong>
+              <span
+                >Obrigatório para {{ p.tipo === 'PF' ? 'pessoa física' : 'pessoa jurídica' }}</span
+              >
+            </span>
+            <SeloEstado
+              v-if="erroArquivo"
+              rotulo="Arquivo inválido"
+              tom="erro"
+              :icone="arquivoX14"
+            />
+            <SeloEstado v-else rotulo="Solicitado" tom="neutro" :icone="relogio14" />
+          </div>
           <label
             class="zona-arquivo"
             :class="{ erro: erroArquivo, arrastando }"
@@ -381,10 +314,10 @@ const SELO_UC = {
             @drop.prevent="soltar"
           >
             <input
-              ref="seletor"
               type="file"
               accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
               class="visualmente-oculto"
+              aria-label="Arquivo do documento"
               @change="escolher(($event.target as HTMLInputElement).files)"
             />
             <img :src="erroArquivo ? alerta31 : upload31" alt="" />
@@ -399,327 +332,160 @@ const SELO_UC = {
           </label>
           <AvisoCaixa v-if="erroArquivo" tom="erro" compacto>{{ erroArquivo }}</AvisoCaixa>
           <p v-else class="nota">
-            PDF, JPG ou PNG · até 10 MB · conteúdo visível apenas a perfis com acesso a documentos.
+            O arquivo entra nos documentos do associado; a pendência fecha sozinha.
           </p>
-        </template>
-        <template v-else-if="revisao.documento.arquivo">
-          <div class="previa-arquivo">
-            <span class="miniatura" aria-hidden="true">
-              <span v-for="(l, i) in [40, 60, 60, 60, 60]" :key="i" :style="{ width: `${l}px` }" />
-            </span>
-            <span class="textos">
-              <strong>{{ revisao.documento.arquivo.nome }}</strong>
-              <span>
-                {{ revisao.documento.arquivo.tamanho }} · enviado por
-                {{ revisao.documento.arquivo.enviadoPor }} em
-                {{ dataHora(revisao.documento.arquivo.em) }}
-              </span>
-              <a
-                v-if="revisao.documento.arquivo.url"
-                :href="revisao.documento.arquivo.url"
-                target="_blank"
-                rel="noopener"
-                class="link"
-              >
-                Abrir prévia
-              </a>
-            </span>
-            <button
-              v-if="revisao.documento.situacao === 'RECEBIDO' && !pedindoComplemento"
-              type="button"
-              class="botao-icone"
-              aria-label="Substituir arquivo"
-              title="Substituir arquivo"
-              @click="substituir"
-            >
-              <img :src="substituir18" alt="" />
-            </button>
-            <img v-else :src="substituir18" alt="" class="inativo" />
-          </div>
-          <template v-if="revisao.documento.situacao === 'RECEBIDO'">
-            <template v-if="pedindoComplemento">
-              <div class="secao">
-                <h3>Solicitar complemento</h3>
-                <CampoEntrada
-                  v-model="justificativa"
-                  rotulo="Justificativa"
-                  obrigatorio
-                  ajuda="Obrigatória. Fica registrada no histórico do associado."
-                  :erro="erroJustificativa"
-                  autofoco
-                />
-              </div>
-            </template>
-            <template v-else>
-              <AvisoCaixa tom="info" compacto>
-                Arquivo recebido ainda não é documento conferido. A pendência só é resolvida após a
-                conferência.
-              </AvisoCaixa>
-              <div class="secao">
-                <h3>Conferência</h3>
-                <p class="pergunta">O documento está legível, válido e pertence ao associado?</p>
-              </div>
-            </template>
-          </template>
-          <AvisoCaixa
-            v-else-if="revisao.documento.aviso"
-            :tom="revisao.documento.situacao === 'CONFERIDO' ? 'sucesso' : 'alerta'"
-            compacto
-          >
-            {{ revisao.documento.aviso }}
-          </AvisoCaixa>
-        </template>
-      </section>
-
-      <!-- RV-U: dados da UC -->
-      <template v-if="revisao.ucs">
-        <section class="secao" aria-labelledby="secao-ucs">
-          <h3 id="secao-ucs">Unidades consumidoras do associado</h3>
-          <div
-            v-for="uc in revisao.ucs"
-            :key="uc.numero"
-            class="uc"
-            :class="{ afetada: uc.afetada }"
-          >
-            <span class="textos">
-              <strong>{{ uc.nome }} · UC {{ uc.numero }}</strong>
-              <span>{{ uc.afetada ? 'UC afetada pela pendência' : 'Não será alterada' }}</span>
-            </span>
-            <SeloContorno :rotulo="SELO_UC[uc.situacao].rotulo" :tom="SELO_UC[uc.situacao].tom" />
-          </div>
         </section>
-        <section class="secao" aria-labelledby="secao-dados-uc">
-          <h3 id="secao-dados-uc">
-            Editar dados da UC {{ revisao.ucs.find((u) => u.afetada)?.numero }}
-          </h3>
-          <AvisoCaixa v-if="revisao.aviso" tom="sucesso" compacto>{{ revisao.aviso }}</AvisoCaixa>
-          <AvisoCaixa
-            v-if="acao.isError.value"
-            tom="erro"
-            compacto
-            acao="Tentar novamente"
-            @acao="salvarUc"
-          >
-            Não foi possível salvar a correção. Nenhum dado foi alterado.
-          </AvisoCaixa>
-          <CampoEntrada
-            v-model="dadosUc.distribuidora"
-            rotulo="Distribuidora"
-            obrigatorio
-            :erro="errosUc.distribuidora"
-          />
-          <CampoEntrada
-            v-model="dadosUc.endereco"
-            rotulo="Endereço da instalação"
-            obrigatorio
-            :erro="errosUc.endereco"
-          />
-          <CampoEntrada v-model="dadosUc.cep" rotulo="CEP" obrigatorio :erro="errosUc.cep" />
-        </section>
-      </template>
 
-      <!-- RV-X: duplicidade -->
-      <template v-if="revisao.conflito">
-        <AvisoCaixa v-if="revisao.aviso" tom="sucesso" compacto>{{ revisao.aviso }}</AvisoCaixa>
-        <section v-if="!corrigindoCpf" class="secao" aria-labelledby="secao-conflito">
+        <!-- RV-X: duplicidade -->
+        <section v-if="duplicidade" class="secao" aria-labelledby="secao-conflito">
           <h3 id="secao-conflito">Registros em conflito</h3>
           <div class="comparacao">
-            <div v-for="c in revisao.conflito" :key="c.titulo" class="cadastro">
-              <span class="titulo-cadastro">{{ c.titulo }}</span>
-              <strong>{{ c.nome }}</strong>
-              <span class="cpf" :class="{ conflito: c.conflito }">CPF {{ c.cpf }}</span>
-              <span class="miudo">Cadastrado em {{ c.cadastradoEm }}</span>
-              <span class="situacao-cliente">
-                <img :src="c.situacao === 'Ativo' ? ponto9 : anel9" alt="" />
-                {{ c.situacao }}
+            <div v-for="c in revisao.detalhe.cadastros" :key="c.id" class="cadastro">
+              <span class="titulo-cadastro">
+                {{ c.id === p.associadoId ? 'Este cadastro' : 'Outro cadastro' }}
               </span>
+              <strong>{{ c.nome }}</strong>
+              <span class="cpf" :class="{ conflito: true }">{{ c.documentoMascarado }}</span>
+              <span class="miudo">Cadastrado em {{ dataHora(c.cadastradoEm) }}</span>
               <span class="miudo">{{ c.ucs }} {{ c.ucs === 1 ? 'UC' : 'UCs' }}</span>
-              <RouterLink :to="{ name: 'associados', query: { busca: c.nome } }" class="link">
+              <RouterLink :to="{ name: 'associado', params: { id: c.id } }" class="link">
                 Abrir cadastro
               </RouterLink>
             </div>
           </div>
-        </section>
-        <AvisoCaixa v-if="!revisao.aviso && !corrigindoCpf" tom="alerta" compacto>
-          Nenhum registro será mesclado, excluído ou sobrescrito automaticamente. A unificação de
-          cadastros depende de política ainda não aprovada.
-        </AvisoCaixa>
-        <section v-if="corrigindoCpf" class="secao" aria-labelledby="secao-cpf">
-          <h3 id="secao-cpf">Corrigir CPF deste cadastro</h3>
-          <AvisoCaixa
-            v-if="acao.isError.value"
-            tom="erro"
-            compacto
-            acao="Tentar novamente"
-            @acao="salvarCpf"
-          >
-            Não foi possível salvar a correção. Nenhum dado foi alterado.
+          <AvisoCaixa tom="alerta" compacto>
+            Nenhum registro é mesclado, excluído ou sobrescrito automaticamente.
           </AvisoCaixa>
-          <p class="valor-atual">
-            Valor atual: <strong>{{ revisao.conflito[0]?.cpf }}</strong>
-          </p>
+        </section>
+
+        <section v-if="corrigindo" class="secao" aria-labelledby="secao-cpf">
+          <h3 id="secao-cpf">Corrigir CPF/CNPJ deste cadastro</h3>
           <CampoEntrada
-            v-model="cpfNovo"
-            rotulo="CPF correto"
+            v-model="documentoNovo"
+            :rotulo="p.tipo === 'PF' ? 'CPF correto' : 'CNPJ correto'"
             obrigatorio
-            ajuda="Conferido com o documento de identificação. Valor completo visível apenas durante a edição."
-            :erro="errosCpf.cpf"
+            ajuda="Conferido com o documento de identificação. Fica no histórico do associado (mascarado)."
+            :erro="errosApi.documento"
             autofoco
           />
+        </section>
+        <section v-if="resolveComMotivo || corrigindo" class="secao" aria-labelledby="secao-motivo">
+          <h3 id="secao-motivo">{{ corrigindo ? 'Motivo da correção' : 'Resolver pendência' }}</h3>
           <CampoEntrada
             v-model="motivo"
-            rotulo="Motivo da correção"
+            rotulo="Motivo"
             obrigatorio
-            ajuda="Obrigatório para alterar documento de identificação."
-            :erro="errosCpf.motivo"
+            :maximo="500"
+            ajuda="Fica registrado no tratamento da pendência."
+            :erro="errosApi.motivo"
           />
+        </section>
+
+        <section class="secao" aria-labelledby="secao-responsavel">
+          <h3 id="secao-responsavel">Responsável</h3>
+          <div class="linha-responsavel">
+            <CampoEscolhaFiltro
+              v-model="responsavel"
+              rotulo="Responsável"
+              :opcoes="opcoesResponsavel"
+              formulario
+            />
+            <BotaoAcao
+              :desabilitado="acao.isPending.value || responsavel === String(p.responsavelId ?? '')"
+              @click="atribuir"
+            >
+              Atribuir
+            </BotaoAcao>
+          </div>
         </section>
       </template>
 
       <section class="secao" aria-labelledby="secao-historico">
         <h3 id="secao-historico">Histórico do tratamento</h3>
         <ol class="eventos">
-          <li v-for="e in revisao.eventos" :key="e.em + e.titulo">
+          <li v-for="(e, n) in revisao.detalhe.eventos" :key="`${e.ocorridoEm}-${n}`">
             <span class="ponto"><img :src="ICONE_EVENTO[e.tipo]" alt="" /></span>
             <span class="textos">
-              <strong>{{ e.titulo }}</strong>
-              <span>{{ e.detalhe }}</span>
+              <strong>{{ TITULO_EVENTO[e.tipo] ?? e.tipo }}</strong>
+              <span>{{ [e.detalhe, e.autor?.nome ?? 'Sistema'].filter(Boolean).join(' · ') }}</span>
             </span>
-            <time :datetime="e.em">{{ dataHora(e.em) }}</time>
+            <time :datetime="e.ocorridoEm">{{ dataHora(e.ocorridoEm) }}</time>
           </li>
         </ol>
       </section>
     </template>
 
     <template #rodape>
-      <template v-if="revisao">
-        <!-- Já resolvida (RV-D5, RV-U2, RV-X3) ou complemento pedido (RV-D6): só fechar. -->
-        <template v-if="resolvida || revisao.documento?.situacao === 'COMPLEMENTO'">
+      <template v-if="revisao && p">
+        <template v-if="resolvida || !podeTratar">
           <span class="espaco" />
-          <BotaoAcao variante="primario" :icone="check19" @click="fechar(true)">Fechar</BotaoAcao>
+          <BotaoAcao variante="primario" :icone="check19" @click="fechar()">Fechar</BotaoAcao>
         </template>
-        <template v-else-if="revisao.campo">
+        <template v-else>
           <BotaoAcao :desabilitado="acao.isPending.value" class="cancelar" @click="fechar()">
             Cancelar
           </BotaoAcao>
           <span class="espaco" />
           <BotaoAcao
-            variante="primario"
-            :icone="
-              acao.isPending.value ? carregando18 : acao.isError.value ? atualizar19 : check19
-            "
-            :desabilitado="acao.isPending.value"
-            @click="salvarCampo"
+            v-if="corrigeDocumento && !corrigindo"
+            :icone="lapis19"
+            @click="corrigindo = true"
           >
-            {{
-              acao.isPending.value
-                ? 'Salvando…'
-                : acao.isError.value
-                  ? 'Tentar novamente'
-                  : 'Salvar correção'
-            }}
-          </BotaoAcao>
-        </template>
-        <template v-else-if="revisao.documento?.situacao === 'SOLICITADO'">
-          <BotaoAcao @click="fechar(true)">Cancelar</BotaoAcao>
-          <span class="espaco" />
-          <BotaoAcao
-            v-if="erroArquivo"
-            variante="primario"
-            :icone="upload19"
-            @click="seletor?.click()"
-          >
-            Selecionar outro arquivo
+            Corrigir CPF/CNPJ
           </BotaoAcao>
           <BotaoAcao
-            v-else
+            v-if="semContato"
             variante="primario"
-            :icone="upload19"
-            :desabilitado="!arquivo || acao.isPending.value"
-            class="enviar-arquivo"
+            :icone="acao.isPending.value ? carregando18 : check19"
+            :desabilitado="acao.isPending.value || !valor.trim()"
+            @click="salvarContato"
+          >
+            Salvar contato
+          </BotaoAcao>
+          <BotaoAcao
+            v-else-if="documentoFaltante"
+            variante="primario"
+            :icone="acao.isPending.value ? carregando18 : upload19"
+            :desabilitado="acao.isPending.value || !arquivo"
             @click="enviar"
           >
-            Enviar arquivo
-          </BotaoAcao>
-        </template>
-        <template v-else-if="revisao.documento && pedindoComplemento">
-          <BotaoAcao :icone="setaEsquerda19" @click="pedindoComplemento = false">Voltar</BotaoAcao>
-          <span class="espaco" />
-          <BotaoAcao
-            variante="primario"
-            :icone="enviar19"
-            :desabilitado="acao.isPending.value"
-            @click="enviarComplemento"
-          >
-            Enviar solicitação
-          </BotaoAcao>
-        </template>
-        <template v-else-if="revisao.documento">
-          <span class="espaco" />
-          <BotaoAcao :icone="solicitar19" @click="pedindoComplemento = true">
-            Solicitar complemento
+            Enviar documento
           </BotaoAcao>
           <BotaoAcao
+            v-else-if="corrigindo"
             variante="primario"
-            :icone="aprovar19"
-            :desabilitado="acao.isPending.value"
-            @click="acao.mutate(() => aprovarDocumento(id!, quem))"
-          >
-            Aprovar documento
-          </BotaoAcao>
-        </template>
-        <template v-else-if="revisao.ucs">
-          <BotaoAcao @click="fechar(true)">Cancelar</BotaoAcao>
-          <span class="espaco" />
-          <BotaoAcao
-            variante="primario"
-            :icone="check19"
-            :desabilitado="acao.isPending.value"
-            @click="salvarUc"
-          >
-            Salvar dados da UC
-          </BotaoAcao>
-        </template>
-        <template v-else-if="revisao.conflito && corrigindoCpf">
-          <BotaoAcao :icone="setaEsquerda19" @click="corrigindoCpf = false">Voltar</BotaoAcao>
-          <span class="espaco" />
-          <BotaoAcao
-            variante="primario"
-            :icone="check19"
-            :desabilitado="acao.isPending.value"
-            @click="salvarCpf"
+            :icone="acao.isPending.value ? carregando18 : check19"
+            :desabilitado="acao.isPending.value || !documentoNovo.trim() || !motivo.trim()"
+            @click="corrigir"
           >
             Salvar correção
           </BotaoAcao>
-        </template>
-        <template v-else-if="revisao.conflito">
-          <BotaoAcao @click="fechar(true)">Cancelar</BotaoAcao>
-          <span class="espaco" />
-          <BotaoAcao variante="primario" :icone="lapis19" @click="corrigindoCpf = true">
-            Corrigir CPF deste cadastro
+          <BotaoAcao
+            v-else-if="resolveComMotivo"
+            variante="primario"
+            :icone="acao.isPending.value ? carregando18 : check19"
+            :desabilitado="acao.isPending.value || !motivo.trim()"
+            @click="resolver"
+          >
+            Resolver
           </BotaoAcao>
         </template>
       </template>
     </template>
   </JanelaFigma>
-
-  <!-- RV-C6 -->
-  <JanelaFigma :aberta="descartar" titulo="Descartar correção?" @fechar="descartar = false">
-    <p class="aviso-descartar">
-      O {{ revisao?.campo?.rotulo.toLowerCase() }} informado não será salvo e a pendência continuará
-      em aberto.
-    </p>
-    <template #rodape>
-      <span class="espaco" />
-      <BotaoAcao @click="descartar = false">Continuar editando</BotaoAcao>
-      <BotaoAcao variante="perigo" :icone="fechar19" @click="((valor = ''), fechar(true))">
-        Descartar
-      </BotaoAcao>
-    </template>
-  </JanelaFigma>
 </template>
 
 <style scoped>
+.linha-responsavel {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.linha-responsavel > :first-child {
+  flex: 1 0 0;
+}
+
 .resumo {
   margin: 0;
   padding: 4px 14px;

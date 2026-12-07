@@ -4,7 +4,7 @@ import casaRaio from '@/shared/assets/figma/casa-raio-24-texto.svg'
 import identidade14 from '@/shared/assets/figma/identidade-14-destaque-forte.svg'
 import telefone14 from '@/shared/assets/figma/telefone-14-destaque-forte.svg'
 
-import type { CategoriaPendencia } from './pendencias.mock'
+import type { CategoriaPendencia } from './pendencias-api'
 
 /** Selo de categoria ("CategoriaPendencia" do protótipo, lido pelo MCP figma) e o valor na URL. */
 export const CATEGORIAS: Record<

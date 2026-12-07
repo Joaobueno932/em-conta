@@ -31,14 +31,14 @@ import {
   chavesPendencias,
   listarPendencias,
   type FiltroPendencias,
-} from './pendencias/pendencias.mock'
+} from './pendencias/pendencias-api'
 import { dataCurta, HOJE_DEMO } from './simulacao.mock'
 
 /**
  * Visão geral de Associados (AS-01, lida pelo MCP figma): indicadores, associados recentes, o que
  * precisa de atenção, pendências e histórico recentes. Total, PF/PJ e os cadastros recentes vêm da
- * API; pendências, assinaturas parciais e histórico vêm dos mesmos dados de demonstração das telas
- * deles (*.mock.ts). A situação do cliente (ativo, aguardando ativação, em contratação, inativo)
+ * API, assim como as pendências e o histórico; as assinaturas parciais vêm dos dados de
+ * demonstração de Contratos (contratos.mock.ts). A situação do cliente (ativo, aguardando ativação, em contratação, inativo)
  * ainda não existe no backend: os indicadores e a coluna mostram "—" (docs/lacunas-backend.md).
  */
 const http = useHttpClient()
@@ -75,7 +75,7 @@ const filtroPendencias: FiltroPendencias = {
 }
 const pendencias = useQuery({
   queryKey: chavesPendencias.lista(filtroPendencias),
-  queryFn: () => listarPendencias(filtroPendencias),
+  queryFn: () => listarPendencias(http, filtroPendencias),
 })
 const filtroParciais = {
   aba: 'todos' as const,
