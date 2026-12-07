@@ -17,9 +17,9 @@ lógicos**: cada pacote direto de `br.com.emconta` é um módulo do Spring Modul
 | `atendimento` | atendimento ao cliente | descritor |
 | `comercial` | funil de vendas: oportunidades, etapas, resultado, tarefas e visão geral (propostas na DP-02) | implementado (ver funil.md) |
 | `contratos` | contratos gerados do modelo de Documentos, assinatura eletrônica em ordem (adaptador falso), lembretes e cancelamento | implementado (ver contratos.md) |
-| `faturamento` | faturamento, pagamentos, inadimplência | faturas da concessionária por UC (ver faturas.md); cobrança: descritor |
+| `faturamento` | faturamento, pagamentos, inadimplência | faturas da concessionária por UC (ver faturas.md); cobranças, conciliação, links Pix e webhook da Devex (ver cobrancas.md) |
 | `conciliacao` | conciliação de pagamentos | descritor |
-| `integracoes` | Devex (boleto/Pix, assinatura) e Meta (WhatsApp) | descritor |
+| `integracoes` | Devex (boleto/Pix, assinatura) e Meta (WhatsApp) | WhatsApp Cloud; Solução 360 por `PagamentosS360` (adaptadores falso e HTTP, ver integracao-devex.md) |
 | `sistema` | endpoints técnicos | `GET /api/v1/system/status` |
 | `plataforma` | relógio UTC, OpenAPI, Problem Details | implementado |
 
@@ -36,7 +36,9 @@ criado sem requisito. `associados` depende de `acesso` somente pela API pública
 `usinas` depende de `associados` pela API pública `br.com.emconta.associados.UnidadesConsumidoras`
 e de `acesso` pela `Autoria`; `associados` não depende de `usinas` (sem ciclo). `faturamento` depende
 de `associados` (`UnidadesConsumidoras`), de `acesso` (`Autoria`) e de `integracoes`
-(`ArmazenamentoObjetos`, para o PDF original); nenhum deles depende de `faturamento`.
+(`ArmazenamentoObjetos`, para o PDF original; `PagamentosS360`, para as cobranças), de `associados` também por
+`CatalogoAssociados` (pagador, modelo comercial) e `PendenciasAssociados`, e de `configuracoes`
+(`ParametrosSistema`); nenhum deles depende de `faturamento`. `notificacoes` ouve `CobrancaVencida`.
 
 ### Regras de fronteira
 

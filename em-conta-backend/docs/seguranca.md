@@ -96,7 +96,7 @@ também é convertida para minúsculas.
 `csrf.spa()` com o `CookieCsrfTokenRepository`: o cookie legível `XSRF-TOKEN` volta no cabeçalho
 `X-XSRF-TOKEN` em métodos mutáveis, inclusive no login (contra login CSRF). `GET /api/v1/auth/csrf`
 emite o cookie quando ele não existe. O token é renovado no login e removido no logout.
-Única exceção: o webhook do WhatsApp (`/api/v1/integracoes/whatsapp/webhook`), chamado pela Meta
+Exceções: o webhook da Devex (`/api/v1/integracoes/devex/webhook`, só POST) e o webhook do WhatsApp (`/api/v1/integracoes/whatsapp/webhook`), chamado pela Meta
 sem sessão nem cookie; cada evento é autenticado pela assinatura `X-Hub-Signature-256`.
 
 ## Limite de tentativas
@@ -267,6 +267,10 @@ envia autoridades: o `Ator` de cada operação é montado das permissões calcul
 | `contratos:cancelar` | `POST …/{id}/cancelamento` |
 | `funil:consultar` | `GET /api/v1/oportunidades`, `…/{id}`, `GET /api/v1/funil/resumo` e `…/configuracao` |
 | `funil:editar` | `POST /api/v1/oportunidades` e as ações em `…/{id}/**` (negociação, contrato, perda, não se encaixa, tarefas) |
+| `cobrancas:consultar` | `GET /api/v1/cobrancas`, `/exportacao`, `/{id}`, `/{id}/pdf`; `GET /api/v1/links`, `/links/{id}`; `GET /api/v1/renegociacoes/associados` e `…/{id}/debitos` |
+| `cobrancas:emitir` | `GET /api/v1/cobrancas/contexto`, `/lotes/ucs`; `POST /api/v1/cobrancas`, `/lotes`, `/lotes/conferencia`, `/{id}/nova-tentativa`; `POST /api/v1/links`; eventos do webhook da Devex (`GET …/devex/eventos`, `POST …/{id}/reprocessamento`) |
+| `cobrancas:cancelar` | `POST /api/v1/cobrancas/{id}/cancelamento` e `/{id}/vencimento` |
+| `cobrancas:disponibilizar` | `POST /api/v1/cobrancas/{id}/disponibilizacao` |
 | `pendencias:consultar` | `GET /api/v1/pendencias` e `GET /api/v1/pendencias/{id}` |
 | `pendencias:tratar` | `POST /api/v1/pendencias` (manual), `…/verificacao`, `…/{id}/atribuicao`, `…/{id}/resolucao` e `…/{id}/correcao-documento` (a única forma de corrigir CPF/CNPJ) |
 | `faturas-concessionaria:consultar` | `GET /api/v1/associados/{id}/ucs/{ucId}/faturas`, `GET …/faturas/importacoes/{importacaoId}` e `…/arquivo` (só importação da UC e associado da rota); `GET /api/v1/faturas`, `…/faturas/{id}`, `…/faturas/ucs`, `…/faturas/lotes/{id}` — ver [faturas.md](faturas.md) |
@@ -291,6 +295,7 @@ envia autoridades: o `Ator` de cada operação é montado das permissões calcul
 | `atendimento:gerenciar-respostas` | `POST`, `PUT` e ativação/desativação das respostas rápidas **compartilhadas** (substitui `respostas-rapidas:cadastrar`, `editar` e `alterar-situacao`) |
 | `atendimento:responder` | as mesmas rotas para as respostas **pessoais**, só as próprias (a de outra pessoa responde 404) |
 | (público, assinatura HMAC) | `GET`/`POST /api/v1/integracoes/whatsapp/webhook` — ver [atendimento.md](atendimento.md#provedor) |
+| (público, assinatura plugável desligada) | `POST /api/v1/integracoes/devex/webhook` — guarda o corpo bruto e só concilia consultando a Solução 360; ver [integracao-devex.md](integracao-devex.md#webhook) |
 | (sessão válida) | `GET /api/v1/auth/sessao`, `POST /api/v1/auth/senha/alteracao` |
 
 Qualquer outra rota sob `/api/v1/associados/**` (inclusive as de faturas), `/api/v1/usinas/**`, `/api/v1/fazendas/**`,

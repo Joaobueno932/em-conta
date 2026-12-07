@@ -127,6 +127,8 @@ e-mails de convite e de recuperação aparecem no Mailpit: http://localhost:8025
 | `GET /api/v1/atendimento/indicadores/ao-vivo`, `…/periodo` | `atendimento:consultar-indicadores` | indicadores do Dashboard (ver docs/atendimento.md) |
 | `GET /api/v1/documentos/campos`, `…/modelos`, `…/modelos/{id}`, rascunho, disponibilização e prévia em PDF | `documentos:consultar` / `editar` / `disponibilizar` | modelos de documento (ver docs/documentos.md) |
 | `GET`/`POST /api/v1/oportunidades`, ações de etapa e tarefas; `GET /api/v1/funil/resumo` e `…/configuracao` | `funil:consultar` / `editar` | funil de vendas (ver docs/funil.md) |
+| `/api/v1/cobrancas/**`, `/api/v1/links/**`, `/api/v1/renegociacoes/**` | `cobrancas:consultar` / `emitir` / `cancelar` / `disponibilizar` | cobranças na Solução 360 (ver docs/cobrancas.md e docs/integracao-devex.md) |
+| `PUT /api/v1/associados/{id}/modelo-comercial` | `associados:editar` | modelo comercial do associado (DP-11) |
 | `GET`/`POST /api/v1/contratos`, detalhe, documento, prévia, reenvio, cancelamento e simulação da assinatura | `contratos:consultar` / `enviar` / `cancelar` | contratos e assinatura eletrônica (ver docs/contratos.md) |
 | `GET /api/v1/pendencias`, `GET …/{id}`, `POST /api/v1/pendencias`, atribuição, resolução, correção de CPF/CNPJ | `pendencias:consultar` / `pendencias:tratar` | pendências cadastrais (ver docs/associados.md) |
 | `GET /api/v1/notificacoes`, `POST …/{id}/leitura`, `POST …/leitura`, `GET`/`PUT …/preferencias` | sessão válida | notificações do próprio usuário (sino) e os tipos que recebe |

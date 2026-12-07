@@ -60,6 +60,7 @@ Respaldados pelo protótipo (conta da concessionária e dados energéticos):
 | Período de leitura (início e fim) | não | `leitura_inicio`, `leitura_fim DATE` |
 | Consumo (kWh, até 3 casas) | não | `consumo_kwh DECIMAL(12,3)` |
 | Energia compensada (kWh, até 3 casas) | não | `energia_compensada_kwh DECIMAL(12,3)` |
+| Tarifa (R$/kWh, até 6 casas; M12) | não | `tarifa_kwh DECIMAL(10,6)` |
 
 A UC e a concessionária vêm da importação. Dado não identificado fica nulo e aparece como "Não
 identificado", **nunca zero**. As regras conferidas são só de formato (casas decimais, sinal, datas,
@@ -90,6 +91,7 @@ dado aparece em outro lugar do documento, as duas fontes precisam coincidir:
 | Leitura (início e fim) | caixa "Datas de Leituras" | `dd/mm/aaaa` | "Leitura Anterior/Atual" da página 2 |
 | Consumo (kWh) | item "Consumo em kWh", coluna Quant. | `279,00` | coluna Consumo kWh da tabela do medidor |
 | Energia compensada (kWh) | item "Energia Atv Injetada …", coluna Quant. | `229,00` | — |
+| Tarifa (R$/kWh) | item "Consumo em kWh", coluna "Preço unit (R$) com tributos" (seis casas; TUSD e TE numa linha só, como no exemplo; várias linhas viram pendência) | `1,309830` | — |
 
 "Referência: 08/2026" da página 2 é dos indicadores de qualidade e **não** é usada como competência.
 
@@ -235,4 +237,4 @@ Só o administrador técnico recebe as permissões até a matriz de perfis (DP-1
   autorizada).
 - Revisão de cobrança já emitida quando chega uma segunda via (depende do M12); critérios de
   divergência que bloqueiam a cobrança (ex.: endereço da UC).
-- Aptidão de faturamento, cálculo da cobrança e GDI/GDII (DP-11).
+- ~~Aptidão de faturamento e cálculo da cobrança (DP-11)~~: M12, só modelo Associação (ver cobrancas.md). GDI/GDII segue em aberto.
