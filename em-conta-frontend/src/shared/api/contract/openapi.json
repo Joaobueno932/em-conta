@@ -2331,6 +2331,319 @@
         }
       }
     },
+    "/api/v1/faturas": {
+      "get": {
+        "tags": [
+          "Faturas da concessionária"
+        ],
+        "summary": "Faturas vigentes, importações em aberto e arquivos de lote sem UC, da mais recente; busca por UC, titular, arquivo ou número lido (faturas-concessionaria:consultar)",
+        "operationId": "listarFaturas",
+        "parameters": [
+          {
+            "name": "busca",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "minLength": 0
+            }
+          },
+          {
+            "name": "competencia",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "example": "2026-09"
+            },
+            "example": "2026-09"
+          },
+          {
+            "name": "processamento",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "ARQUIVO",
+                  "MANUAL",
+                  "FALHA"
+                ]
+              }
+            }
+          },
+          {
+            "name": "conferencia",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "CONFERIDA",
+                  "PENDENTE",
+                  "DIVERGENCIA",
+                  "UC_NAO_LOCALIZADA"
+                ]
+              }
+            }
+          },
+          {
+            "name": "associadoId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0,
+              "maximum": 100000,
+              "minimum": 0
+            }
+          },
+          {
+            "name": "tamanho",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginaFaturas"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Faturas da concessionária"
+        ],
+        "summary": "Insere manualmente a fatura de uma UC cadastrada, sem arquivo; sem energia compensada a conferência fica pendente (faturas-concessionaria:importar)",
+        "operationId": "inserirFaturaManual",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FaturaManualRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Registrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetalheFatura"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "DADOS_INVALIDOS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetalheFatura"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "UC_NAO_ENCONTRADA",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetalheFatura"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "FATURA_JA_REGISTRADA (já há fatura vigente da UC e competência)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetalheFatura"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/faturas/{id}/conferencia": {
+      "post": {
+        "tags": [
+          "Faturas da concessionária"
+        ],
+        "summary": "Confirma a conferência da fatura pendente (faturas-concessionaria:conferir)",
+        "operationId": "conferirFatura",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VersaoImportacaoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "409": {
+            "description": "FATURA_JA_CONFERIDA, FATURA_SUBSTITUIDA ou CONFLITO_CONCORRENTE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetalheFatura"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/faturas/lotes": {
+      "post": {
+        "tags": [
+          "Faturas da concessionária"
+        ],
+        "summary": "Importa até 20 PDFs; cada arquivo tem o seu estado e a UC é localizada pelo campo Número da UC (faturas-concessionaria:importar)",
+        "operationId": "importarLoteFaturas",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "arquivos": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "binary"
+                    }
+                  }
+                },
+                "required": [
+                  "arquivos"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Lote processado, com o estado de cada arquivo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoteFaturas"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ARQUIVO_INVALIDO (nenhum arquivo ou acima do limite)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoteFaturas"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/faturas/lotes/{id}/arquivos/{arquivoId}/uc": {
+      "post": {
+        "tags": [
+          "Faturas da concessionária"
+        ],
+        "summary": "Liga o arquivo sem UC localizada a uma UC (ou tenta localizar de novo) e abre a importação (faturas-concessionaria:importar)",
+        "operationId": "ligarUcArquivoLote",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "arquivoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LigarUcArquivoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "409": {
+            "description": "ARQUIVO_JA_TRATADO, UC_NAO_LOCALIZADA (sem ucId e o número continua sem UC única) ou CONFLITO_CONCORRENTE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoteFaturas"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/documentos/previa": {
       "post": {
         "tags": [
@@ -4470,6 +4783,126 @@
         }
       }
     },
+    "/api/v1/associados/{associadoId}/ucs/{ucId}/faturas/importacoes/{importacaoId}/segunda-via": {
+      "post": {
+        "tags": [
+          "Faturas da concessionária"
+        ],
+        "summary": "A importação em conflito vira a nova versão (segunda via) da fatura da UC e competência; a anterior fica preservada e a nova, com a conferência pendente (faturas-concessionaria:importar)",
+        "operationId": "registrarSegundaViaFatura",
+        "parameters": [
+          {
+            "name": "associadoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "ucId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "importacaoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VersaoImportacaoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "409": {
+            "description": "IMPORTACAO_SEM_CONFLITO, UC_DIVERGENTE, UC_NAO_IDENTIFICADA, CONFLITO_CONCORRENTE, IMPORTACAO_JA_CONFIRMADA ou IMPORTACAO_DESCARTADA",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportacaoFatura"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/associados/{associadoId}/ucs/{ucId}/faturas/importacoes/{importacaoId}/reprocessamento": {
+      "post": {
+        "tags": [
+          "Faturas da concessionária"
+        ],
+        "summary": "Lê de novo o original guardado da importação em aberto e refaz a extração e a conferência da UC pelo campo (faturas-concessionaria:importar)",
+        "operationId": "reprocessarImportacaoFatura",
+        "parameters": [
+          {
+            "name": "associadoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "ucId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "importacaoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VersaoImportacaoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "409": {
+            "description": "CONFLITO_CONCORRENTE, IMPORTACAO_JA_CONFIRMADA ou IMPORTACAO_DESCARTADA",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportacaoFatura"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/associados/{associadoId}/ucs/{ucId}/faturas/importacoes/{importacaoId}/identificacao-uc": {
       "post": {
         "tags": [
@@ -5711,6 +6144,106 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PaginaHistoricoUsinas"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/faturas/{id}": {
+      "get": {
+        "tags": [
+          "Faturas da concessionária"
+        ],
+        "summary": "Fatura com as versões e a trilha (faturas-concessionaria:consultar)",
+        "operationId": "obterFatura",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "FATURA_NAO_ENCONTRADA",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetalheFatura"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/faturas/ucs": {
+      "get": {
+        "tags": [
+          "Faturas da concessionária"
+        ],
+        "summary": "UCs cadastradas por número, titular ou CPF/CNPJ (início), para a inserção manual e para ligar arquivo sem UC; até 10 (faturas-concessionaria:consultar)",
+        "operationId": "buscarUcsParaFatura",
+        "parameters": [
+          {
+            "name": "busca",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "minLength": 2
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/UcDaFatura"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/faturas/lotes/{id}": {
+      "get": {
+        "tags": [
+          "Faturas da concessionária"
+        ],
+        "summary": "Lote com o estado de cada arquivo (faturas-concessionaria:consultar)",
+        "operationId": "obterLoteFaturas",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoteFaturas"
                 }
               }
             }
@@ -9567,6 +10100,392 @@
           "nome"
         ]
       },
+      "FaturaManualRequest": {
+        "type": "object",
+        "description": "Fatura digitada numa UC cadastrada, sem arquivo",
+        "properties": {
+          "ucId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "competencia": {
+            "type": "string",
+            "example": "2026-09",
+            "maxLength": 20,
+            "minLength": 0
+          },
+          "valorConta": {
+            "type": "number"
+          },
+          "vencimento": {
+            "type": "string",
+            "format": "date"
+          },
+          "leituraInicio": {
+            "type": "string",
+            "format": "date"
+          },
+          "leituraFim": {
+            "type": "string",
+            "format": "date"
+          },
+          "consumoKwh": {
+            "type": "number"
+          },
+          "energiaCompensadaKwh": {
+            "type": "number",
+            "description": "Sem ela, a conferência fica pendente (não vira zero)"
+          }
+        },
+        "required": [
+          "competencia",
+          "ucId",
+          "valorConta"
+        ]
+      },
+      "AutorFatura": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nome": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "nome"
+        ]
+      },
+      "DadosFatura": {
+        "type": "object",
+        "description": "Campos da fatura; ausente = não identificado (nunca zero)",
+        "properties": {
+          "competencia": {
+            "type": "string",
+            "example": "2026-09"
+          },
+          "valorConta": {
+            "type": "number"
+          },
+          "vencimento": {
+            "type": "string",
+            "format": "date"
+          },
+          "leituraInicio": {
+            "type": "string",
+            "format": "date"
+          },
+          "leituraFim": {
+            "type": "string",
+            "format": "date"
+          },
+          "consumoKwh": {
+            "type": "number"
+          },
+          "energiaCompensadaKwh": {
+            "type": "number"
+          }
+        }
+      },
+      "DetalheFatura": {
+        "type": "object",
+        "properties": {
+          "fatura": {
+            "$ref": "#/components/schemas/FaturaConcessionaria"
+          },
+          "uc": {
+            "$ref": "#/components/schemas/UcDaFatura"
+          },
+          "versoes": {
+            "type": "array",
+            "description": "Todas as vias da UC e competência, da mais nova",
+            "items": {
+              "$ref": "#/components/schemas/FaturaConcessionaria"
+            }
+          },
+          "eventos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EventoFaturaRegistrada"
+            }
+          }
+        },
+        "required": [
+          "eventos",
+          "fatura",
+          "uc",
+          "versoes"
+        ]
+      },
+      "EventoFaturaRegistrada": {
+        "type": "object",
+        "properties": {
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "REGISTRADA",
+              "INSERIDA_MANUALMENTE",
+              "SEGUNDA_VIA_REGISTRADA",
+              "SUBSTITUIDA",
+              "CONFERIDA"
+            ]
+          },
+          "ocorridoEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "autor": {
+            "$ref": "#/components/schemas/AutorFatura"
+          }
+        },
+        "required": [
+          "autor",
+          "ocorridoEm",
+          "tipo"
+        ]
+      },
+      "FaturaConcessionaria": {
+        "type": "object",
+        "description": "Fatura registrada para a UC e a competência",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "identificador": {
+            "type": "string",
+            "example": "FAT-2609-0001"
+          },
+          "dados": {
+            "$ref": "#/components/schemas/DadosFatura"
+          },
+          "origem": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "enum": [
+                "EXTRAIDO",
+                "CORRIGIDO",
+                "INFORMADO",
+                "NAO_IDENTIFICADO"
+              ]
+            },
+            "description": "Origem de cada campo (campo → origem)"
+          },
+          "importacaoId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Ausente na inserção manual"
+          },
+          "nomeArquivo": {
+            "type": "string",
+            "description": "Ausente na inserção manual"
+          },
+          "registradaEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "registradaPor": {
+            "$ref": "#/components/schemas/AutorFatura"
+          },
+          "origemRegistro": {
+            "type": "string",
+            "enum": [
+              "ARQUIVO",
+              "MANUAL"
+            ]
+          },
+          "versaoDocumento": {
+            "type": "integer",
+            "format": "int32",
+            "description": "1 = primeira via; 2 ou mais = segunda via"
+          },
+          "vigente": {
+            "type": "boolean",
+            "description": "Falso: substituída por uma segunda via"
+          },
+          "conferencia": {
+            "type": "string",
+            "enum": [
+              "PENDENTE",
+              "CONFERIDA"
+            ]
+          },
+          "conferidaEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "conferidaPor": {
+            "$ref": "#/components/schemas/AutorFatura"
+          },
+          "versao": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Versão do registro, para a conferência"
+          }
+        },
+        "required": [
+          "conferencia",
+          "dados",
+          "id",
+          "identificador",
+          "origem",
+          "origemRegistro",
+          "registradaEm",
+          "registradaPor",
+          "versao",
+          "versaoDocumento",
+          "vigente"
+        ]
+      },
+      "UcDaFatura": {
+        "type": "object",
+        "description": "UC da rota (o documento do titular não é exposto)",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "associadoId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "associadoNome": {
+            "type": "string"
+          },
+          "numero": {
+            "type": "string"
+          },
+          "concessionariaNome": {
+            "type": "string"
+          },
+          "denominacao": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "associadoId",
+          "associadoNome",
+          "concessionariaNome",
+          "id",
+          "numero"
+        ]
+      },
+      "VersaoImportacaoRequest": {
+        "type": "object",
+        "properties": {
+          "versao": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "versao"
+        ]
+      },
+      "ArquivoLoteFatura": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ordem": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "nomeArquivo": {
+            "type": "string"
+          },
+          "situacao": {
+            "type": "string",
+            "enum": [
+              "IMPORTADO",
+              "REPETIDO",
+              "JA_REGISTRADO",
+              "UC_NAO_LOCALIZADA",
+              "FALHA"
+            ]
+          },
+          "mensagem": {
+            "type": "string"
+          },
+          "ucDocumento": {
+            "type": "string"
+          },
+          "importacaoId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ucId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "associadoId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "versao": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "id",
+          "nomeArquivo",
+          "ordem",
+          "situacao",
+          "versao"
+        ]
+      },
+      "LoteFaturas": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "criadoEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "criadoPor": {
+            "$ref": "#/components/schemas/AutorFatura"
+          },
+          "arquivos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ArquivoLoteFatura"
+            }
+          }
+        },
+        "required": [
+          "arquivos",
+          "criadoEm",
+          "criadoPor",
+          "id"
+        ]
+      },
+      "LigarUcArquivoRequest": {
+        "type": "object",
+        "properties": {
+          "versao": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ucId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Ausente: tenta localizar de novo pelo número lido"
+          }
+        },
+        "required": [
+          "versao"
+        ]
+      },
       "PreviaDocumentoRequest": {
         "type": "object",
         "description": "Prévia de um texto ainda não salvo",
@@ -10257,53 +11176,6 @@
           "versao"
         ]
       },
-      "AutorFatura": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "nome": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "nome"
-        ]
-      },
-      "DadosFatura": {
-        "type": "object",
-        "description": "Campos da fatura; ausente = não identificado (nunca zero)",
-        "properties": {
-          "competencia": {
-            "type": "string",
-            "example": "2026-09"
-          },
-          "valorConta": {
-            "type": "number"
-          },
-          "vencimento": {
-            "type": "string",
-            "format": "date"
-          },
-          "leituraInicio": {
-            "type": "string",
-            "format": "date"
-          },
-          "leituraFim": {
-            "type": "string",
-            "format": "date"
-          },
-          "consumoKwh": {
-            "type": "number"
-          },
-          "energiaCompensadaKwh": {
-            "type": "number"
-          }
-        }
-      },
       "DivergenciaFatura": {
         "type": "object",
         "description": "Campo em que a importação difere da fatura registrada",
@@ -10350,60 +11222,6 @@
           "autor",
           "ocorridoEm",
           "tipo"
-        ]
-      },
-      "FaturaConcessionaria": {
-        "type": "object",
-        "description": "Fatura registrada para a UC e a competência",
-        "properties": {
-          "id": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "identificador": {
-            "type": "string",
-            "example": "FAT-2609-0001"
-          },
-          "dados": {
-            "$ref": "#/components/schemas/DadosFatura"
-          },
-          "origem": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "string",
-              "enum": [
-                "EXTRAIDO",
-                "CORRIGIDO",
-                "INFORMADO",
-                "NAO_IDENTIFICADO"
-              ]
-            },
-            "description": "Origem de cada campo (campo → origem)"
-          },
-          "importacaoId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "nomeArquivo": {
-            "type": "string"
-          },
-          "registradaEm": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "registradaPor": {
-            "$ref": "#/components/schemas/AutorFatura"
-          }
-        },
-        "required": [
-          "dados",
-          "id",
-          "identificador",
-          "importacaoId",
-          "nomeArquivo",
-          "origem",
-          "registradaEm",
-          "registradaPor"
         ]
       },
       "IdentificacaoUc": {
@@ -11662,6 +12480,141 @@
           "totalPaginas"
         ]
       },
+      "LinhaFatura": {
+        "type": "object",
+        "description": "Fatura vigente, importação em aberto ou arquivo de lote sem UC",
+        "properties": {
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "FATURA",
+              "IMPORTACAO",
+              "ARQUIVO_LOTE"
+            ]
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Id da fatura, da importação ou do arquivo, conforme o tipo"
+          },
+          "identificador": {
+            "type": "string",
+            "description": "FAT-AAMM-NNNN, só nas faturas"
+          },
+          "associadoId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "associadoNome": {
+            "type": "string"
+          },
+          "ucId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ucNumero": {
+            "type": "string"
+          },
+          "competencia": {
+            "type": "string",
+            "example": "2026-09"
+          },
+          "valorConta": {
+            "type": "number"
+          },
+          "energiaCompensadaKwh": {
+            "type": "number",
+            "description": "Ausente = não identificada (não é zero)"
+          },
+          "processamento": {
+            "type": "string",
+            "enum": [
+              "ARQUIVO",
+              "MANUAL",
+              "FALHA"
+            ]
+          },
+          "conferencia": {
+            "type": "string",
+            "enum": [
+              "CONFERIDA",
+              "PENDENTE",
+              "DIVERGENCIA",
+              "UC_NAO_LOCALIZADA"
+            ]
+          },
+          "nomeArquivo": {
+            "type": "string"
+          },
+          "versaoDocumento": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "importacaoId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "loteId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ucDocumento": {
+            "type": "string",
+            "description": "Número lido no campo da UC (arquivo de lote)"
+          },
+          "ocorridoEm": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "conferencia",
+          "id",
+          "ocorridoEm",
+          "processamento",
+          "tipo"
+        ]
+      },
+      "PaginaFaturas": {
+        "type": "object",
+        "properties": {
+          "itens": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LinhaFatura"
+            }
+          },
+          "pagina": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tamanho": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalItens": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalPaginas": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Linhas sem filtro"
+          }
+        },
+        "required": [
+          "itens",
+          "pagina",
+          "tamanho",
+          "total",
+          "totalItens",
+          "totalPaginas"
+        ]
+      },
       "MembroEquipe": {
         "type": "object",
         "description": "Usuário ativo da equipe; sem e-mail nem dados administrativos",
@@ -12897,39 +13850,6 @@
           "faturas",
           "importacoes",
           "uc"
-        ]
-      },
-      "UcDaFatura": {
-        "type": "object",
-        "description": "UC da rota (o documento do titular não é exposto)",
-        "properties": {
-          "id": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "associadoId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "associadoNome": {
-            "type": "string"
-          },
-          "numero": {
-            "type": "string"
-          },
-          "concessionariaNome": {
-            "type": "string"
-          },
-          "denominacao": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "associadoId",
-          "associadoNome",
-          "concessionariaNome",
-          "id",
-          "numero"
         ]
       }
     }
