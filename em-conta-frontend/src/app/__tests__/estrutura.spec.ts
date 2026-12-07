@@ -8,7 +8,7 @@ describe('estrutura da área autenticada (quadro do Painel)', () => {
   it('mostra a lateral completa do protótipo e leva os módulos sem telas a "Em breve"', async () => {
     const { fetchFn } = apiFalsa({
       'GET /api/v1/auth/sessao': () =>
-        jsonResponse(usuarioAtual('adm@x.br', ['associados:consultar'])),
+        jsonResponse(usuarioAtual('adm@x.br', ['associados:consultar', 'funil:consultar'])),
     })
     const { router } = await montarApp(fetchFn, '/')
 

@@ -1,8 +1,12 @@
 <script setup lang="ts">
+import { useQuery } from '@tanstack/vue-query'
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
+import { useHttpClient } from '@/app/injection'
+import { listarEquipe } from '@/features/associados/cadastro/cadastro-api'
 import informacao18 from '@/shared/assets/figma/informacao-18-info.svg'
+import { describeApiError } from '@/shared/api/errors'
 import AvisoCaixa from '@/shared/components/AvisoCaixa.vue'
 import BotaoAcao from '@/shared/components/BotaoAcao.vue'
 import CampoEntrada from '@/shared/components/CampoEntrada.vue'
@@ -11,21 +15,24 @@ import JanelaFigma from '@/shared/components/JanelaFigma.vue'
 
 import {
   criarOportunidade,
-  duplicidade,
+  duplicidadeDe,
   ORIGENS,
-  RESPONSAVEIS_FUNIL,
+  type Duplicidade,
   type Oportunidade,
   type Origem,
-} from './funil.mock'
+} from './funil-api'
 
 /**
  * "Nova oportunidade" (OV-V01 a OV-V03, pelo PDF com os campos já lidos): nome e telefone
- * obrigatórios; CPF, e-mail, origem e responsável opcionais. Telefone de quem já tem cadastro abre o
- * aviso de possível duplicidade — nada é sobrescrito.
+ * obrigatórios; CPF, e-mail, origem e responsável opcionais. Telefone ou CPF de quem já tem cadastro
+ * (ou de outra oportunidade aberta) abre o aviso de duplicidade devolvido pela API — nada é criado
+ * nem sobrescrito.
  */
 const aberta = defineModel<boolean>('aberta', { required: true })
 const emit = defineEmits<{ criada: [o: Oportunidade] }>()
 const router = useRouter()
+const http = useHttpClient()
+const equipe = useQuery({ queryKey: ['funil', 'equipe'], queryFn: () => listarEquipe(http) })
 
 const nome = ref('')
 const telefone = ref('')
@@ -34,40 +41,53 @@ const email = ref('')
 const origem = ref<Origem>('WhatsApp')
 const responsavel = ref('')
 const tentou = ref(false)
-const duplicado = ref<ReturnType<typeof duplicidade>>(undefined)
+const salvando = ref(false)
+const erro = ref<string | null>(null)
+const duplicado = ref<Duplicidade | null>(null)
 watch(aberta, (v) => {
   if (!v) return
   nome.value = telefone.value = cpf.value = email.value = responsavel.value = ''
   origem.value = 'WhatsApp'
   tentou.value = false
-  duplicado.value = undefined
+  duplicado.value = null
+  erro.value = null
 })
 
 const erros = computed(() => ({
-  nome: nome.value.trim() ? null : 'Informe o nome do potencial cliente.',
+  nome: nome.value.trim().length >= 3 ? null : 'Informe o nome do potencial cliente.',
   telefone: telefone.value.replace(/\D/g, '').length >= 10 ? null : 'Telefone incompleto.',
 }))
 const quantos = computed(() => Object.values(erros.value).filter(Boolean).length)
 
-function salvar() {
+async function salvar() {
   tentou.value = true
-  if (quantos.value) return
-  duplicado.value = duplicidade(telefone.value)
-  if (duplicado.value) return
-  const o = criarOportunidade({
-    nome: nome.value.trim(),
-    telefone: telefone.value,
-    cpf: cpf.value,
-    email: email.value,
-    origem: origem.value,
-    responsavel: responsavel.value,
-  })
-  aberta.value = false
-  emit('criada', o)
+  erro.value = null
+  if (quantos.value || salvando.value) return
+  salvando.value = true
+  try {
+    const o = await criarOportunidade(http, {
+      nome: nome.value,
+      telefone: telefone.value,
+      cpf: cpf.value,
+      email: email.value,
+      origem: origem.value,
+      responsavelId: responsavel.value ? Number(responsavel.value) : null,
+    })
+    aberta.value = false
+    emit('criada', o)
+  } catch (e) {
+    duplicado.value = duplicidadeDe(e)
+    if (!duplicado.value) erro.value = describeApiError(e)
+  } finally {
+    salvando.value = false
+  }
 }
 function verCadastro() {
+  const d = duplicado.value
   aberta.value = false
-  void router.push({ name: 'associados', query: { busca: duplicado.value?.nome } })
+  if (d?.associadoId) void router.push({ name: 'associado', params: { id: d.associadoId } })
+  else if (d?.oportunidadeId)
+    void router.push({ name: 'oportunidades', query: { op: String(d.oportunidadeId) } })
 }
 </script>
 
@@ -80,12 +100,13 @@ function verCadastro() {
     @fechar="aberta = false"
   >
     <AvisoCaixa v-if="duplicado" tom="alerta" compacto>
-      Possível duplicidade: o telefone {{ telefone }} já está vinculado a um cadastro existente.
+      Possível duplicidade: {{ duplicado.mensagem }}
     </AvisoCaixa>
     <AvisoCaixa v-else-if="tentou && quantos" tom="erro" compacto>
       Corrija {{ quantos === 1 ? 'o campo destacado' : `os ${quantos} campos destacados` }} para
       salvar.
     </AvisoCaixa>
+    <AvisoCaixa v-else-if="erro" tom="erro" compacto>{{ erro }}</AvisoCaixa>
     <div class="dupla">
       <CampoEntrada
         v-model="nome"
@@ -103,8 +124,8 @@ function verCadastro() {
       />
     </div>
     <template v-if="duplicado">
-      <p class="existente">
-        <strong>{{ duplicado.nome }}</strong> · {{ duplicado.descricao }}
+      <p v-if="duplicado.nome" class="existente">
+        <strong>{{ duplicado.nome }}</strong> · associado cadastrado
       </p>
       <p class="nota">
         Nada será sobrescrito. A regra para uma nova negociação de quem já é associado ainda não
@@ -129,24 +150,26 @@ function verCadastro() {
           formulario
           :opcoes="[
             { valor: '', rotulo: 'Sem responsável' },
-            ...RESPONSAVEIS_FUNIL.map((r) => ({ valor: r, rotulo: r })),
+            ...(equipe.data.value ?? []).map((u) => ({ valor: String(u.id), rotulo: u.nome })),
           ]"
         />
       </div>
       <AvisoCaixa tom="info" suave :icone="informacao18">
-        A oportunidade não cria cadastro em Associados. Isso só acontece após a assinatura do
-        contrato.
+        A oportunidade não cria cadastro em Associados. A conversão acontece quando o contrato
+        ligado é assinado.
       </AvisoCaixa>
     </template>
     <template #rodape>
       <span class="espaco" />
       <template v-if="duplicado">
         <BotaoAcao @click="verCadastro">Ver cadastro existente</BotaoAcao>
-        <BotaoAcao variante="primario" @click="duplicado = undefined">Voltar e revisar</BotaoAcao>
+        <BotaoAcao variante="primario" @click="duplicado = null">Voltar e revisar</BotaoAcao>
       </template>
       <template v-else>
         <BotaoAcao @click="aberta = false">Cancelar</BotaoAcao>
-        <BotaoAcao variante="primario" @click="salvar">Salvar oportunidade</BotaoAcao>
+        <BotaoAcao variante="primario" :desabilitado="salvando" @click="salvar"
+          >Salvar oportunidade</BotaoAcao
+        >
       </template>
     </template>
   </JanelaFigma>

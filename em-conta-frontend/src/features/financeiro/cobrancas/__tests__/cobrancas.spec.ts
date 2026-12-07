@@ -81,7 +81,7 @@ describe('Financeiro — Cobranças (FN, FD)', () => {
 
 describe('Gerar cobrança (GC-01 a GC-08)', () => {
   it('da fatura de origem até a emissão, vinculando a cobrança à fatura', async () => {
-    const { router } = await montarApp(api().fetchFn, '/financeiro/cobrancas/nova?fatura=3')
+    await montarApp(api().fetchFn, '/financeiro/cobrancas/nova?fatura=3')
 
     expect(
       await screen.findByText('FAT-2609-0771 conferida · base da cobrança'),

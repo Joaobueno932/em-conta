@@ -24,7 +24,7 @@ import {
   vencida,
   type Etapa,
   type Oportunidade,
-} from './funil.mock'
+} from './funil-api'
 
 /**
  * Card do quadro de oportunidades (OP-01, lido pelo MCP figma): nome de 14 px SemiBold com o código,
@@ -59,9 +59,9 @@ const tempo = computed(() => {
 })
 const tarefa = computed(() => tarefaAberta(o.value))
 const DESTINOS: Record<Etapa, string> = {
-  OPORTUNIDADE: 'Retrocesso de etapa: regra não definida',
+  OPORTUNIDADE: 'Retrocesso de etapa: não permitido',
   NEGOCIACAO: 'Exige responsável → Atribuir e iniciar negociação',
-  PENDENTE: 'Exige contrato criado → Gerar contrato',
+  PENDENTE: 'Exige contrato gerado em Contratos → Ligar contrato',
   ASSOCIADO: 'Exige assinaturas concluídas',
   PERDIDO: 'Exige motivo',
   NAO_ENCAIXA: 'Exige critério, motivo e evidência',
@@ -153,8 +153,8 @@ function arrastar(e: DragEvent) {
       {{ o.pendencia }}
     </span>
     <RouterLink
-      v-else-if="o.etapa === 'ASSOCIADO'"
-      :to="{ name: 'associados', query: { busca: o.nome } }"
+      v-else-if="o.etapa === 'ASSOCIADO' && o.associadoId"
+      :to="{ name: 'associado', params: { id: o.associadoId } }"
       class="pendencia resultado"
     >
       <img :src="alerta13" alt="" width="13.2" height="13.2" />

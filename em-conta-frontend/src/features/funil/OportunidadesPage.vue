@@ -3,6 +3,10 @@ import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter, type LocationQuery } from 'vue-router'
 
+import { useHttpClient } from '@/app/injection'
+import { listarEquipe } from '@/features/associados/cadastro/cadastro-api'
+import { reenviarContrato, simularAssinatura } from '@/features/associados/contratos/contratos-api'
+import { describeApiError } from '@/shared/api/errors'
 import informacao14 from '@/shared/assets/figma/informacao-14-texto2.svg'
 import mais19 from '@/shared/assets/figma/mais-circulo-19-branco.svg'
 import mensagem33 from '@/shared/assets/figma/mensagem-33-destaque.svg'
@@ -25,29 +29,24 @@ import { avisar } from '@/shared/components/use-avisos'
 
 import CardOportunidade from './CardOportunidade.vue'
 import {
-  abertas,
   chavesFunil,
-  concluirEnvio,
   concluirTarefa,
-  contagem,
+  contarAbertas,
   ETAPAS,
-  gerarContrato,
   iniciarNegociacao,
+  ligarContrato,
   listarOportunidades,
   marcarPerdido,
   motivoBloqueio,
   obterOportunidade,
-  ocultosDe,
   ORIGENS,
-  registrarAssinatura,
   registrarNaoEncaixa,
-  RESPONSAVEIS_FUNIL,
   salvarTarefa,
   type Etapa,
   type FiltroOportunidades,
   type Oportunidade,
   type Origem,
-} from './funil.mock'
+} from './funil-api'
 import JanelaNovaOportunidade from './JanelaNovaOportunidade.vue'
 import JanelasEtapa, { type JanelaEtapa } from './JanelasEtapa.vue'
 import PainelOportunidade from './PainelOportunidade.vue'
@@ -56,11 +55,13 @@ import PainelOportunidade from './PainelOportunidade.vue'
  * Funil de vendas — Oportunidades (OP-01 lido pelo MCP figma; OP-02 a OP-11 pelo PDF): quadro com
  * as etapas abertas e os resultados, busca, filtros (OV-V11), arraste com as regras de movimentação
  * (OV-V09, OV-V10), o painel de detalhes (DO) e as janelas de etapa. Busca, filtros e o painel
- * aberto (`op`) vivem na URL. Dados de demonstração (funil.mock.ts).
+ * aberto (`op`) vivem na URL. Dados da API (funil-api.ts, M10): até 500 oportunidades, as mais
+ * recentes na etapa primeiro.
  */
 const route = useRoute()
 const router = useRouter()
 const queryClient = useQueryClient()
+const http = useHttpClient()
 
 const COR: Record<Etapa, { borda: string; ponto: string }> = {
   OPORTUNIDADE: { borda: 'var(--cor-info)', ponto: ponto8Info },
@@ -75,6 +76,13 @@ const TAREFAS: { valor: 'PENDENTE' | 'VENCIDA'; rotulo: string }[] = [
   { valor: 'VENCIDA', rotulo: 'Com tarefa vencida' },
 ]
 
+const equipe = useQuery({ queryKey: ['funil', 'equipe'], queryFn: () => listarEquipe(http) })
+const responsaveis = computed(() =>
+  (equipe.data.value ?? []).map((u) => ({ valor: String(u.id), rotulo: u.nome })),
+)
+const nomeResponsavel = (id: string) =>
+  responsaveis.value.find((r) => r.valor === id)?.rotulo ?? `#${id}`
+
 function filtroDaUrl(q: LocationQuery): FiltroOportunidades {
   const texto = (v: unknown) => (typeof v === 'string' ? v : '')
   const lista = <T extends string>(v: unknown, validos: readonly T[]) =>
@@ -88,7 +96,9 @@ function filtroDaUrl(q: LocationQuery): FiltroOportunidades {
       ETAPAS.map((e) => e.valor),
     ),
     origens: lista(q.origens, ORIGENS),
-    responsaveis: lista(q.responsaveis, [...RESPONSAVEIS_FUNIL, 'Sem responsável']),
+    responsaveis: texto(q.responsaveis)
+      .split(',')
+      .filter((x) => /^\d+$/.test(x)),
     tarefas: lista(q.tarefas, ['PENDENTE', 'VENCIDA'] as const),
   }
 }
@@ -110,25 +120,17 @@ function aplicar(m: Partial<FiltroOportunidades>) {
 
 const lista = useQuery({
   queryKey: computed(() => chavesFunil.lista(filtro.value)),
-  queryFn: () => listarOportunidades(filtro.value),
+  queryFn: () => listarOportunidades(http, filtro.value),
 })
+const abertas = useQuery({ queryKey: chavesFunil.abertas, queryFn: () => contarAbertas(http) })
 const carregando = computed(() => lista.isPending.value)
 const doFiltro = (e: Etapa) => !filtro.value.etapas.length || filtro.value.etapas.includes(e)
 const colunas = computed(() =>
   ETAPAS.map((e) => {
-    const cards = (lista.data.value ?? []).filter((o) => o.etapa === e.valor)
-    const comFiltro = !!(
-      filtro.value.busca ||
-      filtro.value.origens.length ||
-      filtro.value.responsaveis.length ||
-      filtro.value.tarefas.length
-    )
-    return {
-      ...e,
-      cards,
-      total: !doFiltro(e.valor) ? 0 : comFiltro ? cards.length : contagem(e.valor),
-      ocultos: !doFiltro(e.valor) || comFiltro ? 0 : ocultosDe(e.valor),
-    }
+    const cards = doFiltro(e.valor)
+      ? (lista.data.value ?? []).filter((o) => o.etapa === e.valor)
+      : []
+    return { ...e, cards, total: cards.length }
   }),
 )
 const semResultado = computed(
@@ -164,7 +166,10 @@ const filtrosAtivos = computed(() => {
     })
   if (f.origens.length) a.push({ chave: 'origens', rotulo: `Origem: ${f.origens.join(', ')}` })
   if (f.responsaveis.length)
-    a.push({ chave: 'responsaveis', rotulo: `Responsável: ${f.responsaveis.join(', ')}` })
+    a.push({
+      chave: 'responsaveis',
+      rotulo: `Responsável: ${f.responsaveis.map(nomeResponsavel).join(', ')}`,
+    })
   if (f.tarefas.length)
     a.push({
       chave: 'tarefas',
@@ -174,13 +179,16 @@ const filtrosAtivos = computed(() => {
 })
 
 // Painel e janelas.
-const versao = ref(0)
-const aberta = computed<Oportunidade | null>(() => {
-  void versao.value
-  const id = Number(route.query.op)
-  return id ? (obterOportunidade(id) ?? null) : null
+const idAberto = computed(() => Number(route.query.op) || 0)
+const detalhe = useQuery({
+  queryKey: computed(() => chavesFunil.detalhe(idAberto.value)),
+  queryFn: () => obterOportunidade(http, idAberto.value),
+  enabled: computed(() => idAberto.value > 0),
 })
-function abrir(o: Oportunidade) {
+const aberta = computed<Oportunidade | null>(() =>
+  idAberto.value && detalhe.data.value?.id === idAberto.value ? detalhe.data.value : null,
+)
+function abrir(o: Pick<Oportunidade, 'id'>) {
   void router.push({ query: { ...route.query, op: String(o.id) } })
 }
 function fecharPainel() {
@@ -195,8 +203,10 @@ const destino = ref<Etapa | undefined>()
 const bloqueio = ref<string | null>(null)
 
 async function recarregar() {
-  versao.value++
-  await queryClient.invalidateQueries({ queryKey: chavesFunil.todas })
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: chavesFunil.todas }),
+    queryClient.invalidateQueries({ queryKey: ['contratos'] }),
+  ])
 }
 function abrirJanela(j: JanelaEtapa, o: Oportunidade) {
   alvo.value = o
@@ -231,51 +241,54 @@ function moverDoPainel(o: Oportunidade) {
 }
 function soltar(e: DragEvent, para: Etapa) {
   const id = Number(e.dataTransfer?.getData('text/oportunidade'))
-  const o = id ? obterOportunidade(id) : undefined
+  const o = id ? (lista.data.value ?? []).find((x) => x.id === id) : undefined
   if (o) mover(o, para)
 }
 
-const hora = () => new Date().toTimeString().slice(0, 5)
-async function concluir(feito: () => void, titulo: string, texto: string) {
-  feito()
+/** Executa a ação; no sucesso fecha a janela, recarrega e avisa; no erro avisa o motivo. */
+async function concluir(acao: () => Promise<unknown>, titulo: string, texto: string) {
+  try {
+    await acao()
+  } catch (e) {
+    avisar('Não foi possível concluir', describeApiError(e), undefined, 'info')
+    return
+  }
   janela.value = null
   await recarregar()
   avisar(titulo, texto)
 }
-const aoAtribuir = (r: string) =>
+const aoAtribuir = (responsavelId: number) =>
   concluir(
-    () => iniciarNegociacao(alvo.value!.id, r),
+    () => iniciarNegociacao(http, alvo.value!, responsavelId),
     'Negociação iniciada',
-    `Responsável: ${r} · registrado por João Lucas em 19/10/2026 ${hora()}.`,
+    'Responsável e mudança de etapa registrados no histórico.',
   )
-const aoContrato = (modelo: string) =>
+const aoContrato = (contratoId: number) =>
   concluir(
-    () => {
-      const id = alvo.value!.id
-      gerarContrato(id, modelo)
-      setTimeout(() => {
-        concluirEnvio(id, false)
-        void recarregar()
-      }, 2500)
-    },
-    'Contrato gerado',
-    `${modelo.replace(' PF · ', ' ')} criado. Envio para assinatura em processamento.`,
+    () => ligarContrato(http, alvo.value!, contratoId),
+    'Contrato ligado',
+    'A oportunidade aguarda as assinaturas e é convertida quando todos assinarem.',
   )
-const aoPerdido = (m: string, obs: string) =>
+const aoPerdido = (motivoId: number, obs: string) =>
   concluir(
-    () => marcarPerdido(alvo.value!.id, m, obs),
+    () => marcarPerdido(http, alvo.value!, motivoId, obs),
     'Oportunidade perdida',
-    'Motivo registrado. Propostas e histórico preservados.',
+    'Motivo registrado. Histórico preservado.',
   )
-const aoNaoEncaixa = (c: string, m: string) =>
+const aoNaoEncaixa = (criterioId: number, evidencia: string) =>
   concluir(
-    () => registrarNaoEncaixa(alvo.value!.id, c, m),
+    () => registrarNaoEncaixa(http, alvo.value!, criterioId, evidencia),
     'Encerrada: não se encaixa',
-    'Critério, motivo e evidência registrados. Contato preservado.',
+    'Critério e evidência registrados. Contato preservado.',
   )
-const aoTarefa = (t: { titulo: string; responsavel: string; prazo: string; descricao: string }) =>
+const aoTarefa = (t: {
+  titulo: string
+  responsavelId: number | null
+  prazo: string
+  descricao: string
+}) =>
   concluir(
-    () => salvarTarefa(alvo.value!.id, t),
+    () => salvarTarefa(http, alvo.value!, t),
     'Tarefa salva',
     'Responsável e prazo registrados no histórico.',
   )
@@ -284,38 +297,36 @@ async function aoCriar(o: Oportunidade) {
   abrir(o)
   avisar(
     'Oportunidade criada',
-    `${o.codigo} · ${o.nome}. Ainda não é associada — aparece em Associados só após a assinatura.`,
+    `${o.codigo} · ${o.nome}. Ainda não é associada — a conversão vem do contrato assinado.`,
   )
 }
 async function reenviar(o: Oportunidade) {
-  concluirEnvio(o.id, false)
-  await recarregar()
-  avisar('Envio refeito', 'Mesmo documento reenviado — nenhum contrato novo foi gerado.')
+  if (!o.contrato) return
+  await concluir(
+    () => reenviarContrato(http, o.contrato!.id),
+    'Envio refeito',
+    'Mesmo documento reenviado — nenhum contrato novo foi gerado.',
+  )
 }
-async function atualizarEnvio(o: Oportunidade) {
-  concluirEnvio(o.id, false)
+async function atualizarEnvio() {
   await recarregar()
 }
+/** Homologação: o signatário da vez assina (sistema de assinatura falso). */
 async function assinar(o: Oportunidade) {
-  const x = registrarAssinatura(o.id)
-  await recarregar()
-  if (x?.etapa === 'ASSOCIADO')
-    avisar(
-      `${x.nome.split(' ')[0]} agora é ${x.feminino ? 'associada' : 'associado'}`,
-      'Assinaturas concluídas. Cadastro criado em Associados — situação aguardando 1ª fatura.',
-    )
+  if (!o.contrato?.daVez) return
+  await concluir(
+    () => simularAssinatura(http, o.contrato!.id, o.contrato!.daVez!, true),
+    'Assinatura registrada',
+    'Com todas as assinaturas, a oportunidade é convertida em Associados.',
+  )
 }
 async function aoConcluirTarefa(id: number) {
   if (!aberta.value) return
-  concluirTarefa(aberta.value.id, id)
-  await recarregar()
-}
-function carregarMais() {
-  avisar(
-    'Lista ilustrativa',
-    'Os demais cards da contagem dependem do backend do funil.',
-    undefined,
-    'info',
+  const o = aberta.value
+  await concluir(
+    () => concluirTarefa(http, o, id),
+    'Tarefa concluída',
+    'Registrada na oportunidade.',
   )
 }
 </script>
@@ -332,7 +343,7 @@ function carregarMais() {
         { rotulo: 'Visão geral', para: { name: 'funil' }, ativa: false },
         {
           rotulo: 'Oportunidades',
-          contagem: `${abertas()} abertas`,
+          contagem: `${abertas.data.value ?? '—'} abertas`,
           para: { name: 'oportunidades' },
           ativa: true,
         },
@@ -363,11 +374,7 @@ function carregarMais() {
           rotulo="Origem"
           :opcoes="ORIGENS.map((o: Origem) => ({ valor: o, rotulo: o }))"
         />
-        <ChipsFiltro
-          v-model="rascunho.responsaveis"
-          rotulo="Responsável"
-          :opcoes="[...RESPONSAVEIS_FUNIL, 'Sem responsável'].map((r) => ({ valor: r, rotulo: r }))"
-        />
+        <ChipsFiltro v-model="rascunho.responsaveis" rotulo="Responsável" :opcoes="responsaveis" />
         <ChipsFiltro v-model="rascunho.tarefas" rotulo="Tarefas" :opcoes="TAREFAS" />
       </PopoverFiltros>
       <span class="espaco" />
@@ -416,7 +423,7 @@ function carregarMais() {
           <div v-for="n in 3" :key="n" class="esqueleto" aria-hidden="true" />
         </template>
         <template v-else>
-          <p v-if="!c.cards.length && !c.ocultos" class="vazia">Nenhum card com este filtro</p>
+          <p v-if="!c.cards.length" class="vazia">Nenhum card com este filtro</p>
           <CardOportunidade
             v-for="o in c.cards"
             :key="o.id"
@@ -425,9 +432,6 @@ function carregarMais() {
             @tarefa="abrirJanela('tarefa', o)"
             @mover="mover(o, $event)"
           />
-          <button v-if="c.ocultos" type="button" class="mais" @click="carregarMais">
-            + {{ c.ocultos }} cards · carregar mais
-          </button>
         </template>
       </section>
     </div>
@@ -441,8 +445,6 @@ function carregarMais() {
         Associados, Perdido e Não se encaixa são resultados finais. Cards em Associados são
         referências históricas da conversão — o cadastro fica em Associados.
       </p>
-      <span class="espaco" />
-      <span class="nota-dados">Dados ilustrativos</span>
     </footer>
 
     <JanelaNovaOportunidade v-model:aberta="novaAberta" @criada="aoCriar" />
@@ -454,7 +456,7 @@ function carregarMais() {
       @tarefa="aberta && abrirJanela('tarefa', aberta)"
       @mover="aberta && moverDoPainel(aberta)"
       @reenviar="aberta && reenviar(aberta)"
-      @atualizar="aberta && atualizarEnvio(aberta)"
+      @atualizar="atualizarEnvio"
       @assinar="aberta && assinar(aberta)"
       @concluir-tarefa="aoConcluirTarefa"
     />

@@ -3,6 +3,8 @@ import { useQuery } from '@tanstack/vue-query'
 import { computed } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
+import { useHttpClient } from '@/app/injection'
+import { listarEquipe } from '@/features/associados/cadastro/cadastro-api'
 import atualizar14 from '@/shared/assets/figma/atualizar-14-texto2.svg'
 import calendario18 from '@/shared/assets/figma/calendario-18-texto.svg'
 import funil31 from '@/shared/assets/figma/funil-31-destaque.svg'
@@ -16,53 +18,79 @@ import CartaoValor from '@/shared/components/CartaoValor.vue'
 import EstadoSemResultados from '@/shared/components/EstadoSemResultados.vue'
 
 import {
-  abertas,
   chavesFunil,
+  contarAbertas,
   ORIGENS,
   resumoFunil,
-  RESPONSAVEIS_FUNIL,
   rotuloEtapa,
-} from './funil.mock'
+  type Origem,
+} from './funil-api'
 
 /**
  * Funil de vendas — Visão geral (FV-01 lido pelo MCP figma; FV-02 a FV-06 pelo PDF e pelo estado
- * vazio de FV-05): indicadores da coorte, o funil por etapa alcançada com a reconciliação, perdidas
- * por motivo, não se encaixam por critério e abertas por etapa. Contagens ilustrativas
- * (funil.mock.ts); período, responsável e origem vivem na URL.
+ * vazio de FV-05): indicadores da coorte (oportunidades criadas no mês), o funil por etapa
+ * alcançada com a reconciliação, perdidas por motivo, não se encaixam por critério e abertas por
+ * etapa. Dados da API (/funil/resumo, M10); mês, responsável e origem vivem na URL.
  */
 const route = useRoute()
 const router = useRouter()
+const http = useHttpClient()
 
-const PERIODOS = [
-  { valor: '2026-10', rotulo: '01/10/2026 – 19/10/2026' },
-  { valor: '2026-11', rotulo: '01/11/2026 – 19/11/2026' },
-]
+const doisDigitos = (n: number) => String(n).padStart(2, '0')
+/** Os últimos 6 meses (AAAA-MM), do atual para trás. */
+const PERIODOS = (() => {
+  const hoje = new Date()
+  return Array.from({ length: 6 }, (_, i) => {
+    const d = new Date(hoje.getFullYear(), hoje.getMonth() - i, 1)
+    const fim = i === 0 ? hoje : new Date(d.getFullYear(), d.getMonth() + 1, 0)
+    const valor = `${d.getFullYear()}-${doisDigitos(d.getMonth() + 1)}`
+    const br = (x: Date) =>
+      `${doisDigitos(x.getDate())}/${doisDigitos(x.getMonth() + 1)}/${x.getFullYear()}`
+    const iso = (x: Date) =>
+      `${x.getFullYear()}-${doisDigitos(x.getMonth() + 1)}-${doisDigitos(x.getDate())}`
+    return { valor, rotulo: `${br(d)} – ${br(fim)}`, inicio: iso(d), fim: iso(fim) }
+  })
+})()
+const ATUAL = PERIODOS[0]!.valor
 const texto = (v: unknown) => (typeof v === 'string' ? v : '')
 const filtro = computed(() => ({
   periodo: PERIODOS.some((p) => p.valor === texto(route.query.periodo))
     ? texto(route.query.periodo)
-    : '2026-10',
-  responsavel: texto(route.query.responsavel),
-  origem: texto(route.query.origem),
+    : ATUAL,
+  responsavel: /^\d+$/.test(texto(route.query.responsavel)) ? texto(route.query.responsavel) : '',
+  origem: (ORIGENS as string[]).includes(texto(route.query.origem))
+    ? (texto(route.query.origem) as Origem)
+    : ('' as const),
 }))
-function aplicar(mudancas: Partial<typeof filtro.value>) {
+const periodo = computed(() => PERIODOS.find((p) => p.valor === filtro.value.periodo)!)
+function aplicar(mudancas: Partial<{ periodo: string; responsavel: string; origem: string }>) {
   const f = { ...filtro.value, ...mudancas }
   const q = Object.fromEntries(
-    Object.entries({ ...f, periodo: f.periodo === '2026-10' ? '' : f.periodo }).filter(
-      ([, v]) => v,
-    ),
+    Object.entries({ ...f, periodo: f.periodo === ATUAL ? '' : f.periodo }).filter(([, v]) => v),
   )
   void router.push({ query: q })
 }
 const temFiltro = computed(() => !!(filtro.value.responsavel || filtro.value.origem))
 
+const equipe = useQuery({ queryKey: ['funil', 'equipe'], queryFn: () => listarEquipe(http) })
+const abertas = useQuery({ queryKey: chavesFunil.abertas, queryFn: () => contarAbertas(http) })
 const consulta = useQuery({
   queryKey: computed(() => chavesFunil.resumo(filtro.value)),
-  queryFn: () => resumoFunil(filtro.value),
+  queryFn: () =>
+    resumoFunil(http, {
+      inicio: periodo.value.inicio,
+      fim: periodo.value.fim,
+      responsavelId: filtro.value.responsavel,
+      origem: filtro.value.origem,
+    }),
 })
 const r = computed(() => consulta.data.value)
 const carregando = computed(() => consulta.isPending.value)
 const vazio = computed(() => !!r.value && r.value.entradas === 0)
+const atualizadoEm = computed(() => {
+  const d = new Date(consulta.dataUpdatedAt.value || Date.now())
+  return `${doisDigitos(d.getDate())}/${doisDigitos(d.getMonth() + 1)}/${d.getFullYear()} às ${doisDigitos(d.getHours())}:${doisDigitos(d.getMinutes())}`
+})
 
 const pct = (a: number, b: number) =>
   b
@@ -124,13 +152,16 @@ const estadoVazio = computed(() =>
         }
       : {
           titulo: 'Nenhuma oportunidade no período',
-          texto: 'Não houve entradas entre 01/11 e 19/11/2026. Ajuste o período para ver o funil.',
+          texto: `Não houve entradas entre ${periodo.value.rotulo.replace(' – ', ' e ')}. Ajuste o período para ver o funil.`,
           acao: 'Ver período anterior',
         },
 )
 function acaoVazio() {
   if (temFiltro.value) aplicar({ responsavel: '', origem: '' })
-  else aplicar({ periodo: '2026-10' })
+  else {
+    const i = PERIODOS.findIndex((p) => p.valor === filtro.value.periodo)
+    aplicar({ periodo: PERIODOS[Math.min(i + 1, PERIODOS.length - 1)]!.valor })
+  }
 }
 </script>
 
@@ -151,7 +182,7 @@ function acaoVazio() {
         { rotulo: 'Visão geral', para: { name: 'funil' }, ativa: true },
         {
           rotulo: 'Oportunidades',
-          contagem: `${abertas()} abertas`,
+          contagem: `${abertas.data.value ?? '—'} abertas`,
           para: { name: 'oportunidades' },
           ativa: false,
         },
@@ -177,8 +208,8 @@ function acaoVazio() {
           @change="aplicar({ responsavel: ($event.target as HTMLSelectElement).value })"
         >
           <option value="">Responsável: todos</option>
-          <option v-for="p in [...RESPONSAVEIS_FUNIL, 'Ana Lima']" :key="p" :value="p">
-            Responsável: {{ p }}
+          <option v-for="u in equipe.data.value ?? []" :key="u.id" :value="String(u.id)">
+            Responsável: {{ u.nome }}
           </option>
         </select>
         <img :src="setaAbaixo17" alt="" width="16.8" height="16.8" />
@@ -190,7 +221,7 @@ function acaoVazio() {
           @change="aplicar({ origem: ($event.target as HTMLSelectElement).value })"
         >
           <option value="">Origem: todas</option>
-          <option v-for="o in [...ORIGENS, 'Site']" :key="o" :value="o">Origem: {{ o }}</option>
+          <option v-for="o in ORIGENS" :key="o" :value="o">Origem: {{ o }}</option>
         </select>
         <img :src="setaAbaixo17" alt="" width="16.8" height="16.8" />
       </label>
@@ -205,7 +236,7 @@ function acaoVazio() {
       <span class="espaco" />
       <span class="atualizado">
         <img :src="atualizar14" alt="" width="14.4" height="14.4" />
-        Atualizado em 19/10/2026 às 10:00 · coorte = entradas do período
+        Atualizado em {{ atualizadoEm }} · coorte = entradas do período
       </span>
     </div>
 
@@ -219,7 +250,7 @@ function acaoVazio() {
       <CartaoValor
         rotulo="Convertidas em associados"
         :valor="num(r?.convertidas)"
-        :legenda="`${r && r.entradas ? pct(r.convertidas, r.entradas) : '29,2%'} das entradas · contrato assinado`"
+        :legenda="`${r && r.entradas ? pct(r.convertidas, r.entradas) : '—'} das entradas · contrato assinado`"
         definicao="Oportunidades da coorte com todas as assinaturas concluídas."
       />
       <CartaoValor
@@ -363,7 +394,6 @@ function acaoVazio() {
             </strong>
           </RouterLink>
         </section>
-        <p class="nota-dados">Dados ilustrativos</p>
       </div>
     </div>
   </main>

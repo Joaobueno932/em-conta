@@ -22,13 +22,14 @@ import AvisoCaixa from '@/shared/components/AvisoCaixa.vue'
 import BotaoAcao from '@/shared/components/BotaoAcao.vue'
 import JanelaFigma from '@/shared/components/JanelaFigma.vue'
 
-import { rotuloEtapa, type Oportunidade } from './funil.mock'
+import { rotuloEtapa, type Oportunidade } from './funil-api'
 
 /**
  * Painel "Detalhes da oportunidade" (DO-02 lido pelo MCP figma; DO-01 e DO-03 a DO-09 pelo PDF):
  * 840 px à direita, com o nome, a etapa e as ações no cabeçalho e, rolando, resumo, dados e contatos,
  * UCs, qualificação (RN-CRM-03), proposta, checklist PF, contrato e assinaturas, tarefas e o
- * histórico. As ações dependem da etapa.
+ * histórico. As ações dependem da etapa. Dados da API (funil-api.ts); UCs, qualificação e proposta
+ * ainda não vêm do backend (fatura e DP-02).
  */
 const props = defineProps<{ oportunidade: Oportunidade | null }>()
 const emit = defineEmits<{
@@ -58,11 +59,13 @@ const insuficientes = computed(
 )
 const naoAtende = computed(() => o.value?.criterios.find((c) => c.resultado === 'NAO_ATENDE'))
 const qualificacao = computed(() =>
-  naoAtende.value
-    ? 'Critério não atendido'
-    : insuficientes.value
-      ? 'Dados insuficientes'
-      : `Atende aos ${atendidos.value} critérios`,
+  !o.value?.criterios.length
+    ? 'Não avaliada'
+    : naoAtende.value
+      ? 'Critério não atendido'
+      : insuficientes.value
+        ? 'Dados insuficientes'
+        : `Atende aos ${atendidos.value} critérios`,
 )
 const contrato = computed(() => o.value?.contrato)
 const proximoPasso = computed(() => {
@@ -70,7 +73,7 @@ const proximoPasso = computed(() => {
   if (!x) return ''
   if (x.etapa === 'OPORTUNIDADE') return 'Atribuir responsável'
   if (x.etapa === 'NEGOCIACAO')
-    return naoAtende.value ? 'Registrar “Não se encaixa”' : 'Gerar contrato'
+    return naoAtende.value ? 'Registrar “Não se encaixa”' : 'Ligar contrato'
   if (x.etapa === 'PENDENTE')
     return contrato.value?.envio === 'FALHA'
       ? 'Reenviar'
@@ -137,7 +140,7 @@ const SELO_CRITERIO = {
             :icone="contrato19"
             @click="emit('contrato')"
           >
-            Gerar contrato
+            Ligar contrato
           </BotaoAcao>
           <template v-else-if="o.etapa === 'PENDENTE'">
             <BotaoAcao
@@ -156,13 +159,17 @@ const SELO_CRITERIO = {
             >
               Atualizar situação
             </BotaoAcao>
-            <BotaoAcao v-else variante="primario" @click="emit('assinar')">
-              Simular assinatura (demo)
+            <BotaoAcao
+              v-else-if="contrato?.simulacao && contrato.daVez"
+              variante="primario"
+              @click="emit('assinar')"
+            >
+              Simular assinatura (homologação)
             </BotaoAcao>
           </template>
           <BotaoAcao
-            v-else-if="o.etapa === 'ASSOCIADO'"
-            :para="{ name: 'associados', query: { busca: o.nome } }"
+            v-else-if="o.etapa === 'ASSOCIADO' && o.associadoId"
+            :para="{ name: 'associado', params: { id: o.associadoId } }"
           >
             Ver associado
           </BotaoAcao>
@@ -172,8 +179,8 @@ const SELO_CRITERIO = {
 
     <div v-if="o" class="secoes">
       <AvisoCaixa v-if="o.etapa === 'OPORTUNIDADE'" tom="info" compacto>
-        Potencial cliente: ainda não aparece em Associados. O cadastro de associado é criado somente
-        após a assinatura do contrato.
+        Potencial cliente: a oportunidade não cria cadastro em Associados. A conversão acontece
+        quando o contrato ligado é assinado por todos.
       </AvisoCaixa>
       <AvisoCaixa v-else-if="contrato?.envio === 'FALHA'" tom="erro" compacto>
         A plataforma de assinatura não respondeu. O documento foi preservado; “Tentar novamente”
@@ -189,8 +196,7 @@ const SELO_CRITERIO = {
       </AvisoCaixa>
       <AvisoCaixa v-else-if="o.etapa === 'ASSOCIADO'" tom="sucesso" compacto>
         Assinaturas concluídas em {{ o.resultado?.data }}. A oportunidade foi concluída como
-        Associados e o cadastro foi criado em Associados com os dados, UCs, documentos e histórico
-        desta oportunidade — sem recadastro.
+        Associados, ligada ao cadastro do contrato assinado.
       </AvisoCaixa>
       <AvisoCaixa v-else-if="naoAtende && o.etapa === 'NEGOCIACAO'" tom="alerta" compacto>
         Critério não atendido: {{ naoAtende.titulo }} ({{ naoAtende.detalhe }}). Registre “Não se
@@ -217,10 +223,10 @@ const SELO_CRITERIO = {
               <dt>Motivo</dt>
               <dd>{{ o.resultado?.texto }}</dd>
             </div>
-            <div v-if="o.etapa === 'ASSOCIADO'">
+            <div v-if="o.etapa === 'ASSOCIADO' && o.associadoId">
               <dt>Cadastro</dt>
               <dd>
-                <RouterLink :to="{ name: 'associados', query: { busca: o.nome } }"
+                <RouterLink :to="{ name: 'associado', params: { id: o.associadoId } }"
                   >Associados › {{ o.nome }}</RouterLink
                 >
               </dd>
@@ -233,11 +239,11 @@ const SELO_CRITERIO = {
             </div>
             <div v-if="o.etapa === 'OPORTUNIDADE'">
               <dt>Tempo na etapa</dt>
-              <dd>{{ o.desde.startsWith('19/10') ? 'agora' : o.desde }}</dd>
+              <dd>{{ o.desde }}</dd>
             </div>
             <div v-else-if="contrato">
               <dt>Contrato</dt>
-              <dd>{{ contrato.codigo }} · {{ contrato.modelo.split(' · ')[0] }}</dd>
+              <dd>{{ contrato.codigo }}{{ contrato.modelo ? ` · ${contrato.modelo}` : '' }}</dd>
             </div>
             <div v-else>
               <dt>Desde</dt>
@@ -302,6 +308,10 @@ const SELO_CRITERIO = {
           <h3 id="do-qualificacao">Qualificação</h3>
           <span>Critérios da especificação (RN-CRM-03)</span>
         </div>
+        <p v-if="!o.criterios.length" class="vazio">
+          A avaliação dos critérios depende da fatura da concessionária e ainda não é registrada
+          aqui.
+        </p>
         <div v-for="c in o.criterios" :key="c.titulo" class="criterio">
           <img :src="ICONE_CRITERIO[c.resultado]" alt="" width="20.4" height="20.4" />
           <span>
@@ -319,7 +329,7 @@ const SELO_CRITERIO = {
       <section class="bloco" aria-labelledby="do-proposta">
         <h3 id="do-proposta">Propostas e condições comerciais</h3>
         <p v-if="!o.proposta" class="vazio">
-          Nenhuma proposta gerada. A simulação depende da fatura (RN-SIM-01).
+          Nenhuma proposta. A proposta comercial aguarda a DP-02.
         </p>
         <dl v-else class="campos">
           <div>
@@ -362,11 +372,16 @@ const SELO_CRITERIO = {
 
       <section class="bloco" aria-labelledby="do-contrato">
         <h3 id="do-contrato">Contrato e assinaturas</h3>
-        <p v-if="!contrato" class="vazio">Contrato ainda não gerado.</p>
+        <p v-if="!contrato" class="vazio">Nenhum contrato ligado.</p>
         <dl v-else class="campos">
           <div>
             <dt>Documento</dt>
-            <dd>{{ contrato.codigo }} · {{ contrato.modelo }}</dd>
+            <dd>
+              <RouterLink :to="{ name: 'contrato', params: { id: contrato.id } }">{{
+                contrato.codigo
+              }}</RouterLink
+              >{{ contrato.modelo ? ` · ${contrato.modelo}` : '' }}
+            </dd>
           </div>
           <div>
             <dt>Envio</dt>
@@ -441,7 +456,6 @@ const SELO_CRITERIO = {
           </span>
         </div>
       </section>
-      <p class="nota-dados">Dados ilustrativos</p>
     </div>
   </JanelaFigma>
 </template>

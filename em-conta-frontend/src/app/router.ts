@@ -345,9 +345,19 @@ export const routes: RouteRecordRaw[] = [
       { path: 'financeiro/links', name: 'links', component: LinksPage },
       { path: 'financeiro/links/renegociar', name: 'renegociacao', component: RenegociacaoPage },
       { path: 'financeiro/links/:id(\\d+)', name: 'link', component: LinkPage },
-      // Funil de vendas: demonstração (funil.mock.ts). Documentos: modelos da API.
-      { path: 'funil', name: 'funil', component: VisaoGeralFunilPage },
-      { path: 'funil/oportunidades', name: 'oportunidades', component: OportunidadesPage },
+      // Funil de vendas (M10) e Documentos: dados da API.
+      {
+        path: 'funil',
+        name: 'funil',
+        component: VisaoGeralFunilPage,
+        meta: { permissao: 'funil:consultar' },
+      },
+      {
+        path: 'funil/oportunidades',
+        name: 'oportunidades',
+        component: OportunidadesPage,
+        meta: { permissao: 'funil:consultar' },
+      },
       {
         path: 'documentos',
         name: 'documentos',

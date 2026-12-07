@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useQuery } from '@tanstack/vue-query'
 import { computed, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 
@@ -12,25 +13,24 @@ import CampoEntrada from '@/shared/components/CampoEntrada.vue'
 import CampoEscolhaFiltro from '@/shared/components/CampoEscolhaFiltro.vue'
 import JanelaFigma from '@/shared/components/JanelaFigma.vue'
 
-import { useQuery } from '@tanstack/vue-query'
-
 import { useHttpClient } from '@/app/injection'
-import { disponivel, listarModelos } from '@/features/documentos/documentos-api'
+import { listarEquipe } from '@/features/associados/cadastro/cadastro-api'
+import { listarContratos } from '@/features/associados/contratos/contratos-api'
 
 import {
-  CRITERIOS,
-  MOTIVOS_PERDA,
-  RESPONSAVEIS_FUNIL,
+  chavesFunil,
+  obterConfiguracao,
   rotuloEtapa,
   type Etapa,
   type Oportunidade,
-} from './funil.mock'
+} from './funil-api'
 
 /**
  * As janelas que mudam a etapa de uma oportunidade (OV-V04 a OV-V08 e OV-V10, pelo PDF com os
- * componentes de janela já lidos): atribuir e iniciar negociação, gerar contrato (pelo modelo
- * publicado em Documentos), marcar como perdido, registrar "Não se encaixa", nova tarefa e a
- * movimentação bloqueada. Uma janela por vez, escolhida por `janela`.
+ * componentes de janela já lidos): atribuir e iniciar negociação, ligar o contrato gerado em
+ * Contratos, marcar como perdido, registrar "Não se encaixa", nova tarefa e a movimentação
+ * bloqueada. Uma janela por vez, escolhida por `janela`. Responsáveis da equipe, motivos e critérios
+ * da configuração do funil (API).
  */
 export type JanelaEtapa =
   'atribuir' | 'contrato' | 'perdido' | 'nao-encaixa' | 'tarefa' | 'bloqueio'
@@ -43,78 +43,117 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{
   fechar: []
-  atribuir: [responsavel: string]
-  contrato: [modelo: string]
-  perdido: [motivo: string, observacao: string]
-  naoEncaixa: [criterio: string, motivo: string]
-  tarefa: [t: { titulo: string; responsavel: string; prazo: string; descricao: string }]
+  atribuir: [responsavelId: number]
+  contrato: [contratoId: number]
+  perdido: [motivoId: number, observacao: string]
+  naoEncaixa: [criterioId: number, evidencia: string]
+  tarefa: [t: { titulo: string; responsavelId: number | null; prazo: string; descricao: string }]
   gerarContrato: []
 }>()
 
-const responsavel = ref('Pedro Costa')
-const modelo = ref('')
-const motivoPerda = ref(MOTIVOS_PERDA[3]!)
+const http = useHttpClient()
+const equipe = useQuery({ queryKey: ['funil', 'equipe'], queryFn: () => listarEquipe(http) })
+const configuracao = useQuery({
+  queryKey: chavesFunil.configuracao,
+  queryFn: () => obterConfiguracao(http),
+})
+const responsaveis = computed(() =>
+  (equipe.data.value ?? []).map((u) => ({ valor: String(u.id), rotulo: u.nome })),
+)
+const motivos = computed(() =>
+  (configuracao.data.value?.motivosPerda ?? []).map((m) => ({
+    valor: String(m.id),
+    rotulo: m.rotulo,
+  })),
+)
+const criterios = computed(() =>
+  (configuracao.data.value?.criterios ?? []).map((c) => ({
+    valor: String(c.id),
+    rotulo: c.rotulo,
+  })),
+)
+
+const responsavel = ref('')
+const contratoId = ref('')
+const buscaContrato = ref('')
+const motivoPerda = ref('')
 const observacao = ref('')
-const criterio = ref(CRITERIOS[0]!)
-const justificativa = ref('')
-const evidencia = ref<File | null>(null)
+const criterio = ref('')
+const evidencia = ref('')
 const titulo = ref('')
-const prazo = ref('20/10/2026')
+const prazo = ref('')
 const descricao = ref('')
 const tentou = ref(false)
 
-// Modelos com versão disponível em Documentos (API); sem nenhum, a janela avisa.
-const http = useHttpClient()
-const disponiveis = useQuery({
-  queryKey: ['documentos', 'lista', { disponiveis: true }],
-  queryFn: () => listarModelos(http, { busca: '', tipos: [], situacao: 'DISPONIVEL' }),
+// Contratos aguardando assinatura (gerados em Contratos para um associado já cadastrado).
+const aguardando = useQuery({
+  queryKey: computed(() => ['contratos', 'funil', buscaContrato.value] as const),
+  queryFn: () =>
+    listarContratos(http, {
+      aba: 'aguardando',
+      situacoes: [],
+      documentos: [],
+      de: '',
+      ate: '',
+      busca: buscaContrato.value,
+      ordem: '',
+      pagina: 0,
+      tamanho: 20,
+    }),
+  enabled: computed(() => props.janela === 'contrato'),
 })
-const modelos = computed(() =>
-  (disponiveis.data.value ?? []).map((m) => ({
-    valor: String(m.id),
-    rotulo: `${m.nome} · v${disponivel(m)?.numero ?? ''}`,
+const contratos = computed(() =>
+  (aguardando.data.value?.itens ?? []).map((c) => ({
+    valor: String(c.id),
+    rotulo: `${c.numero} · ${c.associado} · ${c.assinaturas} de ${c.signatarios}`,
   })),
 )
+watch(contratos, (lista) => {
+  if (!lista.some((c) => c.valor === contratoId.value)) contratoId.value = lista[0]?.valor ?? ''
+})
+
+const amanha = () => {
+  const d = new Date()
+  d.setDate(d.getDate() + 1)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
 watch(
   () => props.janela,
   (j) => {
     if (!j) return
     tentou.value = false
-    responsavel.value = props.oportunidade?.responsavel ?? 'Pedro Costa'
-    modelo.value = modelos.value[0]?.valor ?? ''
-    observacao.value = justificativa.value = titulo.value = descricao.value = ''
-    evidencia.value = null
+    responsavel.value = String(
+      props.oportunidade?.responsavelId ?? responsaveis.value[0]?.valor ?? '',
+    )
+    motivoPerda.value = motivos.value[0]?.valor ?? ''
+    criterio.value = criterios.value[0]?.valor ?? ''
+    buscaContrato.value = props.oportunidade?.nome.split(' ')[0] ?? ''
+    observacao.value = evidencia.value = titulo.value = descricao.value = ''
+    prazo.value = amanha()
   },
 )
 
 const o = computed(() => props.oportunidade)
-const checklist = computed(() => [
-  { texto: 'Dados cadastrais e contato completos', ok: !!o.value?.cpf && o.value.cpf !== '—' },
-  { texto: `Proposta ${o.value?.proposta?.codigo ?? ''} aceita`, ok: !!o.value?.proposta },
-  { texto: 'Documentos do checklist PF conferidos', ok: !!o.value?.proposta },
-  { texto: `UC ${o.value?.ucs[0]?.uc ?? ''} informada`, ok: !!o.value?.ucs.length },
-])
-const podeGerar = computed(() => checklist.value.every((c) => c.ok) && !!modelo.value)
 
+function atribuir() {
+  tentou.value = true
+  if (responsavel.value) emit('atribuir', Number(responsavel.value))
+}
 function confirmarNaoEncaixa() {
   tentou.value = true
-  if (!justificativa.value.trim() || !evidencia.value) return
-  emit('naoEncaixa', criterio.value, justificativa.value.trim())
+  if (evidencia.value.trim().length < 5 || !criterio.value) return
+  emit('naoEncaixa', Number(criterio.value), evidencia.value.trim())
 }
 function salvarTarefa() {
   tentou.value = true
-  if (!titulo.value.trim()) return
+  if (!titulo.value.trim() || !prazo.value) return
   emit('tarefa', {
     titulo: titulo.value.trim(),
-    responsavel: responsavel.value,
+    responsavelId: responsavel.value ? Number(responsavel.value) : null,
     prazo: prazo.value,
     descricao: descricao.value.trim(),
   })
 }
-function escolherEvidencia(e: Event) {
-  evidencia.value = (e.target as HTMLInputElement).files?.[0] ?? null
-}
-const opcoes = (lista: string[]) => lista.map((v) => ({ valor: v, rotulo: v }))
 const contexto = computed(() =>
   o.value ? `${o.value.nome} · ${o.value.codigo} · ${rotuloEtapa(o.value.etapa)}` : '',
 )
@@ -134,61 +173,47 @@ const contexto = computed(() =>
       v-model="responsavel"
       rotulo="Responsável comercial"
       formulario
-      :opcoes="opcoes(RESPONSAVEIS_FUNIL)"
+      :opcoes="responsaveis.length ? responsaveis : [{ valor: '', rotulo: 'Carregando…' }]"
     />
-    <p class="nota">
-      Será registrado: autoria (João Lucas), data/hora e mudança para Em negociação.
-    </p>
-    <AvisoCaixa v-if="o?.conversa" tom="info" suave :icone="informacao18">
-      Não altera o responsável nem a situação da {{ o.conversa }} no Atendimento.
-    </AvisoCaixa>
+    <p class="nota">Será registrado: autoria, data/hora e mudança para Em negociação.</p>
     <template #rodape>
       <span class="espaco" />
       <BotaoAcao @click="emit('fechar')">Cancelar</BotaoAcao>
-      <BotaoAcao variante="primario" @click="emit('atribuir', responsavel)"
-        >Iniciar negociação</BotaoAcao
-      >
+      <BotaoAcao variante="primario" @click="atribuir">Iniciar negociação</BotaoAcao>
     </template>
   </JanelaFigma>
 
   <!-- OV-V05 -->
   <JanelaFigma
     :aberta="janela === 'contrato'"
-    titulo="Gerar contrato"
-    :subtitulo="o ? `Conferência antes de gerar (${o.nome} · ${o.codigo})` : ''"
+    titulo="Ligar contrato"
+    :subtitulo="o ? `${o.nome} · ${o.codigo}` : ''"
     :largura="560"
     :espaco="12"
     @fechar="emit('fechar')"
   >
-    <ul class="checklist">
-      <li v-for="c in checklist" :key="c.texto" :class="{ pendente: !c.ok }">
-        <img :src="c.ok ? check20 : relogio20" alt="" width="20.4" height="20.4" />
-        <span>{{ c.texto }}</span>
-        <strong>{{ c.ok ? 'Concluído' : 'Pendente' }}</strong>
-      </li>
-    </ul>
-    <div class="dupla">
-      <CampoEscolhaFiltro
-        v-model="modelo"
-        rotulo="Modelo"
-        formulario
-        :opcoes="modelos.length ? modelos : [{ valor: '', rotulo: 'Nenhum modelo publicado' }]"
-      />
-      <CampoEscolhaFiltro
-        :model-value="'signatarios'"
-        rotulo="Signatários"
-        formulario
-        :opcoes="[
-          { valor: 'signatarios', rotulo: `${o?.nome.split(' ')[0] ?? ''} + gestão Em Conta` },
-        ]"
-      />
-    </div>
+    <CampoEntrada
+      v-model="buscaContrato"
+      rotulo="Buscar contrato aguardando assinatura"
+      placeholder="Nome do associado ou número do contrato"
+    />
+    <CampoEscolhaFiltro
+      v-model="contratoId"
+      rotulo="Contrato"
+      formulario
+      :opcoes="
+        contratos.length
+          ? contratos
+          : [{ valor: '', rotulo: 'Nenhum contrato aguardando assinatura' }]
+      "
+    />
     <RouterLink :to="{ name: 'contrato-novo' }" class="link">
-      Abrir fluxo completo de contrato (Novo contrato)
+      Gerar o contrato em Contratos (Novo contrato)
     </RouterLink>
     <AvisoCaixa tom="info" suave :icone="informacao18">
-      Gera o documento pelo modelo interno, preserva a versão usada e move para Pendente assinatura.
-      Não é necessário cadastro prévio em Associados.
+      O contrato é gerado em Contratos, pelo modelo disponível em Documentos, para o associado já
+      cadastrado. Ligado aqui, a oportunidade vai para Pendente assinatura e é convertida quando
+      todos assinarem.
     </AvisoCaixa>
     <template #rodape>
       <span class="espaco" />
@@ -196,10 +221,10 @@ const contexto = computed(() =>
       <BotaoAcao
         variante="primario"
         :icone="contrato19"
-        :desabilitado="!podeGerar"
-        @click="emit('contrato', modelos.find((m) => m.valor === modelo)?.rotulo ?? modelo)"
+        :desabilitado="!contratoId"
+        @click="emit('contrato', Number(contratoId))"
       >
-        Gerar documento
+        Ligar contrato
       </BotaoAcao>
     </template>
   </JanelaFigma>
@@ -218,7 +243,7 @@ const contexto = computed(() =>
       rotulo="Motivo"
       formulario
       obrigatorio
-      :opcoes="opcoes(MOTIVOS_PERDA)"
+      :opcoes="motivos"
     />
     <CampoEntrada
       v-model="observacao"
@@ -226,14 +251,18 @@ const contexto = computed(() =>
       placeholder="Cliente informou proposta de concorrente."
     />
     <AvisoCaixa tom="alerta" suave>
-      Propostas, conversas e histórico são preservados. Se houver solicitação de assinatura
-      pendente, ela é cancelada pelo fluxo de contratos (com motivo). Contrato já assinado não pode
-      ser tratado como desistência.
+      Conversas e histórico são preservados. Se houver solicitação de assinatura pendente, ela é
+      cancelada pelo fluxo de contratos (com motivo). Contrato já assinado não pode ser tratado como
+      desistência.
     </AvisoCaixa>
     <template #rodape>
       <span class="espaco" />
       <BotaoAcao @click="emit('fechar')">Cancelar</BotaoAcao>
-      <BotaoAcao variante="perigo" @click="emit('perdido', motivoPerda, observacao.trim())">
+      <BotaoAcao
+        variante="perigo"
+        :desabilitado="!motivoPerda"
+        @click="emit('perdido', Number(motivoPerda), observacao.trim())"
+      >
         Confirmar perda
       </BotaoAcao>
     </template>
@@ -253,27 +282,19 @@ const contexto = computed(() =>
       rotulo="Critério não atendido"
       formulario
       obrigatorio
-      :opcoes="opcoes(CRITERIOS)"
+      :opcoes="criterios"
     />
     <CampoEntrada
-      v-model="justificativa"
-      rotulo="Motivo"
+      v-model="evidencia"
+      rotulo="Evidência"
       obrigatorio
       placeholder="Consumo médio de 120 kWh/mês nas últimas faturas."
-      :erro="tentou && !justificativa.trim() ? 'Descreva o motivo.' : null"
+      :erro="
+        tentou && evidencia.trim().length < 5
+          ? 'Descreva a evidência (ao menos 5 caracteres).'
+          : null
+      "
     />
-    <div class="evidencia">
-      <span class="rotulo">Evidência *</span>
-      <span v-if="evidencia" class="arquivo">
-        <span>{{ evidencia.name }}</span>
-        <small>{{ Math.max(1, Math.round(evidencia.size / 1024)) }} KB</small>
-        <button type="button" class="link" @click="evidencia = null">Remover</button>
-      </span>
-      <label v-else class="escolher" :class="{ erro: tentou }">
-        Anexar fatura ou documento
-        <input type="file" class="visualmente-oculto" @change="escolherEvidencia" />
-      </label>
-    </div>
     <AvisoCaixa tom="info" suave :icone="informacao18">
       O contato e o histórico são preservados. Informação ausente não deve ser registrada como
       reprovação.
@@ -306,13 +327,14 @@ const contexto = computed(() =>
         v-model="responsavel"
         rotulo="Responsável"
         formulario
-        :opcoes="opcoes(RESPONSAVEIS_FUNIL)"
+        :opcoes="responsaveis.length ? responsaveis : [{ valor: '', rotulo: 'Quem cria' }]"
       />
-      <CampoEscolhaFiltro
+      <CampoEntrada
         v-model="prazo"
         rotulo="Prazo"
-        formulario
-        :opcoes="opcoes(['20/10/2026', '21/10/2026', '22/10/2026', '23/10/2026', '26/10/2026'])"
+        tipo="date"
+        obrigatorio
+        :erro="tentou && !prazo ? 'Informe o prazo.' : null"
       />
     </div>
     <CampoEntrada v-model="descricao" rotulo="Descrição" />
@@ -339,15 +361,12 @@ const contexto = computed(() =>
       <ul class="checklist">
         <li :class="{ pendente: !o.contrato }">
           <img :src="o.contrato ? check20 : relogio20" alt="" width="20.4" height="20.4" />
-          <span>Contrato criado</span>
+          <span>Contrato ligado</span>
           <strong>{{ o.contrato ? 'Concluído' : 'Pendente' }}</strong>
         </li>
         <li class="pendente">
           <img :src="relogio20" alt="" width="20.4" height="20.4" />
-          <span>
-            Assinaturas concluídas ({{ o.contrato?.assinaturas ?? 0 }} de
-            {{ o.contrato?.exigidas ?? 2 }})
-          </span>
+          <span>Assinaturas concluídas</span>
           <strong>Pendente</strong>
         </li>
       </ul>
@@ -362,7 +381,7 @@ const contexto = computed(() =>
         :icone="contrato19"
         @click="emit('gerarContrato')"
       >
-        Gerar contrato
+        Ligar contrato
       </BotaoAcao>
     </template>
   </JanelaFigma>
@@ -440,52 +459,6 @@ const contexto = computed(() =>
   text-decoration: underline;
   text-underline-position: from-font;
   cursor: pointer;
-}
-
-.evidencia {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  line-height: normal;
-}
-
-.rotulo {
-  font-size: 14px;
-  font-weight: 500;
-}
-
-.arquivo,
-.escolher {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  border: 1px solid var(--cor-borda);
-  border-radius: 8px;
-  font-size: 13px;
-}
-
-.arquivo span {
-  flex: 1 0 0;
-}
-
-.arquivo small {
-  color: var(--cor-texto-2);
-}
-
-.escolher {
-  border-style: dashed;
-  color: var(--cor-destaque-forte);
-  cursor: pointer;
-}
-
-.escolher.erro {
-  border-color: var(--cor-erro);
-}
-
-.escolher:focus-within {
-  outline: 2px solid var(--cor-foco);
-  outline-offset: 2px;
 }
 
 .espaco {
