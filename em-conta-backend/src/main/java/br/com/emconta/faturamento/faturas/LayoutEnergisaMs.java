@@ -49,6 +49,7 @@ final class LayoutEnergisaMs {
 
     /** Preço unitário como impresso no exemplo: seis casas decimais, sem separador de milhar. */
     private static final Pattern PRECO = Pattern.compile("\\d+,\\d{6}");
+
     private static final DateTimeFormatter DIA = DateTimeFormatter.ofPattern("dd/MM/uuuu");
     private static final List<String> MESES = List.of(
             "janeiro",

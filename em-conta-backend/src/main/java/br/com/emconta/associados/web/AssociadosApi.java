@@ -505,7 +505,8 @@ final class AssociadosApi {
 
     @Schema(name = "ModeloComercialRequest", description = "Modelo comercial do associado; nulo limpa")
     record ModeloComercialRequest(
-            @Schema(requiredMode = REQUIRED, description = "Versão da ficha lida") @jakarta.validation.constraints.NotNull
+            @Schema(requiredMode = REQUIRED, description = "Versão da ficha lida")
+            @jakarta.validation.constraints.NotNull
             Long versao,
 
             br.com.emconta.associados.ModeloComercial modelo) {}

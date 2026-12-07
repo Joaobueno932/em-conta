@@ -121,9 +121,11 @@ public class EmissaoCobrancas {
 
     private record Fatura(long id, String conferencia, BigDecimal energia, BigDecimal tarifa) {}
 
-    public Conferencia conferir(long ucId, YearMonth competencia, BigDecimal tarifaInformada, LocalDate vencimentoInformado) {
-        ResumoUc uc = ucs.obter(ucId).orElseThrow(
-                () -> FalhaFaturas.naoEncontrado("UC_NAO_ENCONTRADA", "Unidade consumidora não encontrada."));
+    public Conferencia conferir(
+            long ucId, YearMonth competencia, BigDecimal tarifaInformada, LocalDate vencimentoInformado) {
+        ResumoUc uc = ucs.obter(ucId)
+                .orElseThrow(
+                        () -> FalhaFaturas.naoEncontrado("UC_NAO_ENCONTRADA", "Unidade consumidora não encontrada."));
         List<String> impeditivos = new ArrayList<>();
         List<String> alertas = new ArrayList<>();
         Optional<Cobranca> existente = registro.ativa(ucId, competencia);
@@ -131,8 +133,7 @@ public class EmissaoCobrancas {
                         + " where uc_id = :uc and competencia = :c and vigente")
                 .param("uc", ucId)
                 .param("c", competencia.toString())
-                .query((rs, n) -> new Fatura(
-                        rs.getLong(1), rs.getString(2), rs.getBigDecimal(3), rs.getBigDecimal(4)))
+                .query((rs, n) -> new Fatura(rs.getLong(1), rs.getString(2), rs.getBigDecimal(3), rs.getBigDecimal(4)))
                 .optional()
                 .orElse(null);
         if (fatura == null) {
@@ -148,13 +149,15 @@ public class EmissaoCobrancas {
         if (modelo.isEmpty()) {
             impeditivos.add("Modelo comercial não informado no associado");
         } else if (modelo.get() != ModeloComercial.ASSOCIACAO) {
-            impeditivos.add("Regra de cálculo não definida para o modelo comercial " + modelo.get().rotulo());
+            impeditivos.add("Regra de cálculo não definida para o modelo comercial "
+                    + modelo.get().rotulo());
         }
         BigDecimal sugerida = ultimaTarifa(ucId).orElse(null);
         BigDecimal tarifa = fatura == null ? null : fatura.tarifa();
         OrigemTarifa origem = tarifa == null ? null : OrigemTarifa.FATURA;
         if (tarifa == null && tarifaInformada != null) {
-            if (tarifaInformada.signum() <= 0 || tarifaInformada.stripTrailingZeros().scale() > 6) {
+            if (tarifaInformada.signum() <= 0
+                    || tarifaInformada.stripTrailingZeros().scale() > 6) {
                 impeditivos.add("Tarifa inválida: use um valor positivo com até 6 casas decimais");
             } else {
                 tarifa = tarifaInformada;
@@ -164,13 +167,15 @@ public class EmissaoCobrancas {
         } else if (tarifa == null) {
             impeditivos.add("Tarifa não informada: a fatura não traz a tarifa");
         }
-        Integer desconto = parametros.valor(ParametroSistema.COBRANCA_DESCONTO_PERCENTUAL).orElse(null);
+        Integer desconto =
+                parametros.valor(ParametroSistema.COBRANCA_DESCONTO_PERCENTUAL).orElse(null);
         if (desconto == null) {
             impeditivos.add("Desconto padrão da cobrança não configurado");
         }
         LocalDate vencimento = vencimentoInformado != null
                 ? vencimentoInformado
-                : parametros.valor(ParametroSistema.COBRANCA_DIA_VENCIMENTO)
+                : parametros
+                        .valor(ParametroSistema.COBRANCA_DIA_VENCIMENTO)
                         .map(dia -> competencia.plusMonths(1).atDay(dia))
                         .orElse(null);
         if (vencimento == null) {
@@ -178,7 +183,8 @@ public class EmissaoCobrancas {
         } else if (vencimento.isBefore(LocalDate.now(clock))) {
             impeditivos.add("Vencimento no passado");
         }
-        CatalogoAssociados.Pagador pagador = associados.pagador(uc.associadoId()).orElse(null);
+        CatalogoAssociados.Pagador pagador =
+                associados.pagador(uc.associadoId()).orElse(null);
         if (pagador == null || !pagador.enderecoCompleto()) {
             impeditivos.add("Endereço do pagador incompleto (CEP, logradouro, número, bairro, cidade e UF)");
         }
@@ -242,8 +248,9 @@ public class EmissaoCobrancas {
             if ("COBRANCA_IMPEDIDA".equals(f.codigo())
                     && f.extras().get("motivos") instanceof List<?> motivos
                     && motivos.stream().anyMatch(m -> m.toString().startsWith("Endereço do pagador"))) {
-                ucs.obter(ucId).ifPresent(uc -> pendencias.dadosPagadorIncompletos(
-                        uc.associadoId(), "Endereço do pagador incompleto para emitir a cobrança (DP-12)"));
+                ucs.obter(ucId)
+                        .ifPresent(uc -> pendencias.dadosPagadorIncompletos(
+                                uc.associadoId(), "Endereço do pagador incompleto para emitir a cobrança (DP-12)"));
             }
             throw f;
         }
@@ -287,8 +294,7 @@ public class EmissaoCobrancas {
                     .param("ator", ator)
                     .update(chave);
         } catch (DuplicateKeyException e) {
-            throw FalhaFaturas.conflito(
-                    "COBRANCA_JA_EMITIDA", "Já existe cobrança para a UC e competência.", null);
+            throw FalhaFaturas.conflito("COBRANCA_JA_EMITIDA", "Já existe cobrança para a UC e competência.", null);
         }
         long id = chave.getKey().longValue();
         jdbc.sql("update cobranca set codigo = :codigo where id = :id")
@@ -447,11 +453,12 @@ public class EmissaoCobrancas {
                     .update();
             return t.get().boletoId();
         }
-        boolean solicitado = jdbc.sql("select count(*) from cobranca where id = :id and boleto_solicitado_em is not null")
-                        .param("id", c.id())
-                        .query(Long.class)
-                        .single()
-                > 0;
+        boolean solicitado =
+                jdbc.sql("select count(*) from cobranca where id = :id and boleto_solicitado_em is not null")
+                                .param("id", c.id())
+                                .query(Long.class)
+                                .single()
+                        > 0;
         if (!solicitado) {
             jdbc.sql("update cobranca set boleto_solicitado_em = :agora where id = :id")
                     .param("agora", Timestamp.from(agora))
@@ -459,7 +466,11 @@ public class EmissaoCobrancas {
                     .update();
             s360.solicitarBoleto(titulo);
             registro.evento(
-                    c.id(), TipoEvento.BOLETO_SOLICITADO, "Boleto e Pix solicitados (registro assíncrono)", null, agora);
+                    c.id(),
+                    TipoEvento.BOLETO_SOLICITADO,
+                    "Boleto e Pix solicitados (registro assíncrono)",
+                    null,
+                    agora);
             // O boleto aparece no título; a consulta periódica o adota.
             Optional<Titulo> depois = s360.titulo(titulo);
             if (depois.isPresent() && depois.get().boletoId() != null) {
@@ -515,8 +526,7 @@ public class EmissaoCobrancas {
 
     public List<ResultadoLote> gerarLote(long ator, YearMonth competencia, List<ItemLote> itens, LocalDate vencimento) {
         if (itens == null || itens.isEmpty() || itens.size() > MAXIMO_LOTE) {
-            throw FalhaFaturas.camposInvalidos(
-                    Map.of("itens", "Selecione de 1 a " + MAXIMO_LOTE + " UCs."));
+            throw FalhaFaturas.camposInvalidos(Map.of("itens", "Selecione de 1 a " + MAXIMO_LOTE + " UCs."));
         }
         List<ResultadoLote> resultado = new ArrayList<>();
         for (ItemLote item : itens) {
@@ -541,8 +551,8 @@ public class EmissaoCobrancas {
         Instant agora = clock.instant();
         if (c.situacao() == Situacao.FALHA) {
             // Registro recusado: o boleto antigo não serve; o título continua e um novo boleto é pedido.
-            boolean registroRecusado = c.statusCnabS360() != null
-                    && c.statusCnabS360() == PagamentosS360.StatusCnab.REGISTRO_RECUSADO;
+            boolean registroRecusado =
+                    c.statusCnabS360() != null && c.statusCnabS360() == PagamentosS360.StatusCnab.REGISTRO_RECUSADO;
             jdbc.sql("update cobranca set situacao = 'PROCESSANDO', falha_motivo = null,"
                             + (registroRecusado ? " boleto_id_externo = null, boleto_solicitado_em = null," : "")
                             + " atualizada_em = :agora, versao = versao + 1 where id = :id")
@@ -566,10 +576,13 @@ public class EmissaoCobrancas {
             throw FalhaFaturas.camposInvalidos(Map.of("motivo", "Informe o motivo (até 300 caracteres)."));
         }
         Cobranca c = exigirVersao(id, versao);
-        if (c.situacao() == Situacao.CANCELADA || c.situacao() == Situacao.PAGA
+        if (c.situacao() == Situacao.CANCELADA
+                || c.situacao() == Situacao.PAGA
                 || c.situacao() == Situacao.RENEGOCIADA) {
             throw FalhaFaturas.conflito(
-                    "COBRANCA_NAO_CANCELAVEL", "Cobrança " + c.situacao().name().toLowerCase() + " não pode ser cancelada.", null);
+                    "COBRANCA_NAO_CANCELAVEL",
+                    "Cobrança " + c.situacao().name().toLowerCase() + " não pode ser cancelada.",
+                    null);
         }
         recusarSePaga(c);
         Instant agora = clock.instant();
@@ -607,8 +620,9 @@ public class EmissaoCobrancas {
         recusarSePaga(c);
         s360.alterarVencimento(c.tituloIdExterno(), novo);
         Instant agora = clock.instant();
-        int alterados = jdbc.sql("update cobranca set vencimento = :v, situacao = 'AGUARDANDO', vencida_avisada = false,"
-                        + " atualizada_em = :agora, versao = versao + 1 where id = :id and versao = :versao")
+        int alterados = jdbc.sql(
+                        "update cobranca set vencimento = :v, situacao = 'AGUARDANDO', vencida_avisada = false,"
+                                + " atualizada_em = :agora, versao = versao + 1 where id = :id and versao = :versao")
                 .param("v", novo)
                 .param("agora", Timestamp.from(agora))
                 .param("id", id)
@@ -628,8 +642,10 @@ public class EmissaoCobrancas {
         Boleto b = s360.boleto(c.boletoIdExterno()).orElse(null);
         boolean pago = b != null
                 && ((b.valorPago() != null && b.valorPago().signum() > 0)
-                        || Integer.valueOf(PagamentosS360.SituacaoBoleto.BAIXADO).equals(b.situacao())
-                        || Integer.valueOf(PagamentosS360.SituacaoBoleto.BAIXADO_PARCIAL).equals(b.situacao()));
+                        || Integer.valueOf(PagamentosS360.SituacaoBoleto.BAIXADO)
+                                .equals(b.situacao())
+                        || Integer.valueOf(PagamentosS360.SituacaoBoleto.BAIXADO_PARCIAL)
+                                .equals(b.situacao()));
         if (pago) {
             conciliacao.conciliar(c.id());
             registro.evento(
@@ -654,7 +670,12 @@ public class EmissaoCobrancas {
                     "A cobrança só pode ser disponibilizada depois do registro do boleto e do Pix.",
                     null);
         }
-        List<String> validos = canais == null ? List.of() : canais.stream().filter(List.of("EMAIL", "WHATSAPP")::contains).distinct().toList();
+        List<String> validos = canais == null
+                ? List.of()
+                : canais.stream()
+                        .filter(List.of("EMAIL", "WHATSAPP")::contains)
+                        .distinct()
+                        .toList();
         if (validos.isEmpty()) {
             throw FalhaFaturas.camposInvalidos(Map.of("canais", "Escolha e-mail e/ou WhatsApp."));
         }
@@ -678,7 +699,9 @@ public class EmissaoCobrancas {
 
     private static FalhaFaturas conflitoConcorrente() {
         return FalhaFaturas.conflito(
-                "CONFLITO_CONCORRENTE", "A cobrança foi alterada por outra operação. Recarregue e tente de novo.", null);
+                "CONFLITO_CONCORRENTE",
+                "A cobrança foi alterada por outra operação. Recarregue e tente de novo.",
+                null);
     }
 
     // ------------------------------------------------------------------ segunda via
@@ -713,7 +736,8 @@ public class EmissaoCobrancas {
                         pendencias.revisarCobranca(
                                 c.associadoId(),
                                 c.codigo(),
-                                "Revisar cobrança " + c.codigo() + ": segunda via da fatura de origem depois do pagamento");
+                                "Revisar cobrança " + c.codigo()
+                                        + ": segunda via da fatura de origem depois do pagamento");
                     }
                 });
     }

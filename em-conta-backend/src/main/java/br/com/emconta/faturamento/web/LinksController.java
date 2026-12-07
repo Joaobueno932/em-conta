@@ -51,19 +51,39 @@ class LinksController {
     @Schema(name = "LinkPagamento")
     record LinkResponse(
             @Schema(requiredMode = REQUIRED) long id,
-            @Schema(requiredMode = REQUIRED, example = "LNK-0001") String codigo,
+
+            @Schema(requiredMode = REQUIRED, example = "LNK-0001")
+            String codigo,
+
             @Schema(requiredMode = REQUIRED) long associadoId,
             @Schema(requiredMode = REQUIRED) String associadoNome,
-            @Schema(requiredMode = REQUIRED, allowableValues = {"RENEGOCIACAO", "AVULSA"}) String finalidade,
-            @Schema(requiredMode = REQUIRED, allowableValues = {"PIX"}) String meio,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    allowableValues = {"RENEGOCIACAO", "AVULSA"})
+            String finalidade,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    allowableValues = {"PIX"})
+            String meio,
+
             @Schema(requiredMode = REQUIRED) BigDecimal valor,
             @Schema(requiredMode = REQUIRED) String descricao,
             @Schema(requiredMode = REQUIRED) LocalDate validoAte,
             String pixCopiaCola,
-            @Schema(requiredMode = REQUIRED, allowableValues = {"ATIVO", "EXPIRADO", "FALHA"}) String situacao,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    allowableValues = {"ATIVO", "EXPIRADO", "FALHA"})
+            String situacao,
+
             @Schema(requiredMode = REQUIRED) boolean pago,
             String falhaMotivo,
-            @Schema(description = "Códigos das cobranças renegociadas") String cobrancasOrigem,
+
+            @Schema(description = "Códigos das cobranças renegociadas")
+            String cobrancasOrigem,
+
             String idExterno,
             @Schema(requiredMode = REQUIRED) Instant criadoEm,
             @Schema(requiredMode = REQUIRED) String criadoPor) {}
@@ -73,8 +93,12 @@ class LinksController {
             @Schema(requiredMode = REQUIRED) @NotNull Long associadoId,
             @Schema(requiredMode = REQUIRED) @NotNull Finalidade finalidade,
             @Schema(requiredMode = REQUIRED) @NotNull BigDecimal valor,
-            @Schema(requiredMode = REQUIRED) @Size(max = 300) String descricao,
+
+            @Schema(requiredMode = REQUIRED) @Size(max = 300)
+            String descricao,
+
             @Schema(requiredMode = REQUIRED) @NotNull LocalDate validoAte,
+
             @Schema(description = "Cobranças vencidas renegociadas (finalidade RENEGOCIACAO)") @Size(max = 100)
             List<Long> cobrancaIds) {}
 
@@ -129,7 +153,9 @@ class LinksController {
     }
 
     @GetMapping(path = "/api/v1/renegociacoes/associados", produces = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(operationId = "associadosComDebitos", summary = "Associados com cobranças vencidas (cobrancas:consultar)")
+    @Operation(
+            operationId = "associadosComDebitos",
+            summary = "Associados com cobranças vencidas (cobrancas:consultar)")
     List<DevedorResponse> devedores(@RequestParam(required = false) @Size(max = 100) String busca) {
         return consulta.devedores(busca).stream()
                 .map(d -> new DevedorResponse(d.associadoId(), d.nome(), d.cobrancas(), d.total()))
@@ -140,8 +166,8 @@ class LinksController {
     @Operation(operationId = "debitosVencidos", summary = "Cobranças vencidas do associado (cobrancas:consultar)")
     List<DebitoResponse> debitos(@PathVariable long id) {
         return consulta.vencidas(id).stream()
-                .map((Cobranca c) -> new DebitoResponse(
-                        c.id(), c.codigo(), c.competencia().toString(), c.vencimento(), c.valor()))
+                .map((Cobranca c) ->
+                        new DebitoResponse(c.id(), c.codigo(), c.competencia().toString(), c.vencimento(), c.valor()))
                 .toList();
     }
 
@@ -150,7 +176,8 @@ class LinksController {
         associados
                 .porIds(lista.stream().map(Link::associadoId).distinct().toList())
                 .forEach(a -> nomes.put(a.id(), a.nome()));
-        Map<Long, String> autores = autoria.nomes(lista.stream().map(Link::criadoPor).distinct().toList());
+        Map<Long, String> autores =
+                autoria.nomes(lista.stream().map(Link::criadoPor).distinct().toList());
         return lista.stream()
                 .map(l -> new LinkResponse(
                         l.id(),

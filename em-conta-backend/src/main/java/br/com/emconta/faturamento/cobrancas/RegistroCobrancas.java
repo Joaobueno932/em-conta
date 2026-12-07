@@ -31,7 +31,10 @@ class RegistroCobrancas {
     }
 
     Optional<Cobranca> obter(long id) {
-        return jdbc.sql(SELECT + " where c.id = :id").param("id", id).query(RegistroCobrancas::cobranca).optional();
+        return jdbc.sql(SELECT + " where c.id = :id")
+                .param("id", id)
+                .query(RegistroCobrancas::cobranca)
+                .optional();
     }
 
     Optional<Cobranca> travar(long id) {
@@ -84,7 +87,9 @@ class RegistroCobrancas {
                         + " values (:c, :tipo, :detalhe, :autor, :agora)")
                 .param("c", cobranca)
                 .param("tipo", tipo.name())
-                .param("detalhe", detalhe == null || detalhe.length() <= 500 ? detalhe : detalhe.substring(0, 499) + "…")
+                .param(
+                        "detalhe",
+                        detalhe == null || detalhe.length() <= 500 ? detalhe : detalhe.substring(0, 499) + "…")
                 .param("autor", autor)
                 .param("agora", Timestamp.from(agora))
                 .update();

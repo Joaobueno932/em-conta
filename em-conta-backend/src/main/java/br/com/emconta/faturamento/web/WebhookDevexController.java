@@ -65,8 +65,12 @@ class WebhookDevexController {
     @Schema(name = "EventoDevex")
     record EventoResponse(
             @Schema(requiredMode = REQUIRED) long id,
-            @Schema(requiredMode = REQUIRED, allowableValues = {"RECEBIDO", "PROCESSADO", "IGNORADO", "FALHA"})
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    allowableValues = {"RECEBIDO", "PROCESSADO", "IGNORADO", "FALHA"})
             String situacao,
+
             @Schema(requiredMode = REQUIRED) int tentativas,
             String erro,
             @Schema(requiredMode = REQUIRED) Instant recebidoEm,
@@ -83,8 +87,12 @@ class WebhookDevexController {
                 .toList();
     }
 
-    @PostMapping(path = "/api/v1/integracoes/devex/eventos/{id}/reprocessamento", produces = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(operationId = "reprocessarEventoDevex", summary = "Processa de novo um evento guardado (cobrancas:emitir)")
+    @PostMapping(
+            path = "/api/v1/integracoes/devex/eventos/{id}/reprocessamento",
+            produces = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(
+            operationId = "reprocessarEventoDevex",
+            summary = "Processa de novo um evento guardado (cobrancas:emitir)")
     Map<String, String> reprocessar(@PathVariable long id) {
         return Map.of("situacao", webhook.processar(id));
     }

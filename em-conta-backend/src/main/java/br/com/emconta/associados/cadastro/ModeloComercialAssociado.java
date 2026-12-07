@@ -35,7 +35,8 @@ public class ModeloComercialAssociado {
                     return valor == null ? "" : valor;
                 })
                 .optional()
-                .orElseThrow(() -> FalhaCadastro.naoEncontrado("ASSOCIADO_NAO_ENCONTRADO", "Associado não encontrado."));
+                .orElseThrow(
+                        () -> FalhaCadastro.naoEncontrado("ASSOCIADO_NAO_ENCONTRADO", "Associado não encontrado."));
         Instant agora = clock.instant();
         int alterados = jdbc.sql("update associado set modelo_comercial = :modelo, atualizado_em = :agora,"
                         + " atualizado_por = :autor, versao = versao + 1 where id = :id and versao = :versao")

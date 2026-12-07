@@ -12,10 +12,10 @@ import java.util.List;
 import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.dao.DuplicateKeyException;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.task.TaskExecutor;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
@@ -62,7 +62,8 @@ public class WebhookDevex {
     public Recebido receber(byte[] corpo) {
         String sha = sha256(corpo);
         try {
-            jdbc.sql("insert into webhook_devex (sha256, corpo, situacao, recebido_em) values (:sha, :c, 'RECEBIDO', :agora)")
+            jdbc.sql(
+                            "insert into webhook_devex (sha256, corpo, situacao, recebido_em) values (:sha, :c, 'RECEBIDO', :agora)")
                     .param("sha", sha)
                     .param("c", corpo)
                     .param("agora", Timestamp.from(clock.instant()))
@@ -122,8 +123,9 @@ public class WebhookDevex {
             log.warn("Webhook Devex {}: falha no processamento ({})", id, erro);
         }
         Instant agora = clock.instant();
-        jdbc.sql("update webhook_devex set situacao = :s, erro = :e, tentativas = tentativas + 1, processado_em = :agora"
-                        + " where id = :id")
+        jdbc.sql(
+                        "update webhook_devex set situacao = :s, erro = :e, tentativas = tentativas + 1, processado_em = :agora"
+                                + " where id = :id")
                 .param("s", situacao)
                 .param("e", erro)
                 .param("agora", Timestamp.from(agora))
@@ -132,11 +134,13 @@ public class WebhookDevex {
         return situacao;
     }
 
-    public record Evento(long id, String situacao, int tentativas, String erro, Instant recebidoEm, Instant processadoEm) {}
+    public record Evento(
+            long id, String situacao, int tentativas, String erro, Instant recebidoEm, Instant processadoEm) {}
 
     public List<Evento> recentes(String situacao) {
         return jdbc.sql("select id, situacao, tentativas, erro, recebido_em, processado_em from webhook_devex"
-                        + (situacao == null ? "" : " where situacao = :s") + " order by recebido_em desc, id desc limit 200")
+                        + (situacao == null ? "" : " where situacao = :s")
+                        + " order by recebido_em desc, id desc limit 200")
                 .paramSource(situacao == null ? java.util.Map.of() : java.util.Map.of("s", situacao))
                 .query((rs, n) -> new Evento(
                         rs.getLong(1),
@@ -162,7 +166,10 @@ public class WebhookDevex {
             for (var campo : no.properties()) {
                 JsonNode v = campo.getValue();
                 boolean idDeTituloOuBoleto = CAMPOS_ID.contains(campo.getKey())
-                        && (!"id".equals(campo.getKey()) || pai == null || "titulo".equals(pai) || "boleto".equals(pai)
+                        && (!"id".equals(campo.getKey())
+                                || pai == null
+                                || "titulo".equals(pai)
+                                || "boleto".equals(pai)
                                 || "data".equals(pai));
                 if (idDeTituloOuBoleto && v.isValueNode() && !v.isNull()) {
                     ids.add(v.asString(""));

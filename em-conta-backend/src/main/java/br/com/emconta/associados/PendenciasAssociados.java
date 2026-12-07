@@ -20,7 +20,8 @@ public class PendenciasAssociados {
 
     /** Cobrança a revisar (ex.: título bloqueado na Solução 360). Resolvida por uma pessoa, com motivo. */
     public void revisarCobranca(long associadoId, String codigoCobranca, String descricao) {
-        pendencias.abrirAutomatica(associadoId, Categoria.FINANCEIRO, Regra.REVISAO_COBRANCA, codigoCobranca, descricao);
+        pendencias.abrirAutomatica(
+                associadoId, Categoria.FINANCEIRO, Regra.REVISAO_COBRANCA, codigoCobranca, descricao);
     }
 
     /** Dados do pagador incompletos (DP-12). Fecha sozinha quando o endereço é completado no cadastro. */

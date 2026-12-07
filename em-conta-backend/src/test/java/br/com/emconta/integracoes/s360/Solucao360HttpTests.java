@@ -60,7 +60,18 @@ class Solucao360HttpTests {
                 "servico@exemplo.com.br",
                 "67999990000",
                 "senha-de-teste",
-                "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12",
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6",
+                "7",
+                "8",
+                "9",
+                "10",
+                "11",
+                "12",
                 Duration.ofSeconds(2),
                 Duration.ofMillis(400));
         cliente = new Solucao360Http(p, json, Clock.systemUTC());
@@ -150,15 +161,14 @@ class Solucao360HttpTests {
     void envelopeRecusadoEErroV2ViramRecusaComNotificacoes() {
         rotas.put("POST /api/v1/financas/boletos/criar", new Resposta(200, """
                 {"isSuccess":false,"message":"Não foi possível gerar","notifications":[{"message":"Convênio inativo"}]}""", 0));
-        assertThatThrownBy(() -> cliente.solicitarBoleto("10"))
-                .isInstanceOfSatisfying(FalhaS360.class, f -> {
-                    assertThat(f.tipo()).isEqualTo(FalhaS360.Tipo.RECUSADA);
-                    assertThat(f.notificacoes()).containsExactly("Convênio inativo");
-                });
+        assertThatThrownBy(() -> cliente.solicitarBoleto("10")).isInstanceOfSatisfying(FalhaS360.class, f -> {
+            assertThat(f.tipo()).isEqualTo(FalhaS360.Tipo.RECUSADA);
+            assertThat(f.notificacoes()).containsExactly("Convênio inativo");
+        });
         rotas.put("POST /api/v2/fin/titulos/avulso/outros", new Resposta(400, """
                 {"title":"Validation","errors":{"dataVencimento":["Data inválida"]}}""", 0));
-        assertThatThrownBy(() -> cliente.criarTitulo(
-                        new PagamentosS360.NovoTitulo("1", LocalDate.now(), "h", BigDecimal.ONE)))
+        assertThatThrownBy(() ->
+                        cliente.criarTitulo(new PagamentosS360.NovoTitulo("1", LocalDate.now(), "h", BigDecimal.ONE)))
                 .isInstanceOfSatisfying(FalhaS360.class, f -> {
                     assertThat(f.tipo()).isEqualTo(FalhaS360.Tipo.RECUSADA);
                     assertThat(f.notificacoes()).containsExactly("dataVencimento: Data inválida");
@@ -168,16 +178,21 @@ class Solucao360HttpTests {
     @Test
     void escritaSemRespostaEIncertaELeituraRepeteUmaVez() {
         rotas.put("POST /api/v2/fin/titulos/avulso/outros", new Resposta(200, "{\"id\":1}", 1500));
-        assertThatThrownBy(() -> cliente.criarTitulo(
-                        new PagamentosS360.NovoTitulo("1", LocalDate.now(), "h", BigDecimal.ONE)))
-                .isInstanceOfSatisfying(FalhaS360.class, f -> assertThat(f.tipo()).isEqualTo(FalhaS360.Tipo.INCERTA));
-        long titulos = pedidos.stream().filter(p -> p.rota().equals("/api/v2/fin/titulos/avulso/outros")).count();
+        assertThatThrownBy(() ->
+                        cliente.criarTitulo(new PagamentosS360.NovoTitulo("1", LocalDate.now(), "h", BigDecimal.ONE)))
+                .isInstanceOfSatisfying(
+                        FalhaS360.class, f -> assertThat(f.tipo()).isEqualTo(FalhaS360.Tipo.INCERTA));
+        long titulos = pedidos.stream()
+                .filter(p -> p.rota().equals("/api/v2/fin/titulos/avulso/outros"))
+                .count();
         assertThat(titulos).isEqualTo(1);
 
         rotas.put("GET /api/v1/financas/boletos/5", new Resposta(503, "", 0));
         assertThatThrownBy(() -> cliente.boleto("5"))
-                .isInstanceOfSatisfying(FalhaS360.class, f -> assertThat(f.tipo()).isEqualTo(FalhaS360.Tipo.INDISPONIVEL));
-        assertThat(pedidos.stream().filter(p -> p.rota().equals("/api/v1/financas/boletos/5"))).hasSize(2);
+                .isInstanceOfSatisfying(
+                        FalhaS360.class, f -> assertThat(f.tipo()).isEqualTo(FalhaS360.Tipo.INDISPONIVEL));
+        assertThat(pedidos.stream().filter(p -> p.rota().equals("/api/v1/financas/boletos/5")))
+                .hasSize(2);
     }
 
     @Test
@@ -200,8 +215,26 @@ class Solucao360HttpTests {
     @Test
     void naoSobeSemConfiguracaoENaoMostraValores() {
         S360Properties vazia = new S360Properties(
-                "REAL", null, null, null, null, "segredo", null, null, null, null, null, null, null, null, null, null,
-                null, null, Duration.ofSeconds(1), Duration.ofSeconds(1));
+                "REAL",
+                null,
+                null,
+                null,
+                null,
+                "segredo",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                Duration.ofSeconds(1),
+                Duration.ofSeconds(1));
         List<String> faltando = new ArrayList<>(vazia.faltando());
         assertThat(faltando).contains("emconta.s360.url", "emconta.s360.tenant").doesNotContain("emconta.s360.senha");
         assertThatThrownBy(() -> new Solucao360Http(vazia, json, Clock.systemUTC()).conferirConfiguracao())

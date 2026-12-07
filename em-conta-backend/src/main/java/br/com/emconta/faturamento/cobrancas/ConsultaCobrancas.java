@@ -79,9 +79,19 @@ public class ConsultaCobrancas {
         if (f.busca() != null && f.busca().strip().length() >= 2) {
             where.append(" and (c.codigo like :busca escape '!' or c.associado_id in"
                     + " (select a.id from associado a where a.nome like :busca escape '!'))");
-            p.put("busca", "%" + f.busca().strip().replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%");
+            p.put(
+                    "busca",
+                    "%"
+                            + f.busca()
+                                    .strip()
+                                    .replace("!", "!!")
+                                    .replace("%", "!%")
+                                    .replace("_", "!_") + "%");
         }
-        long total = jdbc.sql("select count(*) from cobranca c" + where).params(p).query(Long.class).single();
+        long total = jdbc.sql("select count(*) from cobranca c" + where)
+                .params(p)
+                .query(Long.class)
+                .single();
         List<Cobranca> itens = jdbc.sql(RegistroCobrancas.SELECT + where
                         + " order by c.criada_em desc, c.id desc limit :limite offset :deslocamento")
                 .params(p)
@@ -96,7 +106,8 @@ public class ConsultaCobrancas {
                         + " coalesce(sum(case when c.situacao = 'VENCIDA' then c.valor end), 0)"
                         + " from cobranca c" + where + " and c.situacao not in ('CANCELADA', 'FALHA')")
                 .params(p)
-                .query((rs, n) -> new Resumo(rs.getBigDecimal(1), rs.getBigDecimal(2), rs.getBigDecimal(3), rs.getBigDecimal(4)))
+                .query((rs, n) ->
+                        new Resumo(rs.getBigDecimal(1), rs.getBigDecimal(2), rs.getBigDecimal(3), rs.getBigDecimal(4)))
                 .single();
         return new Pagina(itens, total, resumo);
     }
@@ -108,7 +119,8 @@ public class ConsultaCobrancas {
                 .param("id", c.faturaId())
                 .query(String.class)
                 .optional()
-                .map(comp -> br.com.emconta.faturamento.faturas.Faturas.identificador(c.faturaId(), YearMonth.parse(comp)))
+                .map(comp ->
+                        br.com.emconta.faturamento.faturas.Faturas.identificador(c.faturaId(), YearMonth.parse(comp)))
                 .orElse(null);
         return new Detalhe(c, fatura, registro.eventos(id));
     }
@@ -124,7 +136,10 @@ public class ConsultaCobrancas {
             return s360.pdfBoleto(c.boletoIdExterno());
         } catch (FalhaS360 f) {
             throw FalhaFaturas.de(
-                    HttpStatus.SERVICE_UNAVAILABLE, "S360_INDISPONIVEL", "Não foi possível obter o PDF: " + f.resumo(), null);
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "S360_INDISPONIVEL",
+                    "Não foi possível obter o PDF: " + f.resumo(),
+                    null);
         }
     }
 
@@ -137,8 +152,8 @@ public class ConsultaCobrancas {
                         + " join unidade_consumidora u on u.id = f.uc_id join associado a on a.id = f.associado_id"
                         + " where f.vigente and f.competencia = :c order by a.nome, u.numero limit 1000")
                 .param("c", competencia.toString())
-                .query((rs, n) -> new UcComFatura(
-                        rs.getLong(1), rs.getString(2), rs.getLong(3), rs.getString(4), rs.getLong(5)))
+                .query((rs, n) ->
+                        new UcComFatura(rs.getLong(1), rs.getString(2), rs.getLong(3), rs.getString(4), rs.getLong(5)))
                 .list();
     }
 
@@ -151,9 +166,16 @@ public class ConsultaCobrancas {
         return jdbc.sql("select a.id, a.nome, count(*), sum(c.valor) from cobranca c join associado a on a.id ="
                         + " c.associado_id where c.situacao = 'VENCIDA'" + filtro
                         + " group by a.id, a.nome order by a.nome limit 200")
-                .paramSource(filtro.isEmpty()
-                        ? Map.of()
-                        : Map.of("b", "%" + busca.strip().replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%"))
+                .paramSource(
+                        filtro.isEmpty()
+                                ? Map.of()
+                                : Map.of(
+                                        "b",
+                                        "%"
+                                                + busca.strip()
+                                                        .replace("!", "!!")
+                                                        .replace("%", "!%")
+                                                        .replace("_", "!_") + "%"))
                 .query((rs, n) -> new Devedor(rs.getLong(1), rs.getString(2), rs.getLong(3), rs.getBigDecimal(4)))
                 .list();
     }
@@ -174,18 +196,29 @@ public class ConsultaCobrancas {
         Map<Long, String> nomes = new HashMap<>();
         if (!pagina.itens().isEmpty()) {
             jdbc.sql("select id, nome from associado where id in (:ids)")
-                    .param("ids", pagina.itens().stream().map(Cobranca::associadoId).distinct().toList())
+                    .param(
+                            "ids",
+                            pagina.itens().stream()
+                                    .map(Cobranca::associadoId)
+                                    .distinct()
+                                    .toList())
                     .query((rs, n) -> nomes.put(rs.getLong(1), rs.getString(2)))
                     .list();
         }
         StringBuilder csv = new StringBuilder("codigo;associado;competencia;vencimento;valor;recebido;situacao\n");
         for (Cobranca c : pagina.itens()) {
-            csv.append(c.codigo()).append(';')
-                    .append(celula(nomes.get(c.associadoId()))).append(';')
-                    .append(c.competencia()).append(';')
-                    .append(c.vencimento()).append(';')
-                    .append(decimal(c.valor())).append(';')
-                    .append(decimal(c.pagamento().valorPago())).append(';')
+            csv.append(c.codigo())
+                    .append(';')
+                    .append(celula(nomes.get(c.associadoId())))
+                    .append(';')
+                    .append(c.competencia())
+                    .append(';')
+                    .append(c.vencimento())
+                    .append(';')
+                    .append(decimal(c.valor()))
+                    .append(';')
+                    .append(decimal(c.pagamento().valorPago()))
+                    .append(';')
                     .append(c.situacao())
                     .append('\n');
         }

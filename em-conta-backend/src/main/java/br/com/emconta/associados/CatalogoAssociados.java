@@ -123,7 +123,12 @@ public class CatalogoAssociados {
 
         /** DP-12: CEP, logradouro, número, bairro, cidade e UF preenchidos. */
         public boolean enderecoCompleto() {
-            return cep != null && logradouro != null && numero != null && bairro != null && cidade != null && uf != null;
+            return cep != null
+                    && logradouro != null
+                    && numero != null
+                    && bairro != null
+                    && cidade != null
+                    && uf != null;
         }
     }
 

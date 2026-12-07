@@ -59,12 +59,7 @@ public interface PagamentosS360 {
 
     /** Título como a Solução 360 o devolve. {@code boletoId} nulo: boleto ainda não gerado. */
     record Titulo(
-            String id,
-            Integer situacao,
-            String boletoId,
-            String historico,
-            LocalDate vencimento,
-            BigDecimal valor) {}
+            String id, Integer situacao, String boletoId, String historico, LocalDate vencimento, BigDecimal valor) {}
 
     Optional<Titulo> titulo(String id);
 

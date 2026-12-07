@@ -67,12 +67,18 @@ class CobrancasController {
     @Schema(name = "CobrancaResumo")
     record ResumoResponse(
             @Schema(requiredMode = REQUIRED) long id,
-            @Schema(requiredMode = REQUIRED, example = "COB-2609-0001") String codigo,
+
+            @Schema(requiredMode = REQUIRED, example = "COB-2609-0001")
+            String codigo,
+
             @Schema(requiredMode = REQUIRED) long associadoId,
             @Schema(requiredMode = REQUIRED) String associadoNome,
             @Schema(requiredMode = REQUIRED) long ucId,
             @Schema(requiredMode = REQUIRED) String ucNumero,
-            @Schema(requiredMode = REQUIRED, example = "2026-09") String competencia,
+
+            @Schema(requiredMode = REQUIRED, example = "2026-09")
+            String competencia,
+
             @Schema(requiredMode = REQUIRED) LocalDate vencimento,
             @Schema(requiredMode = REQUIRED) BigDecimal valor,
             BigDecimal recebido,
@@ -80,7 +86,14 @@ class CobrancasController {
             @Schema(
                     requiredMode = REQUIRED,
                     allowableValues = {
-                        "PROCESSANDO", "AGUARDANDO", "VENCIDA", "PARCIAL", "PAGA", "RENEGOCIADA", "FALHA", "CANCELADA"
+                        "PROCESSANDO",
+                        "AGUARDANDO",
+                        "VENCIDA",
+                        "PARCIAL",
+                        "PAGA",
+                        "RENEGOCIADA",
+                        "FALHA",
+                        "CANCELADA"
                     })
             String situacao,
 
@@ -129,11 +142,19 @@ class CobrancasController {
             @Schema(requiredMode = REQUIRED) String modeloComercial,
             @Schema(requiredMode = REQUIRED) BigDecimal energiaKwh,
             @Schema(requiredMode = REQUIRED) BigDecimal tarifaKwh,
-            @Schema(requiredMode = REQUIRED, allowableValues = {"FATURA", "INFORMADA"}) String tarifaOrigem,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    allowableValues = {"FATURA", "INFORMADA"})
+            String tarifaOrigem,
+
             @Schema(requiredMode = REQUIRED) int descontoPercentual,
             String linhaDigitavel,
             String codigoBarras,
-            @Schema(description = "Pix copia e cola do boleto híbrido; ausente quando não veio") String pixCopiaCola,
+
+            @Schema(description = "Pix copia e cola do boleto híbrido; ausente quando não veio")
+            String pixCopiaCola,
+
             String nossoNumero,
             String tituloIdExterno,
             String boletoIdExterno,
@@ -154,14 +175,23 @@ class CobrancasController {
             @Schema(requiredMode = REQUIRED) String associadoNome,
             @Schema(requiredMode = REQUIRED) String ucNumero,
             @Schema(requiredMode = REQUIRED) String competencia,
-            @Schema(requiredMode = REQUIRED, allowableValues = {"APTA", "ALERTA", "IMPEDITIVA", "EMITIDA"})
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    allowableValues = {"APTA", "ALERTA", "IMPEDITIVA", "EMITIDA"})
             String aptidao,
+
             @Schema(requiredMode = REQUIRED) List<String> motivos,
             Long faturaId,
             BigDecimal energiaKwh,
             BigDecimal tarifaKwh,
-            @Schema(allowableValues = {"FATURA", "INFORMADA"}) String tarifaOrigem,
-            @Schema(description = "Última tarifa usada na UC, para pré-preencher") BigDecimal tarifaSugerida,
+
+            @Schema(allowableValues = {"FATURA", "INFORMADA"})
+            String tarifaOrigem,
+
+            @Schema(description = "Última tarifa usada na UC, para pré-preencher")
+            BigDecimal tarifaSugerida,
+
             Integer descontoPercentual,
             BigDecimal valor,
             LocalDate vencimento,
@@ -193,22 +223,36 @@ class CobrancasController {
     @Schema(name = "NovaCobrancaRequest")
     record NovaRequest(
             @Schema(requiredMode = REQUIRED) @NotNull Long ucId,
-            @Schema(requiredMode = REQUIRED, example = "2026-09") @NotNull @Size(max = 7) String competencia,
-            @Schema(description = "Só quando a fatura não traz a tarifa (R$/kWh, até 6 casas)") BigDecimal tarifaKwh,
-            @Schema(description = "Ausente: o sugerido pelo dia de vencimento configurado") LocalDate vencimento) {}
+
+            @Schema(requiredMode = REQUIRED, example = "2026-09") @NotNull @Size(max = 7)
+            String competencia,
+
+            @Schema(description = "Só quando a fatura não traz a tarifa (R$/kWh, até 6 casas)")
+            BigDecimal tarifaKwh,
+
+            @Schema(description = "Ausente: o sugerido pelo dia de vencimento configurado")
+            LocalDate vencimento) {}
 
     @Schema(name = "ConferenciaLoteRequest")
     record ConferenciaLoteRequest(
-            @Schema(requiredMode = REQUIRED) @NotNull @Size(max = 7) String competencia,
-            @Schema(requiredMode = REQUIRED) @NotNull @Size(max = EmissaoCobrancas.MAXIMO_LOTE) List<Long> ucIds) {}
+            @Schema(requiredMode = REQUIRED) @NotNull @Size(max = 7)
+            String competencia,
+
+            @Schema(requiredMode = REQUIRED) @NotNull @Size(max = EmissaoCobrancas.MAXIMO_LOTE)
+            List<Long> ucIds) {}
 
     @Schema(name = "ItemLoteRequest")
-    record ItemLoteRequest(@Schema(requiredMode = REQUIRED) @NotNull Long ucId, BigDecimal tarifaKwh) {}
+    record ItemLoteRequest(
+            @Schema(requiredMode = REQUIRED) @NotNull Long ucId, BigDecimal tarifaKwh) {}
 
     @Schema(name = "LoteCobrancasRequest")
     record LoteRequest(
-            @Schema(requiredMode = REQUIRED) @NotNull @Size(max = 7) String competencia,
-            @Schema(requiredMode = REQUIRED) @NotNull @Size(max = EmissaoCobrancas.MAXIMO_LOTE) List<@Valid ItemLoteRequest> itens,
+            @Schema(requiredMode = REQUIRED) @NotNull @Size(max = 7)
+            String competencia,
+
+            @Schema(requiredMode = REQUIRED) @NotNull @Size(max = EmissaoCobrancas.MAXIMO_LOTE)
+            List<@Valid ItemLoteRequest> itens,
+
             LocalDate vencimento) {}
 
     @Schema(name = "ResultadoLoteCobranca")
@@ -226,7 +270,9 @@ class CobrancasController {
     @Schema(name = "CancelamentoCobrancaRequest")
     record CancelamentoRequest(
             @Schema(requiredMode = REQUIRED) @NotNull Long versao,
-            @Schema(requiredMode = REQUIRED) @Size(max = 300) String motivo) {}
+
+            @Schema(requiredMode = REQUIRED) @Size(max = 300)
+            String motivo) {}
 
     @Schema(name = "VencimentoCobrancaRequest")
     record VencimentoRequest(
@@ -260,7 +306,11 @@ class CobrancasController {
         return new PaginaResponse(
                 resumos(p.itens()),
                 p.total(),
-                new TotaisResponse(p.resumo().emitido(), p.resumo().recebido(), p.resumo().aberto(), p.resumo().vencido()));
+                new TotaisResponse(
+                        p.resumo().emitido(),
+                        p.resumo().recebido(),
+                        p.resumo().aberto(),
+                        p.resumo().vencido()));
     }
 
     @GetMapping(path = "/exportacao", produces = "text/csv")
@@ -280,7 +330,9 @@ class CobrancasController {
     }
 
     @GetMapping("/{id}")
-    @Operation(operationId = "obterCobranca", summary = "Detalhe com composição, pagamento e histórico (cobrancas:consultar)")
+    @Operation(
+            operationId = "obterCobranca",
+            summary = "Detalhe com composição, pagamento e histórico (cobrancas:consultar)")
     DetalheResponse obter(@PathVariable long id) {
         return detalhe(id);
     }
@@ -310,7 +362,8 @@ class CobrancasController {
     @Operation(operationId = "ucsDoLote", summary = "UCs com fatura vigente na competência (cobrancas:emitir)")
     List<UcComFaturaResponse> ucsDoLote(@RequestParam @Size(max = 7) String competencia) {
         return consulta.ucsComFatura(competencia(competencia, true)).stream()
-                .map(u -> new UcComFaturaResponse(u.ucId(), u.ucNumero(), u.associadoId(), u.associadoNome(), u.faturaId()))
+                .map(u -> new UcComFaturaResponse(
+                        u.ucId(), u.ucNumero(), u.associadoId(), u.associadoNome(), u.faturaId()))
                 .toList();
     }
 
@@ -343,7 +396,8 @@ class CobrancasController {
     @PostMapping(path = "/lotes", consumes = MediaType.APPLICATION_JSON_VALUE)
     @Operation(
             operationId = "gerarLoteCobrancas",
-            summary = "Gera e envia as cobranças das UCs; resultado por UC, sem interromper nas falhas (cobrancas:emitir)")
+            summary =
+                    "Gera e envia as cobranças das UCs; resultado por UC, sem interromper nas falhas (cobrancas:emitir)")
     List<ResultadoLoteResponse> gerarLote(@Valid @RequestBody LoteRequest corpo) {
         return emissao
                 .gerarLote(
@@ -355,7 +409,11 @@ class CobrancasController {
                         corpo.vencimento())
                 .stream()
                 .map(r -> new ResultadoLoteResponse(
-                        r.ucId(), r.cobrancaId(), r.codigo(), r.situacao() == null ? null : r.situacao().name(), r.erro()))
+                        r.ucId(),
+                        r.cobrancaId(),
+                        r.codigo(),
+                        r.situacao() == null ? null : r.situacao().name(),
+                        r.erro()))
                 .toList();
     }
 
@@ -428,7 +486,13 @@ class CobrancasController {
                 c.situacaoBoletoS360(),
                 c.statusCnabS360(),
                 new PagamentoResponse(
-                        p.valorPago(), p.juros(), p.multa(), p.desconto(), p.acrescimo(), p.dataBaixa(), p.dataCompensacao()),
+                        p.valorPago(),
+                        p.juros(),
+                        p.multa(),
+                        p.desconto(),
+                        p.acrescimo(),
+                        p.dataBaixa(),
+                        p.dataCompensacao()),
                 c.falhaMotivo(),
                 c.disponibilizadaEm(),
                 c.consultadaEm(),

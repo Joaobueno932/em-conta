@@ -465,8 +465,9 @@ class SecurityConfiguration {
             auth.anyRequest().denyAll();
         });
         // CSRF vale para tudo, exceto o webhook (chamado pela Meta, autenticado por assinatura HMAC).
-        http.csrf(
-                csrf -> csrf.spa().csrfTokenRepository(csrfTokenRepository).ignoringRequestMatchers(WEBHOOK_WHATSAPP, WEBHOOK_DEVEX));
+        http.csrf(csrf -> csrf.spa()
+                .csrfTokenRepository(csrfTokenRepository)
+                .ignoringRequestMatchers(WEBHOOK_WHATSAPP, WEBHOOK_DEVEX));
         http.addFilterBefore(new SessaoUsuarioFilter(sessoes), AuthorizationFilter.class);
         http.exceptionHandling(exceptions -> exceptions
                 .authenticationEntryPoint((request, response, e) -> naoAutenticado(jsonMapper, request, response))

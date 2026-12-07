@@ -55,8 +55,10 @@ class CobrancasIntegrationTests extends ApiIntegracao {
 
     @BeforeEach
     void parametros() {
-        jdbc.sql("update parametro_sistema set valor = 15 where chave = 'COBRANCA_DESCONTO_PERCENTUAL'").update();
-        jdbc.sql("update parametro_sistema set valor = 10 where chave = 'COBRANCA_DIA_VENCIMENTO'").update();
+        jdbc.sql("update parametro_sistema set valor = 15 where chave = 'COBRANCA_DESCONTO_PERCENTUAL'")
+                .update();
+        jdbc.sql("update parametro_sistema set valor = 10 where chave = 'COBRANCA_DIA_VENCIMENTO'")
+                .update();
         s360.indisponivel(false);
         admin = administrador();
     }
@@ -66,12 +68,15 @@ class CobrancasIntegrationTests extends ApiIntegracao {
         Cenario c = cenario("ASSOCIACAO", true, TARIFA);
         JsonNode contexto = corpo(admin.get(BASE + "/contexto?ucId=" + c.ucId() + "&competencia=" + c.competencia()));
         assertThat(contexto.get("aptidao").asString()).isEqualTo("APTA");
-        BigDecimal esperado = KWH.multiply(TARIFA).multiply(new BigDecimal("0.85")).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal esperado =
+                KWH.multiply(TARIFA).multiply(new BigDecimal("0.85")).setScale(2, RoundingMode.HALF_UP);
         assertThat(contexto.get("valor").decimalValue()).isEqualByComparingTo(esperado);
         assertThat(contexto.get("tarifaOrigem").asString()).isEqualTo("FATURA");
-        assertThat(contexto.get("vencimento").asString()).isEqualTo(c.competencia().plusMonths(1).atDay(10).toString());
+        assertThat(contexto.get("vencimento").asString())
+                .isEqualTo(c.competencia().plusMonths(1).atDay(10).toString());
 
-        MockHttpServletResponse emitida = admin.post(BASE, Map.of("ucId", c.ucId(), "competencia", c.competencia().toString()));
+        MockHttpServletResponse emitida = admin.post(
+                BASE, Map.of("ucId", c.ucId(), "competencia", c.competencia().toString()));
         assertThat(emitida.getStatus()).isEqualTo(201);
         JsonNode cobranca = corpo(emitida);
         long id = cobranca.at("/resumo/id").asLong();
@@ -81,10 +86,13 @@ class CobrancasIntegrationTests extends ApiIntegracao {
         assertThat(cobranca.get("linhaDigitavel").isNull()).isFalse();
         assertThat(cobranca.get("pixCopiaCola").isNull()).isFalse();
         assertThat(cobranca.at("/resumo/valor").decimalValue()).isEqualByComparingTo(esperado);
-        assertThat(tipos(cobranca)).contains("GERADA", "PAGADOR_VINCULADO", "TITULO_CRIADO", "BOLETO_SOLICITADO", "BOLETO_REGISTRADO");
+        assertThat(tipos(cobranca))
+                .contains("GERADA", "PAGADOR_VINCULADO", "TITULO_CRIADO", "BOLETO_SOLICITADO", "BOLETO_REGISTRADO");
 
         // Uma ativa por UC e competência.
-        assertThat(codigo(admin.post(BASE, Map.of("ucId", c.ucId(), "competencia", c.competencia().toString()))))
+        assertThat(codigo(admin.post(
+                        BASE,
+                        Map.of("ucId", c.ucId(), "competencia", c.competencia().toString()))))
                 .isEqualTo("COBRANCA_JA_EMITIDA");
 
         s360.baixarTotal(cobranca.get("boletoIdExterno").asString(), new BigDecimal("1.50"), new BigDecimal("2.00"));
@@ -93,9 +101,11 @@ class CobrancasIntegrationTests extends ApiIntegracao {
         assertThat(paga.at("/resumo/situacao").asString()).isEqualTo("PAGA");
         assertThat(paga.at("/pagamento/juros").decimalValue()).isEqualByComparingTo("1.50");
         assertThat(paga.at("/pagamento/multa").decimalValue()).isEqualByComparingTo("2.00");
-        assertThat(paga.at("/pagamento/valorPago").decimalValue()).isEqualByComparingTo(esperado.add(new BigDecimal("3.50")));
+        assertThat(paga.at("/pagamento/valorPago").decimalValue())
+                .isEqualByComparingTo(esperado.add(new BigDecimal("3.50")));
         assertThat(admin.get(BASE + "/" + id + "/pdf").getStatus()).isEqualTo(200);
-        assertThat(admin.get(BASE + "/exportacao?competencia=" + c.competencia()).getContentAsString(StandardCharsets.UTF_8))
+        assertThat(admin.get(BASE + "/exportacao?competencia=" + c.competencia())
+                        .getContentAsString(StandardCharsets.UTF_8))
                 .contains(paga.at("/resumo/codigo").asString());
     }
 
@@ -128,7 +138,8 @@ class CobrancasIntegrationTests extends ApiIntegracao {
         // Consultar de novo não duplica a pendência nem o evento.
         consultaPeriodica.consultar();
         assertThat(pendencias(cb.associadoId(), "REVISAO_COBRANCA")).isEqualTo(1);
-        assertThat(tipos(detalhe(bloqueada)).stream().filter("BLOQUEADA_NA_S360"::equals)).hasSize(1);
+        assertThat(tipos(detalhe(bloqueada)).stream().filter("BLOQUEADA_NA_S360"::equals))
+                .hasSize(1);
     }
 
     /** Item 3: criação do título sem resposta não duplica o título; a nova tentativa adota o existente. */
@@ -136,7 +147,8 @@ class CobrancasIntegrationTests extends ApiIntegracao {
     void emissaoIncertaAdotaOTituloPeloCodigoNoHistorico() {
         Cenario c = cenario("ASSOCIACAO", true, TARIFA);
         s360.proximoTituloSemResposta();
-        JsonNode incerta = corpo(admin.post(BASE, Map.of("ucId", c.ucId(), "competencia", c.competencia().toString())));
+        JsonNode incerta = corpo(admin.post(
+                BASE, Map.of("ucId", c.ucId(), "competencia", c.competencia().toString())));
         long id = incerta.at("/resumo/id").asLong();
         assertThat(incerta.at("/resumo/situacao").asString()).isEqualTo("PROCESSANDO");
         assertThat(incerta.at("/resumo/emissaoIncerta").asBoolean()).isTrue();
@@ -149,9 +161,12 @@ class CobrancasIntegrationTests extends ApiIntegracao {
 
         JsonNode retomada = corpo(admin.post(BASE + "/" + id + "/nova-tentativa", Map.of()));
         assertThat(retomada.at("/resumo/emissaoIncerta").asBoolean()).isFalse();
-        assertThat(retomada.get("tituloIdExterno").asString()).isEqualTo(s360.titulosDaPessoa(pessoa).getFirst().id());
+        assertThat(retomada.get("tituloIdExterno").asString())
+                .isEqualTo(s360.titulosDaPessoa(pessoa).getFirst().id());
         assertThat(retomada.at("/resumo/situacao").asString()).isEqualTo("AGUARDANDO");
-        assertThat(tipos(retomada)).contains("EMISSAO_INCERTA", "TITULO_RECUPERADO").doesNotContain("TITULO_CRIADO");
+        assertThat(tipos(retomada))
+                .contains("EMISSAO_INCERTA", "TITULO_RECUPERADO")
+                .doesNotContain("TITULO_CRIADO");
         // Nenhum título a mais e um único boleto pedido.
         assertThat(s360.titulosDaPessoa(pessoa)).hasSize(1);
         assertThat(tipos(retomada).stream().filter("BOLETO_SOLICITADO"::equals)).hasSize(1);
@@ -175,7 +190,11 @@ class CobrancasIntegrationTests extends ApiIntegracao {
         s360.baixarTotal(paga.get("boletoIdExterno").asString(), BigDecimal.ZERO, BigDecimal.ZERO);
         MockHttpServletResponse vencimento = admin.post(
                 BASE + "/" + id(paga) + "/vencimento",
-                Map.of("versao", paga.get("versao").asLong(), "vencimento", LocalDate.now().plusDays(20).toString()));
+                Map.of(
+                        "versao",
+                        paga.get("versao").asLong(),
+                        "vencimento",
+                        LocalDate.now().plusDays(20).toString()));
         assertThat(codigo(vencimento)).isEqualTo("COBRANCA_COM_PAGAMENTO");
         assertThat(detalhe(paga).at("/resumo/situacao").asString()).isEqualTo("PAGA");
 
@@ -186,7 +205,13 @@ class CobrancasIntegrationTests extends ApiIntegracao {
                 BASE + "/" + id(aberta) + "/cancelamento",
                 Map.of("versao", aberta.get("versao").asLong(), "motivo", "Emitida por engano")));
         assertThat(cancelada.at("/resumo/situacao").asString()).isEqualTo("CANCELADA");
-        assertThat(admin.post(BASE, Map.of("ucId", livre.ucId(), "competencia", livre.competencia().toString()))
+        assertThat(admin.post(
+                                BASE,
+                                Map.of(
+                                        "ucId",
+                                        livre.ucId(),
+                                        "competencia",
+                                        livre.competencia().toString()))
                         .getStatus())
                 .isEqualTo(201);
     }
@@ -194,12 +219,20 @@ class CobrancasIntegrationTests extends ApiIntegracao {
     @Test
     void bloqueiaModeloSemRegraTarifaAusenteEPagadorIncompleto() {
         Cenario locacao = cenario("LOCACAO", true, TARIFA);
-        MockHttpServletResponse r = admin.post(BASE, Map.of("ucId", locacao.ucId(), "competencia", locacao.competencia().toString()));
+        MockHttpServletResponse r = admin.post(
+                BASE,
+                Map.of(
+                        "ucId",
+                        locacao.ucId(),
+                        "competencia",
+                        locacao.competencia().toString()));
         assertThat(r.getStatus()).isEqualTo(422);
-        assertThat(corpo(r).get("motivos").toString()).contains("Regra de cálculo não definida para o modelo comercial");
+        assertThat(corpo(r).get("motivos").toString())
+                .contains("Regra de cálculo não definida para o modelo comercial");
 
         Cenario semModelo = cenario(null, true, TARIFA);
-        assertThat(corpo(admin.get(BASE + "/contexto?ucId=" + semModelo.ucId() + "&competencia=" + semModelo.competencia()))
+        assertThat(corpo(admin.get(BASE + "/contexto?ucId=" + semModelo.ucId() + "&competencia="
+                                + semModelo.competencia()))
                         .get("motivos")
                         .toString())
                 .contains("Modelo comercial não informado");
@@ -208,16 +241,28 @@ class CobrancasIntegrationTests extends ApiIntegracao {
         Cenario semTarifa = cenario("ASSOCIACAO", true, null);
         String ctx = BASE + "/contexto?ucId=" + semTarifa.ucId() + "&competencia=" + semTarifa.competencia();
         assertThat(corpo(admin.get(ctx)).get("aptidao").asString()).isEqualTo("IMPEDITIVA");
-        assertThat(corpo(admin.get(ctx + "&tarifaKwh=1.2")).get("aptidao").asString()).isEqualTo("ALERTA");
+        assertThat(corpo(admin.get(ctx + "&tarifaKwh=1.2")).get("aptidao").asString())
+                .isEqualTo("ALERTA");
         JsonNode informada = corpo(admin.post(
                 BASE,
-                Map.of("ucId", semTarifa.ucId(), "competencia", semTarifa.competencia().toString(), "tarifaKwh", 1.2)));
+                Map.of(
+                        "ucId",
+                        semTarifa.ucId(),
+                        "competencia",
+                        semTarifa.competencia().toString(),
+                        "tarifaKwh",
+                        1.2)));
         assertThat(informada.get("tarifaOrigem").asString()).isEqualTo("INFORMADA");
 
         // DP-12: sem endereço completo, bloqueia e abre pendência no associado.
         Cenario semEndereco = cenario("ASSOCIACAO", false, TARIFA);
         MockHttpServletResponse bloqueada = admin.post(
-                BASE, Map.of("ucId", semEndereco.ucId(), "competencia", semEndereco.competencia().toString()));
+                BASE,
+                Map.of(
+                        "ucId",
+                        semEndereco.ucId(),
+                        "competencia",
+                        semEndereco.competencia().toString()));
         assertThat(bloqueada.getStatus()).isEqualTo(422);
         assertThat(pendencias(semEndereco.associadoId(), "DADOS_PAGADOR")).isEqualTo(1);
     }
@@ -241,15 +286,23 @@ class CobrancasIntegrationTests extends ApiIntegracao {
         }
         String sha = java.util.HexFormat.of()
                 .formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(evento));
-        assertThat(jdbc.sql("select count(*) from webhook_devex where sha256 = :s").param("s", sha).query(Long.class).single())
+        assertThat(jdbc.sql("select count(*) from webhook_devex where sha256 = :s")
+                        .param("s", sha)
+                        .query(Long.class)
+                        .single())
                 .isEqualTo(1);
-        long eventoId = jdbc.sql("select id from webhook_devex where sha256 = :s").param("s", sha).query(Long.class).single();
+        long eventoId = jdbc.sql("select id from webhook_devex where sha256 = :s")
+                .param("s", sha)
+                .query(Long.class)
+                .single();
         Instant limite = Instant.now().plus(Duration.ofSeconds(10));
-        while (!"PAGA".equals(detalhe(cobranca).at("/resumo/situacao").asString()) && Instant.now().isBefore(limite)) {
+        while (!"PAGA".equals(detalhe(cobranca).at("/resumo/situacao").asString())
+                && Instant.now().isBefore(limite)) {
             Thread.sleep(100);
         }
         assertThat(detalhe(cobranca).at("/resumo/situacao").asString()).isEqualTo("PAGA");
-        JsonNode reprocessado = corpo(admin.post("/api/v1/integracoes/devex/eventos/" + eventoId + "/reprocessamento", Map.of()));
+        JsonNode reprocessado =
+                corpo(admin.post("/api/v1/integracoes/devex/eventos/" + eventoId + "/reprocessamento", Map.of()));
         assertThat(reprocessado.get("situacao").asString()).isEqualTo("PROCESSADO");
 
         // Sem id conhecido: guardado e ignorado.
@@ -281,12 +334,17 @@ class CobrancasIntegrationTests extends ApiIntegracao {
         Navegador consulta = comPermissoes(Permissao.COBRANCAS_CONSULTAR);
         assertThat(consulta.get(BASE).getStatus()).isEqualTo(200);
         assertThat(consulta.get("/api/v1/links").getStatus()).isEqualTo(200);
-        assertThat(consulta.post(BASE, Map.of("ucId", 1, "competencia", "2026-09")).getStatus()).isEqualTo(403);
-        assertThat(consulta.get(BASE + "/contexto?ucId=1&competencia=2026-09").getStatus()).isEqualTo(403);
-        Navegador emissor = comPermissoes(Permissao.COBRANCAS_EMITIR);
-        assertThat(emissor.post(BASE + "/1/cancelamento", Map.of("versao", 0, "motivo", "x")).getStatus())
+        assertThat(consulta.post(BASE, Map.of("ucId", 1, "competencia", "2026-09"))
+                        .getStatus())
                 .isEqualTo(403);
-        assertThat(comPermissoes(Permissao.FUNIL_CONSULTAR).get(BASE).getStatus()).isEqualTo(403);
+        assertThat(consulta.get(BASE + "/contexto?ucId=1&competencia=2026-09").getStatus())
+                .isEqualTo(403);
+        Navegador emissor = comPermissoes(Permissao.COBRANCAS_EMITIR);
+        assertThat(emissor.post(BASE + "/1/cancelamento", Map.of("versao", 0, "motivo", "x"))
+                        .getStatus())
+                .isEqualTo(403);
+        assertThat(comPermissoes(Permissao.FUNIL_CONSULTAR).get(BASE).getStatus())
+                .isEqualTo(403);
     }
 
     // ------------------------------------------------------------------ apoio
@@ -303,7 +361,9 @@ class CobrancasIntegrationTests extends ApiIntegracao {
                 .param("id", au[0])
                 .update();
         if (modelo != null) {
-            long versao = corpo(admin.get("/api/v1/associados/" + au[0])).get("versao").asLong();
+            long versao = corpo(admin.get("/api/v1/associados/" + au[0]))
+                    .get("versao")
+                    .asLong();
             MockHttpServletResponse r = admin.put(
                     "/api/v1/associados/" + au[0] + "/modelo-comercial", Map.of("versao", versao, "modelo", modelo));
             assertThat(r.getStatus()).isEqualTo(200);
@@ -322,7 +382,8 @@ class CobrancasIntegrationTests extends ApiIntegracao {
     }
 
     private JsonNode emitir(Cenario c) {
-        MockHttpServletResponse r = admin.post(BASE, Map.of("ucId", c.ucId(), "competencia", c.competencia().toString()));
+        MockHttpServletResponse r = admin.post(
+                BASE, Map.of("ucId", c.ucId(), "competencia", c.competencia().toString()));
         assertThat(r.getStatus()).isEqualTo(201);
         JsonNode cobranca = corpo(r);
         assertThat(cobranca.at("/resumo/situacao").asString()).isEqualTo("AGUARDANDO");

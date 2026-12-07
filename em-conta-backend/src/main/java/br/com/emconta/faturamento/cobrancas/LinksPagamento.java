@@ -82,16 +82,18 @@ public class LinksPagamento {
         }
         String codigos = origem.isEmpty()
                 ? null
-                : String.join(", ", origem.stream()
-                        .map(id -> registro.exigir(id))
-                        .peek(c -> {
-                            if (c.associadoId() != associadoId) {
-                                throw FalhaFaturas.camposInvalidos(
-                                        Map.of("cobrancas", "Cobrança de outro associado."));
-                            }
-                        })
-                        .map(Cobrancas.Cobranca::codigo)
-                        .toList());
+                : String.join(
+                        ", ",
+                        origem.stream()
+                                .map(id -> registro.exigir(id))
+                                .peek(c -> {
+                                    if (c.associadoId() != associadoId) {
+                                        throw FalhaFaturas.camposInvalidos(
+                                                Map.of("cobrancas", "Cobrança de outro associado."));
+                                    }
+                                })
+                                .map(Cobrancas.Cobranca::codigo)
+                                .toList());
         String pessoa = registro.pessoaS360(associadoId)
                 .orElseThrow(() -> FalhaFaturas.conflito(
                         "PAGADOR_SEM_CADASTRO_S360",
@@ -148,7 +150,10 @@ public class LinksPagamento {
                         .update();
             } catch (FalhaS360 f) {
                 throw FalhaFaturas.de(
-                        HttpStatus.SERVICE_UNAVAILABLE, "S360_INDISPONIVEL", "Solução 360 indisponível; tente de novo.", null);
+                        HttpStatus.SERVICE_UNAVAILABLE,
+                        "S360_INDISPONIVEL",
+                        "Solução 360 indisponível; tente de novo.",
+                        null);
             }
         }
         jdbc.sql("update link_pagamento set situacao = 'EXPIRADO' where id = :id and situacao = 'ATIVO' and not pago"
@@ -160,12 +165,15 @@ public class LinksPagamento {
     }
 
     public Optional<Link> obter(long id) {
-        return jdbc.sql("select * from link_pagamento where id = :id").param("id", id).query(LinksPagamento::link).optional();
+        return jdbc.sql("select * from link_pagamento where id = :id")
+                .param("id", id)
+                .query(LinksPagamento::link)
+                .optional();
     }
 
     public List<Link> listar(String busca, String situacao, Finalidade finalidade) {
-        StringBuilder sql = new StringBuilder("select l.* from link_pagamento l join associado a on a.id = l.associado_id"
-                + " where 1 = 1");
+        StringBuilder sql = new StringBuilder(
+                "select l.* from link_pagamento l join associado a on a.id = l.associado_id" + " where 1 = 1");
         Map<String, Object> p = new java.util.HashMap<>();
         if (busca != null && busca.strip().length() >= 2) {
             sql.append(" and (a.nome like :b escape '!' or l.codigo like :b escape '!')");

@@ -71,9 +71,8 @@ public class ConciliacaoCobrancas {
             return;
         }
         Titulo titulo = s360.titulo(atual.tituloIdExterno()).orElse(null);
-        String boletoId = atual.boletoIdExterno() != null
-                ? atual.boletoIdExterno()
-                : titulo == null ? null : titulo.boletoId();
+        String boletoId =
+                atual.boletoIdExterno() != null ? atual.boletoIdExterno() : titulo == null ? null : titulo.boletoId();
         Boleto boleto = boletoId == null ? null : s360.boleto(boletoId).orElse(null);
         aplicar(id, titulo, boletoId, boleto);
     }
@@ -192,8 +191,8 @@ public class ConciliacaoCobrancas {
             registro.evento(id, tipo, detalhe, null, agora);
         }
         if (nova == Situacao.PAGA) {
-            eventos.publishEvent(new CobrancaPaga(
-                    id, c.codigo(), c.associadoId(), boleto == null ? null : boleto.valorPago()));
+            eventos.publishEvent(
+                    new CobrancaPaga(id, c.codigo(), c.associadoId(), boleto == null ? null : boleto.valorPago()));
         }
         if (nova == Situacao.VENCIDA) {
             int avisada = jdbc.sql("update cobranca set vencida_avisada = true where id = :id and not vencida_avisada")
@@ -222,7 +221,8 @@ public class ConciliacaoCobrancas {
                 || Objects.equals(sitTitulo, SituacaoTitulo.BAIXADO_PARCIALMENTE)) {
             return Situacao.PARCIAL;
         }
-        if (Objects.equals(sitBoleto, SituacaoBoleto.CANCELADO) || Objects.equals(sitTitulo, SituacaoTitulo.CANCELADO)) {
+        if (Objects.equals(sitBoleto, SituacaoBoleto.CANCELADO)
+                || Objects.equals(sitTitulo, SituacaoTitulo.CANCELADO)) {
             return Situacao.CANCELADA;
         }
         if (registrado && Objects.equals(sitBoleto, SituacaoBoleto.EM_ABERTO)) {

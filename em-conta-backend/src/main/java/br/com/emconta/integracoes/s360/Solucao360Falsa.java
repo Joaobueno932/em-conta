@@ -120,9 +120,7 @@ public class Solucao360Falsa implements PagamentosS360 {
     public List<Titulo> titulosDaPessoa(String pessoaId) {
         conferirDisponivel(true);
         List<Titulo> lista = new ArrayList<>();
-        titulos.values().stream()
-                .filter(t -> t.pessoaId.equals(pessoaId))
-                .forEach(t -> lista.add(titulo(t)));
+        titulos.values().stream().filter(t -> t.pessoaId.equals(pessoaId)).forEach(t -> lista.add(titulo(t)));
         return lista;
     }
 
@@ -251,8 +249,7 @@ public class Solucao360Falsa implements PagamentosS360 {
 
     private void conferirDisponivel(boolean leitura) {
         if (indisponivel) {
-            throw new FalhaS360(
-                    leitura ? Tipo.INDISPONIVEL : Tipo.INCERTA, "Solução 360 sem resposta", List.of());
+            throw new FalhaS360(leitura ? Tipo.INDISPONIVEL : Tipo.INCERTA, "Solução 360 sem resposta", List.of());
         }
     }
 

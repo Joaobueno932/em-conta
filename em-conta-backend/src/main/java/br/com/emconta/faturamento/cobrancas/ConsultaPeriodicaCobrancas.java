@@ -21,8 +21,7 @@ public class ConsultaPeriodicaCobrancas {
     private final EmissaoCobrancas emissao;
     private final ConciliacaoCobrancas conciliacao;
 
-    ConsultaPeriodicaCobrancas(
-            RegistroCobrancas registro, EmissaoCobrancas emissao, ConciliacaoCobrancas conciliacao) {
+    ConsultaPeriodicaCobrancas(RegistroCobrancas registro, EmissaoCobrancas emissao, ConciliacaoCobrancas conciliacao) {
         this.registro = registro;
         this.emissao = emissao;
         this.conciliacao = conciliacao;
@@ -52,7 +51,10 @@ public class ConsultaPeriodicaCobrancas {
                 }
                 total++;
             } catch (RuntimeException e) {
-                log.warn("Cobrança {}: consulta periódica falhou ({})", id, e.getClass().getSimpleName());
+                log.warn(
+                        "Cobrança {}: consulta periódica falhou ({})",
+                        id,
+                        e.getClass().getSimpleName());
             }
         }
         return total;

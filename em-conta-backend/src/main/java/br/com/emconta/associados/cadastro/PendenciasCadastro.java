@@ -68,7 +68,8 @@ public class PendenciasCadastro {
     }
 
     /** Regras conferidas a cada mudança do cadastro; as da cobrança só abrem pela cobrança. */
-    private static final String REGRAS_CADASTRO = "('DOCUMENTO_OBRIGATORIO', 'SEM_MEIO_DE_CONTATO', 'DOCUMENTO_DUPLICADO')";
+    private static final String REGRAS_CADASTRO =
+            "('DOCUMENTO_OBRIGATORIO', 'SEM_MEIO_DE_CONTATO', 'DOCUMENTO_DUPLICADO')";
 
     public enum Situacao {
         ABERTA,
@@ -274,9 +275,10 @@ public class PendenciasCadastro {
 
     /** CEP, logradouro, número, bairro, cidade e UF: o mínimo para o pagador do boleto (DP-12). */
     private boolean enderecoCompleto(long associadoId) {
-        return jdbc.sql("select count(*) from associado where id = :id and endereco_cep is not null"
-                        + " and endereco_logradouro is not null and endereco_numero is not null"
-                        + " and endereco_bairro is not null and endereco_cidade is not null and endereco_uf is not null")
+        return jdbc.sql(
+                                "select count(*) from associado where id = :id and endereco_cep is not null"
+                                        + " and endereco_logradouro is not null and endereco_numero is not null"
+                                        + " and endereco_bairro is not null and endereco_cidade is not null and endereco_uf is not null")
                         .param("id", associadoId)
                         .query(Long.class)
                         .single()
@@ -288,7 +290,8 @@ public class PendenciasCadastro {
      * existe, nada muda. Devolve o id (ou -1 se outra transação a abriu ao mesmo tempo).
      */
     @Transactional
-    public long abrirAutomatica(long associadoId, Categoria categoria, Regra regra, String referencia, String descricao) {
+    public long abrirAutomatica(
+            long associadoId, Categoria categoria, Regra regra, String referencia, String descricao) {
         Long existente = jdbc.sql("select id from pendencia where associado_id = :id and situacao = 'ABERTA'"
                         + " and regra = :regra and coalesce(referencia, '') = :referencia")
                 .param("id", associadoId)
@@ -300,7 +303,8 @@ public class PendenciasCadastro {
         if (existente != null) {
             return existente;
         }
-        String texto = descricao.length() <= MAXIMO_DESCRICAO ? descricao : descricao.substring(0, MAXIMO_DESCRICAO - 1) + "…";
+        String texto =
+                descricao.length() <= MAXIMO_DESCRICAO ? descricao : descricao.substring(0, MAXIMO_DESCRICAO - 1) + "…";
         return abrir(associadoId, categoria, texto, regra, referencia, null, clock.instant());
     }
 

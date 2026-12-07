@@ -386,9 +386,12 @@ class Solucao360Http implements PagamentosS360 {
         try {
             return http.send(pedido.build(), HttpResponse.BodyHandlers.ofByteArray());
         } catch (IOException e) {
-            log.warn("Solução 360: {} {} sem resposta ({})", metodo, semConsulta(rota), e.getClass().getSimpleName());
-            throw new FalhaS360(
-                    leitura ? Tipo.INDISPONIVEL : Tipo.INCERTA, "Solução 360 sem resposta", List.of());
+            log.warn(
+                    "Solução 360: {} {} sem resposta ({})",
+                    metodo,
+                    semConsulta(rota),
+                    e.getClass().getSimpleName());
+            throw new FalhaS360(leitura ? Tipo.INDISPONIVEL : Tipo.INCERTA, "Solução 360 sem resposta", List.of());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new FalhaS360(leitura ? Tipo.INDISPONIVEL : Tipo.INCERTA, "Chamada interrompida", List.of());
@@ -466,8 +469,11 @@ class Solucao360Http implements PagamentosS360 {
 
     /** Envelope v1 com {@code isSuccess = false}: recusada, com as notificações. */
     private void conferirEnvelope(JsonNode corpo, boolean escrita) {
-        if (corpo.isObject() && corpo.has("isSuccess") && !corpo.path("isSuccess").asBoolean(true)) {
-            throw new FalhaS360(Tipo.RECUSADA, mensagem(corpo, "Pedido recusado pela Solução 360"), notificacoes(corpo));
+        if (corpo.isObject()
+                && corpo.has("isSuccess")
+                && !corpo.path("isSuccess").asBoolean(true)) {
+            throw new FalhaS360(
+                    Tipo.RECUSADA, mensagem(corpo, "Pedido recusado pela Solução 360"), notificacoes(corpo));
         }
     }
 
@@ -502,9 +508,8 @@ class Solucao360Http implements PagamentosS360 {
     private static List<String> notificacoes(JsonNode corpo) {
         List<String> lista = new ArrayList<>();
         for (JsonNode n : corpo.path("notifications")) {
-            String texto = n.isObject()
-                    ? Optional.ofNullable(texto(n, "message")).orElse(texto(n, "key"))
-                    : n.asString("");
+            String texto =
+                    n.isObject() ? Optional.ofNullable(texto(n, "message")).orElse(texto(n, "key")) : n.asString("");
             if (texto != null && !texto.isBlank()) {
                 lista.add(limitar(texto));
             }
