@@ -28,4 +28,9 @@ código; mudar a decisão é mudar ali (e no teste que a fixa). Datas no fuso de
 | M7 | A automática não se resolve à mão, salvo a de documento duplicado (revisada com motivo, não reabre para o mesmo par). | `PendenciasCadastro.resolver` |
 | M7 | Correção de CPF/CNPJ só dentro de pendência aberta de duplicidade ou de cadastro, com `pendencias:tratar` (permissões novas `pendencias:consultar` e `pendencias:tratar`, só ADMINISTRADOR); histórico com o documento mascarado e o motivo. | `PendenciasCadastro.corrigirDocumento` |
 | M7 | Responsável atribuído é avisado no sino (aviso obrigatório). Abrir, atribuir e resolver não entram no histórico do associado; a correção do documento entra. | `AvisosDeAssociados` |
+| M9 | Assinatura eletrônica pela interface `AssinaturaEletronica`, com o adaptador falso até o provedor ser contratado; o retorno pode ser simulado pela API (homologação). | `AssinaturaFalsa`, `Contratos.simularRetorno` |
+| M9 | Ordem sequencial: o associado (e-mail do primeiro contato com e-mail) e depois a Em Conta (quem gerou o contrato). Sem e-mail no associado, não gera. | `Contratos` |
+| M9 | Lembrete ao signatário da vez a cada `LEMBRETE_ASSINATURA_HORAS` horas sem assinar, conferido a cada 15 min. | `Contratos.enviarLembretes` |
+| M9 | Motivos de cancelamento: os das pranchas e "Outro" com texto obrigatório (5 a 500 caracteres). | `Contratos.MOTIVOS_CANCELAMENTO` |
+| M9 | O documento sai da versão disponível do modelo com os dados do cadastro; condições comerciais ficam "—" até a proposta (DP-02) e o consumo da UC, até a fatura ser a fonte. Falha do sistema de assinatura deixa o contrato em rascunho, reenviável. | `Contratos`, `GeracaoDocumentos` |
 | M6 | Preferências por tipo; menção e atribuição são obrigatórias (não desligam). Sem escolha, o tipo está ligado. Desligar não apaga as que já existem. | `Notificacoes`, V35 |

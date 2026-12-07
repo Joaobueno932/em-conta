@@ -262,6 +262,9 @@ envia autoridades: o `Ator` de cada operação é montado das permissões calcul
 | `vinculos-usina:consultar` | `GET /api/v1/usinas/{id}/vinculos`, `GET /api/v1/associados/{id}/vinculos-usina` |
 | `vinculos-usina:criar` | `GET /api/v1/vinculos-usina/ucs-candidatas`, `POST /api/v1/usinas/{id}/vinculos` |
 | `vinculos-usina:encerrar` | `POST /api/v1/usinas/{id}/vinculos/{vinculoId}/encerramento` |
+| `contratos:consultar` | `GET /api/v1/contratos`, `…/motivos-cancelamento`, `…/{id}` e `…/{id}/documento` |
+| `contratos:enviar` | `GET …/candidatos`, `POST /api/v1/contratos`, `…/previa`, `…/{id}/envio` e `…/{id}/assinaturas/simulacao` (só com o adaptador falso) |
+| `contratos:cancelar` | `POST …/{id}/cancelamento` |
 | `pendencias:consultar` | `GET /api/v1/pendencias` e `GET /api/v1/pendencias/{id}` |
 | `pendencias:tratar` | `POST /api/v1/pendencias` (manual), `…/verificacao`, `…/{id}/atribuicao`, `…/{id}/resolucao` e `…/{id}/correcao-documento` (a única forma de corrigir CPF/CNPJ) |
 | `faturas-concessionaria:consultar` | `GET /api/v1/associados/{id}/ucs/{ucId}/faturas`, `GET …/faturas/importacoes/{importacaoId}` e `…/arquivo` (só importação da UC e associado da rota); `GET /api/v1/faturas`, `…/faturas/{id}`, `…/faturas/ucs`, `…/faturas/lotes/{id}` — ver [faturas.md](faturas.md) |
