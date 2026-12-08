@@ -62,3 +62,27 @@ código; mudar a decisão é mudar ali (e no teste que a fixa). Datas no fuso de
 | M12 | Lote: até 200 UCs por pedido (RN-FAT-15 não dá número), emitidas uma a uma no próprio pedido; o reprocessamento é a nova tentativa de cada cobrança com falha (mesmo identificador). | `EmissaoCobrancas.gerarLote` |
 | M12 | Links só Pix (renegociação e avulso); cartão fora do escopo (existe na S360, não exposto). Renegociação guarda os códigos das cobranças de origem e não as altera; juros e multa começam em zero e o ajuste justificado vai na descrição do link. Exige pessoa já vinculada (primeira cobrança). | `LinksPagamento` |
 | M12 | Permissões novas `cobrancas:consultar`, `cobrancas:emitir`, `cobrancas:cancelar`, `cobrancas:disponibilizar`, só ADMINISTRADOR. Disponibilizar registra canais no histórico; o envio da mensagem ainda não é feito. | `Permissao`, `EmissaoCobrancas.disponibilizar` |
+
+## 07/12/2026 — M14 (API do cliente)
+
+Decisões do responsável em 07/12/2026: chamados como canal APP do atendimento; convite pelo administrador e
+autocadastro; Bucket4j em memória enquanto houver uma instância; conta de pessoa com N contas por associado; termos
+com aceite obrigatório; chave do JWT só do ambiente, com rotação; cobranças sem PROCESSANDO, FALHA ou emissão
+incerta. As demais, provisórias:
+
+| Módulo | Decisão | Onde |
+| ------ | ------- | ---- |
+| M14 | Limite de requisições em memória (Bucket4j), por conta (120/min) e por IP (300/min). Com mais de uma réplica, passa para armazenamento compartilhado (Redis ou MySQL) por outra implementação da interface. | `LimiteRequisicoes`, `LimiteRequisicoesMemoria` |
+| M14 | Senha do cliente: 10 a 128 caracteres (a interna exige 15). Login, código e autocadastro: 5 tentativas por pessoa/documento e 20 por IP a cada 15 minutos, bloqueio de 15 minutos. | `ContasCliente`, `LimitadorCliente` |
+| M14 | Token de acesso de 10 minutos; refresh de 30 dias, rotativo, com revogação da família na reutilização. Código de 6 dígitos por e-mail, 10 minutos, 3 tentativas. Convite de 7 dias. | `PortalProperties` |
+| M14 | Código só por e-mail: o WhatsApp exige modelo de autenticação aprovado pela Meta, que não existe (a WABA de teste está bloqueada). No autocadastro, associado só com telefone não recebe código (só convite). | `EnvioCodigoCliente`, `AutocadastroCliente` |
+| M14 | Autocadastro de associado PJ dá o papel REPRESENTANTE; de PF, TITULAR com o CPF do associado. Representante convida só MEMBRO e revoga só membros; titular e representantes, só a equipe. | `AutocadastroCliente`, `ConvitesCliente` |
+| M14 | Destino mascarado fictício e estável para documento/login inexistente (derivado da chave do JWT), para a resposta não revelar quem é cliente. | `ContasCliente.destinoFicticio` |
+| M14 | Termos: sem versão publicada, nenhuma conta é criada e as rotas de dados respondem `TERMOS_PENDENTES`. O texto é publicado pelo administrador (permissão nova `portal:publicar-termos`). | `TermosCliente` |
+| M14 | Um chamado em andamento por associado (a conversa APP tem um ciclo aberto); chamados visíveis a todas as pessoas do associado. Resposta da equipe no APP fica ENTREGUE na hora. | `ChamadosApp` |
+| M14 | Contratos visíveis: todos menos RASCUNHO, com os eventos ENVIADO, ASSINADO, RECUSADO, CONCLUIDO e CANCELADO. Documentos do cadastro: só os marcados pela equipe como visíveis (padrão: nenhum). | `ContratosCliente`, `ClienteAssociados` |
+| M14 | Cobrança paga, renegociada ou cancelada continua na lista, sem linha digitável, Pix e PDF. Faturas: só a versão vigente e conferida. | `FaturamentoCliente` |
+| M14 | Pedido de alteração cadastral: nome, nome fantasia, e-mail, telefone e endereço; vira pendência CADASTRO de regra nova `ALTERACAO_CLIENTE`, resolvida com motivo. | `AlteracoesCadastrais` |
+| M14 | Trilha da conta registra login, downloads, chamados, pedidos e convites; listagens não são registradas (volume sem valor de auditoria). | `AuditoriaCliente` |
+| M14 | Push: só a interface, sem envio nem tabela de dispositivos (desenho em api-cliente.md) até a plataforma do app ser definida. | `NotificacaoPushCliente` |
+| M14 | Permissões novas `portal:gerenciar-acessos` e `portal:publicar-termos`, só ADMINISTRADOR. A visibilidade de documento ao cliente usa `associados:enviar-documentos`. | `Permissao`, `SecurityConfiguration` |

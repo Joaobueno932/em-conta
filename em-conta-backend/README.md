@@ -127,6 +127,8 @@ e-mails de convite e de recuperação aparecem no Mailpit: http://localhost:8025
 | `GET /api/v1/atendimento/indicadores/ao-vivo`, `…/periodo` | `atendimento:consultar-indicadores` | indicadores do Dashboard (ver docs/atendimento.md) |
 | `GET /api/v1/documentos/campos`, `…/modelos`, `…/modelos/{id}`, rascunho, disponibilização e prévia em PDF | `documentos:consultar` / `editar` / `disponibilizar` | modelos de documento (ver docs/documentos.md) |
 | `GET`/`POST /api/v1/oportunidades`, ações de etapa e tarefas; `GET /api/v1/funil/resumo` e `…/configuracao` | `funil:consultar` / `editar` | funil de vendas (ver docs/funil.md) |
+| `/api/v1/portal/**` (acessos, convites, trilha, termos) | `portal:gerenciar-acessos` / `portal:publicar-termos` | lado da equipe do app do cliente (ver docs/api-cliente.md) |
+| `/api/v1/cliente/**` | token do cliente (Bearer), sem sessão nem CSRF | API do app/portal do cliente (ver docs/api-cliente.md) |
 | `/api/v1/cobrancas/**`, `/api/v1/links/**`, `/api/v1/renegociacoes/**` | `cobrancas:consultar` / `emitir` / `cancelar` / `disponibilizar` | cobranças na Solução 360 (ver docs/cobrancas.md e docs/integracao-devex.md) |
 | `PUT /api/v1/associados/{id}/modelo-comercial` | `associados:editar` | modelo comercial do associado (DP-11) |
 | `GET`/`POST /api/v1/contratos`, detalhe, documento, prévia, reenvio, cancelamento e simulação da assinatura | `contratos:consultar` / `enviar` / `cancelar` | contratos e assinatura eletrônica (ver docs/contratos.md) |
@@ -175,7 +177,9 @@ Variáveis de ambiente: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `DB_PASS
 `SERVER_PORT`, `EMCONTA_COOKIE_SECURE`, `EMCONTA_URL_PUBLICA` (obrigatória: URL do frontend
 usada nos links por e-mail; https fora do localhost), `EMCONTA_EMAIL_REMETENTE` e SMTP
 (`SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`,
-`SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE`). No profile `local`, os padrões apontam para o
+`SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE`), `EMCONTA_CLIENTE_JWT_CHAVE` (obrigatória: chave do token
+da API do cliente, 32+ caracteres; na troca, a antiga vai para `EMCONTA_CLIENTE_JWT_CHAVE_ANTERIOR`, ver
+[docs/api-cliente.md](docs/api-cliente.md)). No profile `local`, os padrões apontam para o
 Mailpit (`localhost:1025`) e para `http://localhost:5173`. Atrás de proxy, ajuste
 `SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES` ao IP do proxy.
 

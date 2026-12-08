@@ -6,6 +6,12 @@ mensagem depois do encerramento abre outro atendimento (`AGUARDANDO`) na mesma c
 etapa: presença automática ou manual, aviso ao cliente de quem passa a atendê-lo e notas internas (ver
 [Presença, avisos e notas](#presença-avisos-e-notas)).
 
+**Canal APP (M14).** A fila também recebe os chamados abertos pelo cliente na API do cliente (campo
+`canal` = `APP` no resumo; `contatoNumero` vazio). Há um contato APP por associado, já ligado a ele. As
+regras de assumir, transferir, encerrar e notas são as mesmas. Não há triagem nem janela de 24 horas, e
+a resposta da equipe fica ENTREGUE na hora: o cliente a lê pela API, sem envio ao WhatsApp. Detalhes em
+[api-cliente.md](api-cliente.md).
+
 Fora do escopo desta versão (sem botões na interface): envio em massa, respostas rápidas, IA,
 CRM, tickets/SLA, automações, dashboards, templates, gravação pelo microfone, transcrição e OCR.
 Setores e etiquetas classificam cada ciclo (ver [Setores e etiquetas](#setores-e-etiquetas-v16)); a

@@ -2,7 +2,8 @@
 
 Autenticação própria (Spring Security), sessão no servidor (Spring Session JDBC/MySQL), frontend e
 API na mesma origem. Sem JWT, sem Keycloak, sem tokens no navegador. Este documento cobre os
-**usuários internos**; o portal do cliente terá entrega própria.
+**usuários internos**. A API do cliente (app/portal) tem autenticação própria, com JWT curto e refresh
+token rotativo numa cadeia de segurança separada: ver [api-cliente.md](api-cliente.md).
 
 Itens marcados **(provisório)** dependem de decisão do negócio.
 

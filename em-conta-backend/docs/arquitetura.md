@@ -20,6 +20,7 @@ lógicos**: cada pacote direto de `br.com.emconta` é um módulo do Spring Modul
 | `faturamento` | faturamento, pagamentos, inadimplência | faturas da concessionária por UC (ver faturas.md); cobranças, conciliação, links Pix e webhook da Devex (ver cobrancas.md) |
 | `conciliacao` | conciliação de pagamentos | descritor |
 | `integracoes` | Devex (boleto/Pix, assinatura) e Meta (WhatsApp) | WhatsApp Cloud; Solução 360 por `PagamentosS360` (adaptadores falso e HTTP, ver integracao-devex.md) |
+| `portal` | API do cliente (app/portal): contas de pessoa, acesso aos associados, JWT + refresh, convites, autocadastro, termos e as rotas `/api/v1/cliente/**` | implementado (ver api-cliente.md) |
 | `sistema` | endpoints técnicos | `GET /api/v1/system/status` |
 | `plataforma` | relógio UTC, OpenAPI, Problem Details | implementado |
 
@@ -39,6 +40,10 @@ de `associados` (`UnidadesConsumidoras`), de `acesso` (`Autoria`) e de `integrac
 (`ArmazenamentoObjetos`, para o PDF original; `PagamentosS360`, para as cobranças), de `associados` também por
 `CatalogoAssociados` (pagador, modelo comercial) e `PendenciasAssociados`, e de `configuracoes`
 (`ParametrosSistema`); nenhum deles depende de `faturamento`. `notificacoes` ouve `CobrancaVencida`.
+`portal` lê os outros módulos só por APIs públicas feitas para o cliente, sempre filtradas pelo associado:
+`associados.ClienteAssociados` e `PendenciasAssociados`, `faturamento.FaturamentoCliente`,
+`contratos.ContratosCliente`, `atendimento.ChamadosCliente`, além de `CatalogoAssociados` e `acesso.Autoria`;
+nenhum módulo depende de `portal`.
 
 ### Regras de fronteira
 
