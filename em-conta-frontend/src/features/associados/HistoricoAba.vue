@@ -30,6 +30,7 @@ import seta17 from '@/shared/assets/figma/seta-direita-17-destaque.svg'
 import sorriso17 from '@/shared/assets/figma/sorriso-17-texto2.svg'
 import sorriso22 from '@/shared/assets/figma/sorriso-22-texto2.svg'
 import tarefa15 from '@/shared/assets/figma/tarefa-15-info.svg'
+import app15 from '@/shared/assets/figma/check-circulo-15-destaque-forte.svg'
 import whatsapp15 from '@/shared/assets/figma/whatsapp-15-destaque.svg'
 import whatsappAtivo19 from '@/shared/assets/figma/whatsapp-19-destaque.svg'
 import whatsapp19 from '@/shared/assets/figma/whatsapp-19-texto2.svg'
@@ -61,6 +62,8 @@ import {
   type FiltroLinha,
   type TipoEvento,
 } from './detalhe/linha-do-tempo.mock'
+import { listarAcessos } from './portal/acesso-app-api'
+import { eventoDaTrilha, listarTrilha } from './portal/trilha-app'
 import { agoraDemo } from './simulacao.mock'
 import { useVinculosUsina } from './vinculos-usina'
 
@@ -96,6 +99,23 @@ const notas = useQuery({
   enabled: computed(() => props.podeHistorico),
 })
 
+// Trilha do app/portal do cliente (`portal:gerenciar-acessos`): login, aceite de termos, chamados, pedidos e
+// downloads de cada pessoa, no filtro "App do cliente".
+const podeVerApp = computed(() => temPermissao(sessao.value, 'portal:gerenciar-acessos'))
+const trilha = useQuery({
+  queryKey: computed(() => ['portal-trilha', props.associado.id]),
+  queryFn: () => listarTrilha(http, props.associado.id),
+  enabled: podeVerApp,
+})
+const pessoasApp = useQuery({
+  queryKey: computed(() => ['portal-acessos', props.associado.id]),
+  queryFn: () => listarAcessos(http, props.associado.id),
+  enabled: podeVerApp,
+})
+const nomesApp = computed(
+  () => new Map((pessoasApp.data.value?.pessoas ?? []).map((p) => [p.contaId, p.nome])),
+)
+
 // Vínculos cadastrais das UCs com usinas (API, com `vinculos-usina:consultar`), inclusive os
 // encerrados e o motivo: entram como alterações na linha do tempo.
 const { vinculos } = useVinculosUsina(computed(() => props.associado.id))
@@ -106,6 +126,7 @@ const eventos = computed(() =>
     ...(notas.data.value?.itens ?? []).map(eventoDaNota),
     ...(alteracoes.data.value?.itens ?? []).map((r) => eventoDaApi(r, rotuloCampo)),
     ...(vinculos.data.value ?? []).flatMap(eventosDoVinculo),
+    ...(trilha.data.value ?? []).map((r) => eventoDaTrilha(r, nomesApp.value)),
   ].sort((a, b) => b.quando.localeCompare(a.quando)),
 )
 const atendimentos = computed(() => atendimentosDoAssociado(props.associado.nome))
@@ -145,6 +166,7 @@ const MARCADORES: Record<TipoEvento, string> = {
   ATIVIDADE: tarefa15,
   WHATSAPP: whatsapp15,
   EMAIL: email15,
+  APP: app15,
 }
 
 // Compositor de comentário (AD-05, AD-10): nota interna, e-mail ou WhatsApp.

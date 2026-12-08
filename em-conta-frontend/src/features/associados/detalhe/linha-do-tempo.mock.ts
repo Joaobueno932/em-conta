@@ -15,7 +15,15 @@ import { normalizar } from '../simulacao.mock'
  * pelo compositor ficam em memória até recarregar.
  */
 export type TipoEvento =
-  'NOTA' | 'ALTERACAO' | 'COBRANCA' | 'AUTOMACAO' | 'ATIVIDADE' | 'WHATSAPP' | 'EMAIL'
+  | 'NOTA'
+  | 'ALTERACAO'
+  | 'COBRANCA'
+  | 'AUTOMACAO'
+  | 'ATIVIDADE'
+  | 'WHATSAPP'
+  | 'EMAIL'
+  /** O que a pessoa fez pelo app/portal do cliente (trilha da API do cliente). */
+  | 'APP'
 
 export type FiltroLinha =
   | 'tudo'
@@ -27,6 +35,7 @@ export type FiltroLinha =
   | 'cobrancas'
   | 'alteracoes'
   | 'atendimentos'
+  | 'app'
 
 export interface EventoLinha {
   id: string
@@ -61,6 +70,7 @@ export const FILTROS_LINHA: { id: FiltroLinha; rotulo: string }[] = [
   { id: 'cobrancas', rotulo: 'Cobranças' },
   { id: 'alteracoes', rotulo: 'Alterações' },
   { id: 'atendimentos', rotulo: 'Atendimentos' },
+  { id: 'app', rotulo: 'App do cliente' },
 ]
 
 const ev = (

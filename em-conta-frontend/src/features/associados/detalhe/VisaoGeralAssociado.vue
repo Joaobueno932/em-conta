@@ -49,6 +49,7 @@ import {
   LIMITE_DOCUMENTO_BYTES,
   listarDocumentos,
   removerDocumento,
+  definirVisibilidadeCliente,
   tamanhoLegivel,
   type DocumentoAssociado,
 } from '../documentos-api'
@@ -170,6 +171,22 @@ const remocao = useMutation({
     avisar('Registrado com sucesso', `${documento.nomeArquivo} removido do cadastro.`)
   },
   onError: (erro) => avisar('Não foi possível remover', describeApiError(erro), undefined, 'info'),
+})
+
+const visibilidade = useMutation({
+  mutationFn: (documento: DocumentoAssociado) =>
+    definirVisibilidadeCliente(http, props.associado.id, documento, !documento.visivelCliente),
+  onSuccess: async (_, documento) => {
+    await recarregarDocumentos()
+    avisar(
+      'Registrado com sucesso',
+      documento.visivelCliente
+        ? `${documento.nomeArquivo} não aparece mais no app do cliente.`
+        : `${documento.nomeArquivo} agora aparece no app do cliente.`,
+    )
+  },
+  onError: (erro) =>
+    avisar('Não foi possível alterar a visibilidade', describeApiError(erro), undefined, 'info'),
 })
 
 function desvincularGeradora(indice: number) {
@@ -414,7 +431,26 @@ function baixarFatura(referencia: string) {
                 .filter(Boolean)
                 .join(' · ')
             "
-          />
+          >
+            <template #fim>
+              <button
+                v-if="podeEnviarDocumentos"
+                type="button"
+                class="visivel-cliente"
+                :aria-pressed="!!doc.visivelCliente"
+                :disabled="visibilidade.isPending.value"
+                :title="
+                  doc.visivelCliente
+                    ? 'Visível no app do cliente: clique para esconder'
+                    : 'Oculto no app do cliente: clique para mostrar'
+                "
+                @click="visibilidade.mutate(doc)"
+              >
+                {{ doc.visivelCliente ? 'Visível ao cliente' : 'Oculto do cliente' }}
+              </button>
+              <span v-else-if="doc.visivelCliente" class="visivel-cliente">Visível ao cliente</span>
+            </template>
+          </ItemCaixaLateral>
           <p v-if="!documentos.length" class="vazio">Nenhum documento entregue.</p>
         </template>
       </section>
@@ -921,5 +957,25 @@ dd {
   height: 22.1px;
   margin: 0 -0.85px;
   clip-path: inset(0 0.85px 1.7px);
+}
+.visivel-cliente {
+  flex-shrink: 0;
+  padding: 3px 10px;
+  border: 1px solid var(--cor-borda);
+  border-radius: 12px;
+  background: var(--cor-superficie);
+  color: var(--cor-texto-2);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.visivel-cliente[aria-pressed='true'],
+span.visivel-cliente {
+  border-color: var(--cor-destaque);
+  background: var(--cor-destaque-suave);
+  color: var(--cor-destaque-forte);
 }
 </style>

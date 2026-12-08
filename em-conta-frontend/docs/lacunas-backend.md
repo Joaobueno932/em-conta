@@ -341,11 +341,11 @@ equipe já estão:
 - **Chamados:** os chamados do app aparecem na fila do Atendimento. O número fica como "Chamado pelo app"
   (canal `APP`).
 
-Ainda faltam:
-
-- a trilha da API do cliente na ficha do associado (`GET /api/v1/portal/associados/{id}/trilha`);
-- o botão para marcar documentos como visíveis ao cliente (`PUT …/documentos/{id}/visibilidade-cliente`;
-  o campo `visivelCliente` já vem na lista).
+- **Visibilidade de documentos:** na caixa de documentos da visão geral do associado, o botão "Visível ao
+  cliente" / "Oculto do cliente" (permissão `associados:enviar-documentos`). A mudança entra no histórico do
+  associado. Os anexos do tipo "Outro" não têm o botão.
+- **Trilha:** a linha do tempo do associado tem o filtro "App do cliente" (`portal:gerenciar-acessos`), com
+  login, aceite de termos, chamados, pedidos de alteração, convites e downloads de cada pessoa.
 
 ## Configurações, notificações, ajuda e tema
 

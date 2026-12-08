@@ -55,6 +55,22 @@ export function removerDocumento(http: HttpClient, id: number, documento: Docume
 }
 
 /** Endereço do conteúdo (mesma origem, com a sessão); `download` pede o anexo em vez da exibição. */
+/** Marca ou desmarca o documento como visível ao cliente no app/portal (entra no histórico do associado). */
+export function definirVisibilidadeCliente(
+  http: HttpClient,
+  id: number,
+  documento: DocumentoAssociado,
+  visivel: boolean,
+) {
+  return http.request<void>(
+    'PUT',
+    `/v1/associados/${id}/documentos/${documento.id}/visibilidade-cliente`,
+    {
+      body: { visivel },
+    },
+  )
+}
+
 export function enderecoConteudo(id: number, documento: DocumentoAssociado, download = false) {
   return `/api/v1/associados/${id}/documentos/${documento.id}/conteudo${download ? '?download=true' : ''}`
 }
