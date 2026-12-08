@@ -55,6 +55,8 @@ import org.springframework.web.bind.annotation.RestController;
 @SecurityRequirement(name = "bearerCliente")
 class ClienteDadosController {
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(ClienteDadosController.class);
+
     static final String NAO_ENCONTRADO = "Não encontrado entre os dados deste associado.";
 
     private final ContasCliente contas;
@@ -115,6 +117,11 @@ class ClienteDadosController {
                                         .toList(),
                                 cliente.papel().name()))
                         .orElse(null);
+        log.info(
+                "API do cliente: meus dados consultados pela conta {} (CPF {}, associado {})",
+                conta.id(),
+                Mascaras.cpf(conta.cpf()),
+                associado == null ? "-" : Mascaras.documento(associado.documento()));
         return new MeusDadosResponse(
                 new ContaResponse(
                         conta.id(),
@@ -255,10 +262,17 @@ class ClienteDadosController {
     @ApiResponse(responseCode = "200", description = "Cobrança")
     @ApiResponse(responseCode = "404", description = "NAO_ENCONTRADO")
     CobrancaResponse cobranca(@PathVariable long id) {
-        return faturamento
+        CobrancaResponse c = faturamento
                 .cobranca(Cliente.associado(), id)
                 .map(ClienteDadosController::cobranca)
                 .orElseThrow(ClienteDadosController::naoEncontrado);
+        log.info(
+                "API do cliente: cobrança {} consultada pela conta {} (linha digitável {}, Pix {})",
+                id,
+                Cliente.atual().contaId(),
+                Mascaras.linhaDigitavel(c.linhaDigitavel()),
+                Mascaras.pix(c.pixCopiaCola()));
+        return c;
     }
 
     @GetMapping(path = "/cobrancas/{id}/boleto", produces = MediaType.APPLICATION_PDF_VALUE)

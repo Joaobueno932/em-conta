@@ -30,6 +30,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ContasCliente {
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(ContasCliente.class);
+
     public static final int SENHA_MINIMO = 10;
     public static final int SENHA_MAXIMO = 128;
 
@@ -108,12 +110,14 @@ public class ContasCliente {
         boolean confere = senhas.matches(senhaLimitada(senha), hash == null ? hashFicticio : hash) && hash != null;
         if (conta.isEmpty() || !confere || !"ATIVA".equals(conta.get().get("situacao"))) {
             conta.ifPresent(c -> auditoria.registrar(id(c), null, "LOGIN_RECUSADO", null, "senha"));
+            log.info("API do cliente: login recusado para {}", Mascaras.login(chave));
             throw FalhaCliente.naoAutenticado(
                     "CREDENCIAIS_INVALIDAS", "E-mail/CPF ou senha incorretos, ou acesso bloqueado.");
         }
         limites.limpar(LimitadorCliente.Tipo.LOGIN_PESSOA, chave);
         long contaId = id(conta.get());
         auditoria.registrar(contaId, null, "LOGIN", null, "senha");
+        log.info("API do cliente: login aceito para {} (conta {})", Mascaras.login(chave), contaId);
         return abrirSessao(contaId, null, UUID.randomUUID().toString());
     }
 
@@ -313,6 +317,11 @@ public class ContasCliente {
                 .param("agora", Timestamp.from(agora))
                 .param("expira", Timestamp.from(expira))
                 .update();
+        log.info(
+                "API do cliente: sessão aberta para a conta {} (acesso {}, refresh {})",
+                contaId,
+                Mascaras.token(acesso.token()),
+                Mascaras.token(refresh));
         return new Sessao(acesso.token(), acesso.expiraEm(), refresh, expira, ativo, acessos, termosPendentes(contaId));
     }
 

@@ -21,10 +21,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.test.system.CapturedOutput;
-import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockMultipartFile;
 import tools.jackson.databind.JsonNode;
@@ -34,7 +31,6 @@ import tools.jackson.databind.JsonNode;
  * revelar quem é cliente, acesso cruzado entre associados (inclusive por id direto), chamados no atendimento,
  * pedido de alteração cadastral, separação da API interna e logs sem dados sensíveis.
  */
-@ExtendWith(OutputCaptureExtension.class)
 class ApiClienteIntegrationTests extends ApiIntegracao {
 
     private static final String C = "/api/v1/cliente";
@@ -461,31 +457,68 @@ class ApiClienteIntegrationTests extends ApiIntegracao {
     }
 
     @Test
-    void logsDaApiDoClienteNaoTrazemDocumentoEmailCodigoOuToken(CapturedOutput saida) {
-        long associado = associadoPj();
-        String email = emailUnico("log");
-        AppCliente app = clienteNoAssociado(associado, "REPRESENTANTE", email, true);
-        String cpf = jdbc.sql("select cpf from cliente_conta where email = :e")
-                .param("e", email)
-                .query(String.class)
-                .single();
-        JsonNode pedido = app.corpo(app.post(C + "/auth/codigo", Map.of("login", email)));
-        String codigo = aguardarCodigo(email, 1);
-        app.post(C + "/auth/login", Map.of("login", cpf, "senha", "senha errada 12345"));
-        app.post(
-                C + "/auth/codigo/verificacao",
-                Map.of("solicitacao", pedido.get("solicitacao").asString(), "codigo", codigo));
-        // Só as linhas do log da aplicação (a impressão do MockMvc, ferramenta de teste, fica de fora).
-        String logs = saida.getAll()
-                .lines()
-                .filter(l -> l.contains("--- [em-conta-backend]"))
-                .collect(java.util.stream.Collectors.joining("\n"));
-        assertThat(logs)
-                .doesNotContain(cpf)
-                .doesNotContain(email)
-                .doesNotContain(app.tokenAcesso)
-                .doesNotContain(app.refreshToken)
-                .doesNotContain("Bearer ");
+    void logsDaApiDoClienteMascaramDocumentoTokenLinhaDigitavelEPix() {
+        // Os eventos vêm direto do Logback (não da saída do console, que depende de quem iniciou o contexto).
+        ch.qos.logback.classic.Logger raiz =
+                (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger("br.com.emconta.portal");
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> eventos =
+                new ch.qos.logback.core.read.ListAppender<>();
+        eventos.start();
+        raiz.addAppender(eventos);
+        try {
+            Cenario c = cenario();
+            String email = emailUnico("log");
+            clienteNoAssociado(c.associado(), "REPRESENTANTE", email, true);
+            String cpf = jdbc.sql("select cpf from cliente_conta where email = :e")
+                    .param("e", email)
+                    .query(String.class)
+                    .single();
+            String cnpj = jdbc.sql("select documento from associado where id = :id")
+                    .param("id", c.associado())
+                    .query(String.class)
+                    .single();
+            Map<String, Object> boleto = jdbc.sql("select linha_digitavel, pix_copia_cola from cobranca where id = :id")
+                    .param("id", c.cobranca())
+                    .query()
+                    .singleRow();
+            String linha = (String) boleto.get("linha_digitavel");
+            String pix = (String) boleto.get("pix_copia_cola");
+            assertThat(linha).isNotBlank();
+            assertThat(pix).isNotBlank();
+
+            // Login pelo CPF (com uma tentativa errada antes), meus dados e a cobrança com linha digitável e Pix.
+            AppCliente app = new AppCliente(mvc, json);
+            app.post(C + "/auth/login", Map.of("login", cpf, "senha", "senha errada 12345"));
+            app.sessao(app.post(C + "/auth/login", Map.of("login", cpf, "senha", SENHA_CLIENTE)));
+            assertThat(app.get(C + "/eu").getStatus()).isEqualTo(200);
+            assertThat(app.get(C + "/cobrancas/" + c.cobranca()).getStatus()).isEqualTo(200);
+
+            List<String> linhas = eventos.list.stream()
+                    .map(ch.qos.logback.classic.spi.ILoggingEvent::getFormattedMessage)
+                    .toList();
+            String logs = String.join("\n", linhas);
+            // Sem linhas da rota do cliente, o teste não prova nada: falha.
+            assertThat(linhas).as("linhas de log da API do cliente").isNotEmpty();
+            assertThat(logs)
+                    .contains("login recusado para " + br.com.emconta.portal.nucleo.Mascaras.cpf(cpf))
+                    .contains("login aceito para " + br.com.emconta.portal.nucleo.Mascaras.cpf(cpf))
+                    .contains("acesso " + br.com.emconta.portal.nucleo.Mascaras.token(app.tokenAcesso))
+                    .contains("associado " + br.com.emconta.portal.nucleo.Mascaras.documento(cnpj))
+                    .contains("linha digitável " + br.com.emconta.portal.nucleo.Mascaras.linhaDigitavel(linha))
+                    .contains("Pix " + br.com.emconta.portal.nucleo.Mascaras.pix(pix));
+            assertThat(logs)
+                    .doesNotContain(cpf)
+                    .doesNotContain(formatarCpf(cpf))
+                    .doesNotContain(cnpj)
+                    .doesNotContain(email)
+                    .doesNotContain(app.tokenAcesso)
+                    .doesNotContain(app.refreshToken)
+                    .doesNotContain(linha)
+                    .doesNotContain(linha.replaceAll("[^0-9]", ""))
+                    .doesNotContain(pix);
+        } finally {
+            raiz.detachAppender(eventos);
+        }
     }
 
     // ------------------------------------------------------------------ apoio
