@@ -139,8 +139,11 @@ function quando(instante?: string | null) {
   return formatarData(instante)
 }
 
-const nomeDe = (c: { associado?: { nome: string }; contatoNome?: string; contatoNumero: string }) =>
-  c.associado?.nome ?? c.contatoNome ?? c.contatoNumero
+const nomeDe = (c: {
+  associado?: { nome: string }
+  contatoNome?: string
+  contatoNumero?: string
+}) => c.associado?.nome ?? c.contatoNome ?? c.contatoNumero ?? 'Cliente (app)'
 const POSICOES_MESES = [56, 208, 362, 510.5, 664.5, 816]
 </script>
 

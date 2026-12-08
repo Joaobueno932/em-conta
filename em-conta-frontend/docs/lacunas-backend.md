@@ -266,20 +266,20 @@ Desde o M12 as telas leem a API (`/api/v1/cobrancas`, `/links`, `/renegociacoes`
 conferida, é emitida na Solução 360 (Devex) e só é disponibilizada depois do registro do boleto. Decisões
 provisórias do backend: `docs/decisoes-provisorias.md` (07/12/2026).
 
-| Quadro | Situação |
-| --- | --- |
-| ~~FN-01 a FN-06 · listagem~~ | `GET /api/v1/cobrancas` (período por vencimento, situação, competência, associado e UC por id); somas no backend. Filtro por responsável removido (a cobrança guarda quem gerou). |
-| ~~FD-01 a FD-04 · detalhe~~ | `GET /api/v1/cobrancas/{id}`, `POST …/nova-tentativa`; composição DP-11, juros/multa pagos discriminados, histórico, boleto e Pix. |
-| ~~GC-01 a GC-08 · gerar cobrança~~ | `GET /api/v1/cobrancas/contexto`, `POST /api/v1/cobrancas`; uma UC por cobrança; tarifa pedida quando a fatura não traz. |
-| ~~GL-01 a GL-06 · lote~~ | `GET /cobrancas/lotes/ucs`, `POST /cobrancas/lotes/conferencia`, `POST /cobrancas/lotes`; reprocessamento = nova tentativa de cada falha. Até 200 UCs. |
-| ~~OV-F05 · exportação~~ | `GET /api/v1/cobrancas/exportacao` (CSV). |
-| OV-F06, OV-F18, OV-F19 · PDFs | PDF por cobrança (`GET /cobrancas/{id}/pdf`); o .zip em lote ainda não existe — a tela abre até 10 PDFs. |
-| OV-F07 · disponibilizar | `POST /cobrancas/{id}/disponibilizacao` registra os canais; o envio da mensagem ainda não existe. |
-| ~~LK-01 a LK-03, LD-01, LD-02~~ | `GET /api/v1/links`, `GET /links/{id}` (consulta o Pix na Solução 360); só Pix. Export CSV montado na tela. |
-| ~~RN-01 a RN-11 · renegociação~~ | `GET /renegociacoes/associados`, `…/{id}/debitos`, `POST /api/v1/links` (RENEGOCIACAO). Juros e multa começam em zero (fórmula DP-11 da configuração do cliente pendente); ajuste justificado vai na descrição. |
-| OV-F12, OV-F13 | ~~criar link avulso~~ (`POST /links`, AVULSA). Compartilhar copia a mensagem; o registro do compartilhamento no histórico não existe. |
-| Cartão de crédito | Fora do escopo atual: existe na Solução 360 (`links-pagamento/cartao`, `checkout/cartao`, `maxipago`), não exposto; as telas mostram "fora do escopo atual". |
-| Cancelar / novo vencimento | Endpoints prontos (`POST /cobrancas/{id}/cancelamento`, `/vencimento`, com pré-consulta de pagamento); sem prancha, a tela ainda não tem a ação. |
+| Quadro                             | Situação                                                                                                                                                                                                        |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ~~FN-01 a FN-06 · listagem~~       | `GET /api/v1/cobrancas` (período por vencimento, situação, competência, associado e UC por id); somas no backend. Filtro por responsável removido (a cobrança guarda quem gerou).                               |
+| ~~FD-01 a FD-04 · detalhe~~        | `GET /api/v1/cobrancas/{id}`, `POST …/nova-tentativa`; composição DP-11, juros/multa pagos discriminados, histórico, boleto e Pix.                                                                              |
+| ~~GC-01 a GC-08 · gerar cobrança~~ | `GET /api/v1/cobrancas/contexto`, `POST /api/v1/cobrancas`; uma UC por cobrança; tarifa pedida quando a fatura não traz.                                                                                        |
+| ~~GL-01 a GL-06 · lote~~           | `GET /cobrancas/lotes/ucs`, `POST /cobrancas/lotes/conferencia`, `POST /cobrancas/lotes`; reprocessamento = nova tentativa de cada falha. Até 200 UCs.                                                          |
+| ~~OV-F05 · exportação~~            | `GET /api/v1/cobrancas/exportacao` (CSV).                                                                                                                                                                       |
+| OV-F06, OV-F18, OV-F19 · PDFs      | PDF por cobrança (`GET /cobrancas/{id}/pdf`); o .zip em lote ainda não existe — a tela abre até 10 PDFs.                                                                                                        |
+| OV-F07 · disponibilizar            | `POST /cobrancas/{id}/disponibilizacao` registra os canais; o envio da mensagem ainda não existe.                                                                                                               |
+| ~~LK-01 a LK-03, LD-01, LD-02~~    | `GET /api/v1/links`, `GET /links/{id}` (consulta o Pix na Solução 360); só Pix. Export CSV montado na tela.                                                                                                     |
+| ~~RN-01 a RN-11 · renegociação~~   | `GET /renegociacoes/associados`, `…/{id}/debitos`, `POST /api/v1/links` (RENEGOCIACAO). Juros e multa começam em zero (fórmula DP-11 da configuração do cliente pendente); ajuste justificado vai na descrição. |
+| OV-F12, OV-F13                     | ~~criar link avulso~~ (`POST /links`, AVULSA). Compartilhar copia a mensagem; o registro do compartilhamento no histórico não existe.                                                                           |
+| Cartão de crédito                  | Fora do escopo atual: existe na Solução 360 (`links-pagamento/cartao`, `checkout/cartao`, `maxipago`), não exposto; as telas mostram "fora do escopo atual".                                                    |
+| Cancelar / novo vencimento         | Endpoints prontos (`POST /cobrancas/{id}/cancelamento`, `/vencimento`, com pré-consulta de pagamento); sem prancha, a tela ainda não tem a ação.                                                                |
 
 Regras em aberto: baixa ou substituição das cobranças de origem quando o link é pago; reemissão de meios após o
 vencimento; política para nova negociação de quem tem renegociação ativa; GDI/GDII.
@@ -326,6 +326,26 @@ A conversa, a fila, o histórico e a classificação usam a API real. Ficaram fo
 | 997:72463 e variações · exportar      | 839:76146            | exportação dos indicadores em .pdf, .xlsx e .csv                                                                               | "Resultados dos filtros atuais" só com filtro aplicado                                                                                                                                                                                                                                                   |
 | MM-01/MM-02 · mensagens em massa      | 19:4591, 832:66051   | `POST /api/v1/atendimento/mensagens-em-massa` (destinatários por situação, fila e atendente)                                   | mesmo texto para todos; envio pelo WhatsApp com modelo aprovado fora da janela de 24 h; fila de envio e falhas por contato (`massa.mock.ts`)                                                                                                                                                             |
 | 838:66800 · histórico de envios       | 838:66800            | `GET /api/v1/atendimento/mensagens-em-massa` e os destinatários de cada envio                                                  | mensagem, destinatários, data e hora, atendentes e fila                                                                                                                                                                                                                                                  |
+
+## Portal/app do cliente (M14)
+
+A API do cliente (`/api/v1/cliente/**`, ver `docs/api-cliente.md` do backend) existe, mas este frontend é o
+sistema interno: as telas do cliente esperam a definição da plataforma (PWA ou nativo, RN-APP-07). Do lado da
+equipe já estão:
+
+- **Acesso ao app:** a janela "Acesso ao app" no menu "Mais ações" do associado (`portal/AcessoAppJanela.vue`,
+  permissão `portal:gerenciar-acessos`). Ela lista as pessoas e os convites, convida, cancela e revoga. Não
+  há prancha no protótipo: a janela segue os componentes das janelas de Associados.
+- **Termos:** Configurações > Termos do app do cliente (`TermosAppPage.vue`, `portal:publicar-termos`). Sem
+  versão publicada, ninguém cria acesso.
+- **Chamados:** os chamados do app aparecem na fila do Atendimento. O número fica como "Chamado pelo app"
+  (canal `APP`).
+
+Ainda faltam:
+
+- a trilha da API do cliente na ficha do associado (`GET /api/v1/portal/associados/{id}/trilha`);
+- o botão para marcar documentos como visíveis ao cliente (`PUT …/documentos/{id}/visibilidade-cliente`;
+  o campo `visivelCliente` já vem na lista).
 
 ## Configurações, notificações, ajuda e tema
 

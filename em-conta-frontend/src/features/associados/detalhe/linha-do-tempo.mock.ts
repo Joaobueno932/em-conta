@@ -236,6 +236,7 @@ const VERBOS: Record<RegistroHistorico['acao'], string> = {
   UC_ALTERADA: 'atualizou a UC',
   DOCUMENTO_ENVIADO: 'enviou o documento',
   DOCUMENTO_REMOVIDO: 'removeu o documento',
+  DOCUMENTO_VISIBILIDADE_CLIENTE: 'alterou a visibilidade do documento no app',
 }
 
 /** Instante UTC da API na hora local da linha do tempo ("2026-10-19T08:50"). */

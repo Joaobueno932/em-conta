@@ -26,6 +26,7 @@ import ContratosAba from './detalhe/ContratosAba.vue'
 import FaturasAba from './detalhe/FaturasAba.vue'
 import JanelasAssociado, { type JanelaAssociado } from './detalhe/JanelasAssociado.vue'
 import MenuMaisAcoes from './detalhe/MenuMaisAcoes.vue'
+import AcessoAppJanela from './portal/AcessoAppJanela.vue'
 import PendenciasAba from './detalhe/PendenciasAba.vue'
 import SituacoesAssociado from './detalhe/SituacoesAssociado.vue'
 import VisaoGeralAssociado from './detalhe/VisaoGeralAssociado.vue'
@@ -56,6 +57,8 @@ const ficha = useQuery({
 const podeVerUcs = computed(() => temPermissao(sessao.value, 'ucs:consultar'))
 const podeCadastrarUc = computed(() => temPermissao(sessao.value, 'ucs:cadastrar'))
 const podeEditar = computed(() => temPermissao(sessao.value, 'associados:editar'))
+const podeGerenciarApp = computed(() => temPermissao(sessao.value, 'portal:gerenciar-acessos'))
+const acessoAppAberto = ref(false)
 const podeHistorico = computed(() => temPermissao(sessao.value, 'associados:consultar-historico'))
 const podeVerDocumentos = computed(() =>
   temPermissao(sessao.value, 'associados:consultar-documentos'),
@@ -167,7 +170,12 @@ const subtitulo = computed(() => {
             </span>
           </div>
         </div>
-        <MenuMaisAcoes :nome="associado.nome" @enviar-proposta="janela = 'enviar-proposta'" />
+        <MenuMaisAcoes
+          :nome="associado.nome"
+          :acesso-app="podeGerenciarApp"
+          @enviar-proposta="janela = 'enviar-proposta'"
+          @acesso-app="acessoAppAberto = true"
+        />
         <BotaoAcao
           v-if="podeEditar"
           :icone="editar19"
@@ -226,6 +234,13 @@ const subtitulo = computed(() => {
         <HistoricoAba v-else :associado :pode-historico="podeHistorico" />
       </section>
 
+      <AcessoAppJanela
+        v-if="podeGerenciarApp"
+        :aberta="acessoAppAberto"
+        :associado-id="associado.id"
+        :tipo="associado.tipo"
+        @fechar="acessoAppAberto = false"
+      />
       <JanelasAssociado
         :aberta="janela"
         :associado

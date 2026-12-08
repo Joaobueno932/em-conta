@@ -23,6 +23,7 @@ import AjudaArtigoPage from '@/features/ajuda/AjudaArtigoPage.vue'
 import AjudaPage from '@/features/ajuda/AjudaPage.vue'
 import AtalhosPage from '@/features/configuracoes/AtalhosPage.vue'
 import AuditoriaPage from '@/features/configuracoes/AuditoriaPage.vue'
+import TermosAppPage from '@/features/configuracoes/TermosAppPage.vue'
 import ConfiguracoesLayout from '@/features/configuracoes/ConfiguracoesLayout.vue'
 import EmpresaPage from '@/features/configuracoes/EmpresaPage.vue'
 import MinhaContaPage from '@/features/configuracoes/MinhaContaPage.vue'
@@ -115,6 +116,12 @@ export const routes: RouteRecordRaw[] = [
             name: 'parametros',
             component: ParametrosPage,
             meta: { permissao: 'configuracoes:consultar' },
+          },
+          {
+            path: 'termos-app',
+            name: 'termos-app',
+            component: TermosAppPage,
+            meta: { permissao: 'portal:publicar-termos' },
           },
           {
             path: 'auditoria',

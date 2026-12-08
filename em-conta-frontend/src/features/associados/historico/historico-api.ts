@@ -45,6 +45,7 @@ const ALTERACOES: AcaoApi[] = [
   'CONTATO_REMOVIDO',
   'UC_ALTERADA',
   'DOCUMENTO_REMOVIDO',
+  'DOCUMENTO_VISIBILIDADE_CLIENTE',
 ]
 const CATEGORIA_DA_API: Record<CategoriaApi, CategoriaHistorico> = {
   CADASTRO: 'CADASTRO',

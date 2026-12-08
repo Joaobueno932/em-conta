@@ -12,8 +12,8 @@ import reticencias24 from '@/shared/assets/figma/reticencias-vertical-24-texto.s
  * reticência vertical abre o menu de 277 px com Copiar link (toast OV-D11), Enviar proposta (abre
  * OV-D10) e Abrir conversa no Atendimento.
  */
-const props = defineProps<{ nome: string }>()
-const emit = defineEmits<{ 'enviar-proposta': [] }>()
+const props = defineProps<{ nome: string; acessoApp?: boolean }>()
+const emit = defineEmits<{ 'enviar-proposta': []; 'acesso-app': [] }>()
 const aberto = defineModel<boolean>('aberto', { default: false })
 
 async function copiarLink() {
@@ -29,6 +29,11 @@ async function copiarLink() {
 function enviarProposta() {
   aberto.value = false
   emit('enviar-proposta')
+}
+
+function abrirAcessoApp() {
+  aberto.value = false
+  emit('acesso-app')
 }
 </script>
 
@@ -57,6 +62,7 @@ function enviarProposta() {
     <ItemMenu :icone="conversa18" :para="{ name: 'atendimento' }">
       Abrir conversa no Atendimento
     </ItemMenu>
+    <ItemMenu v-if="acessoApp" :icone="enviar18" @click="abrirAcessoApp">Acesso ao app</ItemMenu>
   </PainelFlutuante>
 </template>
 

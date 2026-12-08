@@ -35,6 +35,10 @@
       "description": "Eventos recebidos da Solução 360"
     },
     {
+      "name": "Cliente: autenticação",
+      "description": "Login, sessão, autocadastro e convite do app/portal do cliente"
+    },
+    {
       "name": "Documentos",
       "description": "Modelos de documento, versões e prévia"
     },
@@ -45,6 +49,10 @@
     {
       "name": "Cobranças",
       "description": "Cobranças emitidas na Solução 360 (boleto híbrido e Pix)"
+    },
+    {
+      "name": "Cliente: chamados",
+      "description": "Abrir e acompanhar chamados (fila do atendimento, canal APP)"
     },
     {
       "name": "Autenticação",
@@ -63,6 +71,10 @@
       "description": "Links Pix (renegociação e avulso) na Solução 360"
     },
     {
+      "name": "Portal do cliente (equipe)",
+      "description": "Convites, acessos, trilha e termos do app/portal do cliente"
+    },
+    {
       "name": "Contratos",
       "description": "Contratos, assinatura eletrônica e cancelamento"
     },
@@ -73,6 +85,14 @@
     {
       "name": "Atendimento",
       "description": "Conversas do WhatsApp, fila e histórico"
+    },
+    {
+      "name": "Cliente: cadastro e acessos",
+      "description": "Pedido de alteração cadastral e pessoas com acesso"
+    },
+    {
+      "name": "Cliente: dados",
+      "description": "Dados do associado ativo do cliente (somente leitura)"
     },
     {
       "name": "Usuários",
@@ -1368,6 +1388,54 @@
         }
       }
     },
+    "/api/v1/associados/{id}/documentos/{documentoId}/visibilidade-cliente": {
+      "put": {
+        "tags": [
+          "Associados"
+        ],
+        "summary": "Mostrar ou esconder o documento no app/portal do cliente (associados:enviar-documentos)",
+        "description": "Marca (ou desmarca) o documento como visível ao cliente na API do cliente (`GET /api/v1/cliente/documentos`). Só a visibilidade muda; o arquivo continua o mesmo. A mudança entra no histórico do associado. Documento removido ou de outro associado: 404. Permissão `associados:enviar-documentos`.",
+        "operationId": "visibilidadeClienteDocumento",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "documentoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VisibilidadeClienteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Visibilidade definida"
+          },
+          "404": {
+            "description": "DOCUMENTO_NAO_ENCONTRADO"
+          }
+        }
+      }
+    },
     "/api/v1/associados/{id}/contatos/{contatoId}": {
       "put": {
         "tags": [
@@ -2046,6 +2114,227 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/termos": {
+      "get": {
+        "tags": [
+          "Portal do cliente (equipe)"
+        ],
+        "summary": "Termos vigentes do app/portal (portal:publicar-termos)",
+        "description": "Versão vigente dos termos; 404 enquanto nenhuma foi publicada. Permissão `portal:publicar-termos`.",
+        "operationId": "portalTermosVigentes",
+        "responses": {
+          "200": {
+            "description": "Termos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteTermos"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "TERMOS_NAO_PUBLICADOS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteTermos"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Portal do cliente (equipe)"
+        ],
+        "summary": "Publicar nova versão dos termos (portal:publicar-termos)",
+        "description": "Publica uma versão nova dos termos de uso e da política de privacidade. A partir dela, todas as pessoas precisam aceitar de novo (as rotas de dados respondem `TERMOS_PENDENTES` até o aceite). Permissão `portal:publicar-termos`.",
+        "operationId": "portalPublicarTermos",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PortalPublicarTermosRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Versão publicada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteTermos"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "DADOS_INVALIDOS (texto)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteTermos"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/associados/{associadoId}/convites": {
+      "post": {
+        "tags": [
+          "Portal do cliente (equipe)"
+        ],
+        "summary": "Convidar pessoa para o app/portal (portal:gerenciar-acessos)",
+        "description": "Convida uma pessoa a acessar o associado pelo app/portal. PF: só TITULAR, com o CPF do associado. PJ: REPRESENTANTE (convida e revoga membros) ou MEMBRO. O link vai para o e-mail da pessoa, vale 7 dias e uma vez; um convite novo para o mesmo e-mail cancela o anterior. Permissão `portal:gerenciar-acessos`.",
+        "operationId": "portalConvidar",
+        "parameters": [
+          {
+            "name": "associadoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PortalNovoConviteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Convite criado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalConviteCriado"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "DADOS_INVALIDOS (nome, email, cpf ou papel)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalConviteCriado"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO ou CSRF_INVALIDO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalConviteCriado"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ASSOCIADO_NAO_ENCONTRADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalConviteCriado"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/associados/{associadoId}/convites/{conviteId}/cancelamento": {
+      "post": {
+        "tags": [
+          "Portal do cliente (equipe)"
+        ],
+        "summary": "Cancelar convite (portal:gerenciar-acessos)",
+        "description": "Cancela um convite ainda não usado. Permissão `portal:gerenciar-acessos`.",
+        "operationId": "portalCancelarConvite",
+        "parameters": [
+          {
+            "name": "associadoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "conviteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Convite cancelado"
+          },
+          "404": {
+            "description": "CONVITE_NAO_ENCONTRADO"
+          }
+        }
+      }
+    },
+    "/api/v1/portal/associados/{associadoId}/acessos/{contaId}/revogacao": {
+      "post": {
+        "tags": [
+          "Portal do cliente (equipe)"
+        ],
+        "summary": "Revogar acesso de uma pessoa (portal:gerenciar-acessos)",
+        "description": "Revoga o acesso da pessoa ao associado e encerra na hora as sessões dela nesse associado (o token de acesso é conferido no banco a cada requisição). Permissão `portal:gerenciar-acessos`.",
+        "operationId": "portalRevogarAcesso",
+        "parameters": [
+          {
+            "name": "associadoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "contaId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Acesso revogado"
+          },
+          "404": {
+            "description": "ACESSO_NAO_ENCONTRADO"
           }
         }
       }
@@ -4431,6 +4720,1145 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/cliente/termos/aceite": {
+      "post": {
+        "tags": [
+          "Cliente: dados"
+        ],
+        "summary": "Aceitar os termos vigentes",
+        "description": "Registra o aceite da versão vigente com data e IP (LGPD). Exigido no primeiro acesso e a cada nova versão: até lá, as rotas de dados respondem 403 `TERMOS_PENDENTES`. A versão informada precisa ser a vigente.",
+        "operationId": "clienteAceitarTermos",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClienteAceiteTermosRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Aceite registrado"
+          },
+          "401": {
+            "description": "TOKEN_INVALIDO"
+          },
+          "409": {
+            "description": "TERMOS_DESATUALIZADOS"
+          },
+          "503": {
+            "description": "TERMOS_NAO_PUBLICADOS"
+          }
+        },
+        "security": [
+          {
+            "bearerCliente": []
+          }
+        ]
+      }
+    },
+    "/api/v1/cliente/chamados": {
+      "get": {
+        "tags": [
+          "Cliente: chamados"
+        ],
+        "summary": "Chamados",
+        "description": "Chamados do associado ativo, do mais recente (até 200), abertos por qualquer pessoa com acesso a ele.Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).",
+        "operationId": "clienteChamados",
+        "responses": {
+          "200": {
+            "description": "Chamados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ClienteChamado"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerCliente": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Cliente: chamados"
+        ],
+        "summary": "Abrir chamado",
+        "description": "Abre um chamado com a primeira mensagem (1 a 4096 caracteres). Ele entra na fila do atendimento como AGUARDANDO, canal APP, já ligado ao associado. Um chamado em andamento por associado: com outro aberto, 409 `CHAMADO_EM_ANDAMENTO` (escreva nele).Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).",
+        "operationId": "clienteAbrirChamado",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClienteNovoChamadoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Chamado aberto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteChamadoDetalhe"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "DADOS_INVALIDOS (texto)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteChamadoDetalhe"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CHAMADO_EM_ANDAMENTO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteChamadoDetalhe"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerCliente": []
+          }
+        ]
+      }
+    },
+    "/api/v1/cliente/chamados/{id}/mensagens": {
+      "post": {
+        "tags": [
+          "Cliente: chamados"
+        ],
+        "summary": "Escrever no chamado",
+        "description": "Nova mensagem do cliente no chamado em andamento. Chamado encerrado é somente leitura: 409 `CHAMADO_ENCERRADO` (abra outro).Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).",
+        "operationId": "clienteEscreverNoChamado",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClienteMensagemRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Mensagem registrada; devolve o chamado atualizado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteChamadoDetalhe"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "DADOS_INVALIDOS (texto)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteChamadoDetalhe"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "CHAMADO_NAO_ENCONTRADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteChamadoDetalhe"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CHAMADO_ENCERRADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteChamadoDetalhe"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerCliente": []
+          }
+        ]
+      }
+    },
+    "/api/v1/cliente/chamados/{id}/anexos": {
+      "post": {
+        "tags": [
+          "Cliente: chamados"
+        ],
+        "summary": "Enviar anexo no chamado",
+        "description": "Envia um arquivo (imagem, PDF, planilha, áudio ou vídeo, nos formatos e limites do atendimento) com legenda opcional. Tipo, extensão, assinatura do arquivo e tamanho são conferidos antes de gravar. Chamado encerrado: 409.Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).",
+        "operationId": "clienteAnexarNoChamado",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "legenda",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "arquivo": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                },
+                "required": [
+                  "arquivo"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Anexo registrado; devolve o chamado atualizado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteChamadoDetalhe"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "DADOS_INVALIDOS (arquivo ou legenda)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteChamadoDetalhe"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "CHAMADO_NAO_ENCONTRADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteChamadoDetalhe"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CHAMADO_ENCERRADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteChamadoDetalhe"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "ARQUIVO_MUITO_GRANDE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteChamadoDetalhe"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ARMAZENAMENTO_NAO_CONFIGURADO ou ARMAZENAMENTO_INDISPONIVEL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteChamadoDetalhe"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerCliente": []
+          }
+        ]
+      }
+    },
+    "/api/v1/cliente/auth/senha": {
+      "post": {
+        "tags": [
+          "Cliente: autenticação"
+        ],
+        "summary": "Trocar a senha",
+        "description": "Troca a senha com a senha atual. Todas as outras sessões da conta são encerradas e uma sessão nova é devolvida. Senha de 10 a 128 caracteres.",
+        "operationId": "clienteAlterarSenha",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClienteSenhaRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Senha trocada; sessão nova",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteSessao"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "DADOS_INVALIDOS (senhaAtual ou senha)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteSessao"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "TOKEN_INVALIDO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteSessao"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerCliente": []
+          }
+        ]
+      }
+    },
+    "/api/v1/cliente/auth/refresh": {
+      "post": {
+        "tags": [
+          "Cliente: autenticação"
+        ],
+        "summary": "Renovar a sessão (refresh token rotativo)",
+        "description": "Troca o refresh token por um par novo (token de acesso e refresh). Pública: use mesmo com o token de acesso expirado. O refresh usado deixa de valer. Reapresentar um refresh já trocado encerra a sessão inteira (sinal de roubo) e devolve 401. Conta bloqueada ou acesso revogado também encerram.",
+        "operationId": "clienteRenovarSessao",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClienteRefreshRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Sessão renovada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteSessao"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteSessao"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cliente/auth/logout": {
+      "post": {
+        "tags": [
+          "Cliente: autenticação"
+        ],
+        "summary": "Sair (revogar a sessão)",
+        "description": "Revoga o refresh token e todas as renovações dele. Pública e idempotente: token desconhecido também responde 204. O token de acesso já emitido expira sozinho em poucos minutos.",
+        "operationId": "clienteSair",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClienteRefreshRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Sessão encerrada"
+          }
+        }
+      }
+    },
+    "/api/v1/cliente/auth/login": {
+      "post": {
+        "tags": [
+          "Cliente: autenticação"
+        ],
+        "summary": "Entrar com e-mail ou CPF e senha",
+        "description": "Autentica a pessoa pelo e-mail ou CPF da conta e a senha. Pública (sem token).\n\n- Com acesso a um só associado, ele já vem ativo no token; com vários, `associadoAtivo` vem vazio e a pessoa escolhe em `POST /api/v1/cliente/auth/associado-ativo`.\n- Com `termosPendentes`, só autenticação, termos e \"meus dados\" funcionam até o aceite.\n- A resposta de erro é a mesma para pessoa inexistente, senha errada ou conta bloqueada.\n- Limite: 5 tentativas por e-mail/CPF e 20 por IP a cada 15 minutos; depois, 429 com `Retry-After`.",
+        "operationId": "clienteLogin",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClienteLoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Sessão aberta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteSessao"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "CREDENCIAIS_INVALIDAS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteSessao"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "MUITAS_TENTATIVAS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteSessao"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cliente/auth/convites/consulta": {
+      "post": {
+        "tags": [
+          "Cliente: autenticação"
+        ],
+        "summary": "Ver o convite antes de aceitar",
+        "description": "Mostra nome, e-mail, CPF mascarado e papel do convite, sem consumi-lo. Pública. O token vem no fragmento do link (após `#`), por isso vai no corpo e nunca na URL. Limite: 30 por IP a cada 15 minutos.",
+        "operationId": "clienteConsultarConvite",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClienteConviteConsultaRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Convite válido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteConvite"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "CONVITE_INVALIDO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteConvite"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "MUITAS_TENTATIVAS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteConvite"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cliente/auth/convites/aceitacao": {
+      "post": {
+        "tags": [
+          "Cliente: autenticação"
+        ],
+        "summary": "Aceitar o convite e entrar",
+        "description": "Cria a conta da pessoa convidada (com a senha e o aceite da versão vigente dos termos) e concede o acesso ao associado com o papel do convite. Quem já tem conta com o mesmo CPF e e-mail informa a senha dela. O convite vale uma vez. Pública.",
+        "operationId": "clienteAceitarConvite",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClienteConviteAceiteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Acesso concedido e sessão aberta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteSessao"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "DADOS_INVALIDOS (senha)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteSessao"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "CONVITE_INVALIDO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteSessao"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CONTA_CONFLITANTE ou TERMOS_DESATUALIZADOS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteSessao"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "TERMOS_NAO_PUBLICADOS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteSessao"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cliente/auth/codigo": {
+      "post": {
+        "tags": [
+          "Cliente: autenticação"
+        ],
+        "summary": "Pedir código de acesso por e-mail",
+        "description": "Envia um código de 6 dígitos, de uso único e válido por 10 minutos, ao e-mail da conta. Pública.\n\nA resposta é sempre 200 com o mesmo formato, exista a pessoa ou não: `destinoMascarado` é fictício e estável quando não há conta, para não revelar quem é cliente. Limite: 5 pedidos por e-mail/CPF e 20 por IP a cada 15 minutos.",
+        "operationId": "clientePedirCodigo",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClienteCodigoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Pedido registrado (sem dizer se a conta existe)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteCodigoSolicitado"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "MUITAS_TENTATIVAS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteCodigoSolicitado"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cliente/auth/codigo/verificacao": {
+      "post": {
+        "tags": [
+          "Cliente: autenticação"
+        ],
+        "summary": "Entrar com o código recebido",
+        "description": "Confere o código da solicitação e abre a sessão. Pública. O código vale uma vez, por 10 minutos e até 3 tentativas; depois disso é preciso pedir outro.",
+        "operationId": "clienteEntrarComCodigo",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClienteVerificacaoCodigoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Sessão aberta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteSessao"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "CODIGO_INVALIDO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteSessao"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "MUITAS_TENTATIVAS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteSessao"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cliente/auth/autocadastro": {
+      "post": {
+        "tags": [
+          "Cliente: autenticação"
+        ],
+        "summary": "Autocadastro: pedir código pelo CPF/CNPJ do associado",
+        "description": "Primeiro passo do autocadastro. A pessoa informa o CPF/CNPJ do associado; o código vai SÓ para o e-mail já cadastrado no associado (ela nunca informa o destino). Pública.\n\nA resposta é sempre 200 com a mesma mensagem e um destino mascarado, exista o cadastro ou não. Sem e-mail cadastrado, nada é enviado e o acesso só sai por convite da equipe. Limite: 5 por documento e 20 por IP a cada 15 minutos.",
+        "operationId": "clienteIniciarAutocadastro",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClienteAutocadastroRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Pedido registrado (sem dizer se o associado existe)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteCodigoSolicitado"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "MUITAS_TENTATIVAS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteCodigoSolicitado"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cliente/auth/autocadastro/verificacao": {
+      "post": {
+        "tags": [
+          "Cliente: autenticação"
+        ],
+        "summary": "Autocadastro: conferir o código",
+        "description": "Segundo passo: confere o código e devolve um token de cadastro de uso único, válido por 30 minutos, para concluir o cadastro. Pública. Até 3 tentativas por código.",
+        "operationId": "clienteVerificarAutocadastro",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClienteVerificacaoCodigoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Código conferido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteTokenCadastro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "CODIGO_INVALIDO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteTokenCadastro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "MUITAS_TENTATIVAS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteTokenCadastro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cliente/auth/autocadastro/conclusao": {
+      "post": {
+        "tags": [
+          "Cliente: autenticação"
+        ],
+        "summary": "Autocadastro: criar a conta e entrar",
+        "description": "Último passo: nome, e-mail, CPF e senha da pessoa, com o aceite da versão vigente dos termos. Pública (o token de cadastro autoriza).\n\n- Associado PF: o CPF precisa ser o do associado; a pessoa vira TITULAR.\n- Associado PJ: a pessoa vira REPRESENTANTE e pode convidar membros.\n- Quem já tem conta (mesmo CPF e e-mail) informa a senha dela e o acesso é juntado à conta.\n- CPF de uma conta com e-mail de outra: 409 `CONTA_CONFLITANTE` (a equipe resolve).",
+        "operationId": "clienteConcluirAutocadastro",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClienteConclusaoCadastroRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Conta criada (ou juntada) e sessão aberta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteSessao"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "DADOS_INVALIDOS (nome, email, cpf ou senha)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteSessao"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "CADASTRO_EXPIRADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteSessao"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CONTA_CONFLITANTE ou TERMOS_DESATUALIZADOS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteSessao"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "TERMOS_NAO_PUBLICADOS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteSessao"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cliente/auth/associado-ativo": {
+      "post": {
+        "tags": [
+          "Cliente: autenticação"
+        ],
+        "summary": "Escolher o associado ativo",
+        "description": "Para quem tem acesso a mais de um associado: escolhe qual acompanhar e recebe tokens novos (o refresh informado é consumido). Exige token de acesso. O associado precisa estar entre os acessos ativos da pessoa; caso contrário, 404.",
+        "operationId": "clienteEscolherAssociado",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClienteAssociadoAtivoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Sessão com o novo associado ativo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteSessao"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "TOKEN_INVALIDO ou SESSAO_INVALIDA",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteSessao"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ASSOCIADO_NAO_ENCONTRADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteSessao"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerCliente": []
+          }
+        ]
+      }
+    },
+    "/api/v1/cliente/alteracoes-cadastrais": {
+      "get": {
+        "tags": [
+          "Cliente: cadastro e acessos"
+        ],
+        "summary": "Pedidos de alteração cadastral",
+        "description": "Pedidos de alteração do cadastro do associado ativo (até 100, do mais recente), com o valor atual e o pedido de cada campo e a situação: EM_ANALISE até a equipe resolver a pendência.Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).",
+        "operationId": "clienteAlteracoesCadastrais",
+        "responses": {
+          "200": {
+            "description": "Pedidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ClienteAlteracaoCadastral"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerCliente": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Cliente: cadastro e acessos"
+        ],
+        "summary": "Pedir alteração cadastral",
+        "description": "Pede a alteração de nome, nome fantasia, e-mail, telefone ou endereço do associado (RN-APP-06). Nada muda no cadastro: o pedido vira uma pendência CADASTRO para a equipe, com o valor atual e o pedido de cada campo, e fica na trilha da pessoa. Campos iguais aos do cadastro são ignorados; se nenhum mudar, 400.Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).",
+        "operationId": "clientePedirAlteracaoCadastral",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClienteAlteracaoCadastralRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Pedido registrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteAlteracaoCadastral"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "DADOS_INVALIDOS (alteracoes ou observacao)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteAlteracaoCadastral"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerCliente": []
+          }
+        ]
+      }
+    },
+    "/api/v1/cliente/acessos/{contaId}/revogacao": {
+      "post": {
+        "tags": [
+          "Cliente: cadastro e acessos"
+        ],
+        "summary": "Revogar acesso de um membro (representante)",
+        "description": "Revoga o acesso de um MEMBRO ao associado ativo e encerra as sessões dele nesse associado. O acesso de titular e representantes só a equipe revoga (403 `REVOGACAO_RESERVADA`).Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).",
+        "operationId": "clienteRevogarAcesso",
+        "parameters": [
+          {
+            "name": "contaId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Acesso revogado"
+          },
+          "403": {
+            "description": "SOMENTE_REPRESENTANTE ou REVOGACAO_RESERVADA"
+          },
+          "404": {
+            "description": "ACESSO_NAO_ENCONTRADO"
+          }
+        },
+        "security": [
+          {
+            "bearerCliente": []
+          }
+        ]
+      }
+    },
+    "/api/v1/cliente/acessos/convites": {
+      "post": {
+        "tags": [
+          "Cliente: cadastro e acessos"
+        ],
+        "summary": "Convidar pessoa (representante)",
+        "description": "O representante convida outra pessoa da empresa como MEMBRO: nome, e-mail e CPF próprios. O link vai para o e-mail informado, vale 7 dias e uma vez. Um convite novo para o mesmo e-mail cancela o anterior.Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).",
+        "operationId": "clienteConvidarPessoa",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClienteNovoConviteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Convite enviado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteConvite"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "DADOS_INVALIDOS (nome, email ou cpf)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteConvite"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SOMENTE_REPRESENTANTE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteConvite"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerCliente": []
+          }
+        ]
+      }
+    },
+    "/api/v1/cliente/acessos/convites/{conviteId}/cancelamento": {
+      "post": {
+        "tags": [
+          "Cliente: cadastro e acessos"
+        ],
+        "summary": "Cancelar convite (representante)",
+        "description": "Cancela um convite ainda não usado do associado ativo. Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).",
+        "operationId": "clienteCancelarConvite",
+        "parameters": [
+          {
+            "name": "conviteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Convite cancelado"
+          },
+          "403": {
+            "description": "SOMENTE_REPRESENTANTE"
+          },
+          "404": {
+            "description": "CONVITE_NAO_ENCONTRADO"
+          }
+        },
+        "security": [
+          {
+            "bearerCliente": []
+          }
+        ]
       }
     },
     "/api/v1/auth/tokens/validacao": {
@@ -7300,6 +8728,95 @@
         }
       }
     },
+    "/api/v1/portal/associados/{associadoId}/trilha": {
+      "get": {
+        "tags": [
+          "Portal do cliente (equipe)"
+        ],
+        "summary": "Trilha da API do cliente no associado (portal:gerenciar-acessos)",
+        "description": "O que as pessoas fizeram pelo app/portal neste associado (login, downloads, chamados, pedidos, convites), das 200 mais recentes. Sem senha, token, código ou documento completo. Permissão `portal:gerenciar-acessos`.",
+        "operationId": "portalTrilhaAssociado",
+        "parameters": [
+          {
+            "name": "associadoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Trilha",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PortalRegistroTrilha"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/associados/{associadoId}/acessos": {
+      "get": {
+        "tags": [
+          "Portal do cliente (equipe)"
+        ],
+        "summary": "Pessoas com acesso e convites do associado (portal:gerenciar-acessos)",
+        "description": "Pessoas (contas do app/portal) com acesso ativo ao associado, com papel e data, e os convites ainda não usados. Permissão `portal:gerenciar-acessos`.",
+        "operationId": "portalAcessosAssociado",
+        "parameters": [
+          {
+            "name": "associadoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pessoas e convites",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalAcessosAssociado"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NAO_AUTENTICADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalAcessosAssociado"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalAcessosAssociado"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/perfis": {
       "get": {
         "tags": [
@@ -7761,7 +9278,8 @@
                   "UC_CADASTRADA",
                   "UC_ALTERADA",
                   "DOCUMENTO_ENVIADO",
-                  "DOCUMENTO_REMOVIDO"
+                  "DOCUMENTO_REMOVIDO",
+                  "DOCUMENTO_VISIBILIDADE_CLIENTE"
                 ]
               },
               "maxItems": 20,
@@ -8579,6 +10097,782 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/cliente/ucs": {
+      "get": {
+        "tags": [
+          "Cliente: dados"
+        ],
+        "summary": "Unidades consumidoras",
+        "description": "UCs do associado ativo. Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).",
+        "operationId": "clienteUcs",
+        "responses": {
+          "200": {
+            "description": "UCs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ClienteUc"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "TOKEN_INVALIDO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ClienteUc"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "TERMOS_PENDENTES",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ClienteUc"
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ASSOCIADO_NAO_SELECIONADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ClienteUc"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerCliente": []
+          }
+        ]
+      }
+    },
+    "/api/v1/cliente/ucs/{id}": {
+      "get": {
+        "tags": [
+          "Cliente: dados"
+        ],
+        "summary": "Unidade consumidora",
+        "description": "Uma UC do associado ativo; de outro associado, 404. Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).",
+        "operationId": "clienteUc",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "UC",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteUc"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NAO_ENCONTRADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteUc"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerCliente": []
+          }
+        ]
+      }
+    },
+    "/api/v1/cliente/termos": {
+      "get": {
+        "tags": [
+          "Cliente: dados"
+        ],
+        "summary": "Termos de uso e política de privacidade vigentes",
+        "description": "Versão vigente dos termos de uso e da política de privacidade (LGPD), para exibir antes do aceite. Pública. Enquanto não houver texto publicado pela equipe, 404 e nenhuma conta pode ser criada.",
+        "operationId": "clienteTermos",
+        "responses": {
+          "200": {
+            "description": "Termos vigentes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteTermos"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "TERMOS_NAO_PUBLICADOS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteTermos"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerCliente": []
+          }
+        ]
+      }
+    },
+    "/api/v1/cliente/faturas": {
+      "get": {
+        "tags": [
+          "Cliente: dados"
+        ],
+        "summary": "Faturas da concessionária",
+        "description": "Faturas da concessionária das UCs do associado ativo: só a versão vigente e já conferida pela equipe, da mais recente. Filtro opcional por UC.Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).",
+        "operationId": "clienteFaturas",
+        "parameters": [
+          {
+            "name": "ucId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Faturas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ClienteFatura"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerCliente": []
+          }
+        ]
+      }
+    },
+    "/api/v1/cliente/faturas/{id}/pdf": {
+      "get": {
+        "tags": [
+          "Cliente: dados"
+        ],
+        "summary": "PDF da fatura da concessionária",
+        "description": "Arquivo original da fatura (PDF), em streaming. Só de fatura vigente e conferida do associado ativo; fatura inserida à mão não tem PDF (404). O download fica na trilha da conta.Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).",
+        "operationId": "clientePdfFatura",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NAO_ENCONTRADO ou ARQUIVO_NAO_ENCONTRADO"
+          }
+        },
+        "security": [
+          {
+            "bearerCliente": []
+          }
+        ]
+      }
+    },
+    "/api/v1/cliente/eu": {
+      "get": {
+        "tags": [
+          "Cliente: dados"
+        ],
+        "summary": "Meus dados",
+        "description": "A conta da pessoa (nome, e-mail, CPF mascarado, situação dos termos), a lista de associados que ela acompanha e, se houver associado ativo, os dados dele (nome, documento, endereço, contatos) e o papel da pessoa nele. Funciona com termos pendentes e sem associado ativo.",
+        "operationId": "clienteMeusDados",
+        "responses": {
+          "200": {
+            "description": "Dados da conta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteMeusDados"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NAO_AUTENTICADO ou TOKEN_INVALIDO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteMeusDados"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerCliente": []
+          }
+        ]
+      }
+    },
+    "/api/v1/cliente/energia": {
+      "get": {
+        "tags": [
+          "Cliente: dados"
+        ],
+        "summary": "Dados energéticos",
+        "description": "Consumo e energia compensada por UC e competência, vindos das faturas da concessionária conferidas, com a origem e quando foram atualizados (RN-APP-03). Créditos, saldo e geração dependem do módulo de geração, ainda não entregue, e vêm listados em `pendentesModuloGeracao`. Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).",
+        "operationId": "clienteEnergia",
+        "responses": {
+          "200": {
+            "description": "Dados energéticos disponíveis",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteEnergia"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerCliente": []
+          }
+        ]
+      }
+    },
+    "/api/v1/cliente/documentos": {
+      "get": {
+        "tags": [
+          "Cliente: dados"
+        ],
+        "summary": "Documentos autorizados",
+        "description": "Documentos do associado que a equipe marcou como visíveis ao cliente (os demais documentos do cadastro não aparecem).Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).",
+        "operationId": "clienteDocumentos",
+        "responses": {
+          "200": {
+            "description": "Documentos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ClienteDocumento"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerCliente": []
+          }
+        ]
+      }
+    },
+    "/api/v1/cliente/documentos/{id}/arquivo": {
+      "get": {
+        "tags": [
+          "Cliente: dados"
+        ],
+        "summary": "Arquivo de um documento autorizado",
+        "description": "Arquivo (PDF, JPG ou PNG) de um documento visível do associado ativo, em streaming e como anexo. O download fica na trilha da conta.Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).",
+        "operationId": "clienteArquivoDocumento",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NAO_ENCONTRADO ou ARQUIVO_NAO_ENCONTRADO"
+          }
+        },
+        "security": [
+          {
+            "bearerCliente": []
+          }
+        ]
+      }
+    },
+    "/api/v1/cliente/contratos": {
+      "get": {
+        "tags": [
+          "Cliente: dados"
+        ],
+        "summary": "Contratos",
+        "description": "Contratos do associado ativo já enviados para assinatura (rascunhos internos ficam de fora), com a situação atual.Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).",
+        "operationId": "clienteContratos",
+        "responses": {
+          "200": {
+            "description": "Contratos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ClienteContrato"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerCliente": []
+          }
+        ]
+      }
+    },
+    "/api/v1/cliente/contratos/{id}": {
+      "get": {
+        "tags": [
+          "Cliente: dados"
+        ],
+        "summary": "Contrato com histórico",
+        "description": "Contrato e o histórico pertinente ao cliente: envio, assinaturas, recusa, conclusão e cancelamento (lembretes e falhas internas ficam de fora).Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).",
+        "operationId": "clienteContrato",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Contrato",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteContratoDetalhe"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NAO_ENCONTRADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteContratoDetalhe"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerCliente": []
+          }
+        ]
+      }
+    },
+    "/api/v1/cliente/contratos/{id}/documento": {
+      "get": {
+        "tags": [
+          "Cliente: dados"
+        ],
+        "summary": "PDF do contrato",
+        "description": "PDF gerado do contrato do associado ativo. O download fica na trilha da conta. Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).",
+        "operationId": "clienteDocumentoContrato",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NAO_ENCONTRADO",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerCliente": []
+          }
+        ]
+      }
+    },
+    "/api/v1/cliente/cobrancas": {
+      "get": {
+        "tags": [
+          "Cliente: dados"
+        ],
+        "summary": "Cobranças",
+        "description": "Cobranças do associado ativo que a equipe disponibilizou. Nunca aparecem as em processamento, com falha ou com emissão incerta (podem não ter boleto válido). Linha digitável, código de barras, Pix e PDF só enquanto a cobrança pode ser paga (AGUARDANDO, VENCIDA ou PARCIAL); a situação é a atualizada pela Solução 360.Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).",
+        "operationId": "clienteCobrancas",
+        "responses": {
+          "200": {
+            "description": "Cobranças",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ClienteCobranca"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerCliente": []
+          }
+        ]
+      }
+    },
+    "/api/v1/cliente/cobrancas/{id}": {
+      "get": {
+        "tags": [
+          "Cliente: dados"
+        ],
+        "summary": "Cobrança",
+        "description": "Uma cobrança visível do associado ativo (mesmas regras da lista); senão, 404. Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).",
+        "operationId": "clienteCobranca",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cobrança",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteCobranca"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NAO_ENCONTRADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteCobranca"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerCliente": []
+          }
+        ]
+      }
+    },
+    "/api/v1/cliente/cobrancas/{id}/boleto": {
+      "get": {
+        "tags": [
+          "Cliente: dados"
+        ],
+        "summary": "PDF do boleto",
+        "description": "PDF do boleto, obtido na Solução 360 na hora. Só de cobrança visível e ainda pagável do associado ativo (senão, 404). Solução 360 fora do ar: 503 `S360_INDISPONIVEL`. O download fica na trilha da conta.Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).",
+        "operationId": "clienteBoleto",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NAO_ENCONTRADO",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "S360_INDISPONIVEL",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerCliente": []
+          }
+        ]
+      }
+    },
+    "/api/v1/cliente/chamados/{id}": {
+      "get": {
+        "tags": [
+          "Cliente: chamados"
+        ],
+        "summary": "Chamado com mensagens",
+        "description": "O chamado e as mensagens visíveis ao cliente: as dele e as respostas da equipe (notas internas nunca aparecem). Chamado de outro associado: 404.Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).",
+        "operationId": "clienteChamado",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Chamado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteChamadoDetalhe"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "CHAMADO_NAO_ENCONTRADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteChamadoDetalhe"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerCliente": []
+          }
+        ]
+      }
+    },
+    "/api/v1/cliente/chamados/{id}/anexos/{anexoId}": {
+      "get": {
+        "tags": [
+          "Cliente: chamados"
+        ],
+        "summary": "Baixar anexo do chamado",
+        "description": "Arquivo de um anexo do chamado (do cliente ou da equipe), em streaming e como anexo, com tipo fixo e `nosniff`. Anexo de outro chamado ou associado: 404.Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).",
+        "operationId": "clienteArquivoAnexoChamado",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "anexoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ANEXO_NAO_ENCONTRADO"
+          }
+        },
+        "security": [
+          {
+            "bearerCliente": []
+          }
+        ]
+      }
+    },
+    "/api/v1/cliente/acessos": {
+      "get": {
+        "tags": [
+          "Cliente: cadastro e acessos"
+        ],
+        "summary": "Pessoas com acesso ao associado",
+        "description": "Pessoas com acesso ao associado ativo e convites pendentes. Só o REPRESENTANTE do associado PJ (os demais: 403 `SOMENTE_REPRESENTANTE`).Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).",
+        "operationId": "clienteAcessos",
+        "responses": {
+          "200": {
+            "description": "Pessoas e convites",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteAcessos"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SOMENTE_REPRESENTANTE ou TERMOS_PENDENTES",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteAcessos"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerCliente": []
+          }
+        ]
       }
     },
     "/api/v1/auth/sessao": {
@@ -11913,6 +14207,17 @@
           "versao"
         ]
       },
+      "VisibilidadeClienteRequest": {
+        "type": "object",
+        "properties": {
+          "visivel": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "visivel"
+        ]
+      },
       "EdicaoContatoRequest": {
         "type": "object",
         "properties": {
@@ -12316,6 +14621,128 @@
           "fim",
           "motivo",
           "versao"
+        ]
+      },
+      "PortalPublicarTermosRequest": {
+        "type": "object",
+        "properties": {
+          "texto": {
+            "type": "string",
+            "description": "Texto completo (termos de uso e política de privacidade)"
+          }
+        },
+        "required": [
+          "texto"
+        ]
+      },
+      "ClienteTermos": {
+        "type": "object",
+        "properties": {
+          "versao": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "texto": {
+            "type": "string"
+          },
+          "publicadaEm": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "publicadaEm",
+          "texto",
+          "versao"
+        ]
+      },
+      "PortalNovoConviteRequest": {
+        "type": "object",
+        "properties": {
+          "nome": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "cpf": {
+            "type": "string",
+            "description": "CPF da pessoa (no PF, o do próprio associado)"
+          },
+          "papel": {
+            "type": "string",
+            "enum": [
+              "TITULAR",
+              "REPRESENTANTE",
+              "MEMBRO"
+            ]
+          }
+        },
+        "required": [
+          "cpf",
+          "email",
+          "nome",
+          "papel"
+        ]
+      },
+      "ClienteConvite": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nome": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "cpfMascarado": {
+            "type": "string",
+            "example": "***.456.789-**"
+          },
+          "papel": {
+            "type": "string",
+            "enum": [
+              "TITULAR",
+              "REPRESENTANTE",
+              "MEMBRO"
+            ]
+          },
+          "criadoEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiraEm": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "cpfMascarado",
+          "criadoEm",
+          "email",
+          "expiraEm",
+          "id",
+          "nome",
+          "papel"
+        ]
+      },
+      "PortalConviteCriado": {
+        "type": "object",
+        "properties": {
+          "convite": {
+            "$ref": "#/components/schemas/ClienteConvite"
+          },
+          "emailEnviado": {
+            "type": "boolean",
+            "description": "O e-mail com o link saiu (falso: SMTP indisponível)"
+          }
+        },
+        "required": [
+          "convite",
+          "emailEnviado"
         ]
       },
       "NovaPendenciaRequest": {
@@ -14458,6 +16885,566 @@
           "ucNumero"
         ]
       },
+      "ClienteAceiteTermosRequest": {
+        "type": "object",
+        "properties": {
+          "versao": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "required": [
+          "versao"
+        ]
+      },
+      "ClienteNovoChamadoRequest": {
+        "type": "object",
+        "properties": {
+          "texto": {
+            "type": "string",
+            "description": "Descrição; 1 a 4096 caracteres"
+          }
+        },
+        "required": [
+          "texto"
+        ]
+      },
+      "ClienteAnexo": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "categoria": {
+            "type": "string",
+            "enum": [
+              "IMAGEM",
+              "DOCUMENTO",
+              "AUDIO",
+              "VIDEO"
+            ]
+          },
+          "mime": {
+            "type": "string"
+          },
+          "nome": {
+            "type": "string"
+          },
+          "tamanho": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "categoria",
+          "id"
+        ]
+      },
+      "ClienteChamado": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "protocolo": {
+            "type": "string",
+            "example": "ATD-000123"
+          },
+          "situacao": {
+            "type": "string",
+            "description": "AGUARDANDO: na fila da equipe",
+            "enum": [
+              "AGUARDANDO",
+              "EM_ATENDIMENTO",
+              "ENCERRADO"
+            ]
+          },
+          "abertoEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "encerradoEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ultimaMensagemEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "resumo": {
+            "type": "string",
+            "description": "Início da primeira mensagem"
+          },
+          "abertoPor": {
+            "type": "string",
+            "description": "Nome de quem abriu"
+          }
+        },
+        "required": [
+          "abertoEm",
+          "id",
+          "protocolo",
+          "situacao"
+        ]
+      },
+      "ClienteChamadoDetalhe": {
+        "type": "object",
+        "properties": {
+          "chamado": {
+            "$ref": "#/components/schemas/ClienteChamado"
+          },
+          "mensagens": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClienteMensagem"
+            }
+          }
+        },
+        "required": [
+          "chamado",
+          "mensagens"
+        ]
+      },
+      "ClienteMensagem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "direcao": {
+            "type": "string",
+            "description": "ENTRADA: do cliente",
+            "enum": [
+              "ENTRADA",
+              "SAIDA"
+            ]
+          },
+          "tipo": {
+            "type": "string"
+          },
+          "texto": {
+            "type": "string"
+          },
+          "criadaEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "autor": {
+            "type": "string",
+            "description": "Nome da pessoa (cliente) ou \"Equipe Em Conta\""
+          },
+          "anexo": {
+            "$ref": "#/components/schemas/ClienteAnexo"
+          }
+        },
+        "required": [
+          "autor",
+          "criadaEm",
+          "direcao",
+          "id",
+          "tipo"
+        ]
+      },
+      "ClienteMensagemRequest": {
+        "type": "object",
+        "properties": {
+          "texto": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "texto"
+        ]
+      },
+      "ClienteSenhaRequest": {
+        "type": "object",
+        "properties": {
+          "senhaAtual": {
+            "type": "string"
+          },
+          "novaSenha": {
+            "type": "string",
+            "description": "10 a 128 caracteres"
+          }
+        },
+        "required": [
+          "novaSenha",
+          "senhaAtual"
+        ]
+      },
+      "ClienteAcessoAssociado": {
+        "type": "object",
+        "properties": {
+          "associadoId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nome": {
+            "type": "string"
+          },
+          "documentoMascarado": {
+            "type": "string",
+            "example": "12.***.***/0001-**"
+          },
+          "papel": {
+            "type": "string",
+            "enum": [
+              "TITULAR",
+              "REPRESENTANTE",
+              "MEMBRO"
+            ]
+          }
+        },
+        "required": [
+          "associadoId",
+          "documentoMascarado",
+          "nome",
+          "papel"
+        ]
+      },
+      "ClienteSessao": {
+        "type": "object",
+        "description": "Tokens da sessão. Guarde o refresh token em armazenamento seguro.",
+        "properties": {
+          "tokenAcesso": {
+            "type": "string",
+            "description": "JWT de acesso, curto; vai em Authorization: Bearer"
+          },
+          "acessoExpiraEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "refreshToken": {
+            "type": "string",
+            "description": "Opaco, rotativo: cada renovação devolve outro"
+          },
+          "refreshExpiraEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "associadoAtivo": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Associado ativo; vazio quando a pessoa tem vários e ainda não escolheu"
+          },
+          "associados": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClienteAcessoAssociado"
+            }
+          },
+          "termosPendentes": {
+            "type": "boolean",
+            "description": "Termos vigentes ainda não aceitos (aceite antes de seguir)"
+          }
+        },
+        "required": [
+          "acessoExpiraEm",
+          "associados",
+          "refreshExpiraEm",
+          "refreshToken",
+          "termosPendentes",
+          "tokenAcesso"
+        ]
+      },
+      "ClienteRefreshRequest": {
+        "type": "object",
+        "properties": {
+          "refreshToken": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "refreshToken"
+        ]
+      },
+      "ClienteLoginRequest": {
+        "type": "object",
+        "properties": {
+          "login": {
+            "type": "string",
+            "description": "E-mail ou CPF da pessoa",
+            "example": "maria@exemplo.com"
+          },
+          "senha": {
+            "type": "string",
+            "example": "uma senha longa e só minha"
+          }
+        },
+        "required": [
+          "login",
+          "senha"
+        ]
+      },
+      "ClienteConviteConsultaRequest": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "Token do link do convite"
+          }
+        },
+        "required": [
+          "token"
+        ]
+      },
+      "ClienteConviteAceiteRequest": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "senha": {
+            "type": "string",
+            "description": "Senha nova; se a pessoa já tem conta, a senha dela"
+          },
+          "termosVersao": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "required": [
+          "senha",
+          "termosVersao",
+          "token"
+        ]
+      },
+      "ClienteCodigoRequest": {
+        "type": "object",
+        "properties": {
+          "login": {
+            "type": "string",
+            "description": "E-mail ou CPF da pessoa"
+          }
+        },
+        "required": [
+          "login"
+        ]
+      },
+      "ClienteCodigoSolicitado": {
+        "type": "object",
+        "properties": {
+          "solicitacao": {
+            "type": "string",
+            "description": "Id da solicitação, usado na verificação do código"
+          },
+          "meio": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "WHATSAPP"
+            ]
+          },
+          "destinoMascarado": {
+            "type": "string",
+            "example": "m***@e***.com"
+          },
+          "mensagem": {
+            "type": "string",
+            "example": "Se houver cadastro, enviamos um código para o contato registrado."
+          }
+        },
+        "required": [
+          "destinoMascarado",
+          "meio",
+          "mensagem",
+          "solicitacao"
+        ]
+      },
+      "ClienteVerificacaoCodigoRequest": {
+        "type": "object",
+        "properties": {
+          "solicitacao": {
+            "type": "string"
+          },
+          "codigo": {
+            "type": "string",
+            "example": "123456"
+          }
+        },
+        "required": [
+          "codigo",
+          "solicitacao"
+        ]
+      },
+      "ClienteAutocadastroRequest": {
+        "type": "object",
+        "properties": {
+          "documento": {
+            "type": "string",
+            "description": "CPF ou CNPJ do associado",
+            "example": "12.345.678/0001-95"
+          }
+        },
+        "required": [
+          "documento"
+        ]
+      },
+      "ClienteTokenCadastro": {
+        "type": "object",
+        "properties": {
+          "tokenCadastro": {
+            "type": "string",
+            "description": "Uso único; vale por pouco tempo"
+          },
+          "expiraEm": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "expiraEm",
+          "tokenCadastro"
+        ]
+      },
+      "ClienteConclusaoCadastroRequest": {
+        "type": "object",
+        "properties": {
+          "tokenCadastro": {
+            "type": "string"
+          },
+          "nome": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "cpf": {
+            "type": "string"
+          },
+          "senha": {
+            "type": "string",
+            "description": "Senha nova; se a pessoa já tem conta, a senha dela"
+          },
+          "termosVersao": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Versão vigente dos termos, lida e aceita"
+          }
+        },
+        "required": [
+          "cpf",
+          "email",
+          "nome",
+          "senha",
+          "termosVersao",
+          "tokenCadastro"
+        ]
+      },
+      "ClienteAssociadoAtivoRequest": {
+        "type": "object",
+        "properties": {
+          "associadoId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "refreshToken": {
+            "type": "string",
+            "description": "Refresh token atual; é trocado por um novo"
+          }
+        },
+        "required": [
+          "associadoId",
+          "refreshToken"
+        ]
+      },
+      "ClienteAlteracaoCadastralRequest": {
+        "type": "object",
+        "properties": {
+          "alteracoes": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Campo → valor pedido. Campos: NOME, NOME_FANTASIA, EMAIL, TELEFONE, ENDERECO_CEP, ENDERECO_LOGRADOURO, ENDERECO_NUMERO, ENDERECO_COMPLEMENTO, ENDERECO_BAIRRO, ENDERECO_CIDADE, ENDERECO_UF"
+          },
+          "observacao": {
+            "type": "string",
+            "description": "Até 500 caracteres"
+          }
+        },
+        "required": [
+          "alteracoes"
+        ]
+      },
+      "ClienteAlteracaoCadastral": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "alteracoes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClienteAlteracaoCampo"
+            }
+          },
+          "observacao": {
+            "type": "string"
+          },
+          "situacao": {
+            "type": "string",
+            "enum": [
+              "EM_ANALISE",
+              "CONCLUIDO"
+            ]
+          },
+          "criadoEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "solicitadoPor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "alteracoes",
+          "criadoEm",
+          "id",
+          "situacao",
+          "solicitadoPor"
+        ]
+      },
+      "ClienteAlteracaoCampo": {
+        "type": "object",
+        "properties": {
+          "campo": {
+            "type": "string"
+          },
+          "valorAtual": {
+            "type": "string"
+          },
+          "valorPedido": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "campo"
+        ]
+      },
+      "ClienteNovoConviteRequest": {
+        "type": "object",
+        "properties": {
+          "nome": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "cpf": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "cpf",
+          "email",
+          "nome"
+        ]
+      },
       "ValidacaoTokenRequest": {
         "type": "object",
         "properties": {
@@ -15067,6 +18054,10 @@
             "type": "integer",
             "format": "int64",
             "description": "Enviar de volta na remoção"
+          },
+          "visivelCliente": {
+            "type": "boolean",
+            "description": "Visível ao cliente no app/portal (marcado pela equipe)"
           }
         },
         "required": [
@@ -15910,6 +18901,97 @@
           "vencimento"
         ]
       },
+      "PortalRegistroTrilha": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "contaId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "acao": {
+            "type": "string",
+            "example": "BOLETO_BAIXADO"
+          },
+          "referencia": {
+            "type": "string"
+          },
+          "detalhe": {
+            "type": "string"
+          },
+          "ocorridoEm": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "acao",
+          "id",
+          "ocorridoEm"
+        ]
+      },
+      "ClientePessoaComAcesso": {
+        "type": "object",
+        "properties": {
+          "contaId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nome": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "cpfMascarado": {
+            "type": "string"
+          },
+          "papel": {
+            "type": "string",
+            "enum": [
+              "TITULAR",
+              "REPRESENTANTE",
+              "MEMBRO"
+            ]
+          },
+          "concedidoEm": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "concedidoEm",
+          "contaId",
+          "cpfMascarado",
+          "email",
+          "nome",
+          "papel"
+        ]
+      },
+      "PortalAcessosAssociado": {
+        "type": "object",
+        "properties": {
+          "pessoas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClientePessoaComAcesso"
+            }
+          },
+          "convitesPendentes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClienteConvite"
+            }
+          }
+        },
+        "required": [
+          "convitesPendentes",
+          "pessoas"
+        ]
+      },
       "PerfilDisponivel": {
         "type": "object",
         "properties": {
@@ -16450,7 +19532,8 @@
               "UC_CADASTRADA",
               "UC_ALTERADA",
               "DOCUMENTO_ENVIADO",
-              "DOCUMENTO_REMOVIDO"
+              "DOCUMENTO_REMOVIDO",
+              "DOCUMENTO_VISIBILIDADE_CLIENTE"
             ]
           },
           "categoria": {
@@ -17138,6 +20221,549 @@
           "ucNumero"
         ]
       },
+      "ClienteUc": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "concessionaria": {
+            "type": "string",
+            "example": "ENERGISA_MS"
+          },
+          "numero": {
+            "type": "string"
+          },
+          "denominacao": {
+            "type": "string"
+          },
+          "endereco": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "concessionaria",
+          "id",
+          "numero"
+        ]
+      },
+      "ClienteFatura": {
+        "type": "object",
+        "description": "Fatura da concessionária (versão vigente e conferida)",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ucId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ucNumero": {
+            "type": "string"
+          },
+          "competencia": {
+            "type": "string",
+            "example": "2026-10"
+          },
+          "valorConta": {
+            "type": "number"
+          },
+          "vencimento": {
+            "type": "string",
+            "format": "date"
+          },
+          "leituraInicio": {
+            "type": "string",
+            "format": "date"
+          },
+          "leituraFim": {
+            "type": "string",
+            "format": "date"
+          },
+          "consumoKwh": {
+            "type": "number"
+          },
+          "energiaCompensadaKwh": {
+            "type": "number"
+          },
+          "pdfDisponivel": {
+            "type": "boolean",
+            "description": "Há PDF da concessionária (falso na inserção manual)"
+          }
+        },
+        "required": [
+          "competencia",
+          "id",
+          "pdfDisponivel",
+          "ucId",
+          "ucNumero",
+          "valorConta"
+        ]
+      },
+      "ClienteAssociado": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "PF",
+              "PJ"
+            ]
+          },
+          "nome": {
+            "type": "string"
+          },
+          "nomeFantasia": {
+            "type": "string"
+          },
+          "documento": {
+            "type": "string"
+          },
+          "endereco": {
+            "$ref": "#/components/schemas/ClienteEndereco"
+          },
+          "contatos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClienteContato"
+            }
+          },
+          "papel": {
+            "type": "string",
+            "enum": [
+              "TITULAR",
+              "REPRESENTANTE",
+              "MEMBRO"
+            ]
+          }
+        },
+        "required": [
+          "contatos",
+          "documento",
+          "endereco",
+          "id",
+          "nome",
+          "papel",
+          "tipo"
+        ]
+      },
+      "ClienteConta": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nome": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "cpfMascarado": {
+            "type": "string",
+            "example": "***.456.789-**"
+          },
+          "termosVersaoAceita": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "termosPendentes": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "cpfMascarado",
+          "email",
+          "id",
+          "nome",
+          "termosPendentes"
+        ]
+      },
+      "ClienteContato": {
+        "type": "object",
+        "properties": {
+          "nome": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "telefone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "nome"
+        ]
+      },
+      "ClienteEndereco": {
+        "type": "object",
+        "properties": {
+          "cep": {
+            "type": "string"
+          },
+          "logradouro": {
+            "type": "string"
+          },
+          "numero": {
+            "type": "string"
+          },
+          "complemento": {
+            "type": "string"
+          },
+          "bairro": {
+            "type": "string"
+          },
+          "cidade": {
+            "type": "string"
+          },
+          "uf": {
+            "type": "string"
+          }
+        }
+      },
+      "ClienteMeusDados": {
+        "type": "object",
+        "properties": {
+          "conta": {
+            "$ref": "#/components/schemas/ClienteConta"
+          },
+          "associado": {
+            "$ref": "#/components/schemas/ClienteAssociado",
+            "description": "Associado ativo; vazio enquanto não escolhido"
+          },
+          "associados": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClienteAcessoAssociado"
+            }
+          }
+        },
+        "required": [
+          "associados",
+          "conta"
+        ]
+      },
+      "ClienteEnergia": {
+        "type": "object",
+        "properties": {
+          "competencias": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClienteEnergiaCompetencia"
+            }
+          },
+          "pendentesModuloGeracao": {
+            "type": "array",
+            "description": "Informações que dependem do módulo de geração, ainda não entregue (RN-APP-03)",
+            "example": [
+              "creditos",
+              "saldo",
+              "geracao"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "competencias",
+          "pendentesModuloGeracao"
+        ]
+      },
+      "ClienteEnergiaCompetencia": {
+        "type": "object",
+        "properties": {
+          "ucId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ucNumero": {
+            "type": "string"
+          },
+          "competencia": {
+            "type": "string",
+            "example": "2026-10"
+          },
+          "consumoKwh": {
+            "type": "number"
+          },
+          "energiaCompensadaKwh": {
+            "type": "number",
+            "description": "Energia compensada (injetada) na fatura da concessionária"
+          },
+          "origem": {
+            "type": "string",
+            "example": "FATURA_CONCESSIONARIA"
+          },
+          "atualizadoEm": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Quando o dado foi conferido"
+          }
+        },
+        "required": [
+          "atualizadoEm",
+          "competencia",
+          "origem",
+          "ucId",
+          "ucNumero"
+        ]
+      },
+      "ClienteDocumento": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tipo": {
+            "type": "string",
+            "example": "CONTRATO_SOCIAL"
+          },
+          "descricao": {
+            "type": "string"
+          },
+          "nomeArquivo": {
+            "type": "string"
+          },
+          "formato": {
+            "type": "string",
+            "example": "PDF"
+          },
+          "tamanho": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "enviadoEm": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "enviadoEm",
+          "formato",
+          "id",
+          "nomeArquivo",
+          "tamanho",
+          "tipo"
+        ]
+      },
+      "ClienteContrato": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "ADESAO",
+              "ADITIVO",
+              "CANCELAMENTO"
+            ]
+          },
+          "modelo": {
+            "type": "string"
+          },
+          "situacao": {
+            "type": "string",
+            "enum": [
+              "AGUARDANDO",
+              "PARCIAL",
+              "ASSINADO",
+              "RECUSADO",
+              "CANCELADO"
+            ]
+          },
+          "enviadoEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "concluidoEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "canceladoEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ucs": {
+            "type": "array",
+            "description": "Números das UCs do contrato",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "modelo",
+          "situacao",
+          "tipo",
+          "ucs"
+        ]
+      },
+      "ClienteContratoDetalhe": {
+        "type": "object",
+        "properties": {
+          "contrato": {
+            "$ref": "#/components/schemas/ClienteContrato"
+          },
+          "historico": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClienteEventoContrato"
+            }
+          }
+        },
+        "required": [
+          "contrato",
+          "historico"
+        ]
+      },
+      "ClienteEventoContrato": {
+        "type": "object",
+        "properties": {
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "ENVIADO",
+              "ASSINADO",
+              "RECUSADO",
+              "CONCLUIDO",
+              "CANCELADO"
+            ]
+          },
+          "ocorridoEm": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "ocorridoEm",
+          "tipo"
+        ]
+      },
+      "ClienteCobranca": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "codigo": {
+            "type": "string",
+            "example": "COB-000123"
+          },
+          "ucId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ucNumero": {
+            "type": "string"
+          },
+          "competencia": {
+            "type": "string",
+            "example": "2026-10"
+          },
+          "situacao": {
+            "type": "string",
+            "description": "Situação financeira atualizada pela Solução 360",
+            "enum": [
+              "AGUARDANDO",
+              "VENCIDA",
+              "PARCIAL",
+              "PAGA",
+              "RENEGOCIADA",
+              "CANCELADA"
+            ]
+          },
+          "valor": {
+            "type": "number"
+          },
+          "vencimento": {
+            "type": "string",
+            "format": "date"
+          },
+          "energiaKwh": {
+            "type": "number"
+          },
+          "linhaDigitavel": {
+            "type": "string",
+            "description": "Só enquanto a cobrança pode ser paga"
+          },
+          "codigoBarras": {
+            "type": "string",
+            "description": "Só enquanto a cobrança pode ser paga"
+          },
+          "pixCopiaCola": {
+            "type": "string",
+            "description": "Pix copia e cola; só enquanto a cobrança pode ser paga"
+          },
+          "boletoDisponivel": {
+            "type": "boolean",
+            "description": "O PDF do boleto pode ser baixado"
+          },
+          "valorPago": {
+            "type": "number"
+          },
+          "dataPagamento": {
+            "type": "string",
+            "format": "date"
+          },
+          "faturaSubstituida": {
+            "type": "boolean",
+            "description": "A fatura de origem ganhou segunda via depois da emissão"
+          },
+          "disponibilizadaEm": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "boletoDisponivel",
+          "competencia",
+          "disponibilizadaEm",
+          "energiaKwh",
+          "faturaSubstituida",
+          "id",
+          "situacao",
+          "ucId",
+          "ucNumero",
+          "valor",
+          "vencimento"
+        ]
+      },
+      "ClienteAcessos": {
+        "type": "object",
+        "properties": {
+          "pessoas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClientePessoaComAcesso"
+            }
+          },
+          "convitesPendentes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClienteConvite"
+            }
+          }
+        },
+        "required": [
+          "convitesPendentes",
+          "pessoas"
+        ]
+      },
       "Csrf": {
         "type": "object",
         "properties": {
@@ -17545,10 +21171,19 @@
             ]
           },
           "contatoNumero": {
-            "type": "string"
+            "type": "string",
+            "description": "Número do WhatsApp do contato; vazio nos chamados do app (canal APP)"
           },
           "contatoNome": {
             "type": "string"
+          },
+          "canal": {
+            "type": "string",
+            "description": "WHATSAPP (Cloud API) ou APP (chamado aberto pelo cliente no app/portal)",
+            "enum": [
+              "WHATSAPP",
+              "APP"
+            ]
           },
           "associado": {
             "$ref": "#/components/schemas/AssociadoAtendimento"
@@ -17588,8 +21223,8 @@
           }
         },
         "required": [
+          "canal",
           "codigo",
-          "contatoNumero",
           "emTriagem",
           "etiquetas",
           "id",
@@ -18213,7 +21848,8 @@
               "UC_CADASTRADA",
               "UC_ALTERADA",
               "DOCUMENTO_ENVIADO",
-              "DOCUMENTO_REMOVIDO"
+              "DOCUMENTO_REMOVIDO",
+              "DOCUMENTO_VISIBILIDADE_CLIENTE"
             ]
           },
           "categoria": {
@@ -18280,6 +21916,26 @@
           "importacoes",
           "uc"
         ]
+      }
+    },
+    "securitySchemes": {
+      "sessaoCookie": {
+        "type": "apiKey",
+        "description": "Sessão da API interna, aberta em POST /api/v1/auth/login. Cookie HttpOnly; expira após 30 minutos sem uso.",
+        "name": "EMCONTA_SESSION",
+        "in": "cookie"
+      },
+      "csrf": {
+        "type": "apiKey",
+        "description": "Valor do cookie XSRF-TOKEN (GET /api/v1/auth/csrf), exigido em POST, PUT, PATCH e DELETE da API interna.",
+        "name": "X-XSRF-TOKEN",
+        "in": "header"
+      },
+      "bearerCliente": {
+        "type": "http",
+        "description": "Token de acesso da API do cliente (10 minutos), obtido no login, no código, no convite ou no autocadastro; renove com o refresh token em POST /api/v1/cliente/auth/refresh.",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
       }
     }
   }

@@ -61,6 +61,7 @@ export const ROTULO_ACAO: Record<RegistroHistorico['acao'], string> = {
   UC_ALTERADA: 'Unidade consumidora atualizada',
   DOCUMENTO_ENVIADO: 'Documento enviado',
   DOCUMENTO_REMOVIDO: 'Documento removido',
+  DOCUMENTO_VISIBILIDADE_CLIENTE: 'Visibilidade do documento no app alterada',
 }
 
 export const ROTULO_CATEGORIA: Record<CategoriaHistorico, string> = {

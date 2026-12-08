@@ -63,6 +63,13 @@ const SECOES: Secao[] = [
     permissao: 'configuracoes:consultar',
   },
   {
+    nome: 'termos-app',
+    rotulo: 'Termos do app do cliente',
+    icone: 'chave',
+    rotas: ['termos-app'],
+    permissao: 'portal:publicar-termos',
+  },
+  {
     nome: 'auditoria',
     rotulo: 'Auditoria',
     icone: 'historico',

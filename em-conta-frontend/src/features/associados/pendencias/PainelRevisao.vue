@@ -80,12 +80,18 @@ const resolvida = computed(() => !!p.value?.resolvidaEm)
 const semContato = computed(() => p.value?.regra === 'SEM_MEIO_DE_CONTATO')
 const documentoFaltante = computed(() => p.value?.regra === 'DOCUMENTO_OBRIGATORIO')
 const duplicidade = computed(() => p.value?.categoria === 'DUPLICIDADE')
-/** Resolver com motivo: manual ou documento duplicado (as demais automáticas fecham sozinhas). */
+/**
+ * Resolver com motivo: manual, documento duplicado, revisão de cobrança ou pedido do cliente pelo app (as demais
+ * automáticas fecham sozinhas).
+ */
+const RESOLVIDAS_COM_MOTIVO = ['DOCUMENTO_DUPLICADO', 'REVISAO_COBRANCA', 'ALTERACAO_CLIENTE']
 const resolveComMotivo = computed(
-  () => !!p.value && (!p.value.automatica || p.value.regra === 'DOCUMENTO_DUPLICADO'),
+  () => !!p.value && (!p.value.automatica || RESOLVIDAS_COM_MOTIVO.includes(p.value.regra ?? '')),
 )
 const corrigeDocumento = computed(
-  () => p.value?.categoria === 'DUPLICIDADE' || p.value?.categoria === 'CADASTRO',
+  () =>
+    p.value?.regra !== 'ALTERACAO_CLIENTE' &&
+    (p.value?.categoria === 'DUPLICIDADE' || p.value?.categoria === 'CADASTRO'),
 )
 
 const valor = ref('')

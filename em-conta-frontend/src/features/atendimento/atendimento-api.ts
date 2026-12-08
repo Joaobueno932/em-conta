@@ -567,7 +567,8 @@ export function responsaveis(http: HttpClient) {
 }
 
 /** Telefone do contato como nos quadros: "(67) 99999-0000" no Brasil; de fora, com "+" e o código. */
-export function telefoneContato(numero: string): string {
+export function telefoneContato(numero: string | null | undefined): string {
+  if (!numero) return 'Chamado pelo app'
   const formatado = formatarTelefone(numero)
   if (formatado.startsWith('+55 ')) return formatado.slice(4)
   return formatado === numero ? `+${numero}` : formatado
@@ -575,7 +576,7 @@ export function telefoneContato(numero: string): string {
 
 /** Nome para exibir: perfil do WhatsApp ou o número. */
 export function nomeContato(r: Pick<Resumo, 'contatoNome' | 'contatoNumero'>): string {
-  return r.contatoNome || `+${r.contatoNumero}`
+  return r.contatoNome || (r.contatoNumero ? `+${r.contatoNumero}` : 'Cliente (app)')
 }
 
 export function iniciais(nome: string): string {

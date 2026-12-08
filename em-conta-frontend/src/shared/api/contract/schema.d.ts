@@ -375,6 +375,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/associados/{id}/documentos/{documentoId}/visibilidade-cliente": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Mostrar ou esconder o documento no app/portal do cliente (associados:enviar-documentos)
+         * @description Marca (ou desmarca) o documento como visível ao cliente na API do cliente (`GET /api/v1/cliente/documentos`). Só a visibilidade muda; o arquivo continua o mesmo. A mudança entra no histórico do associado. Documento removido ou de outro associado: 404. Permissão `associados:enviar-documentos`.
+         */
+        put: operations["visibilidadeClienteDocumento"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/associados/{id}/contatos/{contatoId}": {
         parameters: {
             query?: never;
@@ -525,6 +545,90 @@ export interface paths {
         put?: never;
         /** Encerra o vínculo com data e motivo; o registro é mantido (vinculos-usina:encerrar) */
         post: operations["encerrarVinculo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/termos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Termos vigentes do app/portal (portal:publicar-termos)
+         * @description Versão vigente dos termos; 404 enquanto nenhuma foi publicada. Permissão `portal:publicar-termos`.
+         */
+        get: operations["portalTermosVigentes"];
+        put?: never;
+        /**
+         * Publicar nova versão dos termos (portal:publicar-termos)
+         * @description Publica uma versão nova dos termos de uso e da política de privacidade. A partir dela, todas as pessoas precisam aceitar de novo (as rotas de dados respondem `TERMOS_PENDENTES` até o aceite). Permissão `portal:publicar-termos`.
+         */
+        post: operations["portalPublicarTermos"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/associados/{associadoId}/convites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Convidar pessoa para o app/portal (portal:gerenciar-acessos)
+         * @description Convida uma pessoa a acessar o associado pelo app/portal. PF: só TITULAR, com o CPF do associado. PJ: REPRESENTANTE (convida e revoga membros) ou MEMBRO. O link vai para o e-mail da pessoa, vale 7 dias e uma vez; um convite novo para o mesmo e-mail cancela o anterior. Permissão `portal:gerenciar-acessos`.
+         */
+        post: operations["portalConvidar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/associados/{associadoId}/convites/{conviteId}/cancelamento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancelar convite (portal:gerenciar-acessos)
+         * @description Cancela um convite ainda não usado. Permissão `portal:gerenciar-acessos`.
+         */
+        post: operations["portalCancelarConvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/associados/{associadoId}/acessos/{contaId}/revogacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revogar acesso de uma pessoa (portal:gerenciar-acessos)
+         * @description Revoga o acesso da pessoa ao associado e encerra na hora as sessões dela nesse associado (o token de acesso é conferido no banco a cada requisição). Permissão `portal:gerenciar-acessos`.
+         */
+        post: operations["portalRevogarAcesso"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1197,6 +1301,428 @@ export interface paths {
         put?: never;
         /** Aptidão de cada UC do lote (cobrancas:emitir) */
         post: operations["conferirLoteCobrancas"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cliente/termos/aceite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Aceitar os termos vigentes
+         * @description Registra o aceite da versão vigente com data e IP (LGPD). Exigido no primeiro acesso e a cada nova versão: até lá, as rotas de dados respondem 403 `TERMOS_PENDENTES`. A versão informada precisa ser a vigente.
+         */
+        post: operations["clienteAceitarTermos"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cliente/chamados": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Chamados
+         * @description Chamados do associado ativo, do mais recente (até 200), abertos por qualquer pessoa com acesso a ele.Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).
+         */
+        get: operations["clienteChamados"];
+        put?: never;
+        /**
+         * Abrir chamado
+         * @description Abre um chamado com a primeira mensagem (1 a 4096 caracteres). Ele entra na fila do atendimento como AGUARDANDO, canal APP, já ligado ao associado. Um chamado em andamento por associado: com outro aberto, 409 `CHAMADO_EM_ANDAMENTO` (escreva nele).Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).
+         */
+        post: operations["clienteAbrirChamado"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cliente/chamados/{id}/mensagens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Escrever no chamado
+         * @description Nova mensagem do cliente no chamado em andamento. Chamado encerrado é somente leitura: 409 `CHAMADO_ENCERRADO` (abra outro).Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).
+         */
+        post: operations["clienteEscreverNoChamado"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cliente/chamados/{id}/anexos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enviar anexo no chamado
+         * @description Envia um arquivo (imagem, PDF, planilha, áudio ou vídeo, nos formatos e limites do atendimento) com legenda opcional. Tipo, extensão, assinatura do arquivo e tamanho são conferidos antes de gravar. Chamado encerrado: 409.Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).
+         */
+        post: operations["clienteAnexarNoChamado"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cliente/auth/senha": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Trocar a senha
+         * @description Troca a senha com a senha atual. Todas as outras sessões da conta são encerradas e uma sessão nova é devolvida. Senha de 10 a 128 caracteres.
+         */
+        post: operations["clienteAlterarSenha"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cliente/auth/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Renovar a sessão (refresh token rotativo)
+         * @description Troca o refresh token por um par novo (token de acesso e refresh). Pública: use mesmo com o token de acesso expirado. O refresh usado deixa de valer. Reapresentar um refresh já trocado encerra a sessão inteira (sinal de roubo) e devolve 401. Conta bloqueada ou acesso revogado também encerram.
+         */
+        post: operations["clienteRenovarSessao"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cliente/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sair (revogar a sessão)
+         * @description Revoga o refresh token e todas as renovações dele. Pública e idempotente: token desconhecido também responde 204. O token de acesso já emitido expira sozinho em poucos minutos.
+         */
+        post: operations["clienteSair"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cliente/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Entrar com e-mail ou CPF e senha
+         * @description Autentica a pessoa pelo e-mail ou CPF da conta e a senha. Pública (sem token).
+         *
+         *     - Com acesso a um só associado, ele já vem ativo no token; com vários, `associadoAtivo` vem vazio e a pessoa escolhe em `POST /api/v1/cliente/auth/associado-ativo`.
+         *     - Com `termosPendentes`, só autenticação, termos e "meus dados" funcionam até o aceite.
+         *     - A resposta de erro é a mesma para pessoa inexistente, senha errada ou conta bloqueada.
+         *     - Limite: 5 tentativas por e-mail/CPF e 20 por IP a cada 15 minutos; depois, 429 com `Retry-After`.
+         */
+        post: operations["clienteLogin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cliente/auth/convites/consulta": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ver o convite antes de aceitar
+         * @description Mostra nome, e-mail, CPF mascarado e papel do convite, sem consumi-lo. Pública. O token vem no fragmento do link (após `#`), por isso vai no corpo e nunca na URL. Limite: 30 por IP a cada 15 minutos.
+         */
+        post: operations["clienteConsultarConvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cliente/auth/convites/aceitacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Aceitar o convite e entrar
+         * @description Cria a conta da pessoa convidada (com a senha e o aceite da versão vigente dos termos) e concede o acesso ao associado com o papel do convite. Quem já tem conta com o mesmo CPF e e-mail informa a senha dela. O convite vale uma vez. Pública.
+         */
+        post: operations["clienteAceitarConvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cliente/auth/codigo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pedir código de acesso por e-mail
+         * @description Envia um código de 6 dígitos, de uso único e válido por 10 minutos, ao e-mail da conta. Pública.
+         *
+         *     A resposta é sempre 200 com o mesmo formato, exista a pessoa ou não: `destinoMascarado` é fictício e estável quando não há conta, para não revelar quem é cliente. Limite: 5 pedidos por e-mail/CPF e 20 por IP a cada 15 minutos.
+         */
+        post: operations["clientePedirCodigo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cliente/auth/codigo/verificacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Entrar com o código recebido
+         * @description Confere o código da solicitação e abre a sessão. Pública. O código vale uma vez, por 10 minutos e até 3 tentativas; depois disso é preciso pedir outro.
+         */
+        post: operations["clienteEntrarComCodigo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cliente/auth/autocadastro": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Autocadastro: pedir código pelo CPF/CNPJ do associado
+         * @description Primeiro passo do autocadastro. A pessoa informa o CPF/CNPJ do associado; o código vai SÓ para o e-mail já cadastrado no associado (ela nunca informa o destino). Pública.
+         *
+         *     A resposta é sempre 200 com a mesma mensagem e um destino mascarado, exista o cadastro ou não. Sem e-mail cadastrado, nada é enviado e o acesso só sai por convite da equipe. Limite: 5 por documento e 20 por IP a cada 15 minutos.
+         */
+        post: operations["clienteIniciarAutocadastro"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cliente/auth/autocadastro/verificacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Autocadastro: conferir o código
+         * @description Segundo passo: confere o código e devolve um token de cadastro de uso único, válido por 30 minutos, para concluir o cadastro. Pública. Até 3 tentativas por código.
+         */
+        post: operations["clienteVerificarAutocadastro"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cliente/auth/autocadastro/conclusao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Autocadastro: criar a conta e entrar
+         * @description Último passo: nome, e-mail, CPF e senha da pessoa, com o aceite da versão vigente dos termos. Pública (o token de cadastro autoriza).
+         *
+         *     - Associado PF: o CPF precisa ser o do associado; a pessoa vira TITULAR.
+         *     - Associado PJ: a pessoa vira REPRESENTANTE e pode convidar membros.
+         *     - Quem já tem conta (mesmo CPF e e-mail) informa a senha dela e o acesso é juntado à conta.
+         *     - CPF de uma conta com e-mail de outra: 409 `CONTA_CONFLITANTE` (a equipe resolve).
+         */
+        post: operations["clienteConcluirAutocadastro"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cliente/auth/associado-ativo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Escolher o associado ativo
+         * @description Para quem tem acesso a mais de um associado: escolhe qual acompanhar e recebe tokens novos (o refresh informado é consumido). Exige token de acesso. O associado precisa estar entre os acessos ativos da pessoa; caso contrário, 404.
+         */
+        post: operations["clienteEscolherAssociado"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cliente/alteracoes-cadastrais": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pedidos de alteração cadastral
+         * @description Pedidos de alteração do cadastro do associado ativo (até 100, do mais recente), com o valor atual e o pedido de cada campo e a situação: EM_ANALISE até a equipe resolver a pendência.Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).
+         */
+        get: operations["clienteAlteracoesCadastrais"];
+        put?: never;
+        /**
+         * Pedir alteração cadastral
+         * @description Pede a alteração de nome, nome fantasia, e-mail, telefone ou endereço do associado (RN-APP-06). Nada muda no cadastro: o pedido vira uma pendência CADASTRO para a equipe, com o valor atual e o pedido de cada campo, e fica na trilha da pessoa. Campos iguais aos do cadastro são ignorados; se nenhum mudar, 400.Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).
+         */
+        post: operations["clientePedirAlteracaoCadastral"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cliente/acessos/{contaId}/revogacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revogar acesso de um membro (representante)
+         * @description Revoga o acesso de um MEMBRO ao associado ativo e encerra as sessões dele nesse associado. O acesso de titular e representantes só a equipe revoga (403 `REVOGACAO_RESERVADA`).Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).
+         */
+        post: operations["clienteRevogarAcesso"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cliente/acessos/convites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Convidar pessoa (representante)
+         * @description O representante convida outra pessoa da empresa como MEMBRO: nome, e-mail e CPF próprios. O link vai para o e-mail informado, vale 7 dias e uma vez. Um convite novo para o mesmo e-mail cancela o anterior.Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).
+         */
+        post: operations["clienteConvidarPessoa"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cliente/acessos/convites/{conviteId}/cancelamento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancelar convite (representante)
+         * @description Cancela um convite ainda não usado do associado ativo. Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).
+         */
+        post: operations["clienteCancelarConvite"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2098,6 +2624,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/portal/associados/{associadoId}/trilha": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Trilha da API do cliente no associado (portal:gerenciar-acessos)
+         * @description O que as pessoas fizeram pelo app/portal neste associado (login, downloads, chamados, pedidos, convites), das 200 mais recentes. Sem senha, token, código ou documento completo. Permissão `portal:gerenciar-acessos`.
+         */
+        get: operations["portalTrilhaAssociado"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/associados/{associadoId}/acessos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pessoas com acesso e convites do associado (portal:gerenciar-acessos)
+         * @description Pessoas (contas do app/portal) com acesso ativo ao associado, com papel e data, e os convites ainda não usados. Permissão `portal:gerenciar-acessos`.
+         */
+        get: operations["portalAcessosAssociado"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/perfis": {
         parameters: {
             query?: never;
@@ -2617,6 +3183,366 @@ export interface paths {
         };
         /** Base de cálculo e aptidão para gerar a cobrança de uma UC (cobrancas:emitir) */
         get: operations["contextoCobranca"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cliente/ucs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Unidades consumidoras
+         * @description UCs do associado ativo. Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).
+         */
+        get: operations["clienteUcs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cliente/ucs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Unidade consumidora
+         * @description Uma UC do associado ativo; de outro associado, 404. Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).
+         */
+        get: operations["clienteUc"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cliente/termos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Termos de uso e política de privacidade vigentes
+         * @description Versão vigente dos termos de uso e da política de privacidade (LGPD), para exibir antes do aceite. Pública. Enquanto não houver texto publicado pela equipe, 404 e nenhuma conta pode ser criada.
+         */
+        get: operations["clienteTermos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cliente/faturas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Faturas da concessionária
+         * @description Faturas da concessionária das UCs do associado ativo: só a versão vigente e já conferida pela equipe, da mais recente. Filtro opcional por UC.Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).
+         */
+        get: operations["clienteFaturas"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cliente/faturas/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * PDF da fatura da concessionária
+         * @description Arquivo original da fatura (PDF), em streaming. Só de fatura vigente e conferida do associado ativo; fatura inserida à mão não tem PDF (404). O download fica na trilha da conta.Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).
+         */
+        get: operations["clientePdfFatura"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cliente/eu": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Meus dados
+         * @description A conta da pessoa (nome, e-mail, CPF mascarado, situação dos termos), a lista de associados que ela acompanha e, se houver associado ativo, os dados dele (nome, documento, endereço, contatos) e o papel da pessoa nele. Funciona com termos pendentes e sem associado ativo.
+         */
+        get: operations["clienteMeusDados"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cliente/energia": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dados energéticos
+         * @description Consumo e energia compensada por UC e competência, vindos das faturas da concessionária conferidas, com a origem e quando foram atualizados (RN-APP-03). Créditos, saldo e geração dependem do módulo de geração, ainda não entregue, e vêm listados em `pendentesModuloGeracao`. Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).
+         */
+        get: operations["clienteEnergia"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cliente/documentos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Documentos autorizados
+         * @description Documentos do associado que a equipe marcou como visíveis ao cliente (os demais documentos do cadastro não aparecem).Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).
+         */
+        get: operations["clienteDocumentos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cliente/documentos/{id}/arquivo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Arquivo de um documento autorizado
+         * @description Arquivo (PDF, JPG ou PNG) de um documento visível do associado ativo, em streaming e como anexo. O download fica na trilha da conta.Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).
+         */
+        get: operations["clienteArquivoDocumento"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cliente/contratos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Contratos
+         * @description Contratos do associado ativo já enviados para assinatura (rascunhos internos ficam de fora), com a situação atual.Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).
+         */
+        get: operations["clienteContratos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cliente/contratos/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Contrato com histórico
+         * @description Contrato e o histórico pertinente ao cliente: envio, assinaturas, recusa, conclusão e cancelamento (lembretes e falhas internas ficam de fora).Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).
+         */
+        get: operations["clienteContrato"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cliente/contratos/{id}/documento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * PDF do contrato
+         * @description PDF gerado do contrato do associado ativo. O download fica na trilha da conta. Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).
+         */
+        get: operations["clienteDocumentoContrato"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cliente/cobrancas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cobranças
+         * @description Cobranças do associado ativo que a equipe disponibilizou. Nunca aparecem as em processamento, com falha ou com emissão incerta (podem não ter boleto válido). Linha digitável, código de barras, Pix e PDF só enquanto a cobrança pode ser paga (AGUARDANDO, VENCIDA ou PARCIAL); a situação é a atualizada pela Solução 360.Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).
+         */
+        get: operations["clienteCobrancas"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cliente/cobrancas/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cobrança
+         * @description Uma cobrança visível do associado ativo (mesmas regras da lista); senão, 404. Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).
+         */
+        get: operations["clienteCobranca"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cliente/cobrancas/{id}/boleto": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * PDF do boleto
+         * @description PDF do boleto, obtido na Solução 360 na hora. Só de cobrança visível e ainda pagável do associado ativo (senão, 404). Solução 360 fora do ar: 503 `S360_INDISPONIVEL`. O download fica na trilha da conta.Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).
+         */
+        get: operations["clienteBoleto"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cliente/chamados/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Chamado com mensagens
+         * @description O chamado e as mensagens visíveis ao cliente: as dele e as respostas da equipe (notas internas nunca aparecem). Chamado de outro associado: 404.Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).
+         */
+        get: operations["clienteChamado"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cliente/chamados/{id}/anexos/{anexoId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Baixar anexo do chamado
+         * @description Arquivo de um anexo do chamado (do cliente ou da equipe), em streaming e como anexo, com tipo fixo e `nosniff`. Anexo de outro chamado ou associado: 404.Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).
+         */
+        get: operations["clienteArquivoAnexoChamado"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cliente/acessos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pessoas com acesso ao associado
+         * @description Pessoas com acesso ao associado ativo e convites pendentes. Só o REPRESENTANTE do associado PJ (os demais: 403 `SOMENTE_REPRESENTANTE`).Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).
+         */
+        get: operations["clienteAcessos"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3782,6 +4708,9 @@ export interface components {
             /** @enum {string} */
             modelo?: "ASSOCIACAO" | "LOCACAO" | "AUTOCONSUMO" | "VAREJO";
         };
+        VisibilidadeClienteRequest: {
+            visivel: boolean;
+        };
         EdicaoContatoRequest: {
             /** Format: int64 */
             versao: number;
@@ -3914,6 +4843,44 @@ export interface components {
              */
             fim: string;
             motivo: string;
+        };
+        PortalPublicarTermosRequest: {
+            /** @description Texto completo (termos de uso e política de privacidade) */
+            texto: string;
+        };
+        ClienteTermos: {
+            /** Format: int32 */
+            versao: number;
+            texto: string;
+            /** Format: date-time */
+            publicadaEm: string;
+        };
+        PortalNovoConviteRequest: {
+            nome: string;
+            email: string;
+            /** @description CPF da pessoa (no PF, o do próprio associado) */
+            cpf: string;
+            /** @enum {string} */
+            papel: "TITULAR" | "REPRESENTANTE" | "MEMBRO";
+        };
+        ClienteConvite: {
+            /** Format: int64 */
+            id: number;
+            nome: string;
+            email: string;
+            /** @example ***.456.789-** */
+            cpfMascarado: string;
+            /** @enum {string} */
+            papel: "TITULAR" | "REPRESENTANTE" | "MEMBRO";
+            /** Format: date-time */
+            criadoEm: string;
+            /** Format: date-time */
+            expiraEm: string;
+        };
+        PortalConviteCriado: {
+            convite: components["schemas"]["ClienteConvite"];
+            /** @description O e-mail com o link saiu (falso: SMTP indisponível) */
+            emailEnviado: boolean;
         };
         NovaPendenciaRequest: {
             /** Format: int64 */
@@ -4626,6 +5593,204 @@ export interface components {
             /** Format: int64 */
             cobrancaExistenteId?: number;
         };
+        ClienteAceiteTermosRequest: {
+            /** Format: int32 */
+            versao: number;
+        };
+        ClienteNovoChamadoRequest: {
+            /** @description Descrição; 1 a 4096 caracteres */
+            texto: string;
+        };
+        ClienteAnexo: {
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            categoria: "IMAGEM" | "DOCUMENTO" | "AUDIO" | "VIDEO";
+            mime?: string;
+            nome?: string;
+            /** Format: int64 */
+            tamanho?: number;
+        };
+        ClienteChamado: {
+            /** Format: int64 */
+            id: number;
+            /** @example ATD-000123 */
+            protocolo: string;
+            /**
+             * @description AGUARDANDO: na fila da equipe
+             * @enum {string}
+             */
+            situacao: "AGUARDANDO" | "EM_ATENDIMENTO" | "ENCERRADO";
+            /** Format: date-time */
+            abertoEm: string;
+            /** Format: date-time */
+            encerradoEm?: string;
+            /** Format: date-time */
+            ultimaMensagemEm?: string;
+            /** @description Início da primeira mensagem */
+            resumo?: string;
+            /** @description Nome de quem abriu */
+            abertoPor?: string;
+        };
+        ClienteChamadoDetalhe: {
+            chamado: components["schemas"]["ClienteChamado"];
+            mensagens: components["schemas"]["ClienteMensagem"][];
+        };
+        ClienteMensagem: {
+            /** Format: int64 */
+            id: number;
+            /**
+             * @description ENTRADA: do cliente
+             * @enum {string}
+             */
+            direcao: "ENTRADA" | "SAIDA";
+            tipo: string;
+            texto?: string;
+            /** Format: date-time */
+            criadaEm: string;
+            /** @description Nome da pessoa (cliente) ou "Equipe Em Conta" */
+            autor: string;
+            anexo?: components["schemas"]["ClienteAnexo"];
+        };
+        ClienteMensagemRequest: {
+            texto: string;
+        };
+        ClienteSenhaRequest: {
+            senhaAtual: string;
+            /** @description 10 a 128 caracteres */
+            novaSenha: string;
+        };
+        ClienteAcessoAssociado: {
+            /** Format: int64 */
+            associadoId: number;
+            nome: string;
+            /** @example 12.***.***\/0001-** */
+            documentoMascarado: string;
+            /** @enum {string} */
+            papel: "TITULAR" | "REPRESENTANTE" | "MEMBRO";
+        };
+        /** @description Tokens da sessão. Guarde o refresh token em armazenamento seguro. */
+        ClienteSessao: {
+            /** @description JWT de acesso, curto; vai em Authorization: Bearer */
+            tokenAcesso: string;
+            /** Format: date-time */
+            acessoExpiraEm: string;
+            /** @description Opaco, rotativo: cada renovação devolve outro */
+            refreshToken: string;
+            /** Format: date-time */
+            refreshExpiraEm: string;
+            /**
+             * Format: int64
+             * @description Associado ativo; vazio quando a pessoa tem vários e ainda não escolheu
+             */
+            associadoAtivo?: number;
+            associados: components["schemas"]["ClienteAcessoAssociado"][];
+            /** @description Termos vigentes ainda não aceitos (aceite antes de seguir) */
+            termosPendentes: boolean;
+        };
+        ClienteRefreshRequest: {
+            refreshToken: string;
+        };
+        ClienteLoginRequest: {
+            /**
+             * @description E-mail ou CPF da pessoa
+             * @example maria@exemplo.com
+             */
+            login: string;
+            /** @example uma senha longa e só minha */
+            senha: string;
+        };
+        ClienteConviteConsultaRequest: {
+            /** @description Token do link do convite */
+            token: string;
+        };
+        ClienteConviteAceiteRequest: {
+            token: string;
+            /** @description Senha nova; se a pessoa já tem conta, a senha dela */
+            senha: string;
+            /** Format: int32 */
+            termosVersao: number;
+        };
+        ClienteCodigoRequest: {
+            /** @description E-mail ou CPF da pessoa */
+            login: string;
+        };
+        ClienteCodigoSolicitado: {
+            /** @description Id da solicitação, usado na verificação do código */
+            solicitacao: string;
+            /** @enum {string} */
+            meio: "EMAIL" | "WHATSAPP";
+            /** @example m***@e***.com */
+            destinoMascarado: string;
+            /** @example Se houver cadastro, enviamos um código para o contato registrado. */
+            mensagem: string;
+        };
+        ClienteVerificacaoCodigoRequest: {
+            solicitacao: string;
+            /** @example 123456 */
+            codigo: string;
+        };
+        ClienteAutocadastroRequest: {
+            /**
+             * @description CPF ou CNPJ do associado
+             * @example 12.345.678/0001-95
+             */
+            documento: string;
+        };
+        ClienteTokenCadastro: {
+            /** @description Uso único; vale por pouco tempo */
+            tokenCadastro: string;
+            /** Format: date-time */
+            expiraEm: string;
+        };
+        ClienteConclusaoCadastroRequest: {
+            tokenCadastro: string;
+            nome: string;
+            email: string;
+            cpf: string;
+            /** @description Senha nova; se a pessoa já tem conta, a senha dela */
+            senha: string;
+            /**
+             * Format: int32
+             * @description Versão vigente dos termos, lida e aceita
+             */
+            termosVersao: number;
+        };
+        ClienteAssociadoAtivoRequest: {
+            /** Format: int64 */
+            associadoId: number;
+            /** @description Refresh token atual; é trocado por um novo */
+            refreshToken: string;
+        };
+        ClienteAlteracaoCadastralRequest: {
+            /** @description Campo → valor pedido. Campos: NOME, NOME_FANTASIA, EMAIL, TELEFONE, ENDERECO_CEP, ENDERECO_LOGRADOURO, ENDERECO_NUMERO, ENDERECO_COMPLEMENTO, ENDERECO_BAIRRO, ENDERECO_CIDADE, ENDERECO_UF */
+            alteracoes: {
+                [key: string]: string;
+            };
+            /** @description Até 500 caracteres */
+            observacao?: string;
+        };
+        ClienteAlteracaoCadastral: {
+            /** Format: int64 */
+            id: number;
+            alteracoes: components["schemas"]["ClienteAlteracaoCampo"][];
+            observacao?: string;
+            /** @enum {string} */
+            situacao: "EM_ANALISE" | "CONCLUIDO";
+            /** Format: date-time */
+            criadoEm: string;
+            solicitadoPor: string;
+        };
+        ClienteAlteracaoCampo: {
+            campo: string;
+            valorAtual?: string;
+            valorPedido?: string;
+        };
+        ClienteNovoConviteRequest: {
+            nome: string;
+            email: string;
+            cpf: string;
+        };
         ValidacaoTokenRequest: {
             token: string;
             /** @enum {string} */
@@ -4815,6 +5980,8 @@ export interface components {
              * @description Enviar de volta na remoção
              */
             versao: number;
+            /** @description Visível ao cliente no app/portal (marcado pela equipe) */
+            visivelCliente?: boolean;
         };
         VersaoRequest: {
             /** Format: int64 */
@@ -5111,6 +6278,33 @@ export interface components {
             vencimento: string;
             valor: number;
         };
+        PortalRegistroTrilha: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            contaId?: number;
+            /** @example BOLETO_BAIXADO */
+            acao: string;
+            referencia?: string;
+            detalhe?: string;
+            /** Format: date-time */
+            ocorridoEm: string;
+        };
+        ClientePessoaComAcesso: {
+            /** Format: int64 */
+            contaId: number;
+            nome: string;
+            email: string;
+            cpfMascarado: string;
+            /** @enum {string} */
+            papel: "TITULAR" | "REPRESENTANTE" | "MEMBRO";
+            /** Format: date-time */
+            concedidoEm: string;
+        };
+        PortalAcessosAssociado: {
+            pessoas: components["schemas"]["ClientePessoaComAcesso"][];
+            convitesPendentes: components["schemas"]["ClienteConvite"][];
+        };
         PerfilDisponivel: {
             /** @enum {string} */
             codigo: "ADMINISTRADOR";
@@ -5298,7 +6492,7 @@ export interface components {
             ocorridoEm: string;
             associado: components["schemas"]["AssociadoReferencia"];
             /** @enum {string} */
-            acao: "ASSOCIADO_CADASTRADO" | "ASSOCIADO_ALTERADO" | "CONTATO_ADICIONADO" | "CONTATO_ALTERADO" | "CONTATO_REMOVIDO" | "UC_CADASTRADA" | "UC_ALTERADA" | "DOCUMENTO_ENVIADO" | "DOCUMENTO_REMOVIDO";
+            acao: "ASSOCIADO_CADASTRADO" | "ASSOCIADO_ALTERADO" | "CONTATO_ADICIONADO" | "CONTATO_ALTERADO" | "CONTATO_REMOVIDO" | "UC_CADASTRADA" | "UC_ALTERADA" | "DOCUMENTO_ENVIADO" | "DOCUMENTO_REMOVIDO" | "DOCUMENTO_VISIBILIDADE_CLIENTE";
             /** @enum {string} */
             categoria: "CADASTRO" | "CONTATOS" | "UNIDADES_CONSUMIDORAS" | "DOCUMENTOS";
             /** Format: int64 */
@@ -5529,6 +6723,189 @@ export interface components {
             /** Format: int64 */
             faturaId: number;
         };
+        ClienteUc: {
+            /** Format: int64 */
+            id: number;
+            /** @example ENERGISA_MS */
+            concessionaria: string;
+            numero: string;
+            denominacao?: string;
+            endereco?: string;
+        };
+        /** @description Fatura da concessionária (versão vigente e conferida) */
+        ClienteFatura: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            ucId: number;
+            ucNumero: string;
+            /** @example 2026-10 */
+            competencia: string;
+            valorConta: number;
+            /** Format: date */
+            vencimento?: string;
+            /** Format: date */
+            leituraInicio?: string;
+            /** Format: date */
+            leituraFim?: string;
+            consumoKwh?: number;
+            energiaCompensadaKwh?: number;
+            /** @description Há PDF da concessionária (falso na inserção manual) */
+            pdfDisponivel: boolean;
+        };
+        ClienteAssociado: {
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            tipo: "PF" | "PJ";
+            nome: string;
+            nomeFantasia?: string;
+            documento: string;
+            endereco: components["schemas"]["ClienteEndereco"];
+            contatos: components["schemas"]["ClienteContato"][];
+            /** @enum {string} */
+            papel: "TITULAR" | "REPRESENTANTE" | "MEMBRO";
+        };
+        ClienteConta: {
+            /** Format: int64 */
+            id: number;
+            nome: string;
+            email: string;
+            /** @example ***.456.789-** */
+            cpfMascarado: string;
+            /** Format: int32 */
+            termosVersaoAceita?: number;
+            termosPendentes: boolean;
+        };
+        ClienteContato: {
+            nome: string;
+            email?: string;
+            telefone?: string;
+        };
+        ClienteEndereco: {
+            cep?: string;
+            logradouro?: string;
+            numero?: string;
+            complemento?: string;
+            bairro?: string;
+            cidade?: string;
+            uf?: string;
+        };
+        ClienteMeusDados: {
+            conta: components["schemas"]["ClienteConta"];
+            /** @description Associado ativo; vazio enquanto não escolhido */
+            associado?: components["schemas"]["ClienteAssociado"];
+            associados: components["schemas"]["ClienteAcessoAssociado"][];
+        };
+        ClienteEnergia: {
+            competencias: components["schemas"]["ClienteEnergiaCompetencia"][];
+            /**
+             * @description Informações que dependem do módulo de geração, ainda não entregue (RN-APP-03)
+             * @example [
+             *       "creditos",
+             *       "saldo",
+             *       "geracao"
+             *     ]
+             */
+            pendentesModuloGeracao: string[];
+        };
+        ClienteEnergiaCompetencia: {
+            /** Format: int64 */
+            ucId: number;
+            ucNumero: string;
+            /** @example 2026-10 */
+            competencia: string;
+            consumoKwh?: number;
+            /** @description Energia compensada (injetada) na fatura da concessionária */
+            energiaCompensadaKwh?: number;
+            /** @example FATURA_CONCESSIONARIA */
+            origem: string;
+            /**
+             * Format: date-time
+             * @description Quando o dado foi conferido
+             */
+            atualizadoEm: string;
+        };
+        ClienteDocumento: {
+            /** Format: int64 */
+            id: number;
+            /** @example CONTRATO_SOCIAL */
+            tipo: string;
+            descricao?: string;
+            nomeArquivo: string;
+            /** @example PDF */
+            formato: string;
+            /** Format: int64 */
+            tamanho: number;
+            /** Format: date-time */
+            enviadoEm: string;
+        };
+        ClienteContrato: {
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            tipo: "ADESAO" | "ADITIVO" | "CANCELAMENTO";
+            modelo: string;
+            /** @enum {string} */
+            situacao: "AGUARDANDO" | "PARCIAL" | "ASSINADO" | "RECUSADO" | "CANCELADO";
+            /** Format: date-time */
+            enviadoEm?: string;
+            /** Format: date-time */
+            concluidoEm?: string;
+            /** Format: date-time */
+            canceladoEm?: string;
+            /** @description Números das UCs do contrato */
+            ucs: string[];
+        };
+        ClienteContratoDetalhe: {
+            contrato: components["schemas"]["ClienteContrato"];
+            historico: components["schemas"]["ClienteEventoContrato"][];
+        };
+        ClienteEventoContrato: {
+            /** @enum {string} */
+            tipo: "ENVIADO" | "ASSINADO" | "RECUSADO" | "CONCLUIDO" | "CANCELADO";
+            /** Format: date-time */
+            ocorridoEm: string;
+        };
+        ClienteCobranca: {
+            /** Format: int64 */
+            id: number;
+            /** @example COB-000123 */
+            codigo?: string;
+            /** Format: int64 */
+            ucId: number;
+            ucNumero: string;
+            /** @example 2026-10 */
+            competencia: string;
+            /**
+             * @description Situação financeira atualizada pela Solução 360
+             * @enum {string}
+             */
+            situacao: "AGUARDANDO" | "VENCIDA" | "PARCIAL" | "PAGA" | "RENEGOCIADA" | "CANCELADA";
+            valor: number;
+            /** Format: date */
+            vencimento: string;
+            energiaKwh: number;
+            /** @description Só enquanto a cobrança pode ser paga */
+            linhaDigitavel?: string;
+            /** @description Só enquanto a cobrança pode ser paga */
+            codigoBarras?: string;
+            /** @description Pix copia e cola; só enquanto a cobrança pode ser paga */
+            pixCopiaCola?: string;
+            /** @description O PDF do boleto pode ser baixado */
+            boletoDisponivel: boolean;
+            valorPago?: number;
+            /** Format: date */
+            dataPagamento?: string;
+            /** @description A fatura de origem ganhou segunda via depois da emissão */
+            faturaSubstituida: boolean;
+            /** Format: date-time */
+            disponibilizadaEm: string;
+        };
+        ClienteAcessos: {
+            pessoas: components["schemas"]["ClientePessoaComAcesso"][];
+            convitesPendentes: components["schemas"]["ClienteConvite"][];
+        };
         Csrf: {
             /** @example X-XSRF-TOKEN */
             cabecalho: string;
@@ -5675,8 +7052,14 @@ export interface components {
             codigo: string;
             /** @enum {string} */
             situacao: "AGUARDANDO" | "EM_ATENDIMENTO" | "ENCERRADO";
-            contatoNumero: string;
+            /** @description Número do WhatsApp do contato; vazio nos chamados do app (canal APP) */
+            contatoNumero?: string;
             contatoNome?: string;
+            /**
+             * @description WHATSAPP (Cloud API) ou APP (chamado aberto pelo cliente no app/portal)
+             * @enum {string}
+             */
+            canal: "WHATSAPP" | "APP";
             associado?: components["schemas"]["AssociadoAtendimento"];
             responsavel?: components["schemas"]["UsuarioAtendimento"];
             /** Format: date-time */
@@ -5911,7 +7294,7 @@ export interface components {
             /** Format: date-time */
             ocorridoEm: string;
             /** @enum {string} */
-            acao: "ASSOCIADO_CADASTRADO" | "ASSOCIADO_ALTERADO" | "CONTATO_ADICIONADO" | "CONTATO_ALTERADO" | "CONTATO_REMOVIDO" | "UC_CADASTRADA" | "UC_ALTERADA" | "DOCUMENTO_ENVIADO" | "DOCUMENTO_REMOVIDO";
+            acao: "ASSOCIADO_CADASTRADO" | "ASSOCIADO_ALTERADO" | "CONTATO_ADICIONADO" | "CONTATO_ALTERADO" | "CONTATO_REMOVIDO" | "UC_CADASTRADA" | "UC_ALTERADA" | "DOCUMENTO_ENVIADO" | "DOCUMENTO_REMOVIDO" | "DOCUMENTO_VISIBILIDADE_CLIENTE";
             /** @enum {string} */
             categoria: "CADASTRO" | "CONTATOS" | "UNIDADES_CONSUMIDORAS" | "DOCUMENTOS";
             /** Format: int64 */
@@ -6846,6 +8229,38 @@ export interface operations {
             };
         };
     };
+    visibilidadeClienteDocumento: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                documentoId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VisibilidadeClienteRequest"];
+            };
+        };
+        responses: {
+            /** @description Visibilidade definida */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description DOCUMENTO_NAO_ENCONTRADO */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     editarContato: {
         parameters: {
             query?: never;
@@ -7209,6 +8624,177 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["VinculoUsina"];
                 };
+            };
+        };
+    };
+    portalTermosVigentes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Termos */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteTermos"];
+                };
+            };
+            /** @description TERMOS_NAO_PUBLICADOS */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteTermos"];
+                };
+            };
+        };
+    };
+    portalPublicarTermos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PortalPublicarTermosRequest"];
+            };
+        };
+        responses: {
+            /** @description Versão publicada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteTermos"];
+                };
+            };
+            /** @description DADOS_INVALIDOS (texto) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteTermos"];
+                };
+            };
+        };
+    };
+    portalConvidar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                associadoId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PortalNovoConviteRequest"];
+            };
+        };
+        responses: {
+            /** @description Convite criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalConviteCriado"];
+                };
+            };
+            /** @description DADOS_INVALIDOS (nome, email, cpf ou papel) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalConviteCriado"];
+                };
+            };
+            /** @description ACESSO_NEGADO ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalConviteCriado"];
+                };
+            };
+            /** @description ASSOCIADO_NAO_ENCONTRADO */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalConviteCriado"];
+                };
+            };
+        };
+    };
+    portalCancelarConvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                associadoId: number;
+                conviteId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Convite cancelado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description CONVITE_NAO_ENCONTRADO */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    portalRevogarAcesso: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                associadoId: number;
+                contaId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Acesso revogado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description ACESSO_NAO_ENCONTRADO */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -8537,6 +10123,896 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ConferenciaCobranca"][];
                 };
+            };
+        };
+    };
+    clienteAceitarTermos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClienteAceiteTermosRequest"];
+            };
+        };
+        responses: {
+            /** @description Aceite registrado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description TOKEN_INVALIDO */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description TERMOS_DESATUALIZADOS */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description TERMOS_NAO_PUBLICADOS */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    clienteChamados: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Chamados */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteChamado"][];
+                };
+            };
+        };
+    };
+    clienteAbrirChamado: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClienteNovoChamadoRequest"];
+            };
+        };
+        responses: {
+            /** @description Chamado aberto */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteChamadoDetalhe"];
+                };
+            };
+            /** @description DADOS_INVALIDOS (texto) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteChamadoDetalhe"];
+                };
+            };
+            /** @description CHAMADO_EM_ANDAMENTO */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteChamadoDetalhe"];
+                };
+            };
+        };
+    };
+    clienteEscreverNoChamado: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClienteMensagemRequest"];
+            };
+        };
+        responses: {
+            /** @description Mensagem registrada; devolve o chamado atualizado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteChamadoDetalhe"];
+                };
+            };
+            /** @description DADOS_INVALIDOS (texto) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteChamadoDetalhe"];
+                };
+            };
+            /** @description CHAMADO_NAO_ENCONTRADO */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteChamadoDetalhe"];
+                };
+            };
+            /** @description CHAMADO_ENCERRADO */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteChamadoDetalhe"];
+                };
+            };
+        };
+    };
+    clienteAnexarNoChamado: {
+        parameters: {
+            query?: {
+                legenda?: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    arquivo: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Anexo registrado; devolve o chamado atualizado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteChamadoDetalhe"];
+                };
+            };
+            /** @description DADOS_INVALIDOS (arquivo ou legenda) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteChamadoDetalhe"];
+                };
+            };
+            /** @description CHAMADO_NAO_ENCONTRADO */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteChamadoDetalhe"];
+                };
+            };
+            /** @description CHAMADO_ENCERRADO */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteChamadoDetalhe"];
+                };
+            };
+            /** @description ARQUIVO_MUITO_GRANDE */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteChamadoDetalhe"];
+                };
+            };
+            /** @description ARMAZENAMENTO_NAO_CONFIGURADO ou ARMAZENAMENTO_INDISPONIVEL */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteChamadoDetalhe"];
+                };
+            };
+        };
+    };
+    clienteAlterarSenha: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClienteSenhaRequest"];
+            };
+        };
+        responses: {
+            /** @description Senha trocada; sessão nova */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteSessao"];
+                };
+            };
+            /** @description DADOS_INVALIDOS (senhaAtual ou senha) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteSessao"];
+                };
+            };
+            /** @description TOKEN_INVALIDO */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteSessao"];
+                };
+            };
+        };
+    };
+    clienteRenovarSessao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClienteRefreshRequest"];
+            };
+        };
+        responses: {
+            /** @description Sessão renovada */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteSessao"];
+                };
+            };
+            /** @description SESSAO_INVALIDA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteSessao"];
+                };
+            };
+        };
+    };
+    clienteSair: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClienteRefreshRequest"];
+            };
+        };
+        responses: {
+            /** @description Sessão encerrada */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    clienteLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClienteLoginRequest"];
+            };
+        };
+        responses: {
+            /** @description Sessão aberta */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteSessao"];
+                };
+            };
+            /** @description CREDENCIAIS_INVALIDAS */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteSessao"];
+                };
+            };
+            /** @description MUITAS_TENTATIVAS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteSessao"];
+                };
+            };
+        };
+    };
+    clienteConsultarConvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClienteConviteConsultaRequest"];
+            };
+        };
+        responses: {
+            /** @description Convite válido */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteConvite"];
+                };
+            };
+            /** @description CONVITE_INVALIDO */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteConvite"];
+                };
+            };
+            /** @description MUITAS_TENTATIVAS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteConvite"];
+                };
+            };
+        };
+    };
+    clienteAceitarConvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClienteConviteAceiteRequest"];
+            };
+        };
+        responses: {
+            /** @description Acesso concedido e sessão aberta */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteSessao"];
+                };
+            };
+            /** @description DADOS_INVALIDOS (senha) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteSessao"];
+                };
+            };
+            /** @description CONVITE_INVALIDO */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteSessao"];
+                };
+            };
+            /** @description CONTA_CONFLITANTE ou TERMOS_DESATUALIZADOS */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteSessao"];
+                };
+            };
+            /** @description TERMOS_NAO_PUBLICADOS */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteSessao"];
+                };
+            };
+        };
+    };
+    clientePedirCodigo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClienteCodigoRequest"];
+            };
+        };
+        responses: {
+            /** @description Pedido registrado (sem dizer se a conta existe) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteCodigoSolicitado"];
+                };
+            };
+            /** @description MUITAS_TENTATIVAS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteCodigoSolicitado"];
+                };
+            };
+        };
+    };
+    clienteEntrarComCodigo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClienteVerificacaoCodigoRequest"];
+            };
+        };
+        responses: {
+            /** @description Sessão aberta */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteSessao"];
+                };
+            };
+            /** @description CODIGO_INVALIDO */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteSessao"];
+                };
+            };
+            /** @description MUITAS_TENTATIVAS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteSessao"];
+                };
+            };
+        };
+    };
+    clienteIniciarAutocadastro: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClienteAutocadastroRequest"];
+            };
+        };
+        responses: {
+            /** @description Pedido registrado (sem dizer se o associado existe) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteCodigoSolicitado"];
+                };
+            };
+            /** @description MUITAS_TENTATIVAS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteCodigoSolicitado"];
+                };
+            };
+        };
+    };
+    clienteVerificarAutocadastro: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClienteVerificacaoCodigoRequest"];
+            };
+        };
+        responses: {
+            /** @description Código conferido */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteTokenCadastro"];
+                };
+            };
+            /** @description CODIGO_INVALIDO */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteTokenCadastro"];
+                };
+            };
+            /** @description MUITAS_TENTATIVAS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteTokenCadastro"];
+                };
+            };
+        };
+    };
+    clienteConcluirAutocadastro: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClienteConclusaoCadastroRequest"];
+            };
+        };
+        responses: {
+            /** @description Conta criada (ou juntada) e sessão aberta */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteSessao"];
+                };
+            };
+            /** @description DADOS_INVALIDOS (nome, email, cpf ou senha) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteSessao"];
+                };
+            };
+            /** @description CADASTRO_EXPIRADO */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteSessao"];
+                };
+            };
+            /** @description CONTA_CONFLITANTE ou TERMOS_DESATUALIZADOS */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteSessao"];
+                };
+            };
+            /** @description TERMOS_NAO_PUBLICADOS */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteSessao"];
+                };
+            };
+        };
+    };
+    clienteEscolherAssociado: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClienteAssociadoAtivoRequest"];
+            };
+        };
+        responses: {
+            /** @description Sessão com o novo associado ativo */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteSessao"];
+                };
+            };
+            /** @description TOKEN_INVALIDO ou SESSAO_INVALIDA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteSessao"];
+                };
+            };
+            /** @description ASSOCIADO_NAO_ENCONTRADO */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteSessao"];
+                };
+            };
+        };
+    };
+    clienteAlteracoesCadastrais: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pedidos */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteAlteracaoCadastral"][];
+                };
+            };
+        };
+    };
+    clientePedirAlteracaoCadastral: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClienteAlteracaoCadastralRequest"];
+            };
+        };
+        responses: {
+            /** @description Pedido registrado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteAlteracaoCadastral"];
+                };
+            };
+            /** @description DADOS_INVALIDOS (alteracoes ou observacao) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteAlteracaoCadastral"];
+                };
+            };
+        };
+    };
+    clienteRevogarAcesso: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contaId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Acesso revogado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SOMENTE_REPRESENTANTE ou REVOGACAO_RESERVADA */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description ACESSO_NAO_ENCONTRADO */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    clienteConvidarPessoa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClienteNovoConviteRequest"];
+            };
+        };
+        responses: {
+            /** @description Convite enviado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteConvite"];
+                };
+            };
+            /** @description DADOS_INVALIDOS (nome, email ou cpf) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteConvite"];
+                };
+            };
+            /** @description SOMENTE_REPRESENTANTE */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteConvite"];
+                };
+            };
+        };
+    };
+    clienteCancelarConvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conviteId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Convite cancelado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SOMENTE_REPRESENTANTE */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description CONVITE_NAO_ENCONTRADO */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -10456,6 +12932,68 @@ export interface operations {
             };
         };
     };
+    portalTrilhaAssociado: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                associadoId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Trilha */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalRegistroTrilha"][];
+                };
+            };
+        };
+    };
+    portalAcessosAssociado: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                associadoId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pessoas e convites */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalAcessosAssociado"];
+                };
+            };
+            /** @description NAO_AUTENTICADO */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalAcessosAssociado"];
+                };
+            };
+            /** @description ACESSO_NEGADO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalAcessosAssociado"];
+                };
+            };
+        };
+    };
     listarPerfis: {
         parameters: {
             query?: never;
@@ -10705,7 +13243,7 @@ export interface operations {
             query?: {
                 busca?: string;
                 categoria?: "CADASTRO" | "CONTATOS" | "UNIDADES_CONSUMIDORAS" | "DOCUMENTOS";
-                acao?: ("ASSOCIADO_CADASTRADO" | "ASSOCIADO_ALTERADO" | "CONTATO_ADICIONADO" | "CONTATO_ALTERADO" | "CONTATO_REMOVIDO" | "UC_CADASTRADA" | "UC_ALTERADA" | "DOCUMENTO_ENVIADO" | "DOCUMENTO_REMOVIDO")[];
+                acao?: ("ASSOCIADO_CADASTRADO" | "ASSOCIADO_ALTERADO" | "CONTATO_ADICIONADO" | "CONTATO_ALTERADO" | "CONTATO_REMOVIDO" | "UC_CADASTRADA" | "UC_ALTERADA" | "DOCUMENTO_ENVIADO" | "DOCUMENTO_REMOVIDO" | "DOCUMENTO_VISIBILIDADE_CLIENTE")[];
                 associadoId?: number;
                 autorId?: number;
                 desde?: string;
@@ -11151,6 +13689,525 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConferenciaCobranca"];
+                };
+            };
+        };
+    };
+    clienteUcs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description UCs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteUc"][];
+                };
+            };
+            /** @description TOKEN_INVALIDO */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteUc"][];
+                };
+            };
+            /** @description TERMOS_PENDENTES */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteUc"][];
+                };
+            };
+            /** @description ASSOCIADO_NAO_SELECIONADO */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteUc"][];
+                };
+            };
+        };
+    };
+    clienteUc: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description UC */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteUc"];
+                };
+            };
+            /** @description NAO_ENCONTRADO */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteUc"];
+                };
+            };
+        };
+    };
+    clienteTermos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Termos vigentes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteTermos"];
+                };
+            };
+            /** @description TERMOS_NAO_PUBLICADOS */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteTermos"];
+                };
+            };
+        };
+    };
+    clienteFaturas: {
+        parameters: {
+            query?: {
+                ucId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Faturas */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteFatura"][];
+                };
+            };
+        };
+    };
+    clientePdfFatura: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            /** @description NAO_ENCONTRADO ou ARQUIVO_NAO_ENCONTRADO */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    clienteMeusDados: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Dados da conta */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteMeusDados"];
+                };
+            };
+            /** @description NAO_AUTENTICADO ou TOKEN_INVALIDO */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteMeusDados"];
+                };
+            };
+        };
+    };
+    clienteEnergia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Dados energéticos disponíveis */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteEnergia"];
+                };
+            };
+        };
+    };
+    clienteDocumentos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Documentos */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteDocumento"][];
+                };
+            };
+        };
+    };
+    clienteArquivoDocumento: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+            /** @description NAO_ENCONTRADO ou ARQUIVO_NAO_ENCONTRADO */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    clienteContratos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Contratos */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteContrato"][];
+                };
+            };
+        };
+    };
+    clienteContrato: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Contrato */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteContratoDetalhe"];
+                };
+            };
+            /** @description NAO_ENCONTRADO */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteContratoDetalhe"];
+                };
+            };
+        };
+    };
+    clienteDocumentoContrato: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            /** @description NAO_ENCONTRADO */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
+    clienteCobrancas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cobranças */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteCobranca"][];
+                };
+            };
+        };
+    };
+    clienteCobranca: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cobrança */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteCobranca"];
+                };
+            };
+            /** @description NAO_ENCONTRADO */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteCobranca"];
+                };
+            };
+        };
+    };
+    clienteBoleto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            /** @description NAO_ENCONTRADO */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            /** @description S360_INDISPONIVEL */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
+    clienteChamado: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Chamado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteChamadoDetalhe"];
+                };
+            };
+            /** @description CHAMADO_NAO_ENCONTRADO */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteChamadoDetalhe"];
+                };
+            };
+        };
+    };
+    clienteArquivoAnexoChamado: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                anexoId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+            /** @description ANEXO_NAO_ENCONTRADO */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    clienteAcessos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pessoas e convites */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteAcessos"];
+                };
+            };
+            /** @description SOMENTE_REPRESENTANTE ou TERMOS_PENDENTES */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteAcessos"];
                 };
             };
         };
