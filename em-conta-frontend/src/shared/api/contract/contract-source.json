@@ -1,8 +1,8 @@
 {
   "producer": "em-conta-backend",
-  "apiTitle": "Em Conta API",
+  "apiTitle": "Em Conta API — sistema interno",
   "apiVersion": "0.1.0-SNAPSHOT",
   "openapi": "3.1.0",
   "generator": "openapi-typescript@7.13.0",
-  "updatedAt": "2026-12-07T20:40:28.428Z"
+  "updatedAt": "2026-12-08T20:39:05.174Z"
 }

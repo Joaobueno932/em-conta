@@ -4,7 +4,63 @@
  */
 
 export interface paths {
-    "/api/v1/usuarios/{id}/perfis": {
+    "/api/v1/associados": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lista paginada; busca por nome, razão social, nome fantasia ou CPF/CNPJ e filtro por responsável
+         * @description Associados PF e PJ, paginados e ordenados por nome ou cadastro recente. O CPF/CNPJ vem mascarado; a busca aceita o documento com ou sem pontuação.
+         *
+         *     **Permissão:** `associados:consultar`.
+         */
+        get: operations["listarAssociados"];
+        put?: never;
+        /**
+         * Cadastra associado PF ou PJ e contatos
+         * @description Cadastra o associado PF (CPF) ou PJ (CNPJ alfanumérico) com contatos, complemento, responsáveis e tags. O documento é validado e único: duplicado devolve 409 com o associado existente. As regras de pendência (documentos obrigatórios, meio de contato) são conferidas em seguida.
+         *
+         *     **Permissão:** `associados:cadastrar`.
+         */
+        post: operations["cadastrarAssociado"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/associados/campos-personalizados": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Campos personalizados ativos e inativos, na ordem do catálogo
+         * @description Campos personalizados (ativos e inativos) na ordem do catálogo, com tipo e obrigatoriedade.
+         *
+         *     **Permissão:** `associados:consultar`.
+         */
+        get: operations["listarCamposPersonalizados"];
+        put?: never;
+        /**
+         * Cria campo ativo
+         * @description Cria campo ativo. O nome é único entre os não excluídos.
+         *
+         *     **Permissão:** `associados:configurar-campos`.
+         */
+        post: operations["criarCampoPersonalizado"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/associados/campos-personalizados/{campoId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -12,8 +68,13 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Substitui os perfis (usuarios:atribuir-perfis) */
-        put: operations["definirPerfis"];
+        /**
+         * Edita nome, descrição, obrigatoriedade e, sem valores gravados, o tipo
+         * @description Edita nome, descrição e obrigatoriedade; o tipo só muda enquanto não houver valores gravados.
+         *
+         *     **Permissão:** `associados:configurar-campos`.
+         */
+        put: operations["editarCampoPersonalizado"];
         post?: never;
         delete?: never;
         options?: never;
@@ -21,62 +82,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/usuarios/eu/preferencias": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Preferências pessoais (tema) */
-        get: operations["obterMinhasPreferencias"];
-        /** Grava o tema: CLARO, ESCURO ou SISTEMA */
-        put: operations["definirMinhasPreferencias"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/usuarios/eu/foto": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** A própria foto; 404 sem foto */
-        get: operations["obterMinhaFoto"];
-        /** Envia a própria foto (JPG ou PNG, até 2 MB), guardada no armazenamento de objetos */
-        put: operations["enviarMinhaFoto"];
-        post?: never;
-        /** Remove a própria foto */
-        delete: operations["removerMinhaFoto"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/usinas/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Dados, complemento cadastral e contagens de vínculos da usina (usinas:consultar) */
-        get: operations["obterUsina"];
-        /** Edita a usina (usinas:editar) */
-        put: operations["editarUsina"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/parametros/{chave}": {
+    "/api/v1/associados/campos-personalizados/{campoId}/ativacao": {
         parameters: {
             query?: never;
             header?: never;
@@ -84,16 +90,21 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Altera o valor com justificativa obrigatória; antes e depois vão à auditoria (configuracoes:editar) */
-        put: operations["alterarParametro"];
-        post?: never;
+        put?: never;
+        /**
+         * Volta ao formulário
+         * @description Volta o campo ao formulário.
+         *
+         *     **Permissão:** `associados:configurar-campos`.
+         */
+        post: operations["ativarCampoPersonalizado"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/notificacoes/preferencias/{tipo}": {
+    "/api/v1/associados/campos-personalizados/{campoId}/desativacao": {
         parameters: {
             query?: never;
             header?: never;
@@ -101,88 +112,21 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Liga ou desliga um tipo de notificação para a sessão; os obrigatórios não desligam */
-        put: operations["definirPreferenciaNotificacao"];
-        post?: never;
+        put?: never;
+        /**
+         * Sai do formulário; os valores gravados ficam
+         * @description Tira o campo do formulário; os valores gravados continuam.
+         *
+         *     **Permissão:** `associados:configurar-campos`.
+         */
+        post: operations["desativarCampoPersonalizado"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/instituicoes/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Dados da instituição (instituicoes:consultar) */
-        get: operations["obterInstituicao"];
-        /** Renomeia a instituição (instituicoes:editar) */
-        put: operations["editarInstituicao"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/fazendas/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Dados da fazenda (usinas:consultar) */
-        get: operations["obterFazenda"];
-        /** Edita a fazenda (usinas:editar) */
-        put: operations["editarFazenda"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/empresa": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Dados da empresa (configuracoes:consultar) */
-        get: operations["obterEmpresa"];
-        /** Substitui os dados da empresa; cada campo alterado entra na auditoria (configuracoes:editar) */
-        put: operations["editarEmpresa"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/documentos/modelos/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Modelo com todas as versões (documentos:consultar) */
-        get: operations["obterModeloDocumento"];
-        /** Renomeia o modelo (documentos:editar) */
-        put: operations["renomearModeloDocumento"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/documentos/modelos/{id}/rascunho": {
+    "/api/v1/associados/campos-personalizados/{campoId}/exclusao": {
         parameters: {
             query?: never;
             header?: never;
@@ -190,27 +134,63 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Salva os blocos do rascunho (documentos:editar) */
-        put: operations["salvarRascunhoModeloDocumento"];
-        /** Abre o rascunho a partir da versão disponível; se já houver, devolve o modelo (documentos:editar) */
-        post: operations["abrirRascunhoModeloDocumento"];
+        put?: never;
+        /**
+         * Exclusão lógica: sai do catálogo e da ficha; os valores ficam no banco
+         * @description Exclusão lógica: o campo sai do catálogo e da ficha, os valores ficam no banco.
+         *
+         *     **Permissão:** `associados:configurar-campos`.
+         */
+        post: operations["excluirCampoPersonalizado"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/atendimento/triagem": {
+    "/api/v1/associados/tags": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Configuração da triagem inicial (atendimento:consultar) */
-        get: operations["obterTriagem"];
-        /** Liga ou desliga a triagem e define o setor de cada opção (triagem:configurar) */
-        put: operations["configurarTriagem"];
+        /**
+         * Catálogo de tags, por nome
+         * @description Catálogo de tags dos associados, por nome.
+         *
+         *     **Permissão:** `associados:consultar`.
+         */
+        get: operations["listarTagsAssociado"];
+        put?: never;
+        /**
+         * Cria tag no catálogo, a partir do formulário
+         * @description Cria a tag a partir do formulário de cadastro ou edição. O nome é único sem diferenciar maiúsculas e acentos.
+         *
+         *     **Permissão:** `associados:cadastrar` ou `associados:editar`.
+         */
+        post: operations["criarTagAssociado"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/associados/{associadoId}/ucs/{ucId}/faturas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Faturas registradas e importações da UC
+         * @description Faturas registradas e importações da UC do associado.
+         *
+         *     **Permissão:** `faturas-concessionaria:consultar`.
+         */
+        get: operations["faturasDaUc"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -218,7 +198,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/atendimento/setores/{id}": {
+    "/api/v1/associados/{associadoId}/ucs/{ucId}/faturas/importacoes": {
         parameters: {
             query?: never;
             header?: never;
@@ -226,26 +206,35 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Renomeia setor; vale para os atendimentos que já o usam (setores:editar) */
-        put: operations["editarSetor"];
-        post?: never;
+        put?: never;
+        /**
+         * Lê o PDF da fatura, guarda o original e abre a conferência
+         * @description Lê o PDF da fatura (layout Energisa MS DANF3E), guarda o original e abre a conferência com os campos extraídos e as pendências. O mesmo arquivo não origina duas faturas.
+         *
+         *     **Permissão:** `faturas-concessionaria:importar`.
+         */
+        post: operations["importarFaturaDaUc"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/atendimento/respostas-rapidas/{id}": {
+    "/api/v1/associados/{associadoId}/ucs/{ucId}/faturas/importacoes/{importacaoId}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Uma resposta rápida (respostas-rapidas:consultar) */
-        get: operations["obterRespostaRapida"];
-        /** Edita resposta rápida: a pessoal só o dono; a compartilhada, atendimento:gerenciar-respostas */
-        put: operations["editarRespostaRapida"];
+        /**
+         * Importação com verificações, dados e histórico, para a conferência
+         * @description Importação com verificações, dados extraídos, pendências e histórico, para a conferência.
+         *
+         *     **Permissão:** `faturas-concessionaria:consultar`.
+         */
+        get: operations["importacaoFaturaDaUc"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -253,17 +242,21 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/atendimento/presenca": {
+    "/api/v1/associados/{associadoId}/ucs/{ucId}/faturas/importacoes/{importacaoId}/arquivo": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Presença do próprio atendente (atendimento:consultar) */
-        get: operations["obterPresenca"];
-        /** Escolha manual (Disponível, Ausente ou Ocupado) ou volta ao automático; Ocupado não recebe distribuição automática, mas aceita transferência (atendimento:consultar) */
-        put: operations["definirPresenca"];
+        /**
+         * PDF original da importação
+         * @description PDF original da importação em streaming, com tipo fixo e CSP restritiva.
+         *
+         *     **Permissão:** `faturas-concessionaria:consultar`.
+         */
+        get: operations["arquivoImportacaoFatura"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -271,41 +264,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/atendimento/etiquetas/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Renomeia etiqueta; vale para os atendimentos que já a usam (etiquetas:editar) */
-        put: operations["editarEtiqueta"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/atendimento/atendimentos/{id}/classificacao": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Define setor e etiquetas deste ciclo, substituindo os atuais (atendimento:classificar) */
-        put: operations["classificarAtendimento"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/atendimento/atendimentos/{id}/associado": {
+    "/api/v1/associados/{associadoId}/ucs/{ucId}/faturas/importacoes/{importacaoId}/confirmacao": {
         parameters: {
             query?: never;
             header?: never;
@@ -313,8 +272,123 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Vincula, troca ou remove o associado da conversa (atendimento:vincular-associado) */
-        put: operations["vincularAssociadoAtendimento"];
+        put?: never;
+        /**
+         * Confere os dados e registra a fatura da UC e competência
+         * @description Confere os dados (corrigidos ou informados) e registra a fatura da UC e competência. Competência já registrada fica em conflito para segunda via.
+         *
+         *     **Permissão:** `faturas-concessionaria:importar`.
+         */
+        post: operations["confirmarImportacaoFatura"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/associados/{associadoId}/ucs/{ucId}/faturas/importacoes/{importacaoId}/descarte": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Encerra a importação em aberto sem registrar fatura; o original é preservado
+         * @description Encerra a importação em aberto sem registrar fatura, com motivo; o original fica guardado.
+         *
+         *     **Permissão:** `faturas-concessionaria:importar`.
+         */
+        post: operations["descartarImportacaoFatura"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/associados/{associadoId}/ucs/{ucId}/faturas/importacoes/{importacaoId}/identificacao-uc": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Informa a UC impressa quando o campo da fatura não foi lido; o servidor compara com a UC selecionada e registra autor e data
+         * @description Informa a UC impressa quando o campo não foi lido; o servidor compara com a UC selecionada e registra autor e data.
+         *
+         *     **Permissão:** `faturas-concessionaria:importar`.
+         */
+        post: operations["identificarUcDaImportacao"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/associados/{associadoId}/ucs/{ucId}/faturas/importacoes/{importacaoId}/reprocessamento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Lê de novo o original guardado da importação em aberto e refaz a extração e a conferência da UC pelo campo
+         * @description Lê de novo o original guardado e refaz a extração e a conferência da UC.
+         *
+         *     **Permissão:** `faturas-concessionaria:importar`.
+         */
+        post: operations["reprocessarImportacaoFatura"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/associados/{associadoId}/ucs/{ucId}/faturas/importacoes/{importacaoId}/segunda-via": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A importação em conflito vira a nova versão (segunda via) da fatura da UC e competência; a anterior fica preservada e a nova, com a conferência pendente
+         * @description A importação em conflito vira a nova versão vigente; a anterior fica preservada e as cobranças dela são marcadas ou revisadas.
+         *
+         *     **Permissão:** `faturas-concessionaria:importar`.
+         */
+        post: operations["registrarSegundaViaFatura"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/associados/{associadoId}/vinculos-usina": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Vínculos (vigentes e encerrados) das UCs do associado
+         * @description Vínculos (vigentes e encerrados) das UCs do associado, para a ficha.
+         *
+         *     **Permissão:** `vinculos-usina:consultar`.
+         */
+        get: operations["vinculosUsinaDoAssociado"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -329,9 +403,19 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Ficha cadastral com contatos (associados:consultar) */
+        /**
+         * Ficha cadastral com contatos
+         * @description Ficha completa do associado: dados, contatos ativos, complemento cadastral, responsáveis, tags, campos personalizados e a versão para edição.
+         *
+         *     **Permissão:** `associados:consultar`.
+         */
         get: operations["obterAssociado"];
-        /** Edita nome/razão social, nome fantasia e o complemento cadastral; tipo e documento não mudam (associados:editar) */
+        /**
+         * Edita nome/razão social, nome fantasia e o complemento cadastral; tipo e documento não mudam
+         * @description Edita nome, nome fantasia e complemento com controle de versão. Tipo e documento não mudam por aqui (só pela correção dentro da pendência). Cada mudança entra no histórico do associado.
+         *
+         *     **Permissão:** `associados:editar`.
+         */
         put: operations["editarAssociado"];
         post?: never;
         delete?: never;
@@ -340,25 +424,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/associados/{id}/ucs/{ucId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Dados de uma UC do associado (ucs:consultar) */
-        get: operations["obterUc"];
-        /** Edita denominação e endereço; concessionária, número e titular não mudam (ucs:editar) */
-        put: operations["editarUc"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/associados/{id}/modelo-comercial": {
+    "/api/v1/associados/{id}/contatos": {
         parameters: {
             query?: never;
             header?: never;
@@ -366,9 +432,130 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Define o modelo comercial do associado (Associação, Locação, Autoconsumo ou Varejo); nulo limpa (associados:editar) */
-        put: operations["definirModeloComercial"];
+        put?: never;
+        /**
+         * Adiciona contato
+         * @description Adiciona contato com nome e e-mail e/ou telefone (pelo menos um). Entra no histórico e reavalia a pendência de meio de contato.
+         *
+         *     **Permissão:** `associados:editar`.
+         */
+        post: operations["adicionarContato"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/associados/{id}/contatos/{contatoId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Edita contato
+         * @description Edita o contato com controle de versão. Entra no histórico.
+         *
+         *     **Permissão:** `associados:editar`.
+         */
+        put: operations["editarContato"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/associados/{id}/contatos/{contatoId}/remocao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove o contato da ficha; o registro é mantido para o histórico
+         * @description Tira o contato da ficha (remoção lógica, o registro fica para o histórico).
+         *
+         *     **Permissão:** `associados:editar`.
+         */
+        post: operations["removerContato"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/associados/{id}/documentos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Documentos do associado, do mais recente ao mais antigo
+         * @description Documentos ativos do associado (tipo, UC quando houver, arquivo e quem enviou), do mais recente.
+         *
+         *     **Permissão:** `associados:consultar-documentos`.
+         */
+        get: operations["listarDocumentosAssociado"];
+        put?: never;
+        /**
+         * Envia PDF, JPG ou PNG até 10 MB, de um tipo da lista
+         * @description Envia PDF, JPG ou PNG até 10 MB de um tipo da lista fixa. Formato, extensão e assinatura do arquivo são conferidos; o arquivo fica no armazenamento privado. Arquivo igual em outro associado abre pendência de duplicidade.
+         *
+         *     **Permissão:** `associados:enviar-documentos`.
+         */
+        post: operations["enviarDocumentoAssociado"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/associados/{id}/documentos/{documentoId}/conteudo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Arquivo do documento
+         * @description Arquivo do documento em streaming, com tipo fixo, nosniff e CSP restritiva.
+         *
+         *     **Permissão:** `associados:consultar-documentos`.
+         */
+        get: operations["conteudoDocumentoAssociado"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/associados/{id}/documentos/{documentoId}/remocao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove da lista; o registro e o arquivo continuam guardados
+         * @description Tira o documento da lista com controle de versão; o registro e o arquivo continuam guardados (RN-CLI-08).
+         *
+         *     **Permissão:** `associados:enviar-documentos`.
+         */
+        post: operations["removerDocumentoAssociado"];
         delete?: never;
         options?: never;
         head?: never;
@@ -384,8 +571,10 @@ export interface paths {
         };
         get?: never;
         /**
-         * Mostrar ou esconder o documento no app/portal do cliente (associados:enviar-documentos)
+         * Mostrar ou esconder o documento no app/portal do cliente
          * @description Marca (ou desmarca) o documento como visível ao cliente na API do cliente (`GET /api/v1/cliente/documentos`). Só a visibilidade muda; o arquivo continua o mesmo. A mudança entra no histórico do associado. Documento removido ou de outro associado: 404. Permissão `associados:enviar-documentos`.
+         *
+         *     **Permissão:** `associados:enviar-documentos`.
          */
         put: operations["visibilidadeClienteDocumento"];
         post?: never;
@@ -395,163 +584,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/associados/{id}/contatos/{contatoId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Edita contato (associados:editar) */
-        put: operations["editarContato"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/associados/campos-personalizados/{campoId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Edita nome, descrição, obrigatoriedade e, sem valores gravados, o tipo (associados:configurar-campos) */
-        put: operations["editarCampoPersonalizado"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/usuarios": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Lista paginada, ordenada por nome (usuarios:consultar) */
-        get: operations["listarUsuarios"];
-        put?: never;
-        /** Cria usuário convidado e envia o convite (usuarios:convidar) */
-        post: operations["convidarUsuario"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/usuarios/{id}/reativacao": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Reativa: volta a ATIVO se já tinha senha, senão a CONVIDADO (usuarios:alterar-situacao) */
-        post: operations["reativarUsuario"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/usuarios/{id}/desativacao": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Desativa e encerra as sessões do usuário (usuarios:alterar-situacao) */
-        post: operations["desativarUsuario"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/usuarios/{id}/convite": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Reenvia o convite, invalidando o link anterior (usuarios:convidar) */
-        post: operations["reenviarConvite"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/usinas": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Lista paginada; busca por nome, fazenda ou código USN; filtros de fazenda, UF, cidade, responsável, instituição efetiva e UCs vinculadas (usinas:consultar) */
-        get: operations["listarUsinas"];
-        put?: never;
-        /** Cadastra usina (usinas:cadastrar) */
-        post: operations["cadastrarUsina"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/usinas/{id}/vinculos": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Vínculos da usina, vigentes primeiro; busca por número da UC, titular ou CPF/CNPJ, filtros de concessionária e início (vinculos-usina:consultar) */
-        get: operations["listarVinculosUsina"];
-        put?: never;
-        /** Vincula uma UC existente à usina (vinculos-usina:criar) */
-        post: operations["vincularUc"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/usinas/{id}/vinculos/{vinculoId}/encerramento": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Encerra o vínculo com data e motivo; o registro é mantido (vinculos-usina:encerrar) */
-        post: operations["encerrarVinculo"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/portal/termos": {
+    "/api/v1/associados/{id}/historico": {
         parameters: {
             query?: never;
             header?: never;
@@ -559,16 +592,3122 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Termos vigentes do app/portal (portal:publicar-termos)
-         * @description Versão vigente dos termos; 404 enquanto nenhuma foi publicada. Permissão `portal:publicar-termos`.
+         * Histórico do associado, contatos e UCs, mais recente primeiro
+         * @description Histórico do associado (cadastro, contatos, UCs, documentos e modelo comercial) com autor, data e antes e depois de cada campo, com dados pessoais mascarados.
+         *
+         *     **Permissão:** `associados:consultar-historico`.
          */
-        get: operations["portalTermosVigentes"];
+        get: operations["consultarHistorico"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/associados/{id}/modelo-comercial": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Define o modelo comercial do associado (Associação, Locação, Autoconsumo ou Varejo); nulo limpa
+         * @description Define o modelo comercial do associado, necessário para emitir cobranças. Sem modelo, a emissão fica bloqueada. Entra no histórico.
+         *
+         *     **Permissão:** `associados:editar`.
+         */
+        put: operations["definirModeloComercial"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/associados/{id}/notas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Notas do associado, da mais recente para a mais antiga
+         * @description Notas internas da linha do tempo do associado, com autor e menções.
+         *
+         *     **Permissão:** `associados:consultar-historico`.
+         */
+        get: operations["listarNotasAssociado"];
         put?: never;
         /**
-         * Publicar nova versão dos termos (portal:publicar-termos)
-         * @description Publica uma versão nova dos termos de uso e da política de privacidade. A partir dela, todas as pessoas precisam aceitar de novo (as rotas de dados respondem `TERMOS_PENDENTES` até o aceite). Permissão `portal:publicar-termos`.
+         * Registra nota com menções
+         * @description Registra nota interna (somente inclusão) e avisa as pessoas da equipe mencionadas.
+         *
+         *     **Permissão:** `associados:anotar`.
          */
-        post: operations["portalPublicarTermos"];
+        post: operations["registrarNotaAssociado"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/associados/{id}/ucs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * UCs do associado
+         * @description Unidades consumidoras do associado, com concessionária, número e denominação.
+         *
+         *     **Permissão:** `ucs:consultar`.
+         */
+        get: operations["listarUcs"];
+        put?: never;
+        /**
+         * Cadastra UC vinculada ao associado
+         * @description Cadastra a UC no associado. O número (zeros à esquerda preservados) é único na concessionária.
+         *
+         *     **Permissão:** `ucs:cadastrar`.
+         */
+        post: operations["cadastrarUc"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/associados/{id}/ucs/{ucId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dados de uma UC do associado
+         * @description Dados de uma UC do próprio associado; UC de outro associado responde 404.
+         *
+         *     **Permissão:** `ucs:consultar`.
+         */
+        get: operations["obterUc"];
+        /**
+         * Edita denominação e endereço; concessionária, número e titular não mudam
+         * @description Edita denominação e endereço da UC com controle de versão; concessionária, número e titular não mudam.
+         *
+         *     **Permissão:** `ucs:editar`.
+         */
+        put: operations["editarUc"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/atendimento/associados": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Busca associados para vínculo
+         * @description Busca associados por nome ou documento para o vínculo da conversa.
+         *
+         *     **Permissão:** `atendimento:vincular-associado`.
+         */
+        get: operations["buscarAssociadosAtendimento"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/atendimento/atendimentos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Fila paginada por visão, com busca
+         * @description Fila paginada por visão (aguardando, em andamento, meus, encerrados) com busca e contagens. Inclui os chamados do app (canal APP).
+         *
+         *     **Permissão:** `atendimento:consultar`.
+         */
+        get: operations["listarAtendimentos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/atendimento/atendimentos/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Detalhe do atendimento
+         * @description Detalhe do ciclo de atendimento: contato, canal, associado, responsável, setor, etiquetas e triagem.
+         *
+         *     **Permissão:** `atendimento:consultar`.
+         */
+        get: operations["obterAtendimento"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/atendimento/atendimentos/{id}/anexos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Registra um anexo (imagem, PDF, XLSX, vídeo ou áudio) para envio assíncrono
+         * @description Registra um anexo do responsável (formato, extensão, assinatura e tamanho conferidos) com chave de idempotência. Mesmas regras de canal e janela da resposta de texto.
+         *
+         *     **Permissão:** `atendimento:responder`.
+         */
+        post: operations["enviarAnexoAtendimento"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/atendimento/atendimentos/{id}/anexos/{anexo}/conteudo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Conteúdo de um anexo da conversa (ou só deste atendimento)
+         * @description Arquivo de um anexo da conversa em streaming (aceita Range), com tipo fixo e nosniff.
+         *
+         *     **Permissão:** `atendimento:consultar`.
+         */
+        get: operations["conteudoAnexoAtendimento"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/atendimento/atendimentos/{id}/anexos/{anexo}/nova-tentativa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Baixa de novo um anexo recebido que falhou; só o responsável
+         * @description Baixa de novo um anexo recebido cujo download falhou. Não envia nada ao contato.
+         *
+         *     **Permissão:** `atendimento:responder`.
+         */
+        post: operations["novaTentativaAnexo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/atendimento/atendimentos/{id}/associado": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Vincula, troca ou remove o associado da conversa
+         * @description Liga, troca ou remove o associado da conversa. O telefone só sugere; o vínculo é sempre feito por uma pessoa.
+         *
+         *     **Permissão:** `atendimento:vincular-associado`.
+         */
+        put: operations["vincularAssociadoAtendimento"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/atendimento/atendimentos/{id}/associados-sugeridos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Associados com contato no mesmo telefone; só sugestão
+         * @description Associados com contato no mesmo telefone do WhatsApp, só como sugestão (vazio nos chamados do app).
+         *
+         *     **Permissão:** `atendimento:vincular-associado`.
+         */
+        get: operations["associadosSugeridos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/atendimento/atendimentos/{id}/assuncao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Assume um atendimento aguardando
+         * @description O usuário assume um atendimento aguardando e passa a ser o responsável. Cancela a triagem pendente e, no WhatsApp, avisa o cliente de quem o atende.
+         *
+         *     **Permissão:** `atendimento:assumir`.
+         */
+        post: operations["assumirAtendimento"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/atendimento/atendimentos/{id}/classificacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Define setor e etiquetas deste ciclo, substituindo os atuais
+         * @description O responsável define setor e etiquetas ativas do ciclo, substituindo os atuais.
+         *
+         *     **Permissão:** `atendimento:classificar`.
+         */
+        put: operations["classificarAtendimento"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/atendimento/atendimentos/{id}/digitando": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mostra "digitando…" no WhatsApp do contato enquanto o responsável escreve; a Cloud API exige marcar como lida a última mensagem recebida junto
+         * @description Mostra "digitando…" no WhatsApp do contato enquanto o responsável escreve (no máximo a cada 20 segundos). No app não há indicador.
+         *
+         *     **Permissão:** `atendimento:responder`.
+         */
+        post: operations["indicarDigitando"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/atendimento/atendimentos/{id}/encerramento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Encerra o atendimento
+         * @description O responsável encerra o ciclo; a conversa fica somente leitura. Nova mensagem do cliente abre outro ciclo.
+         *
+         *     **Permissão:** `atendimento:encerrar`.
+         */
+        post: operations["encerrarAtendimento"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/atendimento/atendimentos/{id}/eventos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Avisos de mudança na conversa (SSE): "pronto" ao conectar e "mudanca" a cada alteração confirmada; sem conteúdo, a tela relê a linha do tempo
+         * @description Fluxo SSE que avisa mudanças na conversa sem conteúdo; a tela relê a linha do tempo.
+         *
+         *     **Permissão:** `atendimento:consultar`.
+         */
+        get: operations["eventosAtendimento"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/atendimento/atendimentos/{id}/exportacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Conversa deste atendimento encerrado em texto (UTF-8), com mensagens, situações, eventos, notas internas e a lista de anexos, para download
+         * @description Texto UTF-8 da conversa de um atendimento encerrado, com mensagens, situações, eventos, notas internas e a lista de anexos.
+         *
+         *     **Permissão:** `atendimento:consultar`.
+         */
+        get: operations["exportarConversa"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/atendimento/atendimentos/{id}/linha-do-tempo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Página de mensagens e eventos da conversa (ou só deste atendimento), da mais recente para trás por cursor
+         * @description Mensagens, anexos, notas e eventos da conversa paginados por cursor, do mais recente para trás.
+         *
+         *     **Permissão:** `atendimento:consultar`.
+         */
+        get: operations["linhaDoTempo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/atendimento/atendimentos/{id}/linha-do-tempo/situacoes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Situação atual de mensagens já carregadas, até 100 por consulta
+         * @description Situação atual (enviada, entregue, lida, falha) de mensagens já carregadas na tela, até 100 por vez.
+         *
+         *     **Permissão:** `atendimento:consultar`.
+         */
+        get: operations["situacoesMensagens"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/atendimento/atendimentos/{id}/mensagens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Registra resposta de texto para envio assíncrono
+         * @description Registra a resposta de texto do responsável com chave de idempotência (repetir não duplica). No WhatsApp, é enviada depois, dentro da janela de 24 horas; no app (canal APP), fica entregue na hora.
+         *
+         *     **Permissão:** `atendimento:responder`.
+         */
+        post: operations["responderAtendimento"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/atendimento/atendimentos/{id}/midia": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Anexos da conversa (ou só deste atendimento), do mais recente, por cursor
+         * @description Anexos da conversa por categoria, do mais recente, por cursor.
+         *
+         *     **Permissão:** `atendimento:consultar`.
+         */
+        get: operations["midiaAtendimento"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/atendimento/atendimentos/{id}/notas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Registra uma nota interna na conversa: só a equipe vê, nada é enviado ao cliente
+         * @description Nota interna na conversa: só a equipe vê, nunca vai ao cliente. Menções avisam as pessoas.
+         *
+         *     **Permissão:** `atendimento:responder`.
+         */
+        post: operations["registrarNotaInterna"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/atendimento/atendimentos/{id}/transferencia": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Transfere para outro responsável ou devolve à fila
+         * @description O responsável transfere para outra pessoa (que recebe notificação) ou devolve à fila, com motivo opcional.
+         *
+         *     **Permissão:** `atendimento:transferir`.
+         */
+        post: operations["transferirAtendimento"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/atendimento/canal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Se o canal WhatsApp está configurado
+         * @description Se o canal WhatsApp está configurado. Sem configuração nada é enviado e o webhook recusa eventos.
+         *
+         *     **Permissão:** `atendimento:consultar`.
+         */
+        get: operations["estadoCanal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/atendimento/etiquetas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Etiquetas do atendimento, em ordem de nome
+         * @description Etiquetas do atendimento (ativas e inativas), por nome.
+         *
+         *     **Permissão:** `atendimento:consultar`.
+         */
+        get: operations["listarEtiquetas"];
+        put?: never;
+        /**
+         * Cadastra etiqueta
+         * @description Cadastra etiqueta com nome único.
+         *
+         *     **Permissão:** `etiquetas:cadastrar`.
+         */
+        post: operations["criarEtiqueta"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/atendimento/etiquetas/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Renomeia etiqueta; vale para os atendimentos que já a usam
+         * @description Renomeia a etiqueta com controle de versão; vale para os atendimentos que já a usam.
+         *
+         *     **Permissão:** `etiquetas:editar`.
+         */
+        put: operations["editarEtiqueta"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/atendimento/etiquetas/{id}/ativacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ativa etiqueta
+         * @description Ativa a etiqueta.
+         *
+         *     **Permissão:** `etiquetas:alterar-situacao`.
+         */
+        post: operations["ativarEtiqueta"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/atendimento/etiquetas/{id}/desativacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Desativa etiqueta, preservando o cadastro e os atendimentos que a usam
+         * @description Desativa a etiqueta, preservando o cadastro e os atendimentos que a usam.
+         *
+         *     **Permissão:** `etiquetas:alterar-situacao`.
+         */
+        post: operations["desativarEtiqueta"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/atendimento/historico": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Atendimentos encerrados, com busca, período, setor e etiqueta
+         * @description Atendimentos encerrados com busca, período, setor e etiqueta.
+         *
+         *     **Permissão:** `atendimento:consultar`.
+         */
+        get: operations["historicoAtendimentos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/atendimento/indicadores/ao-vivo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Fila e equipe agora, e médias dos encerrados hoje
+         * @description Fila e equipe agora (aguardando, em atendimento, presença) e as médias dos encerrados hoje, com filtro por setor.
+         *
+         *     **Permissão:** `atendimento:consultar-indicadores`.
+         */
+        get: operations["indicadoresAoVivo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/atendimento/indicadores/periodo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Encerrados de 'de' a 'ate' (dias inclusive, fuso de negócio), por setor, etiqueta e atendente
+         * @description Encerrados no período (dias inteiros no fuso de negócio): espera, primeira resposta, duração e volumes por setor, etiqueta e atendente.
+         *
+         *     **Permissão:** `atendimento:consultar-indicadores`.
+         */
+        get: operations["indicadoresPeriodo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/atendimento/presenca": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Presença do próprio atendente
+         * @description Presença do próprio atendente (disponível, ausente, ocupado; manual ou automática).
+         *
+         *     **Permissão:** `atendimento:consultar`.
+         */
+        get: operations["obterPresenca"];
+        /**
+         * Escolha manual (Disponível, Ausente ou Ocupado) ou volta ao automático; Ocupado não recebe distribuição automática, mas aceita transferência
+         * @description Define a presença manual ou volta ao modo automático. Ocupado não recebe distribuição automática.
+         *
+         *     **Permissão:** `atendimento:consultar`.
+         */
+        put: operations["definirPresenca"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/atendimento/presenca/atividade": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Começou a escrever uma resposta: no modo automático passa a Disponível; escolha manual não muda
+         * @description Sinal de atividade ao escrever: no modo automático, passa a Disponível.
+         *
+         *     **Permissão:** `atendimento:responder`.
+         */
+        post: operations["registrarAtividadePresenca"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/atendimento/responsaveis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Usuários ativos que podem receber atendimentos
+         * @description Usuários ativos com atendimento:responder, para a transferência.
+         *
+         *     **Permissão:** `atendimento:transferir`.
+         */
+        get: operations["responsaveisAtendimento"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/atendimento/respostas-rapidas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Catálogo de respostas rápidas, com busca e situação
+         * @description Catálogo de respostas rápidas (pessoais da pessoa e compartilhadas), com busca e situação.
+         *
+         *     **Permissão:** `respostas-rapidas:consultar`.
+         */
+        get: operations["listarRespostasRapidas"];
+        put?: never;
+        /**
+         * Cadastra resposta rápida: pessoal (atendimento:responder) ou compartilhada
+         * @description Cadastra resposta rápida com atalho único: pessoal (de quem cria) ou compartilhada (exige atendimento:gerenciar-respostas). Não libera envio fora da janela de 24 horas.
+         *
+         *     **Permissão:** `atendimento:gerenciar-respostas` ou `atendimento:responder`.
+         */
+        post: operations["criarRespostaRapida"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/atendimento/respostas-rapidas/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Uma resposta rápida
+         * @description Uma resposta rápida visível à pessoa da sessão.
+         *
+         *     **Permissão:** `respostas-rapidas:consultar`.
+         */
+        get: operations["obterRespostaRapida"];
+        /**
+         * Edita resposta rápida: a pessoal só o dono; a compartilhada, atendimento:gerenciar-respostas
+         * @description Edita com controle de versão: a pessoal só o dono; a compartilhada, quem gerencia respostas.
+         *
+         *     **Permissão:** `atendimento:gerenciar-respostas` ou `atendimento:responder`.
+         */
+        put: operations["editarRespostaRapida"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/atendimento/respostas-rapidas/{id}/ativacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ativa resposta rápida
+         * @description Ativa a resposta rápida (mesma regra de dono da edição).
+         *
+         *     **Permissão:** `atendimento:gerenciar-respostas` ou `atendimento:responder`.
+         */
+        post: operations["ativarRespostaRapida"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/atendimento/respostas-rapidas/{id}/desativacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Desativa resposta rápida, preservando o cadastro
+         * @description Desativa a resposta rápida, preservando o cadastro (mesma regra de dono da edição).
+         *
+         *     **Permissão:** `atendimento:gerenciar-respostas` ou `atendimento:responder`.
+         */
+        post: operations["desativarRespostaRapida"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/atendimento/setores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Setores do atendimento, em ordem de nome
+         * @description Setores do atendimento (ativos e inativos), por nome.
+         *
+         *     **Permissão:** `atendimento:consultar`.
+         */
+        get: operations["listarSetores"];
+        put?: never;
+        /**
+         * Cadastra setor
+         * @description Cadastra setor com nome único.
+         *
+         *     **Permissão:** `setores:cadastrar`.
+         */
+        post: operations["criarSetor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/atendimento/setores/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Renomeia setor; vale para os atendimentos que já o usam
+         * @description Renomeia o setor com controle de versão; vale para os atendimentos que já o usam.
+         *
+         *     **Permissão:** `setores:editar`.
+         */
+        put: operations["editarSetor"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/atendimento/setores/{id}/ativacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ativa setor
+         * @description Ativa o setor.
+         *
+         *     **Permissão:** `setores:alterar-situacao`.
+         */
+        post: operations["ativarSetor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/atendimento/setores/{id}/desativacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Desativa setor, preservando o cadastro e os atendimentos que o usam
+         * @description Desativa o setor, preservando o cadastro e os atendimentos que o usam.
+         *
+         *     **Permissão:** `setores:alterar-situacao`.
+         */
+        post: operations["desativarSetor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/atendimento/triagem": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Configuração da triagem inicial
+         * @description Configuração da triagem inicial do WhatsApp: ligada ou não e o setor de cada opção do menu.
+         *
+         *     **Permissão:** `atendimento:consultar`.
+         */
+        get: operations["obterTriagem"];
+        /**
+         * Liga ou desliga a triagem e define o setor de cada opção
+         * @description Liga ou desliga a triagem e define o setor de cada opção do menu, com controle de versão. Vale para os próximos ciclos.
+         *
+         *     **Permissão:** `triagem:configurar`.
+         */
+        put: operations["configurarTriagem"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/atendimento/webhook-eventos/{id}/reprocessamento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Devolve um evento em falha à fila
+         * @description Devolve um evento em falha à fila de processamento.
+         *
+         *     **Permissão:** `atendimento:reprocessar`.
+         */
+        post: operations["reprocessarWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/atendimento/webhook-falhas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Eventos do webhook em falha definitiva
+         * @description Eventos do webhook do WhatsApp em falha definitiva (só metadados, nunca o corpo).
+         *
+         *     **Permissão:** `atendimento:reprocessar`.
+         */
+        get: operations["falhasWebhook"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auditoria": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Auditoria unificada, somente leitura: segurança, configurações e cadastro; filtros por tipo, área (EMPRESA e PARAMETROS implicam CONFIGURACOES), autor e período [desde, ate) (auditoria:consultar). Navega até os 5.000 registros mais recentes do filtro
+         * @description Auditoria unificada e somente leitura: eventos de segurança, de configurações e o resumo do cadastro, paginada, com filtros por tipo, área, autor e período.
+         *
+         *     **Permissão:** `auditoria:consultar`.
+         */
+        get: operations["listarAuditoria"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/convites/aceitacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Define a senha pelo convite e ativa a conta
+         * @description Define a senha pelo link do convite (uso único) e ativa a conta do usuário interno. A senha segue a política (15 a 128 caracteres).
+         *
+         *     **Acesso:** público, sem sessão.
+         */
+        post: operations["aceitarConvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/csrf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Emite o cookie XSRF-TOKEN; o valor deve voltar no cabeçalho indicado em requisições mutáveis
+         * @description Gera o token CSRF no cookie legível XSRF-TOKEN. O valor deve voltar no cabeçalho X-XSRF-TOKEN em todo POST, PUT, PATCH e DELETE da API interna; sem ele, 403 CSRF_INVALIDO.
+         *
+         *     **Acesso:** público, sem sessão.
+         */
+        get: operations["obterCsrf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Autentica e cria a sessão (cookie HttpOnly)
+         * @description Autentica um usuário interno por e-mail e senha e abre a sessão no servidor (cookie HttpOnly EMCONTA_SESSION, expira após 30 minutos sem uso). A resposta de erro é a mesma para e-mail inexistente, senha errada ou conta inativa. Limite de tentativas por conta e por IP, com bloqueio temporário.
+         *
+         *     **Acesso:** público, sem sessão.
+         */
+        post: operations["entrar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Encerra a sessão e limpa os cookies de sessão e CSRF
+         * @description Encerra a sessão atual e apaga os cookies de sessão e de CSRF. Idempotente: sem sessão também responde 204.
+         *
+         *     **Acesso:** público, sem sessão.
+         */
+        post: operations["sair"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/senha/alteracao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Troca a senha confirmando a atual; mantém esta sessão e encerra as demais
+         * @description Troca a senha confirmando a atual. A sessão atual continua; as demais sessões da conta são encerradas.
+         *
+         *     **Acesso:** qualquer sessão válida, sem permissão específica.
+         */
+        post: operations["alterarSenha"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/senha/recuperacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Solicita link de redefinição (resposta genérica)
+         * @description Envia por e-mail um link de redefinição, se o e-mail for de uma conta ativa. A resposta é sempre a mesma, para não revelar quem tem conta.
+         *
+         *     **Acesso:** público, sem sessão.
+         */
+        post: operations["solicitarRecuperacaoSenha"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/senha/redefinicao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Define nova senha pelo link; encerra todas as sessões
+         * @description Define a nova senha pelo link de redefinição (uso único, com validade). Todas as sessões da conta são encerradas. A senha segue a política (15 a 128 caracteres).
+         *
+         *     **Acesso:** público, sem sessão.
+         */
+        post: operations["redefinirSenha"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/sessao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Usuário autenticado e permissões vigentes
+         * @description Devolve o usuário da sessão com perfis e permissões recarregados do banco: mudanças de perfil valem na próxima requisição, sem novo login.
+         *
+         *     **Acesso:** qualquer sessão válida, sem permissão específica.
+         */
+        get: operations["obterSessao"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/tokens/validacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confere um link de convite ou redefinição sem consumi-lo
+         * @description Confere se o link de convite ou de redefinição ainda vale, sem consumi-lo, para a tela mostrar o formulário ou o aviso de link vencido.
+         *
+         *     **Acesso:** público, sem sessão.
+         */
+        post: operations["validarToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cobrancas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lista com filtros e somas
+         * @description Cobranças com filtros (período, situação, competência, busca) e as somas emitido, recebido, aberto e vencido.
+         *
+         *     **Permissão:** `cobrancas:consultar`.
+         */
+        get: operations["listarCobrancas"];
+        put?: never;
+        /**
+         * Gera a cobrança e envia à Solução 360; o registro do boleto é assíncrono
+         * @description Gera a cobrança da UC e competência (uma ativa por par) e envia à Solução 360. O boleto é registrado de forma assíncrona; emissão incerta é retomada sem título duplicado.
+         *
+         *     **Permissão:** `cobrancas:emitir`.
+         */
+        post: operations["emitirCobranca"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cobrancas/contexto": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Base de cálculo e aptidão para gerar a cobrança de uma UC
+         * @description Base de cálculo (energia compensada, tarifa da fatura ou informada, desconto, vencimento) e aptidão da UC para gerar a cobrança, sem gravar.
+         *
+         *     **Permissão:** `cobrancas:emitir`.
+         */
+        get: operations["contextoCobranca"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cobrancas/exportacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * CSV das cobranças do filtro
+         * @description CSV das cobranças do filtro.
+         *
+         *     **Permissão:** `cobrancas:consultar`.
+         */
+        get: operations["exportarCobrancas"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cobrancas/lotes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Gera e envia as cobranças das UCs; resultado por UC, sem interromper nas falhas
+         * @description Gera e envia as cobranças das UCs (até 200), com resultado por UC e sem interromper nas falhas.
+         *
+         *     **Permissão:** `cobrancas:emitir`.
+         */
+        post: operations["gerarLoteCobrancas"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cobrancas/lotes/conferencia": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Aptidão de cada UC do lote
+         * @description Aptidão de cada UC do lote para a competência, sem gravar.
+         *
+         *     **Permissão:** `cobrancas:emitir`.
+         */
+        post: operations["conferirLoteCobrancas"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cobrancas/lotes/ucs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * UCs com fatura vigente na competência
+         * @description UCs com fatura vigente na competência, candidatas ao lote.
+         *
+         *     **Permissão:** `cobrancas:emitir`.
+         */
+        get: operations["ucsDoLote"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cobrancas/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Detalhe com composição, pagamento e histórico
+         * @description Detalhe com composição do valor, boleto (linha digitável, Pix), pagamento discriminado e histórico.
+         *
+         *     **Permissão:** `cobrancas:consultar`.
+         */
+        get: operations["obterCobranca"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cobrancas/{id}/cancelamento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancela na Solução 360; recusado se o boleto já tem pagamento
+         * @description Cancela na Solução 360 depois de consultar o boleto: com pagamento total ou parcial, é recusado e a cobrança é atualizada.
+         *
+         *     **Permissão:** `cobrancas:cancelar`.
+         */
+        post: operations["cancelarCobranca"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cobrancas/{id}/disponibilizacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Registra a disponibilização ao associado, só depois do registro
+         * @description Registra a disponibilização ao associado (canais no histórico). A partir dela a cobrança aparece na API do cliente.
+         *
+         *     **Permissão:** `cobrancas:disponibilizar`.
+         */
+        post: operations["disponibilizarCobranca"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cobrancas/{id}/nova-tentativa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Nova tentativa da emissão com falha ou incerta, na mesma cobrança
+         * @description Nova tentativa da emissão com falha ou incerta, na mesma cobrança e com o mesmo código.
+         *
+         *     **Permissão:** `cobrancas:emitir`.
+         */
+        post: operations["novaTentativaCobranca"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cobrancas/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * PDF do boleto, depois do registro
+         * @description PDF do boleto obtido na Solução 360, só depois do registro.
+         *
+         *     **Permissão:** `cobrancas:consultar`.
+         */
+        get: operations["pdfCobranca"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cobrancas/{id}/vencimento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Novo vencimento; recusado se o boleto já tem pagamento
+         * @description Novo vencimento na Solução 360, com a mesma pré-consulta de pagamento do cancelamento.
+         *
+         *     **Permissão:** `cobrancas:cancelar`.
+         */
+        post: operations["alterarVencimentoCobranca"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contratos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Contratos com contagens
+         * @description Contratos com situação, associado e as contagens por situação.
+         *
+         *     **Permissão:** `contratos:consultar`.
+         */
+        get: operations["listarContratos"];
+        put?: never;
+        /**
+         * Gera o contrato do modelo disponível e envia ao associado; com falha no sistema de assinatura, fica em RASCUNHO
+         * @description Gera o contrato do modelo disponível com os dados reais e envia para assinatura em ordem (associado, depois Em Conta). Se o sistema de assinatura falhar, fica em RASCUNHO para reenvio.
+         *
+         *     **Permissão:** `contratos:enviar`.
+         */
+        post: operations["criarContrato"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contratos/candidatos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Associados para o novo contrato, com as UCs e o que já está contratado
+         * @description Associados aptos ao novo contrato, com as UCs e o que já está contratado.
+         *
+         *     **Permissão:** `contratos:enviar`.
+         */
+        get: operations["candidatosContrato"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contratos/motivos-cancelamento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Motivos de cancelamento
+         * @description Catálogo de motivos de cancelamento de contrato.
+         *
+         *     **Permissão:** `contratos:consultar`.
+         */
+        get: operations["motivosCancelamentoContrato"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contratos/previa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Prévia em PDF com os dados reais, sem gravar
+         * @description PDF do contrato com os dados reais, sem gravar nem enviar.
+         *
+         *     **Permissão:** `contratos:enviar`.
+         */
+        post: operations["previaContrato"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contratos/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Contrato com signatários e trilha
+         * @description Contrato com signatários, situação de cada um e a trilha.
+         *
+         *     **Permissão:** `contratos:consultar`.
+         */
+        get: operations["obterContrato"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contratos/{id}/assinaturas/simulacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Simula o retorno do sistema de assinatura para o signatário da vez
+         * @description Só com o adaptador falso de assinatura: simula a assinatura ou a recusa do signatário da vez.
+         *
+         *     **Permissão:** `contratos:enviar`.
+         */
+        post: operations["simularAssinaturaContrato"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contratos/{id}/cancelamento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancela a solicitação ainda não concluída, com motivo; Outro exige observação
+         * @description Cancela a solicitação ainda não concluída, com motivo do catálogo (Outro exige observação).
+         *
+         *     **Permissão:** `contratos:cancelar`.
+         */
+        post: operations["cancelarContrato"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contratos/{id}/documento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * PDF gerado do contrato
+         * @description PDF gerado do contrato.
+         *
+         *     **Permissão:** `contratos:consultar`.
+         */
+        get: operations["documentoContrato"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contratos/{id}/envio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reenvia o RASCUNHO para assinatura
+         * @description Reenvia para assinatura o contrato em RASCUNHO.
+         *
+         *     **Permissão:** `contratos:enviar`.
+         */
+        post: operations["reenviarContrato"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documentos/campos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Catálogo de campos dinâmicos
+         * @description Catálogo de campos dinâmicos usados nos modelos (dados do associado, UCs, empresa e contrato).
+         *
+         *     **Permissão:** `documentos:consultar`.
+         */
+        get: operations["camposDocumento"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documentos/modelos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Modelos por nome, tipo e situação
+         * @description Modelos de documento por nome, tipo e situação (disponível, rascunho).
+         *
+         *     **Permissão:** `documentos:consultar`.
+         */
+        get: operations["listarModelosDocumento"];
+        put?: never;
+        /**
+         * Cria o modelo com o rascunho v1 em branco
+         * @description Cria o modelo com o rascunho v1 em branco. O nome é único.
+         *
+         *     **Permissão:** `documentos:editar`.
+         */
+        post: operations["criarModeloDocumento"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documentos/modelos/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Modelo com todas as versões
+         * @description Modelo com todas as versões: no máximo uma disponível e um rascunho; as anteriores ficam preservadas.
+         *
+         *     **Permissão:** `documentos:consultar`.
+         */
+        get: operations["obterModeloDocumento"];
+        /**
+         * Renomeia o modelo
+         * @description Renomeia o modelo com controle de versão.
+         *
+         *     **Permissão:** `documentos:editar`.
+         */
+        put: operations["renomearModeloDocumento"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documentos/modelos/{id}/disponibilizacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * O rascunho vira a versão disponível; a anterior fica preservada
+         * @description O rascunho vira a versão disponível (usada nos novos contratos), desde que todos os campos sejam reconhecidos. A versão anterior fica preservada.
+         *
+         *     **Permissão:** `documentos:disponibilizar`.
+         */
+        post: operations["disponibilizarModeloDocumento"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documentos/modelos/{id}/rascunho": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Salva os blocos do rascunho
+         * @description Salva os blocos do rascunho com controle de versão.
+         *
+         *     **Permissão:** `documentos:editar`.
+         */
+        put: operations["salvarRascunhoModeloDocumento"];
+        /**
+         * Abre o rascunho a partir da versão disponível; se já houver, devolve o modelo
+         * @description Abre o rascunho a partir da versão disponível; se já houver rascunho, devolve o modelo sem mudar nada.
+         *
+         *     **Permissão:** `documentos:editar`.
+         */
+        post: operations["abrirRascunhoModeloDocumento"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documentos/modelos/{id}/versoes/{numero}/previa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * PDF da versão com dados de exemplo; não gera contrato
+         * @description PDF de uma versão do modelo com dados de exemplo. Não gera contrato.
+         *
+         *     **Permissão:** `documentos:consultar`.
+         */
+        get: operations["previaVersaoModeloDocumento"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documentos/previa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * PDF de um texto ainda não salvo, com dados de exemplo
+         * @description PDF de um texto ainda não salvo, preenchido com dados de exemplo. Não grava nada.
+         *
+         *     **Permissão:** `documentos:consultar`.
+         */
+        post: operations["previaDocumento"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/empresa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dados da empresa
+         * @description Dados cadastrais da empresa usados nos modelos de documento (razão social, CNPJ, contatos e endereço).
+         *
+         *     **Permissão:** `configuracoes:consultar`.
+         */
+        get: operations["obterEmpresa"];
+        /**
+         * Substitui os dados da empresa; cada campo alterado entra na auditoria
+         * @description Substitui os dados da empresa com controle de versão (409 CONFLITO_CONCORRENTE se outra pessoa salvou antes). Cada campo alterado entra na auditoria com antes e depois. Razão social e CNPJ são obrigatórios.
+         *
+         *     **Permissão:** `configuracoes:editar`.
+         */
+        put: operations["editarEmpresa"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/equipe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Usuários ativos para atribuir a associados e mencionar em notas, sem e-mail
+         * @description Usuários ativos (sem e-mail) para atribuir responsáveis e mencionar em notas.
+         *
+         *     **Permissão:** `equipe:consultar`.
+         */
+        get: operations["listarEquipe"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/faturas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Faturas vigentes, importações em aberto e arquivos de lote sem UC, da mais recente; busca por UC, titular, arquivo ou número lido
+         * @description Faturas vigentes, importações em aberto e arquivos de lote sem UC, com busca e filtros.
+         *
+         *     **Permissão:** `faturas-concessionaria:consultar`.
+         */
+        get: operations["listarFaturas"];
+        put?: never;
+        /**
+         * Insere manualmente a fatura de uma UC cadastrada, sem arquivo; sem energia compensada a conferência fica pendente
+         * @description Insere a fatura de uma UC cadastrada sem arquivo. Uma vigente por UC e competência; sem energia compensada, a conferência fica pendente.
+         *
+         *     **Permissão:** `faturas-concessionaria:importar`.
+         */
+        post: operations["inserirFaturaManual"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/faturas/lotes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Importa até 20 PDFs; cada arquivo tem o seu estado e a UC é localizada pelo campo Número da UC
+         * @description Importa até 20 PDFs; cada arquivo tem estado próprio e a UC é localizada pelo campo "Número da UC" da fatura.
+         *
+         *     **Permissão:** `faturas-concessionaria:importar`.
+         */
+        post: operations["importarLoteFaturas"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/faturas/lotes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lote com o estado de cada arquivo
+         * @description Lote com o estado de cada arquivo.
+         *
+         *     **Permissão:** `faturas-concessionaria:consultar`.
+         */
+        get: operations["obterLoteFaturas"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/faturas/lotes/{id}/arquivos/{arquivoId}/uc": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Liga o arquivo sem UC localizada a uma UC (ou tenta localizar de novo) e abre a importação
+         * @description Liga o arquivo do lote sem UC localizada a uma UC (ou tenta localizar de novo) e abre a importação.
+         *
+         *     **Permissão:** `faturas-concessionaria:importar`.
+         */
+        post: operations["ligarUcArquivoLote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/faturas/ucs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * UCs cadastradas por número, titular ou CPF/CNPJ (início), para a inserção manual e para ligar arquivo sem UC; até 10
+         * @description UCs por número, titular ou CPF/CNPJ (até 10), para a inserção manual e para ligar arquivo sem UC.
+         *
+         *     **Permissão:** `faturas-concessionaria:consultar`.
+         */
+        get: operations["buscarUcsParaFatura"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/faturas/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Fatura com as versões e a trilha
+         * @description Fatura com as versões (segunda via) e a trilha de registro e conferência.
+         *
+         *     **Permissão:** `faturas-concessionaria:consultar`.
+         */
+        get: operations["obterFatura"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/faturas/{id}/conferencia": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirma a conferência da fatura pendente
+         * @description Confirma a conferência pendente da fatura (separada do processamento), com controle de versão.
+         *
+         *     **Permissão:** `faturas-concessionaria:conferir`.
+         */
+        post: operations["conferirFatura"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/fazendas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lista paginada; busca por nome ou código FZD; filtro por instituição ou sem instituição
+         * @description Fazendas paginadas com busca por nome ou código FZD e filtro por instituição.
+         *
+         *     **Permissão:** `usinas:consultar`.
+         */
+        get: operations["listarFazendas"];
+        put?: never;
+        /**
+         * Cadastra fazenda
+         * @description Cadastra a fazenda. Nome parecido com outra da mesma localidade devolve 409 NOME_POSSIVEL_DUPLICIDADE, que pode ser confirmado.
+         *
+         *     **Permissão:** `usinas:cadastrar`.
+         */
+        post: operations["cadastrarFazenda"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/fazendas/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dados da fazenda
+         * @description Dados da fazenda com instituição e contagem de usinas.
+         *
+         *     **Permissão:** `usinas:consultar`.
+         */
+        get: operations["obterFazenda"];
+        /**
+         * Edita a fazenda
+         * @description Edita a fazenda com controle de versão; mudar a instituição vale para as usinas dela.
+         *
+         *     **Permissão:** `usinas:editar`.
+         */
+        put: operations["editarFazenda"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/fazendas/{id}/historico": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Histórico da fazenda
+         * @description Histórico de cadastro e edições da fazenda.
+         *
+         *     **Permissão:** `usinas:consultar-historico`.
+         */
+        get: operations["historicoFazenda"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/funil/configuracao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Etapas, motivos de perda e critérios de "não se encaixa"
+         * @description Etapas, motivos de perda e critérios de "não se encaixa".
+         *
+         *     **Permissão:** `funil:consultar`.
+         */
+        get: operations["obterConfiguracaoFunil"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/funil/resumo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Visão geral das oportunidades criadas no período
+         * @description Visão geral das oportunidades criadas no período (coorte): por etapa, resultado e origem.
+         *
+         *     **Permissão:** `funil:consultar`.
+         */
+        get: operations["resumirFunil"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/historico": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Alterações de todos os associados, com busca, filtros e período em instantes UTC
+         * @description Histórico de alterações de todos os associados, com busca, filtros por categoria e autor e período em instantes UTC.
+         *
+         *     **Permissão:** `associados:consultar-historico`.
+         */
+        get: operations["consultarHistoricoGeral"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/historico/{registroId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Um registro do histórico, para o detalhe
+         * @description Um registro do histórico geral com as alterações campo a campo.
+         *
+         *     **Permissão:** `associados:consultar-historico`.
+         */
+        get: operations["obterRegistroHistorico"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/instituicoes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lista paginada; busca por nome ou código INS; ativas por padrão
+         * @description Instituições paginadas, ativas por padrão, com busca por nome ou código INS.
+         *
+         *     **Permissão:** `instituicoes:consultar`.
+         */
+        get: operations["listarInstituicoes"];
+        put?: never;
+        /**
+         * Cadastra instituição
+         * @description Cadastra a instituição. O nome é único (sem diferenciar maiúsculas e acentos).
+         *
+         *     **Permissão:** `instituicoes:cadastrar`.
+         */
+        post: operations["cadastrarInstituicao"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/instituicoes/opcoes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Id, nome e situação das instituições, para escolher (só ativas) ou filtrar (inclusive inativas)
+         * @description Lista curta de instituições (id, nome, situação) para escolher no cadastro (só ativas) ou filtrar (inclusive inativas).
+         *
+         *     **Permissão:** `usinas:consultar` ou `usinas:cadastrar` ou `usinas:editar` ou `instituicoes:consultar`.
+         */
+        get: operations["opcoesInstituicoes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/instituicoes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dados da instituição
+         * @description Dados e situação da instituição.
+         *
+         *     **Permissão:** `instituicoes:consultar`.
+         */
+        get: operations["obterInstituicao"];
+        /**
+         * Renomeia a instituição
+         * @description Renomeia a instituição com controle de versão. Entra no histórico.
+         *
+         *     **Permissão:** `instituicoes:editar`.
+         */
+        put: operations["editarInstituicao"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/instituicoes/{id}/historico": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cadastro, edição e situação da instituição
+         * @description Cadastro, edições e mudanças de situação da instituição.
+         *
+         *     **Permissão:** `usinas:consultar-historico`.
+         */
+        get: operations["historicoInstituicao"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/instituicoes/{id}/inativacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Inativa a instituição sem fazenda nem usina ligada
+         * @description Inativa a instituição que não tem fazenda nem usina ligada (409 INSTITUICAO_EM_USO).
+         *
+         *     **Permissão:** `instituicoes:alterar-situacao`.
+         */
+        post: operations["inativarInstituicao"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/instituicoes/{id}/reativacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reativa a instituição
+         * @description Reativa a instituição.
+         *
+         *     **Permissão:** `instituicoes:alterar-situacao`.
+         */
+        post: operations["reativarInstituicao"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integracoes/devex/eventos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Eventos recebidos no webhook, sem o corpo
+         * @description Eventos recebidos no webhook da Devex (sem o corpo), com situação de processamento.
+         *
+         *     **Permissão:** `cobrancas:emitir`.
+         */
+        get: operations["listarEventosDevex"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integracoes/devex/eventos/{id}/reprocessamento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Processa de novo um evento guardado
+         * @description Processa de novo um evento guardado do webhook da Devex (consulta a Solução 360 de novo).
+         *
+         *     **Permissão:** `cobrancas:emitir`.
+         */
+        post: operations["reprocessarEventoDevex"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Links de pagamento
+         * @description Links de pagamento Pix (renegociação e avulso) com busca e finalidade.
+         *
+         *     **Permissão:** `cobrancas:consultar`.
+         */
+        get: operations["listarLinks"];
+        put?: never;
+        /**
+         * Cria link Pix na Solução 360
+         * @description Cria o link Pix na Solução 360. Na renegociação, guarda as cobranças de origem sem alterá-las.
+         *
+         *     **Permissão:** `cobrancas:emitir`.
+         */
+        post: operations["criarLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/links/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Detalhe do link, com a situação do Pix consultada na Solução 360
+         * @description Detalhe do link com a situação do Pix consultada na Solução 360.
+         *
+         *     **Permissão:** `cobrancas:consultar`.
+         */
+        get: operations["obterLink"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notificacoes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Notificações da sessão, da mais recente; com o contador
+         * @description Notificações da pessoa da sessão (nunca de outra), da mais recente, com o contador de não lidas.
+         *
+         *     **Acesso:** qualquer sessão válida, sem permissão específica.
+         */
+        get: operations["listarNotificacoes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notificacoes/leitura": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Marca todas as notificações da sessão como lidas
+         * @description Marca como lidas todas as notificações da pessoa da sessão.
+         *
+         *     **Acesso:** qualquer sessão válida, sem permissão específica.
+         */
+        post: operations["lerTodasNotificacoes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notificacoes/preferencias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tipos de notificação ligados para a sessão
+         * @description Tipos de notificação com a situação (ligado ou desligado) para a pessoa da sessão; os obrigatórios vêm marcados.
+         *
+         *     **Acesso:** qualquer sessão válida, sem permissão específica.
+         */
+        get: operations["listarPreferenciasNotificacao"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notificacoes/preferencias/{tipo}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Liga ou desliga um tipo de notificação para a sessão; os obrigatórios não desligam
+         * @description Liga ou desliga um tipo de notificação para a pessoa da sessão. Menção e atribuição são obrigatórias e não desligam (422 NOTIFICACAO_OBRIGATORIA).
+         *
+         *     **Acesso:** qualquer sessão válida, sem permissão específica.
+         */
+        put: operations["definirPreferenciaNotificacao"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notificacoes/{id}/leitura": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Marca uma notificação como lida (repetir não muda a data)
+         * @description Marca uma notificação da própria pessoa como lida. Repetir não muda a data da leitura.
+         *
+         *     **Acesso:** qualquer sessão válida, sem permissão específica.
+         */
+        post: operations["lerNotificacao"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/oportunidades": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Oportunidades (até 500, as mais recentes na etapa primeiro) com busca e filtros
+         * @description Oportunidades do funil (até 500) com busca e filtros por etapa, responsável e origem.
+         *
+         *     **Permissão:** `funil:consultar`.
+         */
+        get: operations["listarOportunidades"];
+        put?: never;
+        /**
+         * Cria a oportunidade; recusa a duplicidade sem criar nem sobrescrever nada
+         * @description Cria a oportunidade. Duplicidade (associado com o telefone ou CPF, ou oportunidade aberta com o telefone) é recusada sem criar nada.
+         *
+         *     **Permissão:** `funil:editar`.
+         */
+        post: operations["criarOportunidade"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/oportunidades/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Oportunidade com tarefas e histórico
+         * @description Oportunidade com tarefas e histórico de etapas.
+         *
+         *     **Permissão:** `funil:consultar`.
+         */
+        get: operations["obterOportunidade"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/oportunidades/{id}/contrato": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Liga o contrato gerado em Contratos: a oportunidade passa a Pendente assinatura
+         * @description Liga o contrato gerado em Contratos: a oportunidade vai para Pendente assinatura. Contrato assinado converte em associado; recusado volta para Em negociação.
+         *
+         *     **Permissão:** `funil:editar`.
+         */
+        post: operations["ligarContratoOportunidade"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/oportunidades/{id}/nao-encaixa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Registra que não se encaixa, com o critério e a evidência
+         * @description Encerra como "não se encaixa", com critério e evidência em texto (5 a 500 caracteres).
+         *
+         *     **Permissão:** `funil:editar`.
+         */
+        post: operations["registrarNaoEncaixa"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/oportunidades/{id}/negociacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Inicia a negociação; exige responsável
+         * @description Move a oportunidade para Em negociação; exige responsável.
+         *
+         *     **Permissão:** `funil:editar`.
+         */
+        post: operations["iniciarNegociacao"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/oportunidades/{id}/perda": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Marca como perdida, com o motivo
+         * @description Encerra como perdida, com motivo do catálogo.
+         *
+         *     **Permissão:** `funil:editar`.
+         */
+        post: operations["marcarOportunidadePerdida"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/oportunidades/{id}/tarefas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cria uma tarefa
+         * @description Cria tarefa com prazo e responsável na oportunidade.
+         *
+         *     **Permissão:** `funil:editar`.
+         */
+        post: operations["criarTarefaOportunidade"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/oportunidades/{id}/tarefas/{tarefaId}/conclusao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Conclui a tarefa
+         * @description Conclui a tarefa da oportunidade.
+         *
+         *     **Permissão:** `funil:editar`.
+         */
+        post: operations["concluirTarefaOportunidade"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/parametros": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Parâmetros do sistema com o valor vigente; sem valor = pendente
+         * @description Parâmetros do sistema com o valor vigente, limites e unidade. Parâmetro sem valor fica pendente e bloqueia o que depende dele (ex.: emissão de cobranças sem o desconto padrão).
+         *
+         *     **Permissão:** `configuracoes:consultar`.
+         */
+        get: operations["listarParametros"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/parametros/{chave}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Altera o valor com justificativa obrigatória; antes e depois vão à auditoria
+         * @description Altera o valor dentro dos limites do parâmetro, com justificativa obrigatória (10 a 500 caracteres) e controle de versão. Antes e depois vão para a auditoria e para o histórico do parâmetro.
+         *
+         *     **Permissão:** `configuracoes:editar`.
+         */
+        put: operations["alterarParametro"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/parametros/{chave}/historico": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Alterações do parâmetro, da mais recente à mais antiga
+         * @description Alterações do parâmetro com valor anterior, novo valor, autor, data e justificativa.
+         *
+         *     **Permissão:** `configuracoes:consultar`.
+         */
+        get: operations["historicoParametro"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pendencias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pendências abertas ou resolvidas, com busca (associado ou descrição), filtros e as contagens das abertas
+         * @description Pendências abertas ou resolvidas com filtros (categoria, origem, responsável) e as contagens das abertas. As automáticas são abertas e fechadas pelas regras do cadastro e de outros módulos.
+         *
+         *     **Permissão:** `pendencias:consultar`.
+         */
+        get: operations["listarPendencias"];
+        put?: never;
+        /**
+         * Abre uma pendência manual
+         * @description Abre pendência manual no associado, com categoria, descrição e responsável opcional.
+         *
+         *     **Permissão:** `pendencias:tratar`.
+         */
+        post: operations["abrirPendencia"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pendencias/verificacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confere as regras automáticas em todos os associados (carga inicial)
+         * @description Reconfere as regras automáticas em todos os associados (carga inicial ou depois de mudar regras).
+         *
+         *     **Permissão:** `pendencias:tratar`.
+         */
+        post: operations["verificarPendencias"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pendencias/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pendência com o tratamento
+         * @description Pendência com o tratamento (identificação, atribuição, resolução) e, na de duplicidade, os cadastros envolvidos.
+         *
+         *     **Permissão:** `pendencias:consultar`.
+         */
+        get: operations["obterPendencia"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pendencias/{id}/atribuicao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Atribui (ou tira) o responsável; o novo responsável é avisado
+         * @description Atribui ou tira o responsável com controle de versão; o novo responsável recebe notificação.
+         *
+         *     **Permissão:** `pendencias:tratar`.
+         */
+        post: operations["atribuirPendencia"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pendencias/{id}/correcao-documento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Corrige o CPF/CNPJ do associado dentro da pendência de duplicidade ou de cadastro; registra no histórico e resolve a pendência
+         * @description Corrige o CPF/CNPJ do associado dentro da pendência de duplicidade ou de cadastro, com motivo. O novo documento é validado e único; a correção vai para o histórico e resolve a pendência.
+         *
+         *     **Permissão:** `pendencias:tratar`.
+         */
+        post: operations["corrigirDocumentoPendencia"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pendencias/{id}/resolucao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resolve com motivo a pendência manual ou a de documento duplicado
+         * @description Resolve com motivo a pendência manual e as automáticas resolvidas por pessoa (documento duplicado, revisão de cobrança, pedido do cliente pelo app). As demais automáticas fecham sozinhas quando o cadastro é corrigido.
+         *
+         *     **Permissão:** `pendencias:tratar`.
+         */
+        post: operations["resolverPendencia"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/perfis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Perfis atribuíveis e suas permissões
+         * @description Perfis atribuíveis e as permissões de cada um.
+         *
+         *     **Permissão:** `usuarios:consultar`.
+         */
+        get: operations["listarPerfis"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/associados/{associadoId}/acessos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pessoas com acesso e convites do associado
+         * @description Pessoas (contas do app/portal) com acesso ativo ao associado, com papel e data, e os convites ainda não usados. Permissão `portal:gerenciar-acessos`.
+         *
+         *     **Permissão:** `portal:gerenciar-acessos`.
+         */
+        get: operations["portalAcessosAssociado"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/associados/{associadoId}/acessos/{contaId}/revogacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revogar acesso de uma pessoa
+         * @description Revoga o acesso da pessoa ao associado e encerra na hora as sessões dela nesse associado (o token de acesso é conferido no banco a cada requisição). Permissão `portal:gerenciar-acessos`.
+         *
+         *     **Permissão:** `portal:gerenciar-acessos`.
+         */
+        post: operations["portalRevogarAcesso"];
         delete?: never;
         options?: never;
         head?: never;
@@ -585,8 +3724,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Convidar pessoa para o app/portal (portal:gerenciar-acessos)
+         * Convidar pessoa para o app/portal
          * @description Convida uma pessoa a acessar o associado pelo app/portal. PF: só TITULAR, com o CPF do associado. PJ: REPRESENTANTE (convida e revoga membros) ou MEMBRO. O link vai para o e-mail da pessoa, vale 7 dias e uma vez; um convite novo para o mesmo e-mail cancela o anterior. Permissão `portal:gerenciar-acessos`.
+         *
+         *     **Permissão:** `portal:gerenciar-acessos`.
          */
         post: operations["portalConvidar"];
         delete?: never;
@@ -605,8 +3746,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Cancelar convite (portal:gerenciar-acessos)
+         * Cancelar convite
          * @description Cancela um convite ainda não usado. Permissão `portal:gerenciar-acessos`.
+         *
+         *     **Permissão:** `portal:gerenciar-acessos`.
          */
         post: operations["portalCancelarConvite"];
         delete?: never;
@@ -615,719 +3758,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/portal/associados/{associadoId}/acessos/{contaId}/revogacao": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Revogar acesso de uma pessoa (portal:gerenciar-acessos)
-         * @description Revoga o acesso da pessoa ao associado e encerra na hora as sessões dela nesse associado (o token de acesso é conferido no banco a cada requisição). Permissão `portal:gerenciar-acessos`.
-         */
-        post: operations["portalRevogarAcesso"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/pendencias": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Pendências abertas ou resolvidas, com busca (associado ou descrição), filtros e as contagens das abertas (pendencias:consultar) */
-        get: operations["listarPendencias"];
-        put?: never;
-        /** Abre uma pendência manual (pendencias:tratar) */
-        post: operations["abrirPendencia"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/pendencias/{id}/resolucao": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Resolve com motivo a pendência manual ou a de documento duplicado (pendencias:tratar) */
-        post: operations["resolverPendencia"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/pendencias/{id}/correcao-documento": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Corrige o CPF/CNPJ do associado dentro da pendência de duplicidade ou de cadastro; registra no histórico e resolve a pendência (pendencias:tratar) */
-        post: operations["corrigirDocumentoPendencia"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/pendencias/{id}/atribuicao": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Atribui (ou tira) o responsável; o novo responsável é avisado (pendencias:tratar) */
-        post: operations["atribuirPendencia"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/pendencias/verificacao": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Confere as regras automáticas em todos os associados (carga inicial) (pendencias:tratar) */
-        post: operations["verificarPendencias"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/oportunidades": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Oportunidades (até 500, as mais recentes na etapa primeiro) com busca e filtros (funil:consultar) */
-        get: operations["listarOportunidades"];
-        put?: never;
-        /** Cria a oportunidade; recusa a duplicidade sem criar nem sobrescrever nada (funil:editar) */
-        post: operations["criarOportunidade"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/oportunidades/{id}/tarefas": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Cria uma tarefa (funil:editar) */
-        post: operations["criarTarefaOportunidade"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/oportunidades/{id}/tarefas/{tarefaId}/conclusao": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Conclui a tarefa (funil:editar) */
-        post: operations["concluirTarefaOportunidade"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/oportunidades/{id}/perda": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Marca como perdida, com o motivo (funil:editar) */
-        post: operations["marcarOportunidadePerdida"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/oportunidades/{id}/negociacao": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Inicia a negociação; exige responsável (funil:editar) */
-        post: operations["iniciarNegociacao"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/oportunidades/{id}/nao-encaixa": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Registra que não se encaixa, com o critério e a evidência (funil:editar) */
-        post: operations["registrarNaoEncaixa"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/oportunidades/{id}/contrato": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Liga o contrato gerado em Contratos: a oportunidade passa a Pendente assinatura (funil:editar) */
-        post: operations["ligarContratoOportunidade"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/notificacoes/{id}/leitura": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Marca uma notificação como lida (repetir não muda a data) */
-        post: operations["lerNotificacao"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/notificacoes/leitura": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Marca todas as notificações da sessão como lidas */
-        post: operations["lerTodasNotificacoes"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/links": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Links de pagamento (cobrancas:consultar) */
-        get: operations["listarLinks"];
-        put?: never;
-        /** Cria link Pix na Solução 360 (cobrancas:emitir) */
-        post: operations["criarLink"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/integracoes/devex/eventos/{id}/reprocessamento": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Processa de novo um evento guardado (cobrancas:emitir) */
-        post: operations["reprocessarEventoDevex"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/instituicoes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Lista paginada; busca por nome ou código INS; ativas por padrão (instituicoes:consultar) */
-        get: operations["listarInstituicoes"];
-        put?: never;
-        /** Cadastra instituição (instituicoes:cadastrar) */
-        post: operations["cadastrarInstituicao"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/instituicoes/{id}/reativacao": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Reativa a instituição (instituicoes:alterar-situacao) */
-        post: operations["reativarInstituicao"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/instituicoes/{id}/inativacao": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Inativa a instituição sem fazenda nem usina ligada (instituicoes:alterar-situacao) */
-        post: operations["inativarInstituicao"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/fazendas": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Lista paginada; busca por nome ou código FZD; filtro por instituição ou sem instituição (usinas:consultar) */
-        get: operations["listarFazendas"];
-        put?: never;
-        /** Cadastra fazenda (usinas:cadastrar) */
-        post: operations["cadastrarFazenda"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/faturas": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Faturas vigentes, importações em aberto e arquivos de lote sem UC, da mais recente; busca por UC, titular, arquivo ou número lido (faturas-concessionaria:consultar) */
-        get: operations["listarFaturas"];
-        put?: never;
-        /** Insere manualmente a fatura de uma UC cadastrada, sem arquivo; sem energia compensada a conferência fica pendente (faturas-concessionaria:importar) */
-        post: operations["inserirFaturaManual"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/faturas/{id}/conferencia": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Confirma a conferência da fatura pendente (faturas-concessionaria:conferir) */
-        post: operations["conferirFatura"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/faturas/lotes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Importa até 20 PDFs; cada arquivo tem o seu estado e a UC é localizada pelo campo Número da UC (faturas-concessionaria:importar) */
-        post: operations["importarLoteFaturas"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/faturas/lotes/{id}/arquivos/{arquivoId}/uc": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Liga o arquivo sem UC localizada a uma UC (ou tenta localizar de novo) e abre a importação (faturas-concessionaria:importar) */
-        post: operations["ligarUcArquivoLote"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/documentos/previa": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** PDF de um texto ainda não salvo, com dados de exemplo (documentos:consultar) */
-        post: operations["previaDocumento"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/documentos/modelos": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Modelos por nome, tipo e situação (documentos:consultar) */
-        get: operations["listarModelosDocumento"];
-        put?: never;
-        /** Cria o modelo com o rascunho v1 em branco (documentos:editar) */
-        post: operations["criarModeloDocumento"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/documentos/modelos/{id}/disponibilizacao": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** O rascunho vira a versão disponível; a anterior fica preservada (documentos:disponibilizar) */
-        post: operations["disponibilizarModeloDocumento"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/contratos": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Contratos com contagens (contratos:consultar) */
-        get: operations["listarContratos"];
-        put?: never;
-        /** Gera o contrato do modelo disponível e envia ao associado; com falha no sistema de assinatura, fica em RASCUNHO (contratos:enviar) */
-        post: operations["criarContrato"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/contratos/{id}/envio": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Reenvia o RASCUNHO para assinatura (contratos:enviar) */
-        post: operations["reenviarContrato"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/contratos/{id}/cancelamento": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Cancela a solicitação ainda não concluída, com motivo; Outro exige observação (contratos:cancelar) */
-        post: operations["cancelarContrato"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/contratos/{id}/assinaturas/simulacao": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Simula o retorno do sistema de assinatura para o signatário da vez (só com o adaptador falso; contratos:enviar) */
-        post: operations["simularAssinaturaContrato"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/contratos/previa": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Prévia em PDF com os dados reais, sem gravar (contratos:enviar) */
-        post: operations["previaContrato"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/cobrancas": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Lista com filtros e somas (cobrancas:consultar) */
-        get: operations["listarCobrancas"];
-        put?: never;
-        /** Gera a cobrança e envia à Solução 360; o registro do boleto é assíncrono (cobrancas:emitir) */
-        post: operations["emitirCobranca"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/cobrancas/{id}/vencimento": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Novo vencimento; recusado se o boleto já tem pagamento (cobrancas:cancelar) */
-        post: operations["alterarVencimentoCobranca"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/cobrancas/{id}/nova-tentativa": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Nova tentativa da emissão com falha ou incerta, na mesma cobrança (cobrancas:emitir) */
-        post: operations["novaTentativaCobranca"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/cobrancas/{id}/disponibilizacao": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Registra a disponibilização ao associado, só depois do registro (cobrancas:disponibilizar) */
-        post: operations["disponibilizarCobranca"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/cobrancas/{id}/cancelamento": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Cancela na Solução 360; recusado se o boleto já tem pagamento (cobrancas:cancelar) */
-        post: operations["cancelarCobranca"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/cobrancas/lotes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Gera e envia as cobranças das UCs; resultado por UC, sem interromper nas falhas (cobrancas:emitir) */
-        post: operations["gerarLoteCobrancas"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/cobrancas/lotes/conferencia": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Aptidão de cada UC do lote (cobrancas:emitir) */
-        post: operations["conferirLoteCobrancas"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/cliente/termos/aceite": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Aceitar os termos vigentes
-         * @description Registra o aceite da versão vigente com data e IP (LGPD). Exigido no primeiro acesso e a cada nova versão: até lá, as rotas de dados respondem 403 `TERMOS_PENDENTES`. A versão informada precisa ser a vigente.
-         */
-        post: operations["clienteAceitarTermos"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/cliente/chamados": {
+    "/api/v1/portal/associados/{associadoId}/trilha": {
         parameters: {
             query?: never;
             header?: never;
@@ -1335,1255 +3766,42 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Chamados
-         * @description Chamados do associado ativo, do mais recente (até 200), abertos por qualquer pessoa com acesso a ele.Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).
-         */
-        get: operations["clienteChamados"];
-        put?: never;
-        /**
-         * Abrir chamado
-         * @description Abre um chamado com a primeira mensagem (1 a 4096 caracteres). Ele entra na fila do atendimento como AGUARDANDO, canal APP, já ligado ao associado. Um chamado em andamento por associado: com outro aberto, 409 `CHAMADO_EM_ANDAMENTO` (escreva nele).Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).
-         */
-        post: operations["clienteAbrirChamado"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/cliente/chamados/{id}/mensagens": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Escrever no chamado
-         * @description Nova mensagem do cliente no chamado em andamento. Chamado encerrado é somente leitura: 409 `CHAMADO_ENCERRADO` (abra outro).Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).
-         */
-        post: operations["clienteEscreverNoChamado"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/cliente/chamados/{id}/anexos": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Enviar anexo no chamado
-         * @description Envia um arquivo (imagem, PDF, planilha, áudio ou vídeo, nos formatos e limites do atendimento) com legenda opcional. Tipo, extensão, assinatura do arquivo e tamanho são conferidos antes de gravar. Chamado encerrado: 409.Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).
-         */
-        post: operations["clienteAnexarNoChamado"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/cliente/auth/senha": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Trocar a senha
-         * @description Troca a senha com a senha atual. Todas as outras sessões da conta são encerradas e uma sessão nova é devolvida. Senha de 10 a 128 caracteres.
-         */
-        post: operations["clienteAlterarSenha"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/cliente/auth/refresh": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Renovar a sessão (refresh token rotativo)
-         * @description Troca o refresh token por um par novo (token de acesso e refresh). Pública: use mesmo com o token de acesso expirado. O refresh usado deixa de valer. Reapresentar um refresh já trocado encerra a sessão inteira (sinal de roubo) e devolve 401. Conta bloqueada ou acesso revogado também encerram.
-         */
-        post: operations["clienteRenovarSessao"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/cliente/auth/logout": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Sair (revogar a sessão)
-         * @description Revoga o refresh token e todas as renovações dele. Pública e idempotente: token desconhecido também responde 204. O token de acesso já emitido expira sozinho em poucos minutos.
-         */
-        post: operations["clienteSair"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/cliente/auth/login": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Entrar com e-mail ou CPF e senha
-         * @description Autentica a pessoa pelo e-mail ou CPF da conta e a senha. Pública (sem token).
+         * Trilha da API do cliente no associado
+         * @description O que as pessoas fizeram pelo app/portal neste associado (login, downloads, chamados, pedidos, convites), das 200 mais recentes. Sem senha, token, código ou documento completo. Permissão `portal:gerenciar-acessos`.
          *
-         *     - Com acesso a um só associado, ele já vem ativo no token; com vários, `associadoAtivo` vem vazio e a pessoa escolhe em `POST /api/v1/cliente/auth/associado-ativo`.
-         *     - Com `termosPendentes`, só autenticação, termos e "meus dados" funcionam até o aceite.
-         *     - A resposta de erro é a mesma para pessoa inexistente, senha errada ou conta bloqueada.
-         *     - Limite: 5 tentativas por e-mail/CPF e 20 por IP a cada 15 minutos; depois, 429 com `Retry-After`.
+         *     **Permissão:** `portal:gerenciar-acessos`.
          */
-        post: operations["clienteLogin"];
+        get: operations["portalTrilhaAssociado"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/cliente/auth/convites/consulta": {
+    "/api/v1/portal/termos": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        put?: never;
         /**
-         * Ver o convite antes de aceitar
-         * @description Mostra nome, e-mail, CPF mascarado e papel do convite, sem consumi-lo. Pública. O token vem no fragmento do link (após `#`), por isso vai no corpo e nunca na URL. Limite: 30 por IP a cada 15 minutos.
-         */
-        post: operations["clienteConsultarConvite"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/cliente/auth/convites/aceitacao": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Aceitar o convite e entrar
-         * @description Cria a conta da pessoa convidada (com a senha e o aceite da versão vigente dos termos) e concede o acesso ao associado com o papel do convite. Quem já tem conta com o mesmo CPF e e-mail informa a senha dela. O convite vale uma vez. Pública.
-         */
-        post: operations["clienteAceitarConvite"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/cliente/auth/codigo": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Pedir código de acesso por e-mail
-         * @description Envia um código de 6 dígitos, de uso único e válido por 10 minutos, ao e-mail da conta. Pública.
+         * Termos vigentes do app/portal
+         * @description Versão vigente dos termos; 404 enquanto nenhuma foi publicada. Permissão `portal:publicar-termos`.
          *
-         *     A resposta é sempre 200 com o mesmo formato, exista a pessoa ou não: `destinoMascarado` é fictício e estável quando não há conta, para não revelar quem é cliente. Limite: 5 pedidos por e-mail/CPF e 20 por IP a cada 15 minutos.
+         *     **Permissão:** `portal:publicar-termos`.
          */
-        post: operations["clientePedirCodigo"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/cliente/auth/codigo/verificacao": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
+        get: operations["portalTermosVigentes"];
         put?: never;
         /**
-         * Entrar com o código recebido
-         * @description Confere o código da solicitação e abre a sessão. Pública. O código vale uma vez, por 10 minutos e até 3 tentativas; depois disso é preciso pedir outro.
-         */
-        post: operations["clienteEntrarComCodigo"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/cliente/auth/autocadastro": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Autocadastro: pedir código pelo CPF/CNPJ do associado
-         * @description Primeiro passo do autocadastro. A pessoa informa o CPF/CNPJ do associado; o código vai SÓ para o e-mail já cadastrado no associado (ela nunca informa o destino). Pública.
+         * Publicar nova versão dos termos
+         * @description Publica uma versão nova dos termos de uso e da política de privacidade. A partir dela, todas as pessoas precisam aceitar de novo (as rotas de dados respondem `TERMOS_PENDENTES` até o aceite). Permissão `portal:publicar-termos`.
          *
-         *     A resposta é sempre 200 com a mesma mensagem e um destino mascarado, exista o cadastro ou não. Sem e-mail cadastrado, nada é enviado e o acesso só sai por convite da equipe. Limite: 5 por documento e 20 por IP a cada 15 minutos.
+         *     **Permissão:** `portal:publicar-termos`.
          */
-        post: operations["clienteIniciarAutocadastro"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/cliente/auth/autocadastro/verificacao": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Autocadastro: conferir o código
-         * @description Segundo passo: confere o código e devolve um token de cadastro de uso único, válido por 30 minutos, para concluir o cadastro. Pública. Até 3 tentativas por código.
-         */
-        post: operations["clienteVerificarAutocadastro"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/cliente/auth/autocadastro/conclusao": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Autocadastro: criar a conta e entrar
-         * @description Último passo: nome, e-mail, CPF e senha da pessoa, com o aceite da versão vigente dos termos. Pública (o token de cadastro autoriza).
-         *
-         *     - Associado PF: o CPF precisa ser o do associado; a pessoa vira TITULAR.
-         *     - Associado PJ: a pessoa vira REPRESENTANTE e pode convidar membros.
-         *     - Quem já tem conta (mesmo CPF e e-mail) informa a senha dela e o acesso é juntado à conta.
-         *     - CPF de uma conta com e-mail de outra: 409 `CONTA_CONFLITANTE` (a equipe resolve).
-         */
-        post: operations["clienteConcluirAutocadastro"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/cliente/auth/associado-ativo": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Escolher o associado ativo
-         * @description Para quem tem acesso a mais de um associado: escolhe qual acompanhar e recebe tokens novos (o refresh informado é consumido). Exige token de acesso. O associado precisa estar entre os acessos ativos da pessoa; caso contrário, 404.
-         */
-        post: operations["clienteEscolherAssociado"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/cliente/alteracoes-cadastrais": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Pedidos de alteração cadastral
-         * @description Pedidos de alteração do cadastro do associado ativo (até 100, do mais recente), com o valor atual e o pedido de cada campo e a situação: EM_ANALISE até a equipe resolver a pendência.Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).
-         */
-        get: operations["clienteAlteracoesCadastrais"];
-        put?: never;
-        /**
-         * Pedir alteração cadastral
-         * @description Pede a alteração de nome, nome fantasia, e-mail, telefone ou endereço do associado (RN-APP-06). Nada muda no cadastro: o pedido vira uma pendência CADASTRO para a equipe, com o valor atual e o pedido de cada campo, e fica na trilha da pessoa. Campos iguais aos do cadastro são ignorados; se nenhum mudar, 400.Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).
-         */
-        post: operations["clientePedirAlteracaoCadastral"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/cliente/acessos/{contaId}/revogacao": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Revogar acesso de um membro (representante)
-         * @description Revoga o acesso de um MEMBRO ao associado ativo e encerra as sessões dele nesse associado. O acesso de titular e representantes só a equipe revoga (403 `REVOGACAO_RESERVADA`).Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).
-         */
-        post: operations["clienteRevogarAcesso"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/cliente/acessos/convites": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Convidar pessoa (representante)
-         * @description O representante convida outra pessoa da empresa como MEMBRO: nome, e-mail e CPF próprios. O link vai para o e-mail informado, vale 7 dias e uma vez. Um convite novo para o mesmo e-mail cancela o anterior.Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).
-         */
-        post: operations["clienteConvidarPessoa"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/cliente/acessos/convites/{conviteId}/cancelamento": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Cancelar convite (representante)
-         * @description Cancela um convite ainda não usado do associado ativo. Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).
-         */
-        post: operations["clienteCancelarConvite"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/tokens/validacao": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Confere um link de convite ou redefinição sem consumi-lo */
-        post: operations["validarToken"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/senha/redefinicao": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Define nova senha pelo link; encerra todas as sessões */
-        post: operations["redefinirSenha"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/senha/recuperacao": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Solicita link de redefinição (resposta genérica) */
-        post: operations["solicitarRecuperacaoSenha"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/senha/alteracao": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Troca a senha confirmando a atual; mantém esta sessão e encerra as demais */
-        post: operations["alterarSenha"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/logout": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Encerra a sessão e limpa os cookies de sessão e CSRF */
-        post: operations["sair"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/login": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Autentica e cria a sessão (cookie HttpOnly) */
-        post: operations["entrar"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/convites/aceitacao": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Define a senha pelo convite e ativa a conta */
-        post: operations["aceitarConvite"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/atendimento/webhook-eventos/{id}/reprocessamento": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Devolve um evento em falha à fila (atendimento:reprocessar) */
-        post: operations["reprocessarWebhook"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/atendimento/setores": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Setores do atendimento, em ordem de nome (atendimento:consultar) */
-        get: operations["listarSetores"];
-        put?: never;
-        /** Cadastra setor (setores:cadastrar) */
-        post: operations["criarSetor"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/atendimento/setores/{id}/desativacao": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Desativa setor, preservando o cadastro e os atendimentos que o usam (setores:alterar-situacao) */
-        post: operations["desativarSetor"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/atendimento/setores/{id}/ativacao": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Ativa setor (setores:alterar-situacao) */
-        post: operations["ativarSetor"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/atendimento/respostas-rapidas": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Catálogo de respostas rápidas, com busca e situação (respostas-rapidas:consultar) */
-        get: operations["listarRespostasRapidas"];
-        put?: never;
-        /** Cadastra resposta rápida: pessoal (atendimento:responder) ou compartilhada (atendimento:gerenciar-respostas) */
-        post: operations["criarRespostaRapida"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/atendimento/respostas-rapidas/{id}/desativacao": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Desativa resposta rápida, preservando o cadastro (a pessoal só o dono; a compartilhada, atendimento:gerenciar-respostas) */
-        post: operations["desativarRespostaRapida"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/atendimento/respostas-rapidas/{id}/ativacao": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Ativa resposta rápida (a pessoal só o dono; a compartilhada, atendimento:gerenciar-respostas) */
-        post: operations["ativarRespostaRapida"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/atendimento/presenca/atividade": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Começou a escrever uma resposta: no modo automático passa a Disponível; escolha manual não muda (atendimento:responder) */
-        post: operations["registrarAtividadePresenca"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/atendimento/etiquetas": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Etiquetas do atendimento, em ordem de nome (atendimento:consultar) */
-        get: operations["listarEtiquetas"];
-        put?: never;
-        /** Cadastra etiqueta (etiquetas:cadastrar) */
-        post: operations["criarEtiqueta"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/atendimento/etiquetas/{id}/desativacao": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Desativa etiqueta, preservando o cadastro e os atendimentos que a usam (etiquetas:alterar-situacao) */
-        post: operations["desativarEtiqueta"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/atendimento/etiquetas/{id}/ativacao": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Ativa etiqueta (etiquetas:alterar-situacao) */
-        post: operations["ativarEtiqueta"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/atendimento/atendimentos/{id}/transferencia": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Transfere para outro responsável ou devolve à fila (atendimento:transferir) */
-        post: operations["transferirAtendimento"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/atendimento/atendimentos/{id}/notas": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Registra uma nota interna na conversa: só a equipe vê, nada é enviado ao cliente (atendimento:responder) */
-        post: operations["registrarNotaInterna"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/atendimento/atendimentos/{id}/mensagens": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Registra resposta de texto para envio assíncrono (atendimento:responder) */
-        post: operations["responderAtendimento"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/atendimento/atendimentos/{id}/encerramento": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Encerra o atendimento (atendimento:encerrar) */
-        post: operations["encerrarAtendimento"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/atendimento/atendimentos/{id}/digitando": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Mostra "digitando…" no WhatsApp do contato enquanto o responsável escreve; a Cloud API exige marcar como lida a última mensagem recebida junto (atendimento:responder) */
-        post: operations["indicarDigitando"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/atendimento/atendimentos/{id}/assuncao": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Assume um atendimento aguardando (atendimento:assumir) */
-        post: operations["assumirAtendimento"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/atendimento/atendimentos/{id}/anexos": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Registra um anexo (imagem, PDF, XLSX, vídeo ou áudio) para envio assíncrono (atendimento:responder) */
-        post: operations["enviarAnexoAtendimento"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/atendimento/atendimentos/{id}/anexos/{anexo}/nova-tentativa": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Baixa de novo um anexo recebido que falhou; só o responsável (atendimento:responder) */
-        post: operations["novaTentativaAnexo"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/associados": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Lista paginada; busca por nome, razão social, nome fantasia ou CPF/CNPJ e filtro por responsável (associados:consultar) */
-        get: operations["listarAssociados"];
-        put?: never;
-        /** Cadastra associado PF ou PJ e contatos (associados:cadastrar) */
-        post: operations["cadastrarAssociado"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/associados/{id}/ucs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** UCs do associado (ucs:consultar) */
-        get: operations["listarUcs"];
-        put?: never;
-        /** Cadastra UC vinculada ao associado (ucs:cadastrar) */
-        post: operations["cadastrarUc"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/associados/{id}/notas": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Notas do associado, da mais recente para a mais antiga (associados:consultar-historico) */
-        get: operations["listarNotasAssociado"];
-        put?: never;
-        /** Registra nota com menções (associados:anotar) */
-        post: operations["registrarNotaAssociado"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/associados/{id}/documentos": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Documentos do associado, do mais recente ao mais antigo (associados:consultar-documentos) */
-        get: operations["listarDocumentosAssociado"];
-        put?: never;
-        /** Envia PDF, JPG ou PNG até 10 MB, de um tipo da lista (associados:enviar-documentos) */
-        post: operations["enviarDocumentoAssociado"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/associados/{id}/documentos/{documentoId}/remocao": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Remove da lista; o registro e o arquivo continuam guardados (associados:enviar-documentos) */
-        post: operations["removerDocumentoAssociado"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/associados/{id}/contatos": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Adiciona contato (associados:editar) */
-        post: operations["adicionarContato"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/associados/{id}/contatos/{contatoId}/remocao": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Remove o contato da ficha; o registro é mantido para o histórico (associados:editar) */
-        post: operations["removerContato"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/associados/{associadoId}/ucs/{ucId}/faturas/importacoes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Lê o PDF da fatura, guarda o original e abre a conferência (faturas-concessionaria:importar) */
-        post: operations["importarFaturaDaUc"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/associados/{associadoId}/ucs/{ucId}/faturas/importacoes/{importacaoId}/segunda-via": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** A importação em conflito vira a nova versão (segunda via) da fatura da UC e competência; a anterior fica preservada e a nova, com a conferência pendente (faturas-concessionaria:importar) */
-        post: operations["registrarSegundaViaFatura"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/associados/{associadoId}/ucs/{ucId}/faturas/importacoes/{importacaoId}/reprocessamento": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Lê de novo o original guardado da importação em aberto e refaz a extração e a conferência da UC pelo campo (faturas-concessionaria:importar) */
-        post: operations["reprocessarImportacaoFatura"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/associados/{associadoId}/ucs/{ucId}/faturas/importacoes/{importacaoId}/identificacao-uc": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Informa a UC impressa quando o campo da fatura não foi lido; o servidor compara com a UC selecionada e registra autor e data (faturas-concessionaria:importar) */
-        post: operations["identificarUcDaImportacao"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/associados/{associadoId}/ucs/{ucId}/faturas/importacoes/{importacaoId}/descarte": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Encerra a importação em aberto sem registrar fatura; o original é preservado (faturas-concessionaria:importar) */
-        post: operations["descartarImportacaoFatura"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/associados/{associadoId}/ucs/{ucId}/faturas/importacoes/{importacaoId}/confirmacao": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Confere os dados e registra a fatura da UC e competência (faturas-concessionaria:importar) */
-        post: operations["confirmarImportacaoFatura"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/associados/tags": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Catálogo de tags, por nome (associados:consultar) */
-        get: operations["listarTagsAssociado"];
-        put?: never;
-        /** Cria tag no catálogo, a partir do formulário (associados:cadastrar ou associados:editar) */
-        post: operations["criarTagAssociado"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/associados/campos-personalizados": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Campos personalizados ativos e inativos, na ordem do catálogo (associados:consultar) */
-        get: operations["listarCamposPersonalizados"];
-        put?: never;
-        /** Cria campo ativo (associados:configurar-campos) */
-        post: operations["criarCampoPersonalizado"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/associados/campos-personalizados/{campoId}/exclusao": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Exclusão lógica: sai do catálogo e da ficha; os valores ficam no banco (associados:configurar-campos) */
-        post: operations["excluirCampoPersonalizado"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/associados/campos-personalizados/{campoId}/desativacao": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Sai do formulário; os valores gravados ficam (associados:configurar-campos) */
-        post: operations["desativarCampoPersonalizado"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/associados/campos-personalizados/{campoId}/ativacao": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Volta ao formulário (associados:configurar-campos) */
-        post: operations["ativarCampoPersonalizado"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/usuarios/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Dados de um usuário (usuarios:consultar) */
-        get: operations["obterUsuario"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Edita o nome (usuarios:editar) */
-        patch: operations["editarUsuario"];
-        trace?: never;
-    };
-    "/api/v1/usuarios/eu": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Dados da própria conta (sessão válida) */
-        get: operations["obterMinhaConta"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Altera o próprio telefone (sessão válida) */
-        patch: operations["editarMinhaConta"];
-        trace?: never;
-    };
-    "/api/v1/vinculos-usina/ucs-candidatas": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Busca UCs existentes por número, titular ou CPF/CNPJ, com o vínculo vigente de cada uma e quem o registrou (vinculos-usina:criar) */
-        get: operations["buscarUcsParaVinculo"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/usinas/{id}/historico": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Histórico da usina e dos seus vínculos (usinas:consultar-historico) */
-        get: operations["historicoUsina"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/usinas/localidades": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** UFs e cidades distintas das usinas cadastradas, para os filtros (usinas:consultar) */
-        get: operations["localidadesUsinas"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/system/status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Situação técnica da API e da conexão com o banco */
-        get: operations["getSystemStatus"];
-        put?: never;
-        post?: never;
+        post: operations["portalPublicarTermos"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2597,7 +3815,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Associados com cobranças vencidas (cobrancas:consultar) */
+        /**
+         * Associados com cobranças vencidas
+         * @description Associados com cobranças vencidas, para a renegociação.
+         *
+         *     **Permissão:** `cobrancas:consultar`.
+         */
         get: operations["associadosComDebitos"];
         put?: never;
         post?: never;
@@ -2614,7 +3837,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Cobranças vencidas do associado (cobrancas:consultar) */
+        /**
+         * Cobranças vencidas do associado
+         * @description Cobranças vencidas do associado, para compor a renegociação.
+         *
+         *     **Permissão:** `cobrancas:consultar`.
+         */
         get: operations["debitosVencidos"];
         put?: never;
         post?: never;
@@ -2624,7 +3852,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/portal/associados/{associadoId}/trilha": {
+    "/api/v1/system/status": {
         parameters: {
             query?: never;
             header?: never;
@@ -2632,10 +3860,12 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Trilha da API do cliente no associado (portal:gerenciar-acessos)
-         * @description O que as pessoas fizeram pelo app/portal neste associado (login, downloads, chamados, pedidos, convites), das 200 mais recentes. Sem senha, token, código ou documento completo. Permissão `portal:gerenciar-acessos`.
+         * Situação técnica da API e da conexão com o banco
+         * @description Situação técnica pública da API (versão e conexão com o banco), para monitoramento. Não exige sessão e não expõe dados de negócio.
+         *
+         *     **Acesso:** público, sem sessão.
          */
-        get: operations["portalTrilhaAssociado"];
+        get: operations["getSystemStatus"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2644,7 +3874,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/portal/associados/{associadoId}/acessos": {
+    "/api/v1/usinas": {
         parameters: {
             query?: never;
             header?: never;
@@ -2652,546 +3882,27 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Pessoas com acesso e convites do associado (portal:gerenciar-acessos)
-         * @description Pessoas (contas do app/portal) com acesso ativo ao associado, com papel e data, e os convites ainda não usados. Permissão `portal:gerenciar-acessos`.
+         * Lista paginada; busca por nome, fazenda ou código USN; filtros de fazenda, UF, cidade, responsável, instituição efetiva e UCs vinculadas
+         * @description Usinas paginadas com busca e filtros por fazenda, localidade, responsável, instituição efetiva e UCs vinculadas.
+         *
+         *     **Permissão:** `usinas:consultar`.
          */
-        get: operations["portalAcessosAssociado"];
+        get: operations["listarUsinas"];
         put?: never;
-        post?: never;
+        /**
+         * Cadastra usina
+         * @description Cadastra a usina, com ou sem fazenda. Com fazenda, a instituição vem dela (422 se informada à parte); sem fazenda, a instituição é obrigatória.
+         *
+         *     **Permissão:** `usinas:cadastrar`.
+         */
+        post: operations["cadastrarUsina"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/perfis": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Perfis atribuíveis e suas permissões (usuarios:consultar) */
-        get: operations["listarPerfis"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/pendencias/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Pendência com o tratamento (pendencias:consultar) */
-        get: operations["obterPendencia"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/parametros": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Parâmetros do sistema com o valor vigente; sem valor = pendente (configuracoes:consultar) */
-        get: operations["listarParametros"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/parametros/{chave}/historico": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Alterações do parâmetro, da mais recente à mais antiga (configuracoes:consultar) */
-        get: operations["historicoParametro"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/oportunidades/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Oportunidade com tarefas e histórico (funil:consultar) */
-        get: operations["obterOportunidade"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/notificacoes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Notificações da sessão, da mais recente; com o contador */
-        get: operations["listarNotificacoes"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/notificacoes/preferencias": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Tipos de notificação ligados para a sessão */
-        get: operations["listarPreferenciasNotificacao"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/links/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Detalhe do link, com a situação do Pix consultada na Solução 360 (cobrancas:consultar) */
-        get: operations["obterLink"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/integracoes/devex/eventos": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Eventos recebidos no webhook, sem o corpo (cobrancas:emitir) */
-        get: operations["listarEventosDevex"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/instituicoes/{id}/historico": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Cadastro, edição e situação da instituição (usinas:consultar-historico) */
-        get: operations["historicoInstituicao"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/instituicoes/opcoes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Id, nome e situação das instituições, para escolher (só ativas) ou filtrar (inclusive inativas) (usinas:consultar, usinas:cadastrar, usinas:editar ou instituicoes:consultar) */
-        get: operations["opcoesInstituicoes"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/historico": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Alterações de todos os associados, com busca, filtros e período em instantes UTC (associados:consultar-historico) */
-        get: operations["consultarHistoricoGeral"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/historico/{registroId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Um registro do histórico, para o detalhe (associados:consultar-historico) */
-        get: operations["obterRegistroHistorico"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/funil/resumo": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Visão geral das oportunidades criadas no período (funil:consultar) */
-        get: operations["resumirFunil"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/funil/configuracao": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Etapas, motivos de perda e critérios de "não se encaixa" (funil:consultar) */
-        get: operations["obterConfiguracaoFunil"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/fazendas/{id}/historico": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Histórico da fazenda (usinas:consultar-historico) */
-        get: operations["historicoFazenda"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/faturas/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Fatura com as versões e a trilha (faturas-concessionaria:consultar) */
-        get: operations["obterFatura"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/faturas/ucs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** UCs cadastradas por número, titular ou CPF/CNPJ (início), para a inserção manual e para ligar arquivo sem UC; até 10 (faturas-concessionaria:consultar) */
-        get: operations["buscarUcsParaFatura"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/faturas/lotes/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Lote com o estado de cada arquivo (faturas-concessionaria:consultar) */
-        get: operations["obterLoteFaturas"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/equipe": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Usuários ativos para atribuir a associados e mencionar em notas, sem e-mail (equipe:consultar) */
-        get: operations["listarEquipe"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/documentos/modelos/{id}/versoes/{numero}/previa": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** PDF da versão com dados de exemplo; não gera contrato (documentos:consultar) */
-        get: operations["previaVersaoModeloDocumento"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/documentos/campos": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Catálogo de campos dinâmicos (documentos:consultar) */
-        get: operations["camposDocumento"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/contratos/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Contrato com signatários e trilha (contratos:consultar) */
-        get: operations["obterContrato"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/contratos/{id}/documento": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** PDF gerado do contrato (contratos:consultar) */
-        get: operations["documentoContrato"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/contratos/motivos-cancelamento": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Motivos de cancelamento (contratos:consultar) */
-        get: operations["motivosCancelamentoContrato"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/contratos/candidatos": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Associados para o novo contrato, com as UCs e o que já está contratado (contratos:enviar) */
-        get: operations["candidatosContrato"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/cobrancas/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Detalhe com composição, pagamento e histórico (cobrancas:consultar) */
-        get: operations["obterCobranca"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/cobrancas/{id}/pdf": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** PDF do boleto, depois do registro (cobrancas:consultar) */
-        get: operations["pdfCobranca"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/cobrancas/lotes/ucs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** UCs com fatura vigente na competência (cobrancas:emitir) */
-        get: operations["ucsDoLote"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/cobrancas/exportacao": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** CSV das cobranças do filtro (cobrancas:consultar) */
-        get: operations["exportarCobrancas"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/cobrancas/contexto": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Base de cálculo e aptidão para gerar a cobrança de uma UC (cobrancas:emitir) */
-        get: operations["contextoCobranca"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/cliente/ucs": {
+    "/api/v1/usinas/localidades": {
         parameters: {
             query?: never;
             header?: never;
@@ -3199,10 +3910,12 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Unidades consumidoras
-         * @description UCs do associado ativo. Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).
+         * UFs e cidades distintas das usinas cadastradas, para os filtros
+         * @description UFs e cidades distintas das usinas cadastradas, para os filtros.
+         *
+         *     **Permissão:** `usinas:consultar`.
          */
-        get: operations["clienteUcs"];
+        get: operations["localidadesUsinas"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3211,7 +3924,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/cliente/ucs/{id}": {
+    "/api/v1/usinas/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -3219,11 +3932,19 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Unidade consumidora
-         * @description Uma UC do associado ativo; de outro associado, 404. Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).
+         * Dados, complemento cadastral e contagens de vínculos da usina
+         * @description Dados da usina, complemento cadastral e contagens de vínculos.
+         *
+         *     **Permissão:** `usinas:consultar`.
          */
-        get: operations["clienteUc"];
-        put?: never;
+        get: operations["obterUsina"];
+        /**
+         * Edita a usina
+         * @description Edita a usina com controle de versão. Entra no histórico.
+         *
+         *     **Permissão:** `usinas:editar`.
+         */
+        put: operations["editarUsina"];
         post?: never;
         delete?: never;
         options?: never;
@@ -3231,7 +3952,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/cliente/termos": {
+    "/api/v1/usinas/{id}/historico": {
         parameters: {
             query?: never;
             header?: never;
@@ -3239,10 +3960,12 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Termos de uso e política de privacidade vigentes
-         * @description Versão vigente dos termos de uso e da política de privacidade (LGPD), para exibir antes do aceite. Pública. Enquanto não houver texto publicado pela equipe, 404 e nenhuma conta pode ser criada.
+         * Histórico da usina e dos seus vínculos
+         * @description Histórico da usina e dos vínculos com UCs.
+         *
+         *     **Permissão:** `usinas:consultar-historico`.
          */
-        get: operations["clienteTermos"];
+        get: operations["historicoUsina"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3251,7 +3974,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/cliente/faturas": {
+    "/api/v1/usinas/{id}/vinculos": {
         parameters: {
             query?: never;
             header?: never;
@@ -3259,19 +3982,49 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Faturas da concessionária
-         * @description Faturas da concessionária das UCs do associado ativo: só a versão vigente e já conferida pela equipe, da mais recente. Filtro opcional por UC.Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).
+         * Vínculos da usina, vigentes primeiro; busca por número da UC, titular ou CPF/CNPJ, filtros de concessionária e início
+         * @description Vínculos cadastrais UC → usina (vigentes primeiro), com busca e filtros.
+         *
+         *     **Permissão:** `vinculos-usina:consultar`.
          */
-        get: operations["clienteFaturas"];
+        get: operations["listarVinculosUsina"];
         put?: never;
-        post?: never;
+        /**
+         * Vincula uma UC existente à usina
+         * @description Vincula uma UC existente à usina a partir de uma data. Uma UC tem no máximo um vínculo vigente (409 UC_VINCULADA_A_OUTRA_USINA).
+         *
+         *     **Permissão:** `vinculos-usina:criar`.
+         */
+        post: operations["vincularUc"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/cliente/faturas/{id}/pdf": {
+    "/api/v1/usinas/{id}/vinculos/{vinculoId}/encerramento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Encerra o vínculo com data e motivo; o registro é mantido
+         * @description Encerra o vínculo com data e motivo, com controle de versão; o registro fica no histórico.
+         *
+         *     **Permissão:** `vinculos-usina:encerrar`.
+         */
+        post: operations["encerrarVinculo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/usuarios": {
         parameters: {
             query?: never;
             header?: never;
@@ -3279,19 +4032,27 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * PDF da fatura da concessionária
-         * @description Arquivo original da fatura (PDF), em streaming. Só de fatura vigente e conferida do associado ativo; fatura inserida à mão não tem PDF (404). O download fica na trilha da conta.Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).
+         * Lista paginada, ordenada por nome
+         * @description Usuários internos com situação, perfis e último acesso, com busca por nome ou e-mail.
+         *
+         *     **Permissão:** `usuarios:consultar`.
          */
-        get: operations["clientePdfFatura"];
+        get: operations["listarUsuarios"];
         put?: never;
-        post?: never;
+        /**
+         * Cria usuário convidado e envia o convite
+         * @description Cria o usuário como CONVIDADO com os perfis informados e envia o convite por e-mail. O e-mail não pode estar em uso nem ter convite pendente.
+         *
+         *     **Permissão:** `usuarios:convidar`.
+         */
+        post: operations["convidarUsuario"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/cliente/eu": {
+    "/api/v1/usuarios/eu": {
         parameters: {
             query?: never;
             header?: never;
@@ -3299,19 +4060,27 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Meus dados
-         * @description A conta da pessoa (nome, e-mail, CPF mascarado, situação dos termos), a lista de associados que ela acompanha e, se houver associado ativo, os dados dele (nome, documento, endereço, contatos) e o papel da pessoa nele. Funciona com termos pendentes e sem associado ativo.
+         * Dados da própria conta
+         * @description Dados da própria conta (nome, e-mail, telefone, perfis), para qualquer sessão válida.
+         *
+         *     **Acesso:** qualquer sessão válida, sem permissão específica.
          */
-        get: operations["clienteMeusDados"];
+        get: operations["obterMinhaConta"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Altera o próprio telefone
+         * @description Altera o próprio telefone. O nome é mantido pela administração de usuários.
+         *
+         *     **Acesso:** qualquer sessão válida, sem permissão específica.
+         */
+        patch: operations["editarMinhaConta"];
         trace?: never;
     };
-    "/api/v1/cliente/energia": {
+    "/api/v1/usuarios/eu/foto": {
         parameters: {
             query?: never;
             header?: never;
@@ -3319,19 +4088,33 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Dados energéticos
-         * @description Consumo e energia compensada por UC e competência, vindos das faturas da concessionária conferidas, com a origem e quando foram atualizados (RN-APP-03). Créditos, saldo e geração dependem do módulo de geração, ainda não entregue, e vêm listados em `pendentesModuloGeracao`. Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).
+         * A própria foto; 404 sem foto
+         * @description Foto da própria conta, em streaming do armazenamento privado.
+         *
+         *     **Acesso:** qualquer sessão válida, sem permissão específica.
          */
-        get: operations["clienteEnergia"];
-        put?: never;
+        get: operations["obterMinhaFoto"];
+        /**
+         * Envia a própria foto (JPG ou PNG, até 2 MB), guardada no armazenamento de objetos
+         * @description Envia a foto da própria conta (JPG ou PNG até 2 MB, com tipo e assinatura conferidos). Substitui a anterior.
+         *
+         *     **Acesso:** qualquer sessão válida, sem permissão específica.
+         */
+        put: operations["enviarMinhaFoto"];
         post?: never;
-        delete?: never;
+        /**
+         * Remove a própria foto
+         * @description Remove a foto da própria conta. Idempotente.
+         *
+         *     **Acesso:** qualquer sessão válida, sem permissão específica.
+         */
+        delete: operations["removerMinhaFoto"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/cliente/documentos": {
+    "/api/v1/usuarios/eu/preferencias": {
         parameters: {
             query?: never;
             header?: never;
@@ -3339,11 +4122,19 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Documentos autorizados
-         * @description Documentos do associado que a equipe marcou como visíveis ao cliente (os demais documentos do cadastro não aparecem).Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).
+         * Preferências pessoais (tema)
+         * @description Preferências pessoais da conta (tema da interface).
+         *
+         *     **Acesso:** qualquer sessão válida, sem permissão específica.
          */
-        get: operations["clienteDocumentos"];
-        put?: never;
+        get: operations["obterMinhasPreferencias"];
+        /**
+         * Grava o tema: CLARO, ESCURO ou SISTEMA
+         * @description Grava o tema da interface na conta; ao entrar, vale o tema salvo.
+         *
+         *     **Acesso:** qualquer sessão válida, sem permissão específica.
+         */
+        put: operations["definirMinhasPreferencias"];
         post?: never;
         delete?: never;
         options?: never;
@@ -3351,7 +4142,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/cliente/documentos/{id}/arquivo": {
+    "/api/v1/usuarios/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -3359,11 +4150,85 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Arquivo de um documento autorizado
-         * @description Arquivo (PDF, JPG ou PNG) de um documento visível do associado ativo, em streaming e como anexo. O download fica na trilha da conta.Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).
+         * Dados de um usuário
+         * @description Dados de um usuário interno, com perfis e situação.
+         *
+         *     **Permissão:** `usuarios:consultar`.
          */
-        get: operations["clienteArquivoDocumento"];
+        get: operations["obterUsuario"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edita o nome
+         * @description Edita o nome do usuário. Mudanças entram na auditoria de segurança.
+         *
+         *     **Permissão:** `usuarios:editar`.
+         */
+        patch: operations["editarUsuario"];
+        trace?: never;
+    };
+    "/api/v1/usuarios/{id}/convite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reenvia o convite, invalidando o link anterior
+         * @description Gera um novo link de convite e invalida o anterior. Limite de reenvios por hora.
+         *
+         *     **Permissão:** `usuarios:convidar`.
+         */
+        post: operations["reenviarConvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/usuarios/{id}/desativacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Desativa e encerra as sessões do usuário
+         * @description Desativa o usuário e encerra as sessões dele na hora. O cadastro e a autoria dos registros ficam.
+         *
+         *     **Permissão:** `usuarios:alterar-situacao`.
+         */
+        post: operations["desativarUsuario"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/usuarios/{id}/perfis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Substitui os perfis
+         * @description Substitui os perfis do usuário. Vale na próxima requisição dele; o próprio administrador não pode tirar o último perfil de administrador do sistema.
+         *
+         *     **Permissão:** `usuarios:atribuir-perfis`.
+         */
+        put: operations["definirPerfis"];
         post?: never;
         delete?: never;
         options?: never;
@@ -3371,7 +4236,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/cliente/contratos": {
+    "/api/v1/usuarios/{id}/reativacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reativa: volta a ATIVO se já tinha senha, senão a CONVIDADO
+         * @description Reativa o usuário: volta a ATIVO se já tinha senha, ou a CONVIDADO (com novo convite) se nunca entrou.
+         *
+         *     **Permissão:** `usuarios:alterar-situacao`.
+         */
+        post: operations["reativarUsuario"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vinculos-usina/ucs-candidatas": {
         parameters: {
             query?: never;
             header?: never;
@@ -3379,595 +4266,12 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Contratos
-         * @description Contratos do associado ativo já enviados para assinatura (rascunhos internos ficam de fora), com a situação atual.Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).
+         * Busca UCs existentes por número, titular ou CPF/CNPJ, com o vínculo vigente de cada uma e quem o registrou
+         * @description Busca UCs por número, titular ou CPF/CNPJ, com o vínculo vigente de cada uma, para escolher no vínculo.
+         *
+         *     **Permissão:** `vinculos-usina:criar`.
          */
-        get: operations["clienteContratos"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/cliente/contratos/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Contrato com histórico
-         * @description Contrato e o histórico pertinente ao cliente: envio, assinaturas, recusa, conclusão e cancelamento (lembretes e falhas internas ficam de fora).Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).
-         */
-        get: operations["clienteContrato"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/cliente/contratos/{id}/documento": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * PDF do contrato
-         * @description PDF gerado do contrato do associado ativo. O download fica na trilha da conta. Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).
-         */
-        get: operations["clienteDocumentoContrato"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/cliente/cobrancas": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Cobranças
-         * @description Cobranças do associado ativo que a equipe disponibilizou. Nunca aparecem as em processamento, com falha ou com emissão incerta (podem não ter boleto válido). Linha digitável, código de barras, Pix e PDF só enquanto a cobrança pode ser paga (AGUARDANDO, VENCIDA ou PARCIAL); a situação é a atualizada pela Solução 360.Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).
-         */
-        get: operations["clienteCobrancas"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/cliente/cobrancas/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Cobrança
-         * @description Uma cobrança visível do associado ativo (mesmas regras da lista); senão, 404. Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).
-         */
-        get: operations["clienteCobranca"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/cliente/cobrancas/{id}/boleto": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * PDF do boleto
-         * @description PDF do boleto, obtido na Solução 360 na hora. Só de cobrança visível e ainda pagável do associado ativo (senão, 404). Solução 360 fora do ar: 503 `S360_INDISPONIVEL`. O download fica na trilha da conta.Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).
-         */
-        get: operations["clienteBoleto"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/cliente/chamados/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Chamado com mensagens
-         * @description O chamado e as mensagens visíveis ao cliente: as dele e as respostas da equipe (notas internas nunca aparecem). Chamado de outro associado: 404.Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).
-         */
-        get: operations["clienteChamado"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/cliente/chamados/{id}/anexos/{anexoId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Baixar anexo do chamado
-         * @description Arquivo de um anexo do chamado (do cliente ou da equipe), em streaming e como anexo, com tipo fixo e `nosniff`. Anexo de outro chamado ou associado: 404.Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).
-         */
-        get: operations["clienteArquivoAnexoChamado"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/cliente/acessos": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Pessoas com acesso ao associado
-         * @description Pessoas com acesso ao associado ativo e convites pendentes. Só o REPRESENTANTE do associado PJ (os demais: 403 `SOMENTE_REPRESENTANTE`).Exige token de acesso, termos aceitos (senão 403 `TERMOS_PENDENTES`) e associado ativo (senão 409 `ASSOCIADO_NAO_SELECIONADO`).
-         */
-        get: operations["clienteAcessos"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/sessao": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Usuário autenticado e permissões vigentes */
-        get: operations["obterSessao"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/csrf": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Emite o cookie XSRF-TOKEN; o valor deve voltar no cabeçalho indicado em requisições mutáveis */
-        get: operations["obterCsrf"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auditoria": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Auditoria unificada, somente leitura: segurança, configurações e cadastro; filtros por tipo, área (EMPRESA e PARAMETROS implicam CONFIGURACOES), autor e período [desde, ate) (auditoria:consultar). Navega até os 5.000 registros mais recentes do filtro */
-        get: operations["listarAuditoria"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/atendimento/webhook-falhas": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Eventos do webhook em falha definitiva (atendimento:reprocessar) */
-        get: operations["falhasWebhook"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/atendimento/responsaveis": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Usuários ativos que podem receber atendimentos (atendimento:transferir) */
-        get: operations["responsaveisAtendimento"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/atendimento/indicadores/periodo": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Encerrados de 'de' a 'ate' (dias inclusive, fuso de negócio), por setor, etiqueta e atendente */
-        get: operations["indicadoresPeriodo"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/atendimento/indicadores/ao-vivo": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Fila e equipe agora, e médias dos encerrados hoje */
-        get: operations["indicadoresAoVivo"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/atendimento/historico": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Atendimentos encerrados, com busca, período, setor e etiqueta (atendimento:consultar) */
-        get: operations["historicoAtendimentos"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/atendimento/canal": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Se o canal WhatsApp está configurado (atendimento:consultar) */
-        get: operations["estadoCanal"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/atendimento/atendimentos": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Fila paginada por visão, com busca (atendimento:consultar) */
-        get: operations["listarAtendimentos"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/atendimento/atendimentos/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Detalhe do atendimento (atendimento:consultar) */
-        get: operations["obterAtendimento"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/atendimento/atendimentos/{id}/midia": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Anexos da conversa (ou só deste atendimento), do mais recente, por cursor (atendimento:consultar) */
-        get: operations["midiaAtendimento"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/atendimento/atendimentos/{id}/linha-do-tempo": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Página de mensagens e eventos da conversa (ou só deste atendimento), da mais recente para trás por cursor (atendimento:consultar) */
-        get: operations["linhaDoTempo"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/atendimento/atendimentos/{id}/linha-do-tempo/situacoes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Situação atual de mensagens já carregadas, até 100 por consulta (atendimento:consultar) */
-        get: operations["situacoesMensagens"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/atendimento/atendimentos/{id}/exportacao": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Conversa deste atendimento encerrado em texto (UTF-8), com mensagens, situações, eventos, notas internas e a lista de anexos, para download (atendimento:consultar) */
-        get: operations["exportarConversa"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/atendimento/atendimentos/{id}/eventos": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Avisos de mudança na conversa (SSE): "pronto" ao conectar e "mudanca" a cada alteração confirmada; sem conteúdo, a tela relê a linha do tempo (atendimento:consultar) */
-        get: operations["eventosAtendimento"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/atendimento/atendimentos/{id}/associados-sugeridos": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Associados com contato no mesmo telefone; só sugestão (atendimento:vincular-associado) */
-        get: operations["associadosSugeridos"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/atendimento/atendimentos/{id}/anexos/{anexo}/conteudo": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Conteúdo de um anexo da conversa (ou só deste atendimento) (atendimento:consultar) */
-        get: operations["conteudoAnexoAtendimento"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/atendimento/associados": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Busca associados para vínculo (atendimento:vincular-associado) */
-        get: operations["buscarAssociadosAtendimento"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/associados/{id}/historico": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Histórico do associado, contatos e UCs, mais recente primeiro (associados:consultar-historico) */
-        get: operations["consultarHistorico"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/associados/{id}/documentos/{documentoId}/conteudo": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Arquivo do documento (associados:consultar-documentos) */
-        get: operations["conteudoDocumentoAssociado"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/associados/{associadoId}/vinculos-usina": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Vínculos (vigentes e encerrados) das UCs do associado (vinculos-usina:consultar) */
-        get: operations["vinculosUsinaDoAssociado"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/associados/{associadoId}/ucs/{ucId}/faturas": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Faturas registradas e importações da UC (faturas-concessionaria:consultar) */
-        get: operations["faturasDaUc"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/associados/{associadoId}/ucs/{ucId}/faturas/importacoes/{importacaoId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Importação com verificações, dados e histórico, para a conferência (faturas-concessionaria:consultar) */
-        get: operations["importacaoFaturaDaUc"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/associados/{associadoId}/ucs/{ucId}/faturas/importacoes/{importacaoId}/arquivo": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** PDF original da importação (faturas-concessionaria:consultar) */
-        get: operations["arquivoImportacaoFatura"];
+        get: operations["buscarUcsParaVinculo"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5593,204 +5897,6 @@ export interface components {
             /** Format: int64 */
             cobrancaExistenteId?: number;
         };
-        ClienteAceiteTermosRequest: {
-            /** Format: int32 */
-            versao: number;
-        };
-        ClienteNovoChamadoRequest: {
-            /** @description Descrição; 1 a 4096 caracteres */
-            texto: string;
-        };
-        ClienteAnexo: {
-            /** Format: int64 */
-            id: number;
-            /** @enum {string} */
-            categoria: "IMAGEM" | "DOCUMENTO" | "AUDIO" | "VIDEO";
-            mime?: string;
-            nome?: string;
-            /** Format: int64 */
-            tamanho?: number;
-        };
-        ClienteChamado: {
-            /** Format: int64 */
-            id: number;
-            /** @example ATD-000123 */
-            protocolo: string;
-            /**
-             * @description AGUARDANDO: na fila da equipe
-             * @enum {string}
-             */
-            situacao: "AGUARDANDO" | "EM_ATENDIMENTO" | "ENCERRADO";
-            /** Format: date-time */
-            abertoEm: string;
-            /** Format: date-time */
-            encerradoEm?: string;
-            /** Format: date-time */
-            ultimaMensagemEm?: string;
-            /** @description Início da primeira mensagem */
-            resumo?: string;
-            /** @description Nome de quem abriu */
-            abertoPor?: string;
-        };
-        ClienteChamadoDetalhe: {
-            chamado: components["schemas"]["ClienteChamado"];
-            mensagens: components["schemas"]["ClienteMensagem"][];
-        };
-        ClienteMensagem: {
-            /** Format: int64 */
-            id: number;
-            /**
-             * @description ENTRADA: do cliente
-             * @enum {string}
-             */
-            direcao: "ENTRADA" | "SAIDA";
-            tipo: string;
-            texto?: string;
-            /** Format: date-time */
-            criadaEm: string;
-            /** @description Nome da pessoa (cliente) ou "Equipe Em Conta" */
-            autor: string;
-            anexo?: components["schemas"]["ClienteAnexo"];
-        };
-        ClienteMensagemRequest: {
-            texto: string;
-        };
-        ClienteSenhaRequest: {
-            senhaAtual: string;
-            /** @description 10 a 128 caracteres */
-            novaSenha: string;
-        };
-        ClienteAcessoAssociado: {
-            /** Format: int64 */
-            associadoId: number;
-            nome: string;
-            /** @example 12.***.***\/0001-** */
-            documentoMascarado: string;
-            /** @enum {string} */
-            papel: "TITULAR" | "REPRESENTANTE" | "MEMBRO";
-        };
-        /** @description Tokens da sessão. Guarde o refresh token em armazenamento seguro. */
-        ClienteSessao: {
-            /** @description JWT de acesso, curto; vai em Authorization: Bearer */
-            tokenAcesso: string;
-            /** Format: date-time */
-            acessoExpiraEm: string;
-            /** @description Opaco, rotativo: cada renovação devolve outro */
-            refreshToken: string;
-            /** Format: date-time */
-            refreshExpiraEm: string;
-            /**
-             * Format: int64
-             * @description Associado ativo; vazio quando a pessoa tem vários e ainda não escolheu
-             */
-            associadoAtivo?: number;
-            associados: components["schemas"]["ClienteAcessoAssociado"][];
-            /** @description Termos vigentes ainda não aceitos (aceite antes de seguir) */
-            termosPendentes: boolean;
-        };
-        ClienteRefreshRequest: {
-            refreshToken: string;
-        };
-        ClienteLoginRequest: {
-            /**
-             * @description E-mail ou CPF da pessoa
-             * @example maria@exemplo.com
-             */
-            login: string;
-            /** @example uma senha longa e só minha */
-            senha: string;
-        };
-        ClienteConviteConsultaRequest: {
-            /** @description Token do link do convite */
-            token: string;
-        };
-        ClienteConviteAceiteRequest: {
-            token: string;
-            /** @description Senha nova; se a pessoa já tem conta, a senha dela */
-            senha: string;
-            /** Format: int32 */
-            termosVersao: number;
-        };
-        ClienteCodigoRequest: {
-            /** @description E-mail ou CPF da pessoa */
-            login: string;
-        };
-        ClienteCodigoSolicitado: {
-            /** @description Id da solicitação, usado na verificação do código */
-            solicitacao: string;
-            /** @enum {string} */
-            meio: "EMAIL" | "WHATSAPP";
-            /** @example m***@e***.com */
-            destinoMascarado: string;
-            /** @example Se houver cadastro, enviamos um código para o contato registrado. */
-            mensagem: string;
-        };
-        ClienteVerificacaoCodigoRequest: {
-            solicitacao: string;
-            /** @example 123456 */
-            codigo: string;
-        };
-        ClienteAutocadastroRequest: {
-            /**
-             * @description CPF ou CNPJ do associado
-             * @example 12.345.678/0001-95
-             */
-            documento: string;
-        };
-        ClienteTokenCadastro: {
-            /** @description Uso único; vale por pouco tempo */
-            tokenCadastro: string;
-            /** Format: date-time */
-            expiraEm: string;
-        };
-        ClienteConclusaoCadastroRequest: {
-            tokenCadastro: string;
-            nome: string;
-            email: string;
-            cpf: string;
-            /** @description Senha nova; se a pessoa já tem conta, a senha dela */
-            senha: string;
-            /**
-             * Format: int32
-             * @description Versão vigente dos termos, lida e aceita
-             */
-            termosVersao: number;
-        };
-        ClienteAssociadoAtivoRequest: {
-            /** Format: int64 */
-            associadoId: number;
-            /** @description Refresh token atual; é trocado por um novo */
-            refreshToken: string;
-        };
-        ClienteAlteracaoCadastralRequest: {
-            /** @description Campo → valor pedido. Campos: NOME, NOME_FANTASIA, EMAIL, TELEFONE, ENDERECO_CEP, ENDERECO_LOGRADOURO, ENDERECO_NUMERO, ENDERECO_COMPLEMENTO, ENDERECO_BAIRRO, ENDERECO_CIDADE, ENDERECO_UF */
-            alteracoes: {
-                [key: string]: string;
-            };
-            /** @description Até 500 caracteres */
-            observacao?: string;
-        };
-        ClienteAlteracaoCadastral: {
-            /** Format: int64 */
-            id: number;
-            alteracoes: components["schemas"]["ClienteAlteracaoCampo"][];
-            observacao?: string;
-            /** @enum {string} */
-            situacao: "EM_ANALISE" | "CONCLUIDO";
-            /** Format: date-time */
-            criadoEm: string;
-            solicitadoPor: string;
-        };
-        ClienteAlteracaoCampo: {
-            campo: string;
-            valorAtual?: string;
-            valorPedido?: string;
-        };
-        ClienteNovoConviteRequest: {
-            nome: string;
-            email: string;
-            cpf: string;
-        };
         ValidacaoTokenRequest: {
             token: string;
             /** @enum {string} */
@@ -6723,189 +6829,6 @@ export interface components {
             /** Format: int64 */
             faturaId: number;
         };
-        ClienteUc: {
-            /** Format: int64 */
-            id: number;
-            /** @example ENERGISA_MS */
-            concessionaria: string;
-            numero: string;
-            denominacao?: string;
-            endereco?: string;
-        };
-        /** @description Fatura da concessionária (versão vigente e conferida) */
-        ClienteFatura: {
-            /** Format: int64 */
-            id: number;
-            /** Format: int64 */
-            ucId: number;
-            ucNumero: string;
-            /** @example 2026-10 */
-            competencia: string;
-            valorConta: number;
-            /** Format: date */
-            vencimento?: string;
-            /** Format: date */
-            leituraInicio?: string;
-            /** Format: date */
-            leituraFim?: string;
-            consumoKwh?: number;
-            energiaCompensadaKwh?: number;
-            /** @description Há PDF da concessionária (falso na inserção manual) */
-            pdfDisponivel: boolean;
-        };
-        ClienteAssociado: {
-            /** Format: int64 */
-            id: number;
-            /** @enum {string} */
-            tipo: "PF" | "PJ";
-            nome: string;
-            nomeFantasia?: string;
-            documento: string;
-            endereco: components["schemas"]["ClienteEndereco"];
-            contatos: components["schemas"]["ClienteContato"][];
-            /** @enum {string} */
-            papel: "TITULAR" | "REPRESENTANTE" | "MEMBRO";
-        };
-        ClienteConta: {
-            /** Format: int64 */
-            id: number;
-            nome: string;
-            email: string;
-            /** @example ***.456.789-** */
-            cpfMascarado: string;
-            /** Format: int32 */
-            termosVersaoAceita?: number;
-            termosPendentes: boolean;
-        };
-        ClienteContato: {
-            nome: string;
-            email?: string;
-            telefone?: string;
-        };
-        ClienteEndereco: {
-            cep?: string;
-            logradouro?: string;
-            numero?: string;
-            complemento?: string;
-            bairro?: string;
-            cidade?: string;
-            uf?: string;
-        };
-        ClienteMeusDados: {
-            conta: components["schemas"]["ClienteConta"];
-            /** @description Associado ativo; vazio enquanto não escolhido */
-            associado?: components["schemas"]["ClienteAssociado"];
-            associados: components["schemas"]["ClienteAcessoAssociado"][];
-        };
-        ClienteEnergia: {
-            competencias: components["schemas"]["ClienteEnergiaCompetencia"][];
-            /**
-             * @description Informações que dependem do módulo de geração, ainda não entregue (RN-APP-03)
-             * @example [
-             *       "creditos",
-             *       "saldo",
-             *       "geracao"
-             *     ]
-             */
-            pendentesModuloGeracao: string[];
-        };
-        ClienteEnergiaCompetencia: {
-            /** Format: int64 */
-            ucId: number;
-            ucNumero: string;
-            /** @example 2026-10 */
-            competencia: string;
-            consumoKwh?: number;
-            /** @description Energia compensada (injetada) na fatura da concessionária */
-            energiaCompensadaKwh?: number;
-            /** @example FATURA_CONCESSIONARIA */
-            origem: string;
-            /**
-             * Format: date-time
-             * @description Quando o dado foi conferido
-             */
-            atualizadoEm: string;
-        };
-        ClienteDocumento: {
-            /** Format: int64 */
-            id: number;
-            /** @example CONTRATO_SOCIAL */
-            tipo: string;
-            descricao?: string;
-            nomeArquivo: string;
-            /** @example PDF */
-            formato: string;
-            /** Format: int64 */
-            tamanho: number;
-            /** Format: date-time */
-            enviadoEm: string;
-        };
-        ClienteContrato: {
-            /** Format: int64 */
-            id: number;
-            /** @enum {string} */
-            tipo: "ADESAO" | "ADITIVO" | "CANCELAMENTO";
-            modelo: string;
-            /** @enum {string} */
-            situacao: "AGUARDANDO" | "PARCIAL" | "ASSINADO" | "RECUSADO" | "CANCELADO";
-            /** Format: date-time */
-            enviadoEm?: string;
-            /** Format: date-time */
-            concluidoEm?: string;
-            /** Format: date-time */
-            canceladoEm?: string;
-            /** @description Números das UCs do contrato */
-            ucs: string[];
-        };
-        ClienteContratoDetalhe: {
-            contrato: components["schemas"]["ClienteContrato"];
-            historico: components["schemas"]["ClienteEventoContrato"][];
-        };
-        ClienteEventoContrato: {
-            /** @enum {string} */
-            tipo: "ENVIADO" | "ASSINADO" | "RECUSADO" | "CONCLUIDO" | "CANCELADO";
-            /** Format: date-time */
-            ocorridoEm: string;
-        };
-        ClienteCobranca: {
-            /** Format: int64 */
-            id: number;
-            /** @example COB-000123 */
-            codigo?: string;
-            /** Format: int64 */
-            ucId: number;
-            ucNumero: string;
-            /** @example 2026-10 */
-            competencia: string;
-            /**
-             * @description Situação financeira atualizada pela Solução 360
-             * @enum {string}
-             */
-            situacao: "AGUARDANDO" | "VENCIDA" | "PARCIAL" | "PAGA" | "RENEGOCIADA" | "CANCELADA";
-            valor: number;
-            /** Format: date */
-            vencimento: string;
-            energiaKwh: number;
-            /** @description Só enquanto a cobrança pode ser paga */
-            linhaDigitavel?: string;
-            /** @description Só enquanto a cobrança pode ser paga */
-            codigoBarras?: string;
-            /** @description Pix copia e cola; só enquanto a cobrança pode ser paga */
-            pixCopiaCola?: string;
-            /** @description O PDF do boleto pode ser baixado */
-            boletoDisponivel: boolean;
-            valorPago?: number;
-            /** Format: date */
-            dataPagamento?: string;
-            /** @description A fatura de origem ganhou segunda via depois da emissão */
-            faturaSubstituida: boolean;
-            /** Format: date-time */
-            disponibilizadaEm: string;
-        };
-        ClienteAcessos: {
-            pessoas: components["schemas"]["ClientePessoaComAcesso"][];
-            convitesPendentes: components["schemas"]["ClienteConvite"][];
-        };
         Csrf: {
             /** @example X-XSRF-TOKEN */
             cabecalho: string;
@@ -7311,6 +7234,30 @@ export interface components {
             faturas: components["schemas"]["FaturaConcessionaria"][];
             importacoes: components["schemas"]["ImportacaoFaturaResumo"][];
         };
+        /** @description Erro no formato Problem Details (RFC 9457) com `codigo` estável. Toda resposta 4xx/5xx da API usa este corpo (`application/problem+json`). */
+        Problema: {
+            /** @example about:blank */
+            type?: string;
+            /** @example Conflict */
+            title?: string;
+            /**
+             * Format: int32
+             * @example 409
+             */
+            status: number;
+            /** @description Mensagem para a pessoa, em português */
+            detail: string;
+            /** @description Caminho da requisição */
+            instance?: string;
+            /** @description Código estável do erro (ex.: CONFLITO_CONCORRENTE) */
+            codigo?: string;
+            /** @description Campo do erro, quando houver um só */
+            campo?: string;
+            /** @description Campos inválidos na validação do corpo (sem ecoar os valores) */
+            campos?: {
+                [key: string]: string;
+            };
+        };
     };
     responses: never;
     parameters: never;
@@ -7320,4609 +7267,6 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    definirPerfis: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PerfisRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Usuario"];
-                };
-            };
-        };
-    };
-    obterMinhasPreferencias: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PreferenciasUsuario"];
-                };
-            };
-        };
-    };
-    definirMinhasPreferencias: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PreferenciasUsuarioRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PreferenciasUsuario"];
-                };
-            };
-        };
-    };
-    obterMinhaFoto: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "image/jpeg": string;
-                    "image/png": string;
-                };
-            };
-        };
-    };
-    enviarMinhaFoto: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "multipart/form-data": {
-                    /** Format: binary */
-                    arquivo: string;
-                };
-            };
-        };
-        responses: {
-            /** @description FOTO_GRANDE_DEMAIS */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MinhaConta"];
-                };
-            };
-            /** @description ARMAZENAMENTO_NAO_CONFIGURADO ou ARMAZENAMENTO_INDISPONIVEL */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MinhaConta"];
-                };
-            };
-        };
-    };
-    removerMinhaFoto: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    obterUsina: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Usina"];
-                };
-            };
-        };
-    };
-    editarUsina: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EdicaoUsinaRequest"];
-            };
-        };
-        responses: {
-            /** @description Usina atualizada, com a nova versão */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Usina"];
-                };
-            };
-            /** @description CONFLITO_CONCORRENTE, NOME_POSSIVEL_DUPLICIDADE ou TROCA_DE_INSTITUICAO_BLOQUEADA (usina com UC vinculada) */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Usina"];
-                };
-            };
-            /** @description INSTITUICAO_DEFINIDA_PELA_FAZENDA (fazendaId e instituicaoId juntos) ou INSTITUICAO_OBRIGATORIA (sem fazendaId e sem instituicaoId) */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Usina"];
-                };
-            };
-        };
-    };
-    alterarParametro: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                chave: "LEMBRETE_ASSINATURA_HORAS" | "INADIMPLENCIA_DESCADASTRAMENTO_DIAS" | "PRAZO_DESCADASTRO_DIAS" | "INADIMPLENCIA_LIMITACAO_RATEIO_DIAS" | "COBRANCA_DESCONTO_PERCENTUAL" | "COBRANCA_DIA_VENCIMENTO";
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AlteracaoParametroRequest"];
-            };
-        };
-        responses: {
-            /** @description CONFLITO_CONCORRENTE */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ParametroSistema"];
-                };
-            };
-        };
-    };
-    definirPreferenciaNotificacao: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tipo: "ATENDIMENTO_TRANSFERIDO" | "MENCAO_EM_NOTA" | "PENDENCIA_ATRIBUIDA" | "CONTRATO_ASSINADO" | "CONTRATO_RECUSADO" | "IMPORTACAO_FATURA_COM_ERRO" | "COBRANCA_VENCIDA";
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PreferenciaNotificacaoRequest"];
-            };
-        };
-        responses: {
-            /** @description NOTIFICACAO_OBRIGATORIA */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": Record<string, never>;
-                };
-            };
-        };
-    };
-    obterInstituicao: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Instituicao"];
-                };
-            };
-        };
-    };
-    editarInstituicao: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EdicaoInstituicaoRequest"];
-            };
-        };
-        responses: {
-            /** @description CONFLITO_CONCORRENTE ou INSTITUICAO_JA_CADASTRADA */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Instituicao"];
-                };
-            };
-        };
-    };
-    obterFazenda: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Fazenda"];
-                };
-            };
-        };
-    };
-    editarFazenda: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EdicaoFazendaRequest"];
-            };
-        };
-        responses: {
-            /** @description Fazenda atualizada, com a nova versão */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Fazenda"];
-                };
-            };
-            /** @description CONFLITO_CONCORRENTE, NOME_POSSIVEL_DUPLICIDADE ou TROCA_DE_INSTITUICAO_BLOQUEADA (usinas da fazenda com UC vinculada) */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Fazenda"];
-                };
-            };
-        };
-    };
-    obterEmpresa: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Empresa"];
-                };
-            };
-        };
-    };
-    editarEmpresa: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EmpresaRequest"];
-            };
-        };
-        responses: {
-            /** @description CONFLITO_CONCORRENTE */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Empresa"];
-                };
-            };
-        };
-    };
-    obterModeloDocumento: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ModeloDocumento"];
-                };
-            };
-        };
-    };
-    renomearModeloDocumento: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RenomearModeloDocumentoRequest"];
-            };
-        };
-        responses: {
-            /** @description CONFLITO_CONCORRENTE ou MODELO_JA_CADASTRADO */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ModeloDocumento"];
-                };
-            };
-        };
-    };
-    salvarRascunhoModeloDocumento: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RascunhoModeloDocumentoRequest"];
-            };
-        };
-        responses: {
-            /** @description CONFLITO_CONCORRENTE ou SEM_RASCUNHO */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ModeloDocumento"];
-                };
-            };
-        };
-    };
-    abrirRascunhoModeloDocumento: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ModeloDocumento"];
-                };
-            };
-        };
-    };
-    obterTriagem: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ConfiguracaoTriagem"];
-                };
-            };
-        };
-    };
-    configurarTriagem: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ConfiguracaoTriagemRequest"];
-            };
-        };
-        responses: {
-            /** @description Opção repetida ou não configurável, setor inexistente ou inativo */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ConfiguracaoTriagem"];
-                };
-            };
-            /** @description CONFLITO_CONCORRENTE */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ConfiguracaoTriagem"];
-                };
-            };
-        };
-    };
-    editarSetor: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CadastroClassificacaoRequest"];
-            };
-        };
-        responses: {
-            /** @description NOME_EM_USO ou CONFLITO_CONCORRENTE */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ItemCadastroClassificacao"];
-                };
-            };
-        };
-    };
-    obterRespostaRapida: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RespostaRapida"];
-                };
-            };
-        };
-    };
-    editarRespostaRapida: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RespostaRapidaRequest"];
-            };
-        };
-        responses: {
-            /** @description ATALHO_EM_USO ou CONFLITO_CONCORRENTE */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RespostaRapida"];
-                };
-            };
-        };
-    };
-    obterPresenca: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PresencaAtendente"];
-                };
-            };
-        };
-    };
-    definirPresenca: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PresencaRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PresencaAtendente"];
-                };
-            };
-        };
-    };
-    editarEtiqueta: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CadastroClassificacaoRequest"];
-            };
-        };
-        responses: {
-            /** @description NOME_EM_USO ou CONFLITO_CONCORRENTE */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ItemCadastroClassificacao"];
-                };
-            };
-        };
-    };
-    classificarAtendimento: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ClassificacaoRequest"];
-            };
-        };
-        responses: {
-            /** @description Classificado */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description DADOS_INVALIDOS: item inexistente ou inativo, ou etiquetas demais */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description NAO_E_RESPONSAVEL, ATENDIMENTO_SEM_RESPONSAVEL, ATENDIMENTO_ENCERRADO ou CONFLITO_CONCORRENTE */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    vincularAssociadoAtendimento: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["VinculoAssociadoRequest"];
-            };
-        };
-        responses: {
-            /** @description Vínculo atualizado */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    obterAssociado: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Associado"];
-                };
-            };
-        };
-    };
-    editarAssociado: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EdicaoAssociadoRequest"];
-            };
-        };
-        responses: {
-            /** @description Dados atualizados, com a nova versão */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Associado"];
-                };
-            };
-            /** @description CONFLITO_CONCORRENTE: versão desatualizada */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Associado"];
-                };
-            };
-        };
-    };
-    obterUc: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-                ucId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UnidadeConsumidora"];
-                };
-            };
-        };
-    };
-    editarUc: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-                ucId: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EdicaoUcRequest"];
-            };
-        };
-        responses: {
-            /** @description Dados atualizados, com a nova versão */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UnidadeConsumidora"];
-                };
-            };
-            /** @description CONFLITO_CONCORRENTE: versão desatualizada */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UnidadeConsumidora"];
-                };
-            };
-        };
-    };
-    definirModeloComercial: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ModeloComercialRequest"];
-            };
-        };
-        responses: {
-            /** @description CONFLITO_CONCORRENTE: versão desatualizada */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Associado"];
-                };
-            };
-        };
-    };
-    visibilidadeClienteDocumento: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-                documentoId: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["VisibilidadeClienteRequest"];
-            };
-        };
-        responses: {
-            /** @description Visibilidade definida */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description DOCUMENTO_NAO_ENCONTRADO */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    editarContato: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-                contatoId: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EdicaoContatoRequest"];
-            };
-        };
-        responses: {
-            /** @description Dados atualizados, com a nova versão */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Contato"];
-                };
-            };
-            /** @description CONFLITO_CONCORRENTE: versão desatualizada */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Contato"];
-                };
-            };
-        };
-    };
-    editarCampoPersonalizado: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                campoId: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EdicaoCampoPersonalizadoRequest"];
-            };
-        };
-        responses: {
-            /** @description CONFLITO_CONCORRENTE, CAMPO_JA_CADASTRADO ou CAMPO_COM_VALORES */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CampoPersonalizado"];
-                };
-            };
-        };
-    };
-    listarUsuarios: {
-        parameters: {
-            query?: {
-                pagina?: number;
-                tamanho?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginaUsuarios"];
-                };
-            };
-        };
-    };
-    convidarUsuario: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ConviteRequest"];
-            };
-        };
-        responses: {
-            /** @description Usuário convidado; conviteEnviado indica se o e-mail foi enviado */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ConviteCriado"];
-                };
-            };
-            /** @description EMAIL_EM_USO, CONVITE_PENDENTE ou USUARIO_DESATIVADO */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ConviteCriado"];
-                };
-            };
-        };
-    };
-    reativarUsuario: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Usuario"];
-                };
-            };
-        };
-    };
-    desativarUsuario: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Usuario"];
-                };
-            };
-        };
-    };
-    reenviarConvite: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Novo link emitido; conviteEnviado indica se o e-mail foi enviado */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReenvioConvite"];
-                };
-            };
-            /** @description MUITAS_TENTATIVAS */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReenvioConvite"];
-                };
-            };
-        };
-    };
-    listarUsinas: {
-        parameters: {
-            query?: {
-                busca?: string;
-                fazendaId?: number;
-                uf?: string;
-                cidade?: string;
-                responsavelId?: number;
-                instituicaoId?: number;
-                ucsVinculadas?: "COM" | "SEM";
-                ordenacao?: "NOME" | "CADASTRO_RECENTE" | "UCS_VINCULADAS";
-                pagina?: number;
-                tamanho?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginaUsinas"];
-                };
-            };
-        };
-    };
-    cadastrarUsina: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UsinaRequest"];
-            };
-        };
-        responses: {
-            /** @description Usina cadastrada */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Usina"];
-                };
-            };
-            /** @description NOME_POSSIVEL_DUPLICIDADE (com existentes); reenviar confirmando */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Usina"];
-                };
-            };
-            /** @description INSTITUICAO_DEFINIDA_PELA_FAZENDA (fazendaId e instituicaoId juntos) ou INSTITUICAO_OBRIGATORIA (sem fazendaId e sem instituicaoId) */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Usina"];
-                };
-            };
-        };
-    };
-    listarVinculosUsina: {
-        parameters: {
-            query?: {
-                situacao?: "VIGENTES" | "ENCERRADOS" | "TODOS";
-                busca?: string;
-                concessionaria?: string;
-                inicioDesde?: string;
-                pagina?: number;
-                tamanho?: number;
-            };
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginaVinculosUsina"];
-                };
-            };
-        };
-    };
-    vincularUc: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["NovoVinculoRequest"];
-            };
-        };
-        responses: {
-            /** @description Vínculo cadastral criado */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VinculoUsina"];
-                };
-            };
-            /** @description UC_VINCULADA_A_OUTRA_USINA, VINCULO_JA_EXISTE ou UC_JA_VINCULADA, com o vínculo atual */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VinculoUsina"];
-                };
-            };
-        };
-    };
-    encerrarVinculo: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-                vinculoId: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EncerramentoVinculoRequest"];
-            };
-        };
-        responses: {
-            /** @description Vínculo encerrado */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VinculoUsina"];
-                };
-            };
-            /** @description CONFLITO_CONCORRENTE ou VINCULO_JA_ENCERRADO */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VinculoUsina"];
-                };
-            };
-        };
-    };
-    portalTermosVigentes: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Termos */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteTermos"];
-                };
-            };
-            /** @description TERMOS_NAO_PUBLICADOS */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteTermos"];
-                };
-            };
-        };
-    };
-    portalPublicarTermos: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PortalPublicarTermosRequest"];
-            };
-        };
-        responses: {
-            /** @description Versão publicada */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteTermos"];
-                };
-            };
-            /** @description DADOS_INVALIDOS (texto) */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteTermos"];
-                };
-            };
-        };
-    };
-    portalConvidar: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                associadoId: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PortalNovoConviteRequest"];
-            };
-        };
-        responses: {
-            /** @description Convite criado */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PortalConviteCriado"];
-                };
-            };
-            /** @description DADOS_INVALIDOS (nome, email, cpf ou papel) */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PortalConviteCriado"];
-                };
-            };
-            /** @description ACESSO_NEGADO ou CSRF_INVALIDO */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PortalConviteCriado"];
-                };
-            };
-            /** @description ASSOCIADO_NAO_ENCONTRADO */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PortalConviteCriado"];
-                };
-            };
-        };
-    };
-    portalCancelarConvite: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                associadoId: number;
-                conviteId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Convite cancelado */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description CONVITE_NAO_ENCONTRADO */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    portalRevogarAcesso: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                associadoId: number;
-                contaId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Acesso revogado */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description ACESSO_NAO_ENCONTRADO */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    listarPendencias: {
-        parameters: {
-            query?: {
-                situacao?: "ABERTA" | "RESOLVIDA";
-                busca?: string;
-                categoria?: "DOCUMENTACAO" | "CADASTRO" | "CONTATO" | "UC" | "DUPLICIDADE" | "FINANCEIRO";
-                responsavelId?: number;
-                associadoId?: number;
-                desde?: string;
-                ate?: string;
-                /** @description identificadaEm, associado, categoria ou resolvidaEm; com - na frente, decrescente */
-                ordem?: string;
-                pagina?: number;
-                tamanho?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginaPendencias"];
-                };
-            };
-        };
-    };
-    abrirPendencia: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["NovaPendenciaRequest"];
-            };
-        };
-        responses: {
-            /** @description Aberta */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DetalhePendencia"];
-                };
-            };
-        };
-    };
-    resolverPendencia: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ResolucaoPendenciaRequest"];
-            };
-        };
-        responses: {
-            /** @description PENDENCIA_AUTOMATICA (fecha sozinha quando o cadastro for corrigido), PENDENCIA_RESOLVIDA ou CONFLITO_CONCORRENTE */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DetalhePendencia"];
-                };
-            };
-        };
-    };
-    corrigirDocumentoPendencia: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CorrecaoDocumentoRequest"];
-            };
-        };
-        responses: {
-            /** @description DOCUMENTO_INVALIDO ou DADOS_INVALIDOS */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DetalhePendencia"];
-                };
-            };
-            /** @description DOCUMENTO_JA_CADASTRADO, CORRECAO_NAO_PERMITIDA, PENDENCIA_RESOLVIDA ou CONFLITO_CONCORRENTE */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DetalhePendencia"];
-                };
-            };
-        };
-    };
-    atribuirPendencia: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AtribuicaoPendenciaRequest"];
-            };
-        };
-        responses: {
-            /** @description PENDENCIA_RESOLVIDA ou CONFLITO_CONCORRENTE */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DetalhePendencia"];
-                };
-            };
-        };
-    };
-    verificarPendencias: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VerificacaoPendencias"];
-                };
-            };
-        };
-    };
-    listarOportunidades: {
-        parameters: {
-            query?: {
-                busca?: string;
-                etapa?: string[];
-                origem?: ("WHATSAPP" | "LP" | "INDICACAO")[];
-                responsavelId?: number[];
-                /** @description Com tarefa aberta ou vencida */
-                tarefas?: "PENDENTE" | "VENCIDA";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Oportunidade"][];
-                };
-            };
-        };
-    };
-    criarOportunidade: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["NovaOportunidadeRequest"];
-            };
-        };
-        responses: {
-            /** @description Criada */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Oportunidade"];
-                };
-            };
-            /** @description DUPLICIDADE (associado com o telefone ou o CPF, ou oportunidade aberta com o telefone) */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Oportunidade"];
-                };
-            };
-        };
-    };
-    criarTarefaOportunidade: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TarefaOportunidadeRequest"];
-            };
-        };
-        responses: {
-            /** @description Criada */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Oportunidade"];
-                };
-            };
-        };
-    };
-    concluirTarefaOportunidade: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-                tarefaId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description TAREFA_NAO_ENCONTRADA */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Oportunidade"];
-                };
-            };
-        };
-    };
-    marcarOportunidadePerdida: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PerdaOportunidadeRequest"];
-            };
-        };
-        responses: {
-            /** @description RESULTADO_FINAL ou CONFLITO_CONCORRENTE */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Oportunidade"];
-                };
-            };
-        };
-    };
-    iniciarNegociacao: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["NegociacaoOportunidadeRequest"];
-            };
-        };
-        responses: {
-            /** @description ETAPA_INVALIDA, RESULTADO_FINAL ou CONFLITO_CONCORRENTE */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Oportunidade"];
-                };
-            };
-        };
-    };
-    registrarNaoEncaixa: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["NaoEncaixaOportunidadeRequest"];
-            };
-        };
-        responses: {
-            /** @description RESULTADO_FINAL ou CONFLITO_CONCORRENTE */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Oportunidade"];
-                };
-            };
-        };
-    };
-    ligarContratoOportunidade: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ContratoOportunidadeRequest"];
-            };
-        };
-        responses: {
-            /** @description CONTRATO_NAO_ENCONTRADO */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Oportunidade"];
-                };
-            };
-            /** @description ETAPA_INVALIDA, CONTRATO_ENCERRADO, CONTRATO_JA_LIGADO, RESULTADO_FINAL ou CONFLITO_CONCORRENTE */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Oportunidade"];
-                };
-            };
-        };
-    };
-    lerNotificacao: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Lida */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Inexistente ou de outra pessoa */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    lerTodasNotificacoes: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Lidas */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    listarLinks: {
-        parameters: {
-            query?: {
-                busca?: string;
-                situacao?: string;
-                finalidade?: "RENEGOCIACAO" | "AVULSA";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LinkPagamento"][];
-                };
-            };
-        };
-    };
-    criarLink: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["NovoLinkRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LinkPagamento"];
-                };
-            };
-        };
-    };
-    reprocessarEventoDevex: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: string;
-                    };
-                };
-            };
-        };
-    };
-    listarInstituicoes: {
-        parameters: {
-            query?: {
-                busca?: string;
-                situacao?: "ATIVAS" | "INATIVAS" | "TODAS";
-                pagina?: number;
-                tamanho?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginaInstituicoes"];
-                };
-            };
-        };
-    };
-    cadastrarInstituicao: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["InstituicaoRequest"];
-            };
-        };
-        responses: {
-            /** @description Instituição cadastrada */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Instituicao"];
-                };
-            };
-            /** @description INSTITUICAO_JA_CADASTRADA */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Instituicao"];
-                };
-            };
-        };
-    };
-    reativarInstituicao: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SituacaoInstituicaoRequest"];
-            };
-        };
-        responses: {
-            /** @description CONFLITO_CONCORRENTE */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Instituicao"];
-                };
-            };
-        };
-    };
-    inativarInstituicao: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SituacaoInstituicaoRequest"];
-            };
-        };
-        responses: {
-            /** @description CONFLITO_CONCORRENTE ou INSTITUICAO_EM_USO (com fazendas e usinasSemFazenda) */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Instituicao"];
-                };
-            };
-        };
-    };
-    listarFazendas: {
-        parameters: {
-            query?: {
-                busca?: string;
-                instituicaoId?: number;
-                semInstituicao?: boolean;
-                pagina?: number;
-                tamanho?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginaFazendas"];
-                };
-            };
-        };
-    };
-    cadastrarFazenda: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["FazendaRequest"];
-            };
-        };
-        responses: {
-            /** @description Fazenda cadastrada */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Fazenda"];
-                };
-            };
-            /** @description NOME_POSSIVEL_DUPLICIDADE (com existentes); reenviar confirmando */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Fazenda"];
-                };
-            };
-        };
-    };
-    listarFaturas: {
-        parameters: {
-            query?: {
-                busca?: string;
-                /** @example 2026-09 */
-                competencia?: string;
-                processamento?: ("ARQUIVO" | "MANUAL" | "FALHA")[];
-                conferencia?: ("CONFERIDA" | "PENDENTE" | "DIVERGENCIA" | "UC_NAO_LOCALIZADA")[];
-                associadoId?: number;
-                pagina?: number;
-                tamanho?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginaFaturas"];
-                };
-            };
-        };
-    };
-    inserirFaturaManual: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["FaturaManualRequest"];
-            };
-        };
-        responses: {
-            /** @description Registrada */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DetalheFatura"];
-                };
-            };
-            /** @description DADOS_INVALIDOS */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DetalheFatura"];
-                };
-            };
-            /** @description UC_NAO_ENCONTRADA */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DetalheFatura"];
-                };
-            };
-            /** @description FATURA_JA_REGISTRADA (já há fatura vigente da UC e competência) */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DetalheFatura"];
-                };
-            };
-        };
-    };
-    conferirFatura: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["VersaoImportacaoRequest"];
-            };
-        };
-        responses: {
-            /** @description FATURA_JA_CONFERIDA, FATURA_SUBSTITUIDA ou CONFLITO_CONCORRENTE */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DetalheFatura"];
-                };
-            };
-        };
-    };
-    importarLoteFaturas: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "multipart/form-data": {
-                    arquivos: string[];
-                };
-            };
-        };
-        responses: {
-            /** @description Lote processado, com o estado de cada arquivo */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LoteFaturas"];
-                };
-            };
-            /** @description ARQUIVO_INVALIDO (nenhum arquivo ou acima do limite) */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LoteFaturas"];
-                };
-            };
-        };
-    };
-    ligarUcArquivoLote: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-                arquivoId: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LigarUcArquivoRequest"];
-            };
-        };
-        responses: {
-            /** @description ARQUIVO_JA_TRATADO, UC_NAO_LOCALIZADA (sem ucId e o número continua sem UC única) ou CONFLITO_CONCORRENTE */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LoteFaturas"];
-                };
-            };
-        };
-    };
-    previaDocumento: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PreviaDocumentoRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/pdf": unknown;
-                };
-            };
-        };
-    };
-    listarModelosDocumento: {
-        parameters: {
-            query?: {
-                busca?: string;
-                tipo?: "ADESAO" | "ADITIVO" | "CANCELAMENTO";
-                situacao?: "DISPONIVEL" | "RASCUNHO" | "SEM_DISPONIVEL";
-                pagina?: number;
-                tamanho?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginaModelosDocumento"];
-                };
-            };
-        };
-    };
-    criarModeloDocumento: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["NovoModeloDocumentoRequest"];
-            };
-        };
-        responses: {
-            /** @description Criado */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ModeloDocumento"];
-                };
-            };
-            /** @description MODELO_JA_CADASTRADO */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ModeloDocumento"];
-                };
-            };
-        };
-    };
-    disponibilizarModeloDocumento: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DisponibilizacaoModeloDocumentoRequest"];
-            };
-        };
-        responses: {
-            /** @description CONFLITO_CONCORRENTE ou SEM_RASCUNHO */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ModeloDocumento"];
-                };
-            };
-            /** @description CAMPOS_NAO_RECONHECIDOS (com campos) ou MODELO_VAZIO */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ModeloDocumento"];
-                };
-            };
-        };
-    };
-    listarContratos: {
-        parameters: {
-            query?: {
-                situacao?: ("RASCUNHO" | "AGUARDANDO" | "PARCIAL" | "ASSINADO" | "RECUSADO" | "CANCELADO")[];
-                busca?: string;
-                tipo?: "ADESAO" | "ADITIVO" | "CANCELAMENTO";
-                associadoId?: number;
-                desde?: string;
-                ate?: string;
-                pagina?: number;
-                tamanho?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginaContratos"];
-                };
-            };
-        };
-    };
-    criarContrato: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["NovoContratoRequest"];
-            };
-        };
-        responses: {
-            /** @description AGUARDANDO (ou RASCUNHO se o envio falhou) */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Contrato"];
-                };
-            };
-            /** @description MODELO_SEM_VERSAO_DISPONIVEL ou ASSOCIADO_SEM_EMAIL */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Contrato"];
-                };
-            };
-        };
-    };
-    reenviarContrato: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description CONTRATO_JA_ENVIADO */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Contrato"];
-                };
-            };
-        };
-    };
-    cancelarContrato: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CancelamentoContratoRequest"];
-            };
-        };
-        responses: {
-            /** @description CONTRATO_ENCERRADO ou CONFLITO_CONCORRENTE */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Contrato"];
-                };
-            };
-        };
-    };
-    simularAssinaturaContrato: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RetornoSimuladoRequest"];
-            };
-        };
-        responses: {
-            /** @description SIMULACAO_INDISPONIVEL */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Contrato"];
-                };
-            };
-            /** @description NAO_E_A_VEZ ou CONTRATO_ENCERRADO */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Contrato"];
-                };
-            };
-        };
-    };
-    previaContrato: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["NovoContratoRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/pdf": string;
-                };
-            };
-        };
-    };
-    listarCobrancas: {
-        parameters: {
-            query?: {
-                inicio?: string;
-                fim?: string;
-                situacao?: ("PROCESSANDO" | "AGUARDANDO" | "VENCIDA" | "PARCIAL" | "PAGA" | "RENEGOCIADA" | "FALHA" | "CANCELADA")[];
-                associadoId?: number;
-                ucId?: number;
-                competencia?: string;
-                busca?: string;
-                pagina?: number;
-                tamanho?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginaCobrancas"];
-                };
-            };
-        };
-    };
-    emitirCobranca: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["NovaCobrancaRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Cobranca"];
-                };
-            };
-        };
-    };
-    alterarVencimentoCobranca: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["VencimentoCobrancaRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Cobranca"];
-                };
-            };
-        };
-    };
-    novaTentativaCobranca: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Cobranca"];
-                };
-            };
-        };
-    };
-    disponibilizarCobranca: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DisponibilizacaoCobrancaRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Cobranca"];
-                };
-            };
-        };
-    };
-    cancelarCobranca: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CancelamentoCobrancaRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Cobranca"];
-                };
-            };
-        };
-    };
-    gerarLoteCobrancas: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LoteCobrancasRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ResultadoLoteCobranca"][];
-                };
-            };
-        };
-    };
-    conferirLoteCobrancas: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ConferenciaLoteRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ConferenciaCobranca"][];
-                };
-            };
-        };
-    };
-    clienteAceitarTermos: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ClienteAceiteTermosRequest"];
-            };
-        };
-        responses: {
-            /** @description Aceite registrado */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description TOKEN_INVALIDO */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description TERMOS_DESATUALIZADOS */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description TERMOS_NAO_PUBLICADOS */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    clienteChamados: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Chamados */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteChamado"][];
-                };
-            };
-        };
-    };
-    clienteAbrirChamado: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ClienteNovoChamadoRequest"];
-            };
-        };
-        responses: {
-            /** @description Chamado aberto */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteChamadoDetalhe"];
-                };
-            };
-            /** @description DADOS_INVALIDOS (texto) */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteChamadoDetalhe"];
-                };
-            };
-            /** @description CHAMADO_EM_ANDAMENTO */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteChamadoDetalhe"];
-                };
-            };
-        };
-    };
-    clienteEscreverNoChamado: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ClienteMensagemRequest"];
-            };
-        };
-        responses: {
-            /** @description Mensagem registrada; devolve o chamado atualizado */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteChamadoDetalhe"];
-                };
-            };
-            /** @description DADOS_INVALIDOS (texto) */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteChamadoDetalhe"];
-                };
-            };
-            /** @description CHAMADO_NAO_ENCONTRADO */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteChamadoDetalhe"];
-                };
-            };
-            /** @description CHAMADO_ENCERRADO */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteChamadoDetalhe"];
-                };
-            };
-        };
-    };
-    clienteAnexarNoChamado: {
-        parameters: {
-            query?: {
-                legenda?: string;
-            };
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "multipart/form-data": {
-                    /** Format: binary */
-                    arquivo: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Anexo registrado; devolve o chamado atualizado */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteChamadoDetalhe"];
-                };
-            };
-            /** @description DADOS_INVALIDOS (arquivo ou legenda) */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteChamadoDetalhe"];
-                };
-            };
-            /** @description CHAMADO_NAO_ENCONTRADO */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteChamadoDetalhe"];
-                };
-            };
-            /** @description CHAMADO_ENCERRADO */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteChamadoDetalhe"];
-                };
-            };
-            /** @description ARQUIVO_MUITO_GRANDE */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteChamadoDetalhe"];
-                };
-            };
-            /** @description ARMAZENAMENTO_NAO_CONFIGURADO ou ARMAZENAMENTO_INDISPONIVEL */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteChamadoDetalhe"];
-                };
-            };
-        };
-    };
-    clienteAlterarSenha: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ClienteSenhaRequest"];
-            };
-        };
-        responses: {
-            /** @description Senha trocada; sessão nova */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteSessao"];
-                };
-            };
-            /** @description DADOS_INVALIDOS (senhaAtual ou senha) */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteSessao"];
-                };
-            };
-            /** @description TOKEN_INVALIDO */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteSessao"];
-                };
-            };
-        };
-    };
-    clienteRenovarSessao: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ClienteRefreshRequest"];
-            };
-        };
-        responses: {
-            /** @description Sessão renovada */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteSessao"];
-                };
-            };
-            /** @description SESSAO_INVALIDA */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteSessao"];
-                };
-            };
-        };
-    };
-    clienteSair: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ClienteRefreshRequest"];
-            };
-        };
-        responses: {
-            /** @description Sessão encerrada */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    clienteLogin: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ClienteLoginRequest"];
-            };
-        };
-        responses: {
-            /** @description Sessão aberta */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteSessao"];
-                };
-            };
-            /** @description CREDENCIAIS_INVALIDAS */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteSessao"];
-                };
-            };
-            /** @description MUITAS_TENTATIVAS */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteSessao"];
-                };
-            };
-        };
-    };
-    clienteConsultarConvite: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ClienteConviteConsultaRequest"];
-            };
-        };
-        responses: {
-            /** @description Convite válido */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteConvite"];
-                };
-            };
-            /** @description CONVITE_INVALIDO */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteConvite"];
-                };
-            };
-            /** @description MUITAS_TENTATIVAS */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteConvite"];
-                };
-            };
-        };
-    };
-    clienteAceitarConvite: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ClienteConviteAceiteRequest"];
-            };
-        };
-        responses: {
-            /** @description Acesso concedido e sessão aberta */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteSessao"];
-                };
-            };
-            /** @description DADOS_INVALIDOS (senha) */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteSessao"];
-                };
-            };
-            /** @description CONVITE_INVALIDO */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteSessao"];
-                };
-            };
-            /** @description CONTA_CONFLITANTE ou TERMOS_DESATUALIZADOS */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteSessao"];
-                };
-            };
-            /** @description TERMOS_NAO_PUBLICADOS */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteSessao"];
-                };
-            };
-        };
-    };
-    clientePedirCodigo: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ClienteCodigoRequest"];
-            };
-        };
-        responses: {
-            /** @description Pedido registrado (sem dizer se a conta existe) */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteCodigoSolicitado"];
-                };
-            };
-            /** @description MUITAS_TENTATIVAS */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteCodigoSolicitado"];
-                };
-            };
-        };
-    };
-    clienteEntrarComCodigo: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ClienteVerificacaoCodigoRequest"];
-            };
-        };
-        responses: {
-            /** @description Sessão aberta */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteSessao"];
-                };
-            };
-            /** @description CODIGO_INVALIDO */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteSessao"];
-                };
-            };
-            /** @description MUITAS_TENTATIVAS */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteSessao"];
-                };
-            };
-        };
-    };
-    clienteIniciarAutocadastro: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ClienteAutocadastroRequest"];
-            };
-        };
-        responses: {
-            /** @description Pedido registrado (sem dizer se o associado existe) */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteCodigoSolicitado"];
-                };
-            };
-            /** @description MUITAS_TENTATIVAS */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteCodigoSolicitado"];
-                };
-            };
-        };
-    };
-    clienteVerificarAutocadastro: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ClienteVerificacaoCodigoRequest"];
-            };
-        };
-        responses: {
-            /** @description Código conferido */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteTokenCadastro"];
-                };
-            };
-            /** @description CODIGO_INVALIDO */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteTokenCadastro"];
-                };
-            };
-            /** @description MUITAS_TENTATIVAS */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteTokenCadastro"];
-                };
-            };
-        };
-    };
-    clienteConcluirAutocadastro: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ClienteConclusaoCadastroRequest"];
-            };
-        };
-        responses: {
-            /** @description Conta criada (ou juntada) e sessão aberta */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteSessao"];
-                };
-            };
-            /** @description DADOS_INVALIDOS (nome, email, cpf ou senha) */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteSessao"];
-                };
-            };
-            /** @description CADASTRO_EXPIRADO */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteSessao"];
-                };
-            };
-            /** @description CONTA_CONFLITANTE ou TERMOS_DESATUALIZADOS */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteSessao"];
-                };
-            };
-            /** @description TERMOS_NAO_PUBLICADOS */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteSessao"];
-                };
-            };
-        };
-    };
-    clienteEscolherAssociado: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ClienteAssociadoAtivoRequest"];
-            };
-        };
-        responses: {
-            /** @description Sessão com o novo associado ativo */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteSessao"];
-                };
-            };
-            /** @description TOKEN_INVALIDO ou SESSAO_INVALIDA */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteSessao"];
-                };
-            };
-            /** @description ASSOCIADO_NAO_ENCONTRADO */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteSessao"];
-                };
-            };
-        };
-    };
-    clienteAlteracoesCadastrais: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Pedidos */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteAlteracaoCadastral"][];
-                };
-            };
-        };
-    };
-    clientePedirAlteracaoCadastral: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ClienteAlteracaoCadastralRequest"];
-            };
-        };
-        responses: {
-            /** @description Pedido registrado */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteAlteracaoCadastral"];
-                };
-            };
-            /** @description DADOS_INVALIDOS (alteracoes ou observacao) */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteAlteracaoCadastral"];
-                };
-            };
-        };
-    };
-    clienteRevogarAcesso: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                contaId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Acesso revogado */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description SOMENTE_REPRESENTANTE ou REVOGACAO_RESERVADA */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description ACESSO_NAO_ENCONTRADO */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    clienteConvidarPessoa: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ClienteNovoConviteRequest"];
-            };
-        };
-        responses: {
-            /** @description Convite enviado */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteConvite"];
-                };
-            };
-            /** @description DADOS_INVALIDOS (nome, email ou cpf) */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteConvite"];
-                };
-            };
-            /** @description SOMENTE_REPRESENTANTE */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteConvite"];
-                };
-            };
-        };
-    };
-    clienteCancelarConvite: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                conviteId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Convite cancelado */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description SOMENTE_REPRESENTANTE */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description CONVITE_NAO_ENCONTRADO */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    validarToken: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ValidacaoTokenRequest"];
-            };
-        };
-        responses: {
-            /** @description Link válido */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TokenValido"];
-                };
-            };
-            /** @description TOKEN_INVALIDO */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TokenValido"];
-                };
-            };
-            /** @description MUITAS_TENTATIVAS a partir deste IP, com Retry-After */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TokenValido"];
-                };
-            };
-        };
-    };
-    redefinirSenha: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RedefinicaoSenhaRequest"];
-            };
-        };
-        responses: {
-            /** @description Senha redefinida */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description TOKEN_INVALIDO ou SENHA_FORA_DA_POLITICA */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description MUITAS_TENTATIVAS a partir deste IP, com Retry-After */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    solicitarRecuperacaoSenha: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RecuperacaoSenhaRequest"];
-            };
-        };
-        responses: {
-            /** @description Sempre a mesma resposta, exista ou não a conta */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Mensagem"];
-                };
-            };
-            /** @description MUITAS_TENTATIVAS a partir deste IP */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Mensagem"];
-                };
-            };
-        };
-    };
-    alterarSenha: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AlteracaoSenhaRequest"];
-            };
-        };
-        responses: {
-            /** @description Senha alterada */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description CREDENCIAL_ALTERADA: senha ou sessão mudou durante a operação; nada foi alterado */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    sair: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Sessão encerrada (também quando não havia sessão) */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    entrar: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LoginRequest"];
-            };
-        };
-        responses: {
-            /** @description Sessão criada */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UsuarioAtual"];
-                };
-            };
-            /** @description CREDENCIAIS_INVALIDAS (resposta genérica) */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UsuarioAtual"];
-                };
-            };
-            /** @description MUITAS_TENTATIVAS, com Retry-After */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UsuarioAtual"];
-                };
-            };
-        };
-    };
-    aceitarConvite: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AceiteConviteRequest"];
-            };
-        };
-        responses: {
-            /** @description Conta ativada; o usuário pode entrar */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description TOKEN_INVALIDO ou SENHA_FORA_DA_POLITICA */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description MUITAS_TENTATIVAS a partir deste IP, com Retry-After */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    reprocessarWebhook: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Evento voltou para a fila */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    listarSetores: {
-        parameters: {
-            query?: {
-                situacao?: "ATIVOS" | "INATIVOS" | "TODOS";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ListaCadastroClassificacao"];
-                };
-            };
-        };
-    };
-    criarSetor: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CadastroClassificacaoRequest"];
-            };
-        };
-        responses: {
-            /** @description Cadastrado (ativo) */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ItemCadastroClassificacao"];
-                };
-            };
-            /** @description NOME_EM_USO */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ItemCadastroClassificacao"];
-                };
-            };
-        };
-    };
-    desativarSetor: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SituacaoCadastroClassificacaoRequest"];
-            };
-        };
-        responses: {
-            /** @description CONFLITO_CONCORRENTE */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ItemCadastroClassificacao"];
-                };
-            };
-        };
-    };
-    ativarSetor: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SituacaoCadastroClassificacaoRequest"];
-            };
-        };
-        responses: {
-            /** @description CONFLITO_CONCORRENTE */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ItemCadastroClassificacao"];
-                };
-            };
-        };
-    };
-    listarRespostasRapidas: {
-        parameters: {
-            query?: {
-                busca?: string;
-                /** @description Também procurar no conteúdo (tela de gerenciamento) */
-                noConteudo?: boolean;
-                situacao?: "ATIVAS" | "INATIVAS" | "TODAS";
-                /** @description TODAS (compartilhadas e as minhas pessoais), COMPARTILHADAS ou PESSOAIS */
-                escopo?: "TODAS" | "COMPARTILHADAS" | "PESSOAIS";
-                pagina?: number;
-                tamanho?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginaRespostasRapidas"];
-                };
-            };
-        };
-    };
-    criarRespostaRapida: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RespostaRapidaRequest"];
-            };
-        };
-        responses: {
-            /** @description Cadastrada (ativa) */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RespostaRapida"];
-                };
-            };
-            /** @description SEM_PERMISSAO_COMPARTILHADAS */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RespostaRapida"];
-                };
-            };
-            /** @description ATALHO_EM_USO */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RespostaRapida"];
-                };
-            };
-        };
-    };
-    desativarRespostaRapida: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SituacaoRespostaRapidaRequest"];
-            };
-        };
-        responses: {
-            /** @description CONFLITO_CONCORRENTE */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RespostaRapida"];
-                };
-            };
-        };
-    };
-    ativarRespostaRapida: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SituacaoRespostaRapidaRequest"];
-            };
-        };
-        responses: {
-            /** @description CONFLITO_CONCORRENTE */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RespostaRapida"];
-                };
-            };
-        };
-    };
-    registrarAtividadePresenca: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AtividadeRequest"];
-            };
-        };
-        responses: {
-            /** @description NAO_E_RESPONSAVEL */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PresencaAtendente"];
-                };
-            };
-        };
-    };
-    listarEtiquetas: {
-        parameters: {
-            query?: {
-                situacao?: "ATIVOS" | "INATIVOS" | "TODOS";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ListaCadastroClassificacao"];
-                };
-            };
-        };
-    };
-    criarEtiqueta: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CadastroClassificacaoRequest"];
-            };
-        };
-        responses: {
-            /** @description Cadastrada (ativa) */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ItemCadastroClassificacao"];
-                };
-            };
-            /** @description NOME_EM_USO */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ItemCadastroClassificacao"];
-                };
-            };
-        };
-    };
-    desativarEtiqueta: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SituacaoCadastroClassificacaoRequest"];
-            };
-        };
-        responses: {
-            /** @description CONFLITO_CONCORRENTE */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ItemCadastroClassificacao"];
-                };
-            };
-        };
-    };
-    ativarEtiqueta: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SituacaoCadastroClassificacaoRequest"];
-            };
-        };
-        responses: {
-            /** @description CONFLITO_CONCORRENTE */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ItemCadastroClassificacao"];
-                };
-            };
-        };
-    };
-    transferirAtendimento: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TransferenciaRequest"];
-            };
-        };
-        responses: {
-            /** @description Transferido */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description NAO_E_RESPONSAVEL, ATENDIMENTO_SEM_RESPONSAVEL, ATENDIMENTO_ENCERRADO ou CONFLITO_CONCORRENTE */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    registrarNotaInterna: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["NotaRequest"];
-            };
-        };
-        responses: {
-            /** @description Registrada (ou a mesma, na repetição exata) */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NotaRegistrada"];
-                };
-            };
-            /** @description ATENDIMENTO_ENCERRADO ou CHAVE_IDEMPOTENCIA_REUTILIZADA */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NotaRegistrada"];
-                };
-            };
-        };
-    };
-    responderAtendimento: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RespostaRequest"];
-            };
-        };
-        responses: {
-            /** @description Registrada como PENDENTE; envio e entrega vêm depois */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RespostaRegistrada"];
-                };
-            };
-            /** @description NAO_E_RESPONSAVEL, JANELA_ENCERRADA ou CHAVE_IDEMPOTENCIA_REUTILIZADA */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RespostaRegistrada"];
-                };
-            };
-            /** @description CANAL_NAO_CONFIGURADO */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RespostaRegistrada"];
-                };
-            };
-        };
-    };
-    encerrarAtendimento: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EncerramentoRequest"];
-            };
-        };
-        responses: {
-            /** @description Encerrado */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description NAO_E_RESPONSAVEL, ATENDIMENTO_SEM_RESPONSAVEL, ATENDIMENTO_ENCERRADO ou CONFLITO_CONCORRENTE */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    indicarDigitando: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Pedido à Meta ou dispensado (intervalo mínimo de 20 s, sem mensagem recebida, canal não configurado) */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description NAO_E_RESPONSAVEL ou JANELA_ENCERRADA */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    assumirAtendimento: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Assumido */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description ATENDIMENTO_JA_ASSUMIDO ou ATENDIMENTO_ENCERRADO */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    enviarAnexoAtendimento: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "multipart/form-data": {
-                    /** Format: binary */
-                    arquivo: string;
-                    legenda?: string;
-                    chaveIdempotencia: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Registrado como PENDENTE; upload à Meta e envio vêm depois */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RespostaRegistrada"];
-                };
-            };
-            /** @description DADOS_INVALIDOS (tipo, extensão, conteúdo, legenda ou chave) */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RespostaRegistrada"];
-                };
-            };
-            /** @description NAO_E_RESPONSAVEL, JANELA_ENCERRADA ou CHAVE_IDEMPOTENCIA_REUTILIZADA */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RespostaRegistrada"];
-                };
-            };
-            /** @description ARQUIVO_MUITO_GRANDE */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RespostaRegistrada"];
-                };
-            };
-            /** @description CANAL_NAO_CONFIGURADO, ARMAZENAMENTO_NAO_CONFIGURADO ou ARMAZENAMENTO_INDISPONIVEL */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RespostaRegistrada"];
-                };
-            };
-        };
-    };
-    novaTentativaAnexo: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-                anexo: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Voltou para a fila de download */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description NAO_E_RESPONSAVEL ou NOVA_TENTATIVA_INDISPONIVEL */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
     listarAssociados: {
         parameters: {
             query?: {
@@ -11948,6 +7292,33 @@ export interface operations {
                     "application/json": components["schemas"]["PaginaAssociados"];
                 };
             };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
         };
     };
     cadastrarAssociado: {
@@ -11959,6 +7330,21 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "tipo": "PJ",
+                 *       "documento": "12.345.678/0001-95",
+                 *       "nome": "Agropecuária Aurora Ltda",
+                 *       "nomeFantasia": "Aurora",
+                 *       "contatos": [
+                 *         {
+                 *           "nome": "Ricardo Alves",
+                 *           "email": "ricardo@aurora.com.br",
+                 *           "telefone": "67999994410"
+                 *         }
+                 *       ]
+                 *     }
+                 */
                 "application/json": components["schemas"]["NovoAssociadoRequest"];
             };
         };
@@ -11972,24 +7358,59 @@ export interface operations {
                     "application/json": components["schemas"]["Associado"];
                 };
             };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
             /** @description DOCUMENTO_JA_CADASTRADO, com associadoExistenteId quando localizado */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Associado"];
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Conflict",
+                     *       "status": 409,
+                     *       "detail": "Já existe associado com este CNPJ.",
+                     *       "instance": "/api/v1/associados",
+                     *       "codigo": "DOCUMENTO_JA_CADASTRADO"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problema"];
                 };
             };
         };
     };
-    listarUcs: {
+    listarCamposPersonalizados: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                id: number;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
@@ -12000,196 +7421,157 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UnidadeConsumidora"][];
+                    "application/json": components["schemas"]["CampoPersonalizado"][];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
                 };
             };
         };
     };
-    cadastrarUc: {
+    criarCampoPersonalizado: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                id: number;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["NovaUcRequest"];
+                "application/json": components["schemas"]["CampoPersonalizadoRequest"];
             };
         };
         responses: {
-            /** @description UC cadastrada */
+            /** @description Campo criado */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UnidadeConsumidora"];
+                    "application/json": components["schemas"]["CampoPersonalizado"];
                 };
             };
-            /** @description UC_JA_CADASTRADA na mesma concessionária */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UnidadeConsumidora"];
-                };
-            };
-        };
-    };
-    listarNotasAssociado: {
-        parameters: {
-            query?: {
-                pagina?: number;
-                tamanho?: number;
-            };
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginaNotas"];
-                };
-            };
-        };
-    };
-    registrarNotaAssociado: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["NovaNotaRequest"];
-            };
-        };
-        responses: {
-            /** @description Nota registrada */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NotaAssociado"];
-                };
-            };
-        };
-    };
-    listarDocumentosAssociado: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DocumentoAssociado"][];
-                };
-            };
-        };
-    };
-    enviarDocumentoAssociado: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "multipart/form-data": {
-                    /** Format: binary */
-                    arquivo: string;
-                    /** @enum {string} */
-                    tipo: "IDENTIFICACAO" | "COMPROVANTE_ENDERECO" | "CONTRATO_SOCIAL" | "CARTAO_CNPJ" | "PROCURACAO" | "CONTA_ENERGIA" | "COMPROVANTE_TITULARIDADE_UC" | "OUTRO";
-                    descricao?: string;
-                    /** Format: int64 */
-                    ucId?: number;
-                };
-            };
-        };
-        responses: {
-            /** @description Documento registrado */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DocumentoAssociado"];
-                };
-            };
-            /** @description DADOS_INVALIDOS ou ARQUIVO_INVALIDO (formato, extensão, vazio) */
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DocumentoAssociado"];
+                    "application/problem+json": components["schemas"]["Problema"];
                 };
             };
-            /** @description ASSOCIADO_NAO_ENCONTRADO ou UC_NAO_ENCONTRADA */
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description CAMPO_JA_CADASTRADO: mesmo nome entre os não excluídos */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    editarCampoPersonalizado: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campoId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EdicaoCampoPersonalizadoRequest"];
+            };
+        };
+        responses: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DocumentoAssociado"];
+                    "application/problem+json": components["schemas"]["Problema"];
                 };
             };
-            /** @description ARQUIVO_MUITO_GRANDE */
-            413: {
+            /** @description CONFLITO_CONCORRENTE, CAMPO_JA_CADASTRADO ou CAMPO_COM_VALORES */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DocumentoAssociado"];
-                };
-            };
-            /** @description ARMAZENAMENTO_NAO_CONFIGURADO ou ARMAZENAMENTO_INDISPONIVEL */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DocumentoAssociado"];
+                    "application/problem+json": components["schemas"]["Problema"];
                 };
             };
         };
     };
-    removerDocumentoAssociado: {
+    ativarCampoPersonalizado: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                id: number;
-                documentoId: number;
+                campoId: number;
             };
             cookie?: never;
         };
@@ -12199,70 +7581,320 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Documento removido */
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampoPersonalizado"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    desativarCampoPersonalizado: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campoId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersaoRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampoPersonalizado"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    excluirCampoPersonalizado: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campoId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersaoRequest"];
+            };
+        };
+        responses: {
+            /** @description Campo excluído */
             204: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description CONFLITO_CONCORRENTE: versão desatualizada */
-            409: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
             };
         };
     };
-    adicionarContato: {
+    listarTagsAssociado: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                id: number;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagAssociado"][];
+                };
             };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    criarTagAssociado: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ContatoRequest"];
+                "application/json": components["schemas"]["NovaTagRequest"];
             };
         };
         responses: {
-            /** @description Contato adicionado */
+            /** @description Tag criada */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Contato"];
+                    "application/json": components["schemas"]["TagAssociado"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description TAG_JA_CADASTRADA: mesmo nome, sem diferenciar caixa e acentos */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
                 };
             };
         };
     };
-    removerContato: {
+    faturasDaUc: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                id: number;
-                contatoId: number;
+                associadoId: number;
+                ucId: number;
             };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["VersaoRequest"];
-            };
-        };
+        requestBody?: never;
         responses: {
-            /** @description Contato removido */
-            204: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description UC_NAO_ENCONTRADA (inexistente ou de outro associado) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
             };
         };
     };
@@ -12309,7 +7941,25 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ImportacaoFaturaEnviada"];
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
                 };
             };
             /** @description UC_NAO_ENCONTRADA */
@@ -12318,7 +7968,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ImportacaoFaturaEnviada"];
+                    "application/problem+json": components["schemas"]["Problema"];
                 };
             };
             /** @description FATURA_JA_IMPORTADA (o arquivo já originou uma fatura) */
@@ -12327,7 +7977,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ImportacaoFaturaEnviada"];
+                    "application/problem+json": components["schemas"]["Problema"];
                 };
             };
             /** @description ARQUIVO_MUITO_GRANDE */
@@ -12336,7 +7986,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ImportacaoFaturaEnviada"];
+                    "application/problem+json": components["schemas"]["Problema"];
                 };
             };
             /** @description ARMAZENAMENTO_NAO_CONFIGURADO ou ARMAZENAMENTO_INDISPONIVEL */
@@ -12345,12 +7995,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ImportacaoFaturaEnviada"];
+                    "application/problem+json": components["schemas"]["Problema"];
                 };
             };
         };
     };
-    registrarSegundaViaFatura: {
+    importacaoFaturaDaUc: {
         parameters: {
             query?: never;
             header?: never;
@@ -12361,91 +8011,51 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["VersaoImportacaoRequest"];
-            };
-        };
+        requestBody?: never;
         responses: {
-            /** @description IMPORTACAO_SEM_CONFLITO, UC_DIVERGENTE, UC_NAO_IDENTIFICADA, CONFLITO_CONCORRENTE, IMPORTACAO_JA_CONFIRMADA ou IMPORTACAO_DESCARTADA */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ImportacaoFatura"];
-                };
-            };
-        };
-    };
-    reprocessarImportacaoFatura: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                associadoId: number;
-                ucId: number;
-                importacaoId: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["VersaoImportacaoRequest"];
-            };
-        };
-        responses: {
-            /** @description CONFLITO_CONCORRENTE, IMPORTACAO_JA_CONFIRMADA ou IMPORTACAO_DESCARTADA */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ImportacaoFatura"];
-                };
-            };
-        };
-    };
-    identificarUcDaImportacao: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                associadoId: number;
-                ucId: number;
-                importacaoId: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["IdentificacaoUcRequest"];
-            };
-        };
-        responses: {
-            /** @description DADOS_INVALIDOS (ucImpressa ausente ou com caracteres inválidos) */
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ImportacaoFatura"];
+                    "application/problem+json": components["schemas"]["Problema"];
                 };
             };
-            /** @description UC_DIVERGENTE (a informada é outra UC, ou a leitura identificou outra UC), UC_JA_CONFERIDA, CONFLITO_CONCORRENTE, IMPORTACAO_JA_CONFIRMADA ou IMPORTACAO_DESCARTADA */
-            409: {
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ImportacaoFatura"];
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description UC_NAO_ENCONTRADA ou IMPORTACAO_NAO_ENCONTRADA */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
                 };
             };
         };
     };
-    descartarImportacaoFatura: {
+    arquivoImportacaoFatura: {
         parameters: {
-            query?: never;
+            query?: {
+                download?: boolean;
+            };
             header?: never;
             path: {
                 associadoId: number;
@@ -12454,19 +8064,51 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DescarteImportacaoRequest"];
-            };
-        };
+        requestBody?: never;
         responses: {
-            /** @description CONFLITO_CONCORRENTE, IMPORTACAO_JA_CONFIRMADA ou IMPORTACAO_DESCARTADA */
-            409: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ImportacaoFatura"];
+                    "*/*": string;
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description UC_NAO_ENCONTRADA, IMPORTACAO_NAO_ENCONTRADA ou ARQUIVO_NAO_ENCONTRADO */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
                 };
             };
         };
@@ -12503,1731 +8145,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ImportacaoFatura"];
-                };
-            };
-            /** @description CONFLITO_COMPETENCIA (já existe fatura da UC e competência; importação EM_CONFLITO, a existente não muda), UC_DIVERGENTE, UC_NAO_IDENTIFICADA, CONFLITO_CONCORRENTE, IMPORTACAO_JA_CONFIRMADA, IMPORTACAO_DESCARTADA ou FATURA_JA_IMPORTADA */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ImportacaoFatura"];
-                };
-            };
-        };
-    };
-    listarTagsAssociado: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TagAssociado"][];
-                };
-            };
-        };
-    };
-    criarTagAssociado: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["NovaTagRequest"];
-            };
-        };
-        responses: {
-            /** @description Tag criada */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TagAssociado"];
-                };
-            };
-            /** @description TAG_JA_CADASTRADA: mesmo nome, sem diferenciar caixa e acentos */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TagAssociado"];
-                };
-            };
-        };
-    };
-    listarCamposPersonalizados: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CampoPersonalizado"][];
-                };
-            };
-        };
-    };
-    criarCampoPersonalizado: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CampoPersonalizadoRequest"];
-            };
-        };
-        responses: {
-            /** @description Campo criado */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CampoPersonalizado"];
-                };
-            };
-            /** @description CAMPO_JA_CADASTRADO: mesmo nome entre os não excluídos */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CampoPersonalizado"];
-                };
-            };
-        };
-    };
-    excluirCampoPersonalizado: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                campoId: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["VersaoRequest"];
-            };
-        };
-        responses: {
-            /** @description Campo excluído */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    desativarCampoPersonalizado: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                campoId: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["VersaoRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CampoPersonalizado"];
-                };
-            };
-        };
-    };
-    ativarCampoPersonalizado: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                campoId: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["VersaoRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CampoPersonalizado"];
-                };
-            };
-        };
-    };
-    obterUsuario: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Usuario"];
-                };
-            };
-        };
-    };
-    editarUsuario: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EdicaoUsuarioRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Usuario"];
-                };
-            };
-        };
-    };
-    obterMinhaConta: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MinhaConta"];
-                };
-            };
-        };
-    };
-    editarMinhaConta: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EdicaoMinhaContaRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MinhaConta"];
-                };
-            };
-        };
-    };
-    buscarUcsParaVinculo: {
-        parameters: {
-            query: {
-                busca: string;
-                limite?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UcCandidata"][];
-                };
-            };
-        };
-    };
-    historicoUsina: {
-        parameters: {
-            query?: {
-                pagina?: number;
-                tamanho?: number;
-            };
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginaHistoricoUsinas"];
-                };
-            };
-        };
-    };
-    localidadesUsinas: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LocalidadeUsina"][];
-                };
-            };
-        };
-    };
-    getSystemStatus: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description API e banco disponíveis */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SystemStatus"];
-                };
-            };
-            /** @description API ativa, mas banco indisponível */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SystemStatus"];
-                };
-            };
-        };
-    };
-    associadosComDebitos: {
-        parameters: {
-            query?: {
-                busca?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AssociadoComDebitos"][];
-                };
-            };
-        };
-    };
-    debitosVencidos: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DebitoVencido"][];
-                };
-            };
-        };
-    };
-    portalTrilhaAssociado: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                associadoId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Trilha */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PortalRegistroTrilha"][];
-                };
-            };
-        };
-    };
-    portalAcessosAssociado: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                associadoId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Pessoas e convites */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PortalAcessosAssociado"];
-                };
-            };
-            /** @description NAO_AUTENTICADO */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PortalAcessosAssociado"];
-                };
-            };
-            /** @description ACESSO_NEGADO */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PortalAcessosAssociado"];
-                };
-            };
-        };
-    };
-    listarPerfis: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PerfilDisponivel"][];
-                };
-            };
-        };
-    };
-    obterPendencia: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description PENDENCIA_NAO_ENCONTRADA */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DetalhePendencia"];
-                };
-            };
-        };
-    };
-    listarParametros: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ParametroSistema"][];
-                };
-            };
-        };
-    };
-    historicoParametro: {
-        parameters: {
-            query?: {
-                pagina?: number;
-                tamanho?: number;
-            };
-            header?: never;
-            path: {
-                chave: "LEMBRETE_ASSINATURA_HORAS" | "INADIMPLENCIA_DESCADASTRAMENTO_DIAS" | "PRAZO_DESCADASTRO_DIAS" | "INADIMPLENCIA_LIMITACAO_RATEIO_DIAS" | "COBRANCA_DESCONTO_PERCENTUAL" | "COBRANCA_DIA_VENCIMENTO";
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginaAuditoria"];
-                };
-            };
-        };
-    };
-    obterOportunidade: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OPORTUNIDADE_NAO_ENCONTRADA */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Oportunidade"];
-                };
-            };
-        };
-    };
-    listarNotificacoes: {
-        parameters: {
-            query?: {
-                naoLidas?: boolean;
-                pagina?: number;
-                tamanho?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginaNotificacoes"];
-                };
-            };
-        };
-    };
-    listarPreferenciasNotificacao: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PreferenciaNotificacao"][];
-                };
-            };
-        };
-    };
-    obterLink: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LinkPagamento"];
-                };
-            };
-        };
-    };
-    listarEventosDevex: {
-        parameters: {
-            query?: {
-                situacao?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EventoDevex"][];
-                };
-            };
-        };
-    };
-    historicoInstituicao: {
-        parameters: {
-            query?: {
-                pagina?: number;
-                tamanho?: number;
-            };
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginaHistoricoUsinas"];
-                };
-            };
-        };
-    };
-    opcoesInstituicoes: {
-        parameters: {
-            query?: {
-                incluirInativas?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OpcaoInstituicao"][];
-                };
-            };
-        };
-    };
-    consultarHistoricoGeral: {
-        parameters: {
-            query?: {
-                busca?: string;
-                categoria?: "CADASTRO" | "CONTATOS" | "UNIDADES_CONSUMIDORAS" | "DOCUMENTOS";
-                acao?: ("ASSOCIADO_CADASTRADO" | "ASSOCIADO_ALTERADO" | "CONTATO_ADICIONADO" | "CONTATO_ALTERADO" | "CONTATO_REMOVIDO" | "UC_CADASTRADA" | "UC_ALTERADA" | "DOCUMENTO_ENVIADO" | "DOCUMENTO_REMOVIDO" | "DOCUMENTO_VISIBILIDADE_CLIENTE")[];
-                associadoId?: number;
-                autorId?: number;
-                desde?: string;
-                ate?: string;
-                ordem?: "RECENTES" | "ANTIGOS";
-                pagina?: number;
-                tamanho?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginaHistoricoGeral"];
-                };
-            };
-        };
-    };
-    obterRegistroHistorico: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                registroId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description REGISTRO_NAO_ENCONTRADO */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RegistroHistoricoGeral"];
-                };
-            };
-        };
-    };
-    resumirFunil: {
-        parameters: {
-            query: {
-                inicio: string;
-                fim: string;
-                responsavelId?: number;
-                origem?: "WHATSAPP" | "LP" | "INDICACAO";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ResumoFunil"];
-                };
-            };
-        };
-    };
-    obterConfiguracaoFunil: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ConfiguracaoFunil"];
-                };
-            };
-        };
-    };
-    historicoFazenda: {
-        parameters: {
-            query?: {
-                pagina?: number;
-                tamanho?: number;
-            };
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginaHistoricoUsinas"];
-                };
-            };
-        };
-    };
-    obterFatura: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description FATURA_NAO_ENCONTRADA */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DetalheFatura"];
-                };
-            };
-        };
-    };
-    buscarUcsParaFatura: {
-        parameters: {
-            query: {
-                busca: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UcDaFatura"][];
-                };
-            };
-        };
-    };
-    obterLoteFaturas: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LoteFaturas"];
-                };
-            };
-        };
-    };
-    listarEquipe: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MembroEquipe"][];
-                };
-            };
-        };
-    };
-    previaVersaoModeloDocumento: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-                numero: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/pdf": unknown;
-                };
-            };
-        };
-    };
-    camposDocumento: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CampoDocumento"][];
-                };
-            };
-        };
-    };
-    obterContrato: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Contrato"];
-                };
-            };
-        };
-    };
-    documentoContrato: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/pdf": string;
-                };
-            };
-        };
-    };
-    motivosCancelamentoContrato: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": string[];
-                };
-            };
-        };
-    };
-    candidatosContrato: {
-        parameters: {
-            query: {
-                busca: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CandidatoContrato"][];
-                };
-            };
-        };
-    };
-    obterCobranca: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Cobranca"];
-                };
-            };
-        };
-    };
-    pdfCobranca: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/pdf": string;
-                };
-            };
-        };
-    };
-    ucsDoLote: {
-        parameters: {
-            query: {
-                competencia: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UcComFatura"][];
-                };
-            };
-        };
-    };
-    exportarCobrancas: {
-        parameters: {
-            query?: {
-                inicio?: string;
-                fim?: string;
-                situacao?: ("PROCESSANDO" | "AGUARDANDO" | "VENCIDA" | "PARCIAL" | "PAGA" | "RENEGOCIADA" | "FALHA" | "CANCELADA")[];
-                competencia?: string;
-                busca?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/csv": string;
-                };
-            };
-        };
-    };
-    contextoCobranca: {
-        parameters: {
-            query: {
-                ucId: number;
-                competencia: string;
-                tarifaKwh?: number;
-                vencimento?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ConferenciaCobranca"];
-                };
-            };
-        };
-    };
-    clienteUcs: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description UCs */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteUc"][];
-                };
-            };
-            /** @description TOKEN_INVALIDO */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteUc"][];
-                };
-            };
-            /** @description TERMOS_PENDENTES */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteUc"][];
-                };
-            };
-            /** @description ASSOCIADO_NAO_SELECIONADO */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteUc"][];
-                };
-            };
-        };
-    };
-    clienteUc: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description UC */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteUc"];
-                };
-            };
-            /** @description NAO_ENCONTRADO */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteUc"];
-                };
-            };
-        };
-    };
-    clienteTermos: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Termos vigentes */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteTermos"];
-                };
-            };
-            /** @description TERMOS_NAO_PUBLICADOS */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteTermos"];
-                };
-            };
-        };
-    };
-    clienteFaturas: {
-        parameters: {
-            query?: {
-                ucId?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Faturas */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteFatura"][];
-                };
-            };
-        };
-    };
-    clientePdfFatura: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/pdf": string;
-                };
-            };
-            /** @description NAO_ENCONTRADO ou ARQUIVO_NAO_ENCONTRADO */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    clienteMeusDados: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Dados da conta */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteMeusDados"];
-                };
-            };
-            /** @description NAO_AUTENTICADO ou TOKEN_INVALIDO */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteMeusDados"];
-                };
-            };
-        };
-    };
-    clienteEnergia: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Dados energéticos disponíveis */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteEnergia"];
-                };
-            };
-        };
-    };
-    clienteDocumentos: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Documentos */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteDocumento"][];
-                };
-            };
-        };
-    };
-    clienteArquivoDocumento: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": string;
-                };
-            };
-            /** @description NAO_ENCONTRADO ou ARQUIVO_NAO_ENCONTRADO */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    clienteContratos: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Contratos */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteContrato"][];
-                };
-            };
-        };
-    };
-    clienteContrato: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Contrato */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteContratoDetalhe"];
-                };
-            };
-            /** @description NAO_ENCONTRADO */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteContratoDetalhe"];
-                };
-            };
-        };
-    };
-    clienteDocumentoContrato: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/pdf": string;
-                };
-            };
-            /** @description NAO_ENCONTRADO */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/pdf": string;
-                };
-            };
-        };
-    };
-    clienteCobrancas: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Cobranças */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteCobranca"][];
-                };
-            };
-        };
-    };
-    clienteCobranca: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Cobrança */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteCobranca"];
-                };
-            };
-            /** @description NAO_ENCONTRADO */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteCobranca"];
-                };
-            };
-        };
-    };
-    clienteBoleto: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/pdf": string;
-                };
-            };
-            /** @description NAO_ENCONTRADO */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/pdf": string;
-                };
-            };
-            /** @description S360_INDISPONIVEL */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/pdf": string;
-                };
-            };
-        };
-    };
-    clienteChamado: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Chamado */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteChamadoDetalhe"];
-                };
-            };
-            /** @description CHAMADO_NAO_ENCONTRADO */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteChamadoDetalhe"];
-                };
-            };
-        };
-    };
-    clienteArquivoAnexoChamado: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-                anexoId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": string;
-                };
-            };
-            /** @description ANEXO_NAO_ENCONTRADO */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    clienteAcessos: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Pessoas e convites */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteAcessos"];
-                };
-            };
-            /** @description SOMENTE_REPRESENTANTE ou TERMOS_PENDENTES */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClienteAcessos"];
-                };
-            };
-        };
-    };
-    obterSessao: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Sessão válida */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UsuarioAtual"];
+                    "application/problem+json": components["schemas"]["Problema"];
                 };
             };
             /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
@@ -14236,16 +8154,301 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UsuarioAtual"];
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description CONFLITO_COMPETENCIA (já existe fatura da UC e competência; importação EM_CONFLITO, a existente não muda), UC_DIVERGENTE, UC_NAO_IDENTIFICADA, CONFLITO_CONCORRENTE, IMPORTACAO_JA_CONFIRMADA, IMPORTACAO_DESCARTADA ou FATURA_JA_IMPORTADA */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
                 };
             };
         };
     };
-    obterCsrf: {
+    descartarImportacaoFatura: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                associadoId: number;
+                ucId: number;
+                importacaoId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DescarteImportacaoRequest"];
+            };
+        };
+        responses: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description CONFLITO_CONCORRENTE, IMPORTACAO_JA_CONFIRMADA ou IMPORTACAO_DESCARTADA */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    identificarUcDaImportacao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                associadoId: number;
+                ucId: number;
+                importacaoId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdentificacaoUcRequest"];
+            };
+        };
+        responses: {
+            /** @description DADOS_INVALIDOS (ucImpressa ausente ou com caracteres inválidos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description UC_DIVERGENTE (a informada é outra UC, ou a leitura identificou outra UC), UC_JA_CONFERIDA, CONFLITO_CONCORRENTE, IMPORTACAO_JA_CONFIRMADA ou IMPORTACAO_DESCARTADA */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    reprocessarImportacaoFatura: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                associadoId: number;
+                ucId: number;
+                importacaoId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersaoImportacaoRequest"];
+            };
+        };
+        responses: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description CONFLITO_CONCORRENTE, IMPORTACAO_JA_CONFIRMADA ou IMPORTACAO_DESCARTADA */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    registrarSegundaViaFatura: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                associadoId: number;
+                ucId: number;
+                importacaoId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersaoImportacaoRequest"];
+            };
+        };
+        responses: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description IMPORTACAO_SEM_CONFLITO, UC_DIVERGENTE, UC_NAO_IDENTIFICADA, CONFLITO_CONCORRENTE, IMPORTACAO_JA_CONFIRMADA ou IMPORTACAO_DESCARTADA */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    vinculosUsinaDoAssociado: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                associadoId: number;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -14256,24 +8459,730 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Csrf"];
+                    "application/json": components["schemas"]["VinculoUsina"][];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
                 };
             };
         };
     };
-    listarAuditoria: {
+    obterAssociado: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Associado"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    editarAssociado: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EdicaoAssociadoRequest"];
+            };
+        };
+        responses: {
+            /** @description Dados atualizados, com a nova versão */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Associado"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description CONFLITO_CONCORRENTE: versão desatualizada */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Conflict",
+                     *       "status": 409,
+                     *       "detail": "Outra pessoa salvou este cadastro antes. Recarregue e tente de novo.",
+                     *       "instance": "/api/v1/associados/7",
+                     *       "codigo": "CONFLITO_CONCORRENTE"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    adicionarContato: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContatoRequest"];
+            };
+        };
+        responses: {
+            /** @description Contato adicionado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Contato"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    editarContato: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                contatoId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EdicaoContatoRequest"];
+            };
+        };
+        responses: {
+            /** @description Dados atualizados, com a nova versão */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Contato"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description CONFLITO_CONCORRENTE: versão desatualizada */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    removerContato: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                contatoId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersaoRequest"];
+            };
+        };
+        responses: {
+            /** @description Contato removido */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    listarDocumentosAssociado: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentoAssociado"][];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    enviarDocumentoAssociado: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    arquivo: string;
+                    /** @enum {string} */
+                    tipo: "IDENTIFICACAO" | "COMPROVANTE_ENDERECO" | "CONTRATO_SOCIAL" | "CARTAO_CNPJ" | "PROCURACAO" | "CONTA_ENERGIA" | "COMPROVANTE_TITULARIDADE_UC" | "OUTRO";
+                    descricao?: string;
+                    /** Format: int64 */
+                    ucId?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Documento registrado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentoAssociado"];
+                };
+            };
+            /** @description DADOS_INVALIDOS ou ARQUIVO_INVALIDO (formato, extensão, vazio) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ASSOCIADO_NAO_ENCONTRADO ou UC_NAO_ENCONTRADA */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ARQUIVO_MUITO_GRANDE */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ARMAZENAMENTO_NAO_CONFIGURADO ou ARMAZENAMENTO_INDISPONIVEL */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    conteudoDocumentoAssociado: {
         parameters: {
             query?: {
-                tipo?: "SEGURANCA" | "CONFIGURACOES" | "CADASTRO";
-                area?: string;
-                autorId?: number;
-                desde?: string;
-                ate?: string;
+                download?: boolean;
+            };
+            header?: never;
+            path: {
+                id: number;
+                documentoId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description DOCUMENTO_NAO_ENCONTRADO ou ARQUIVO_NAO_ENCONTRADO */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    removerDocumentoAssociado: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                documentoId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersaoRequest"];
+            };
+        };
+        responses: {
+            /** @description Documento removido */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description CONFLITO_CONCORRENTE: versão desatualizada */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    visibilidadeClienteDocumento: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                documentoId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VisibilidadeClienteRequest"];
+            };
+        };
+        responses: {
+            /** @description Visibilidade definida */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description DOCUMENTO_NAO_ENCONTRADO */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    consultarHistorico: {
+        parameters: {
+            query?: {
+                categoria?: "CADASTRO" | "CONTATOS" | "UNIDADES_CONSUMIDORAS" | "DOCUMENTOS";
                 pagina?: number;
                 tamanho?: number;
             };
             header?: never;
-            path?: never;
+            path: {
+                id: number;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -14284,16 +9193,119 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PaginaAuditoria"];
+                    "application/json": components["schemas"]["PaginaHistorico"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
                 };
             };
         };
     };
-    falhasWebhook: {
+    definirModeloComercial: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModeloComercialRequest"];
+            };
+        };
+        responses: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description CONFLITO_CONCORRENTE: versão desatualizada */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    listarNotasAssociado: {
+        parameters: {
+            query?: {
+                pagina?: number;
+                tamanho?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -14304,16 +9316,116 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["FalhaWebhook"][];
+                    "application/json": components["schemas"]["PaginaNotas"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
                 };
             };
         };
     };
-    responsaveisAtendimento: {
+    registrarNotaAssociado: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NovaNotaRequest"];
+            };
+        };
+        responses: {
+            /** @description Nota registrada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotaAssociado"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    listarUcs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -14324,17 +9436,253 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UsuarioAtendimento"][];
+                    "application/json": components["schemas"]["UnidadeConsumidora"][];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
                 };
             };
         };
     };
-    indicadoresPeriodo: {
+    cadastrarUc: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NovaUcRequest"];
+            };
+        };
+        responses: {
+            /** @description UC cadastrada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnidadeConsumidora"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description UC_JA_CADASTRADA na mesma concessionária */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    obterUc: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                ucId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnidadeConsumidora"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    editarUc: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                ucId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EdicaoUcRequest"];
+            };
+        };
+        responses: {
+            /** @description Dados atualizados, com a nova versão */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnidadeConsumidora"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description CONFLITO_CONCORRENTE: versão desatualizada */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    buscarAssociadosAtendimento: {
         parameters: {
             query: {
-                de: string;
-                ate: string;
-                setorId?: number;
+                busca: string;
             };
             header?: never;
             path?: never;
@@ -14348,79 +9696,34 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["IndicadoresPeriodo"];
+                    "application/json": components["schemas"]["AssociadoAtendimento"][];
                 };
             };
-        };
-    };
-    indicadoresAoVivo: {
-        parameters: {
-            query?: {
-                setorId?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["IndicadoresAoVivo"];
+                    "application/problem+json": components["schemas"]["Problema"];
                 };
             };
-        };
-    };
-    historicoAtendimentos: {
-        parameters: {
-            query?: {
-                busca?: string;
-                de?: string;
-                ate?: string;
-                /** @description Número do setor ou SEM (ciclos sem setor) */
-                setor?: string;
-                /** @description Número da etiqueta ou SEM (ciclos sem etiqueta) */
-                etiqueta?: string;
-                pagina?: number;
-                tamanho?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PaginaAtendimentos"];
+                    "application/problem+json": components["schemas"]["Problema"];
                 };
             };
-        };
-    };
-    estadoCanal: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CanalAtendimento"];
+                    "application/problem+json": components["schemas"]["Problema"];
                 };
             };
         };
@@ -14449,6 +9752,33 @@ export interface operations {
                     "application/json": components["schemas"]["PaginaAtendimentos"];
                 };
             };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
         };
     };
     obterAtendimento: {
@@ -14471,119 +9801,45 @@ export interface operations {
                     "application/json": components["schemas"]["AtendimentoDetalhe"];
                 };
             };
-        };
-    };
-    midiaAtendimento: {
-        parameters: {
-            query?: {
-                somenteEste?: boolean;
-                categoria?: "IMAGEM" | "DOCUMENTO" | "AUDIO" | "VIDEO";
-                antes?: number;
-                tamanho?: number;
-            };
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginaMidia"];
-                };
-            };
-        };
-    };
-    linhaDoTempo: {
-        parameters: {
-            query?: {
-                somenteEste?: boolean;
-                /** @description Cursor de um item: devolve os itens anteriores a ele */
-                antes?: string;
-                tamanho?: number;
-            };
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description DADOS_INVALIDOS (cursor ou tamanho) */
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PaginaLinhaDoTempo"];
+                    "application/problem+json": components["schemas"]["Problema"];
                 };
             };
-        };
-    };
-    situacoesMensagens: {
-        parameters: {
-            query: {
-                somenteEste?: boolean;
-                ids: number[];
-            };
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SituacaoMensagem"][];
+                    "application/problem+json": components["schemas"]["Problema"];
                 };
             };
-        };
-    };
-    exportarConversa: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/problem+json": components["schemas"]["Problema"];
                 };
             };
-            /** @description ATENDIMENTO_NAO_ENCONTRADO: inexistente ou ainda não encerrado */
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": string;
+                    "application/problem+json": components["schemas"]["Problema"];
                 };
             };
         };
     };
-    eventosAtendimento: {
+    enviarAnexoAtendimento: {
         parameters: {
             query?: never;
             header?: never;
@@ -14592,46 +9848,87 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    arquivo: string;
+                    legenda?: string;
+                    chaveIdempotencia: string;
+                };
+            };
+        };
         responses: {
-            /** @description OK */
-            200: {
+            /** @description Registrado como PENDENTE; upload à Meta e envio vêm depois */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/event-stream": string;
+                    "application/json": components["schemas"]["RespostaRegistrada"];
                 };
             };
-            /** @description Atendimento não encontrado */
+            /** @description DADOS_INVALIDOS (tipo, extensão, conteúdo, legenda ou chave) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/event-stream": components["schemas"]["SseEmitter"];
+                    "application/problem+json": components["schemas"]["Problema"];
                 };
             };
-        };
-    };
-    associadosSugeridos: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
+            /** @description NAO_E_RESPONSAVEL, JANELA_ENCERRADA ou CHAVE_IDEMPOTENCIA_REUTILIZADA */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AssociadoAtendimento"][];
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ARQUIVO_MUITO_GRANDE */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description CANAL_NAO_CONFIGURADO, ARMAZENAMENTO_NAO_CONFIGURADO ou ARMAZENAMENTO_INDISPONIVEL */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
                 };
             };
         };
@@ -14669,8 +9966,2744 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
             /** @description ANEXO_NAO_ENCONTRADO */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    novaTentativaAnexo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                anexo: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Voltou para a fila de download */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_E_RESPONSAVEL ou NOVA_TENTATIVA_INDISPONIVEL */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    vincularAssociadoAtendimento: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VinculoAssociadoRequest"];
+            };
+        };
+        responses: {
+            /** @description Vínculo atualizado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    associadosSugeridos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssociadoAtendimento"][];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    assumirAtendimento: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Assumido */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ATENDIMENTO_JA_ASSUMIDO ou ATENDIMENTO_ENCERRADO */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    classificarAtendimento: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClassificacaoRequest"];
+            };
+        };
+        responses: {
+            /** @description Classificado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description DADOS_INVALIDOS: item inexistente ou inativo, ou etiquetas demais */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_E_RESPONSAVEL, ATENDIMENTO_SEM_RESPONSAVEL, ATENDIMENTO_ENCERRADO ou CONFLITO_CONCORRENTE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    indicarDigitando: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pedido à Meta ou dispensado (intervalo mínimo de 20 s, sem mensagem recebida, canal não configurado) */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_E_RESPONSAVEL ou JANELA_ENCERRADA */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    encerrarAtendimento: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EncerramentoRequest"];
+            };
+        };
+        responses: {
+            /** @description Encerrado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_E_RESPONSAVEL, ATENDIMENTO_SEM_RESPONSAVEL, ATENDIMENTO_ENCERRADO ou CONFLITO_CONCORRENTE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    eventosAtendimento: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Atendimento não encontrado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    exportarConversa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ATENDIMENTO_NAO_ENCONTRADO: inexistente ou ainda não encerrado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    linhaDoTempo: {
+        parameters: {
+            query?: {
+                somenteEste?: boolean;
+                /** @description Cursor de um item: devolve os itens anteriores a ele */
+                antes?: string;
+                tamanho?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description DADOS_INVALIDOS (cursor ou tamanho) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    situacoesMensagens: {
+        parameters: {
+            query: {
+                somenteEste?: boolean;
+                ids: number[];
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SituacaoMensagem"][];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    responderAtendimento: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "texto": "Olá! Vou verificar a sua fatura.",
+                 *       "chaveIdempotencia": "4f6c1d2e-9a7b-4c3d-8e5f-0a1b2c3d4e5f"
+                 *     }
+                 */
+                "application/json": components["schemas"]["RespostaRequest"];
+            };
+        };
+        responses: {
+            /** @description Registrada como PENDENTE; envio e entrega vêm depois */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "mensagemId": 4120
+                     *     }
+                     */
+                    "application/json": components["schemas"]["RespostaRegistrada"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_E_RESPONSAVEL, JANELA_ENCERRADA ou CHAVE_IDEMPOTENCIA_REUTILIZADA */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Conflict",
+                     *       "status": 409,
+                     *       "detail": "Assuma o atendimento para responder esta conversa.",
+                     *       "instance": "/api/v1/atendimento/atendimentos/123/mensagens",
+                     *       "codigo": "NAO_E_RESPONSAVEL"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description CANAL_NAO_CONFIGURADO */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    midiaAtendimento: {
+        parameters: {
+            query?: {
+                somenteEste?: boolean;
+                categoria?: "IMAGEM" | "DOCUMENTO" | "AUDIO" | "VIDEO";
+                antes?: number;
+                tamanho?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaMidia"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    registrarNotaInterna: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotaRequest"];
+            };
+        };
+        responses: {
+            /** @description Registrada (ou a mesma, na repetição exata) */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotaRegistrada"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ATENDIMENTO_ENCERRADO ou CHAVE_IDEMPOTENCIA_REUTILIZADA */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    transferirAtendimento: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransferenciaRequest"];
+            };
+        };
+        responses: {
+            /** @description Transferido */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_E_RESPONSAVEL, ATENDIMENTO_SEM_RESPONSAVEL, ATENDIMENTO_ENCERRADO ou CONFLITO_CONCORRENTE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    estadoCanal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CanalAtendimento"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    listarEtiquetas: {
+        parameters: {
+            query?: {
+                situacao?: "ATIVOS" | "INATIVOS" | "TODOS";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListaCadastroClassificacao"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    criarEtiqueta: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CadastroClassificacaoRequest"];
+            };
+        };
+        responses: {
+            /** @description Cadastrada (ativa) */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemCadastroClassificacao"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NOME_EM_USO */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    editarEtiqueta: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CadastroClassificacaoRequest"];
+            };
+        };
+        responses: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NOME_EM_USO ou CONFLITO_CONCORRENTE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    ativarEtiqueta: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SituacaoCadastroClassificacaoRequest"];
+            };
+        };
+        responses: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description CONFLITO_CONCORRENTE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    desativarEtiqueta: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SituacaoCadastroClassificacaoRequest"];
+            };
+        };
+        responses: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description CONFLITO_CONCORRENTE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    historicoAtendimentos: {
+        parameters: {
+            query?: {
+                busca?: string;
+                de?: string;
+                ate?: string;
+                /** @description Número do setor ou SEM (ciclos sem setor) */
+                setor?: string;
+                /** @description Número da etiqueta ou SEM (ciclos sem etiqueta) */
+                etiqueta?: string;
+                pagina?: number;
+                tamanho?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaAtendimentos"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    indicadoresAoVivo: {
+        parameters: {
+            query?: {
+                setorId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IndicadoresAoVivo"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    indicadoresPeriodo: {
+        parameters: {
+            query: {
+                de: string;
+                ate: string;
+                setorId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IndicadoresPeriodo"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    obterPresenca: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PresencaAtendente"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    definirPresenca: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PresencaRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PresencaAtendente"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    registrarAtividadePresenca: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AtividadeRequest"];
+            };
+        };
+        responses: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_E_RESPONSAVEL */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    responsaveisAtendimento: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsuarioAtendimento"][];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    listarRespostasRapidas: {
+        parameters: {
+            query?: {
+                busca?: string;
+                /** @description Também procurar no conteúdo (tela de gerenciamento) */
+                noConteudo?: boolean;
+                situacao?: "ATIVAS" | "INATIVAS" | "TODAS";
+                /** @description TODAS (compartilhadas e as minhas pessoais), COMPARTILHADAS ou PESSOAIS */
+                escopo?: "TODAS" | "COMPARTILHADAS" | "PESSOAIS";
+                pagina?: number;
+                tamanho?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaRespostasRapidas"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    criarRespostaRapida: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RespostaRapidaRequest"];
+            };
+        };
+        responses: {
+            /** @description Cadastrada (ativa) */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RespostaRapida"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description SEM_PERMISSAO_COMPARTILHADAS */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ATALHO_EM_USO */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    obterRespostaRapida: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RespostaRapida"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    editarRespostaRapida: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RespostaRapidaRequest"];
+            };
+        };
+        responses: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ATALHO_EM_USO ou CONFLITO_CONCORRENTE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    ativarRespostaRapida: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SituacaoRespostaRapidaRequest"];
+            };
+        };
+        responses: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description CONFLITO_CONCORRENTE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    desativarRespostaRapida: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SituacaoRespostaRapidaRequest"];
+            };
+        };
+        responses: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description CONFLITO_CONCORRENTE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    listarSetores: {
+        parameters: {
+            query?: {
+                situacao?: "ATIVOS" | "INATIVOS" | "TODOS";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListaCadastroClassificacao"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    criarSetor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CadastroClassificacaoRequest"];
+            };
+        };
+        responses: {
+            /** @description Cadastrado (ativo) */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemCadastroClassificacao"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NOME_EM_USO */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    editarSetor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CadastroClassificacaoRequest"];
+            };
+        };
+        responses: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NOME_EM_USO ou CONFLITO_CONCORRENTE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    ativarSetor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SituacaoCadastroClassificacaoRequest"];
+            };
+        };
+        responses: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description CONFLITO_CONCORRENTE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    desativarSetor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SituacaoCadastroClassificacaoRequest"];
+            };
+        };
+        responses: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description CONFLITO_CONCORRENTE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    obterTriagem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfiguracaoTriagem"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    configurarTriagem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfiguracaoTriagemRequest"];
+            };
+        };
+        responses: {
+            /** @description Opção repetida ou não configurável, setor inexistente ou inativo */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description CONFLITO_CONCORRENTE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    reprocessarWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Evento voltou para a fila */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    falhasWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FalhaWebhook"][];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    listarAuditoria: {
+        parameters: {
+            query?: {
+                tipo?: "SEGURANCA" | "CONFIGURACOES" | "CADASTRO";
+                area?: string;
+                autorId?: number;
+                desde?: string;
+                ate?: string;
+                pagina?: number;
+                tamanho?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaAuditoria"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    aceitarConvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AceiteConviteRequest"];
+            };
+        };
+        responses: {
+            /** @description Conta ativada; o usuário pode entrar */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description TOKEN_INVALIDO ou SENHA_FORA_DA_POLITICA */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description MUITAS_TENTATIVAS a partir deste IP, com Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    obterCsrf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Csrf"];
+                };
+            };
+        };
+    };
+    entrar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "email": "ana.lima@emconta.com.br",
+                 *       "senha": "uma senha longa e só minha"
+                 *     }
+                 */
+                "application/json": components["schemas"]["LoginRequest"];
+            };
+        };
+        responses: {
+            /** @description Sessão criada */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": 7,
+                     *       "nome": "Ana Lima",
+                     *       "email": "ana.lima@emconta.com.br",
+                     *       "perfis": [
+                     *         "ADMINISTRADOR"
+                     *       ],
+                     *       "permissoes": [
+                     *         "associados:consultar",
+                     *         "cobrancas:consultar"
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["UsuarioAtual"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description CREDENCIAIS_INVALIDAS (resposta genérica) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Unauthorized",
+                     *       "status": 401,
+                     *       "detail": "E-mail ou senha incorretos.",
+                     *       "instance": "/api/v1/auth/login",
+                     *       "codigo": "CREDENCIAIS_INVALIDAS"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description MUITAS_TENTATIVAS, com Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    sair: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sessão encerrada (também quando não havia sessão) */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -14678,7 +12711,1147 @@ export interface operations {
             };
         };
     };
-    buscarAssociadosAtendimento: {
+    alterarSenha: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlteracaoSenhaRequest"];
+            };
+        };
+        responses: {
+            /** @description Senha alterada */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description CREDENCIAL_ALTERADA: senha ou sessão mudou durante a operação; nada foi alterado */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    solicitarRecuperacaoSenha: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecuperacaoSenhaRequest"];
+            };
+        };
+        responses: {
+            /** @description Sempre a mesma resposta, exista ou não a conta */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Mensagem"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description MUITAS_TENTATIVAS a partir deste IP */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    redefinirSenha: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RedefinicaoSenhaRequest"];
+            };
+        };
+        responses: {
+            /** @description Senha redefinida */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description TOKEN_INVALIDO ou SENHA_FORA_DA_POLITICA */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description MUITAS_TENTATIVAS a partir deste IP, com Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    obterSessao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sessão válida */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsuarioAtual"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    validarToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ValidacaoTokenRequest"];
+            };
+        };
+        responses: {
+            /** @description Link válido */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenValido"];
+                };
+            };
+            /** @description TOKEN_INVALIDO */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description MUITAS_TENTATIVAS a partir deste IP, com Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    listarCobrancas: {
+        parameters: {
+            query?: {
+                inicio?: string;
+                fim?: string;
+                situacao?: ("PROCESSANDO" | "AGUARDANDO" | "VENCIDA" | "PARCIAL" | "PAGA" | "RENEGOCIADA" | "FALHA" | "CANCELADA")[];
+                associadoId?: number;
+                ucId?: number;
+                competencia?: string;
+                busca?: string;
+                pagina?: number;
+                tamanho?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaCobrancas"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    emitirCobranca: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "ucId": 31,
+                 *       "competencia": "2026-10"
+                 *     }
+                 */
+                "application/json": components["schemas"]["NovaCobrancaRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cobranca"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description COBRANCA_JA_EMITIDA: já existe cobrança ativa para a UC e a competência (o corpo traz `cobrancaId`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description COBRANCA_IMPEDIDA: a cobrança não pode ser calculada; `motivos` lista o que falta (modelo comercial ausente ou sem regra de cálculo, fatura não conferida, tarifa ausente, desconto ou vencimento sem parâmetro, dados do pagador incompletos). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    contextoCobranca: {
+        parameters: {
+            query: {
+                ucId: number;
+                competencia: string;
+                tarifaKwh?: number;
+                vencimento?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "aptidao": "APTA",
+                     *       "energiaKwh": 229,
+                     *       "tarifaKwh": 1.30983,
+                     *       "tarifaOrigem": "FATURA",
+                     *       "descontoPercentual": 15,
+                     *       "valor": 254.97,
+                     *       "vencimento": "2026-11-10"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ConferenciaCobranca"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    exportarCobrancas: {
+        parameters: {
+            query?: {
+                inicio?: string;
+                fim?: string;
+                situacao?: ("PROCESSANDO" | "AGUARDANDO" | "VENCIDA" | "PARCIAL" | "PAGA" | "RENEGOCIADA" | "FALHA" | "CANCELADA")[];
+                competencia?: string;
+                busca?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    gerarLoteCobrancas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoteCobrancasRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultadoLoteCobranca"][];
+                };
+            };
+            /** @description DADOS_INVALIDOS no lote como um todo (nenhuma UC ou mais de 200, competência inválida). Não há 409 nem 422: as recusas de cada UC (COBRANCA_JA_EMITIDA, COBRANCA_IMPEDIDA) vêm no resultado por UC, com 200. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    conferirLoteCobrancas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConferenciaLoteRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConferenciaCobranca"][];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    ucsDoLote: {
+        parameters: {
+            query: {
+                competencia: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UcComFatura"][];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    obterCobranca: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cobranca"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    cancelarCobranca: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelamentoCobrancaRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cobranca"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description COBRANCA_NAO_CANCELAVEL (já cancelada, paga ou renegociada), COBRANCA_COM_PAGAMENTO (o boleto já tem pagamento total ou parcial na Solução 360: a cobrança é atualizada e nada é cancelado) ou CONFLITO_CONCORRENTE (versão desatualizada). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    disponibilizarCobranca: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DisponibilizacaoCobrancaRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cobranca"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description COBRANCA_NAO_REGISTRADA: só depois do registro do boleto e do Pix (nunca cancelada ou com falha). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    novaTentativaCobranca: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cobranca"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description COBRANCA_SEM_FALHA: só cobrança com falha, em processamento ou com emissão incerta pode ter nova tentativa. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    pdfCobranca: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description COBRANCA_NAO_REGISTRADA: o boleto ainda não foi registrado na Solução 360. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    alterarVencimentoCobranca: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VencimentoCobrancaRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cobranca"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description VENCIMENTO_NAO_ALTERAVEL (só aguardando pagamento ou vencida), COBRANCA_COM_PAGAMENTO (o boleto já tem pagamento na Solução 360; nada é alterado) ou CONFLITO_CONCORRENTE (versão desatualizada). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    listarContratos: {
+        parameters: {
+            query?: {
+                situacao?: ("RASCUNHO" | "AGUARDANDO" | "PARCIAL" | "ASSINADO" | "RECUSADO" | "CANCELADO")[];
+                busca?: string;
+                tipo?: "ADESAO" | "ADITIVO" | "CANCELAMENTO";
+                associadoId?: number;
+                desde?: string;
+                ate?: string;
+                pagina?: number;
+                tamanho?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaContratos"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    criarContrato: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NovoContratoRequest"];
+            };
+        };
+        responses: {
+            /** @description AGUARDANDO (ou RASCUNHO se o envio falhou) */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Contrato"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description MODELO_SEM_VERSAO_DISPONIVEL ou ASSOCIADO_SEM_EMAIL */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    candidatosContrato: {
         parameters: {
             query: {
                 busca: string;
@@ -14695,15 +13868,1838 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AssociadoAtendimento"][];
+                    "application/json": components["schemas"]["CandidatoContrato"][];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
                 };
             };
         };
     };
-    consultarHistorico: {
+    motivosCancelamentoContrato: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    previaContrato: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NovoContratoRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    obterContrato: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Contrato"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    simularAssinaturaContrato: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RetornoSimuladoRequest"];
+            };
+        };
+        responses: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description SIMULACAO_INDISPONIVEL */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_E_A_VEZ ou CONTRATO_ENCERRADO */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    cancelarContrato: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelamentoContratoRequest"];
+            };
+        };
+        responses: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description CONTRATO_ENCERRADO ou CONFLITO_CONCORRENTE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    documentoContrato: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    reenviarContrato: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description CONTRATO_JA_ENVIADO */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    camposDocumento: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampoDocumento"][];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    listarModelosDocumento: {
         parameters: {
             query?: {
-                categoria?: "CADASTRO" | "CONTATOS" | "UNIDADES_CONSUMIDORAS" | "DOCUMENTOS";
+                busca?: string;
+                tipo?: "ADESAO" | "ADITIVO" | "CANCELAMENTO";
+                situacao?: "DISPONIVEL" | "RASCUNHO" | "SEM_DISPONIVEL";
+                pagina?: number;
+                tamanho?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaModelosDocumento"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    criarModeloDocumento: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NovoModeloDocumentoRequest"];
+            };
+        };
+        responses: {
+            /** @description Criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModeloDocumento"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description MODELO_JA_CADASTRADO */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    obterModeloDocumento: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModeloDocumento"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    renomearModeloDocumento: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenomearModeloDocumentoRequest"];
+            };
+        };
+        responses: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description CONFLITO_CONCORRENTE ou MODELO_JA_CADASTRADO */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    disponibilizarModeloDocumento: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DisponibilizacaoModeloDocumentoRequest"];
+            };
+        };
+        responses: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description CONFLITO_CONCORRENTE ou SEM_RASCUNHO */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description CAMPOS_NAO_RECONHECIDOS (com campos) ou MODELO_VAZIO */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    salvarRascunhoModeloDocumento: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RascunhoModeloDocumentoRequest"];
+            };
+        };
+        responses: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description CONFLITO_CONCORRENTE ou SEM_RASCUNHO */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    abrirRascunhoModeloDocumento: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModeloDocumento"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    previaVersaoModeloDocumento: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                numero: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    previaDocumento: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviaDocumentoRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    obterEmpresa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Empresa"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    editarEmpresa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmpresaRequest"];
+            };
+        };
+        responses: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description CONFLITO_CONCORRENTE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    listarEquipe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MembroEquipe"][];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    listarFaturas: {
+        parameters: {
+            query?: {
+                busca?: string;
+                /** @example 2026-09 */
+                competencia?: string;
+                processamento?: ("ARQUIVO" | "MANUAL" | "FALHA")[];
+                conferencia?: ("CONFERIDA" | "PENDENTE" | "DIVERGENCIA" | "UC_NAO_LOCALIZADA")[];
+                associadoId?: number;
+                pagina?: number;
+                tamanho?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaFaturas"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    inserirFaturaManual: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "ucId": 31,
+                 *       "competencia": "2026-10",
+                 *       "valorConta": 191.93,
+                 *       "vencimento": "2026-11-03",
+                 *       "energiaCompensadaKwh": 229,
+                 *       "tarifaKwh": 1.30983
+                 *     }
+                 */
+                "application/json": components["schemas"]["FaturaManualRequest"];
+            };
+        };
+        responses: {
+            /** @description Registrada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetalheFatura"];
+                };
+            };
+            /** @description DADOS_INVALIDOS */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description UC_NAO_ENCONTRADA */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description FATURA_JA_REGISTRADA (já há fatura vigente da UC e competência) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    importarLoteFaturas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    arquivos: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Lote processado, com o estado de cada arquivo */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoteFaturas"];
+                };
+            };
+            /** @description ARQUIVO_INVALIDO (nenhum arquivo ou acima do limite) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    obterLoteFaturas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoteFaturas"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    ligarUcArquivoLote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                arquivoId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LigarUcArquivoRequest"];
+            };
+        };
+        responses: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ARQUIVO_JA_TRATADO, UC_NAO_LOCALIZADA (sem ucId e o número continua sem UC única) ou CONFLITO_CONCORRENTE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    buscarUcsParaFatura: {
+        parameters: {
+            query: {
+                busca: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UcDaFatura"][];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    obterFatura: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description FATURA_NAO_ENCONTRADA */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    conferirFatura: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersaoImportacaoRequest"];
+            };
+        };
+        responses: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description FATURA_JA_CONFERIDA, FATURA_SUBSTITUIDA ou CONFLITO_CONCORRENTE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    listarFazendas: {
+        parameters: {
+            query?: {
+                busca?: string;
+                instituicaoId?: number;
+                semInstituicao?: boolean;
+                pagina?: number;
+                tamanho?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaFazendas"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    cadastrarFazenda: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FazendaRequest"];
+            };
+        };
+        responses: {
+            /** @description Fazenda cadastrada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Fazenda"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NOME_POSSIVEL_DUPLICIDADE (com existentes); reenviar confirmando */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    obterFazenda: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Fazenda"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    editarFazenda: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EdicaoFazendaRequest"];
+            };
+        };
+        responses: {
+            /** @description Fazenda atualizada, com a nova versão */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Fazenda"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description CONFLITO_CONCORRENTE, NOME_POSSIVEL_DUPLICIDADE ou TROCA_DE_INSTITUICAO_BLOQUEADA (usinas da fazenda com UC vinculada) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    historicoFazenda: {
+        parameters: {
+            query?: {
                 pagina?: number;
                 tamanho?: number;
             };
@@ -14721,20 +15717,534 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PaginaHistorico"];
+                    "application/json": components["schemas"]["PaginaHistoricoUsinas"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
                 };
             };
         };
     };
-    conteudoDocumentoAssociado: {
+    obterConfiguracaoFunil: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfiguracaoFunil"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    resumirFunil: {
+        parameters: {
+            query: {
+                inicio: string;
+                fim: string;
+                responsavelId?: number;
+                origem?: "WHATSAPP" | "LP" | "INDICACAO";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResumoFunil"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    consultarHistoricoGeral: {
         parameters: {
             query?: {
-                download?: boolean;
+                busca?: string;
+                categoria?: "CADASTRO" | "CONTATOS" | "UNIDADES_CONSUMIDORAS" | "DOCUMENTOS";
+                acao?: ("ASSOCIADO_CADASTRADO" | "ASSOCIADO_ALTERADO" | "CONTATO_ADICIONADO" | "CONTATO_ALTERADO" | "CONTATO_REMOVIDO" | "UC_CADASTRADA" | "UC_ALTERADA" | "DOCUMENTO_ENVIADO" | "DOCUMENTO_REMOVIDO" | "DOCUMENTO_VISIBILIDADE_CLIENTE")[];
+                associadoId?: number;
+                autorId?: number;
+                desde?: string;
+                ate?: string;
+                ordem?: "RECENTES" | "ANTIGOS";
+                pagina?: number;
+                tamanho?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaHistoricoGeral"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    obterRegistroHistorico: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registroId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description REGISTRO_NAO_ENCONTRADO */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    listarInstituicoes: {
+        parameters: {
+            query?: {
+                busca?: string;
+                situacao?: "ATIVAS" | "INATIVAS" | "TODAS";
+                pagina?: number;
+                tamanho?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaInstituicoes"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    cadastrarInstituicao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InstituicaoRequest"];
+            };
+        };
+        responses: {
+            /** @description Instituição cadastrada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Instituicao"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description INSTITUICAO_JA_CADASTRADA */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    opcoesInstituicoes: {
+        parameters: {
+            query?: {
+                incluirInativas?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpcaoInstituicao"][];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    obterInstituicao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Instituicao"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    editarInstituicao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EdicaoInstituicaoRequest"];
+            };
+        };
+        responses: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description CONFLITO_CONCORRENTE ou INSTITUICAO_JA_CADASTRADA */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    historicoInstituicao: {
+        parameters: {
+            query?: {
+                pagina?: number;
+                tamanho?: number;
             };
             header?: never;
             path: {
                 id: number;
-                documentoId: number;
             };
             cookie?: never;
         };
@@ -14746,97 +16256,226 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": string;
+                    "application/json": components["schemas"]["PaginaHistoricoUsinas"];
                 };
             };
-            /** @description DOCUMENTO_NAO_ENCONTRADO ou ARQUIVO_NAO_ENCONTRADO */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    vinculosUsinaDoAssociado: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                associadoId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["VinculoUsina"][];
+                    "application/problem+json": components["schemas"]["Problema"];
                 };
             };
-        };
-    };
-    faturasDaUc: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                associadoId: number;
-                ucId: number;
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
             };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description UC_NAO_ENCONTRADA (inexistente ou de outro associado) */
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["FaturasDaUc"];
+                    "application/problem+json": components["schemas"]["Problema"];
                 };
             };
         };
     };
-    importacaoFaturaDaUc: {
+    inativarInstituicao: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                associadoId: number;
-                ucId: number;
-                importacaoId: number;
+                id: number;
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SituacaoInstituicaoRequest"];
+            };
+        };
         responses: {
-            /** @description UC_NAO_ENCONTRADA ou IMPORTACAO_NAO_ENCONTRADA */
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ImportacaoFatura"];
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description CONFLITO_CONCORRENTE ou INSTITUICAO_EM_USO (com fazendas e usinasSemFazenda) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
                 };
             };
         };
     };
-    arquivoImportacaoFatura: {
+    reativarInstituicao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SituacaoInstituicaoRequest"];
+            };
+        };
+        responses: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description CONFLITO_CONCORRENTE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    listarEventosDevex: {
         parameters: {
             query?: {
-                download?: boolean;
+                situacao?: string;
             };
             header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventoDevex"][];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    reprocessarEventoDevex: {
+        parameters: {
+            query?: never;
+            header?: never;
             path: {
-                associadoId: number;
-                ucId: number;
-                importacaoId: number;
+                id: number;
             };
             cookie?: never;
         };
@@ -14848,15 +16487,3510 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": string;
+                    "application/json": {
+                        [key: string]: string;
+                    };
                 };
             };
-            /** @description UC_NAO_ENCONTRADA, IMPORTACAO_NAO_ENCONTRADA ou ARQUIVO_NAO_ENCONTRADO */
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    listarLinks: {
+        parameters: {
+            query?: {
+                busca?: string;
+                situacao?: string;
+                finalidade?: "RENEGOCIACAO" | "AVULSA";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkPagamento"][];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    criarLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NovoLinkRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkPagamento"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description PAGADOR_SEM_CADASTRO_S360: o associado ainda não tem cadastro na Solução 360 (é criado na primeira cobrança). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    obterLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkPagamento"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    listarNotificacoes: {
+        parameters: {
+            query?: {
+                naoLidas?: boolean;
+                pagina?: number;
+                tamanho?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaNotificacoes"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    lerTodasNotificacoes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Lidas */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
                 content?: never;
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    listarPreferenciasNotificacao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreferenciaNotificacao"][];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    definirPreferenciaNotificacao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tipo: "ATENDIMENTO_TRANSFERIDO" | "MENCAO_EM_NOTA" | "PENDENCIA_ATRIBUIDA" | "CONTRATO_ASSINADO" | "CONTRATO_RECUSADO" | "IMPORTACAO_FATURA_COM_ERRO" | "COBRANCA_VENCIDA";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreferenciaNotificacaoRequest"];
+            };
+        };
+        responses: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NOTIFICACAO_OBRIGATORIA */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    lerNotificacao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Lida */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Inexistente ou de outra pessoa */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    listarOportunidades: {
+        parameters: {
+            query?: {
+                busca?: string;
+                etapa?: string[];
+                origem?: ("WHATSAPP" | "LP" | "INDICACAO")[];
+                responsavelId?: number[];
+                /** @description Com tarefa aberta ou vencida */
+                tarefas?: "PENDENTE" | "VENCIDA";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Oportunidade"][];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    criarOportunidade: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NovaOportunidadeRequest"];
+            };
+        };
+        responses: {
+            /** @description Criada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Oportunidade"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description DUPLICIDADE (associado com o telefone ou o CPF, ou oportunidade aberta com o telefone) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    obterOportunidade: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description OPORTUNIDADE_NAO_ENCONTRADA */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    ligarContratoOportunidade: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContratoOportunidadeRequest"];
+            };
+        };
+        responses: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description CONTRATO_NAO_ENCONTRADO */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ETAPA_INVALIDA, CONTRATO_ENCERRADO, CONTRATO_JA_LIGADO, RESULTADO_FINAL ou CONFLITO_CONCORRENTE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    registrarNaoEncaixa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NaoEncaixaOportunidadeRequest"];
+            };
+        };
+        responses: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description RESULTADO_FINAL ou CONFLITO_CONCORRENTE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    iniciarNegociacao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NegociacaoOportunidadeRequest"];
+            };
+        };
+        responses: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ETAPA_INVALIDA, RESULTADO_FINAL ou CONFLITO_CONCORRENTE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    marcarOportunidadePerdida: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PerdaOportunidadeRequest"];
+            };
+        };
+        responses: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description RESULTADO_FINAL ou CONFLITO_CONCORRENTE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    criarTarefaOportunidade: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TarefaOportunidadeRequest"];
+            };
+        };
+        responses: {
+            /** @description Criada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Oportunidade"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    concluirTarefaOportunidade: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                tarefaId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description TAREFA_NAO_ENCONTRADA */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    listarParametros: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParametroSistema"][];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    alterarParametro: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chave: "LEMBRETE_ASSINATURA_HORAS" | "INADIMPLENCIA_DESCADASTRAMENTO_DIAS" | "PRAZO_DESCADASTRO_DIAS" | "INADIMPLENCIA_LIMITACAO_RATEIO_DIAS" | "COBRANCA_DESCONTO_PERCENTUAL" | "COBRANCA_DIA_VENCIMENTO";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlteracaoParametroRequest"];
+            };
+        };
+        responses: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description CONFLITO_CONCORRENTE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    historicoParametro: {
+        parameters: {
+            query?: {
+                pagina?: number;
+                tamanho?: number;
+            };
+            header?: never;
+            path: {
+                chave: "LEMBRETE_ASSINATURA_HORAS" | "INADIMPLENCIA_DESCADASTRAMENTO_DIAS" | "PRAZO_DESCADASTRO_DIAS" | "INADIMPLENCIA_LIMITACAO_RATEIO_DIAS" | "COBRANCA_DESCONTO_PERCENTUAL" | "COBRANCA_DIA_VENCIMENTO";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaAuditoria"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    listarPendencias: {
+        parameters: {
+            query?: {
+                situacao?: "ABERTA" | "RESOLVIDA";
+                busca?: string;
+                categoria?: "DOCUMENTACAO" | "CADASTRO" | "CONTATO" | "UC" | "DUPLICIDADE" | "FINANCEIRO";
+                responsavelId?: number;
+                associadoId?: number;
+                desde?: string;
+                ate?: string;
+                /** @description identificadaEm, associado, categoria ou resolvidaEm; com - na frente, decrescente */
+                ordem?: string;
+                pagina?: number;
+                tamanho?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaPendencias"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    abrirPendencia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NovaPendenciaRequest"];
+            };
+        };
+        responses: {
+            /** @description Aberta */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetalhePendencia"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    verificarPendencias: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VerificacaoPendencias"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    obterPendencia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description PENDENCIA_NAO_ENCONTRADA */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    atribuirPendencia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AtribuicaoPendenciaRequest"];
+            };
+        };
+        responses: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description PENDENCIA_RESOLVIDA ou CONFLITO_CONCORRENTE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    corrigirDocumentoPendencia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorrecaoDocumentoRequest"];
+            };
+        };
+        responses: {
+            /** @description DOCUMENTO_INVALIDO ou DADOS_INVALIDOS */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description DOCUMENTO_JA_CADASTRADO, CORRECAO_NAO_PERMITIDA, PENDENCIA_RESOLVIDA ou CONFLITO_CONCORRENTE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    resolverPendencia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolucaoPendenciaRequest"];
+            };
+        };
+        responses: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description PENDENCIA_AUTOMATICA (fecha sozinha quando o cadastro for corrigido), PENDENCIA_RESOLVIDA ou CONFLITO_CONCORRENTE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    listarPerfis: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PerfilDisponivel"][];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    portalAcessosAssociado: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                associadoId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pessoas e convites */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalAcessosAssociado"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    portalRevogarAcesso: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                associadoId: number;
+                contaId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Acesso revogado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NAO_ENCONTRADO */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    portalConvidar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                associadoId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "nome": "Rita Souza",
+                 *       "email": "rita@aurora.com.br",
+                 *       "cpf": "529.982.247-25",
+                 *       "papel": "REPRESENTANTE"
+                 *     }
+                 */
+                "application/json": components["schemas"]["PortalNovoConviteRequest"];
+            };
+        };
+        responses: {
+            /** @description Convite criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalConviteCriado"];
+                };
+            };
+            /** @description DADOS_INVALIDOS (nome, email, cpf ou papel) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ASSOCIADO_NAO_ENCONTRADO */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    portalCancelarConvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                associadoId: number;
+                conviteId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Convite cancelado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description CONVITE_NAO_ENCONTRADO */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    portalTrilhaAssociado: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                associadoId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Trilha */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalRegistroTrilha"][];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    portalTermosVigentes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Termos */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteTermos"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description TERMOS_NAO_PUBLICADOS */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    portalPublicarTermos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PortalPublicarTermosRequest"];
+            };
+        };
+        responses: {
+            /** @description Versão publicada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteTermos"];
+                };
+            };
+            /** @description DADOS_INVALIDOS (texto) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    associadosComDebitos: {
+        parameters: {
+            query?: {
+                busca?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssociadoComDebitos"][];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    debitosVencidos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DebitoVencido"][];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    getSystemStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description API e banco disponíveis */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemStatus"];
+                };
+            };
+            /** @description API ativa, mas banco indisponível */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    listarUsinas: {
+        parameters: {
+            query?: {
+                busca?: string;
+                fazendaId?: number;
+                uf?: string;
+                cidade?: string;
+                responsavelId?: number;
+                instituicaoId?: number;
+                ucsVinculadas?: "COM" | "SEM";
+                ordenacao?: "NOME" | "CADASTRO_RECENTE" | "UCS_VINCULADAS";
+                pagina?: number;
+                tamanho?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaUsinas"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    cadastrarUsina: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UsinaRequest"];
+            };
+        };
+        responses: {
+            /** @description Usina cadastrada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Usina"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NOME_POSSIVEL_DUPLICIDADE (com existentes); reenviar confirmando */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description INSTITUICAO_DEFINIDA_PELA_FAZENDA (fazendaId e instituicaoId juntos) ou INSTITUICAO_OBRIGATORIA (sem fazendaId e sem instituicaoId) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    localidadesUsinas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalidadeUsina"][];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    obterUsina: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Usina"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    editarUsina: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EdicaoUsinaRequest"];
+            };
+        };
+        responses: {
+            /** @description Usina atualizada, com a nova versão */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Usina"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description CONFLITO_CONCORRENTE, NOME_POSSIVEL_DUPLICIDADE ou TROCA_DE_INSTITUICAO_BLOQUEADA (usina com UC vinculada) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description INSTITUICAO_DEFINIDA_PELA_FAZENDA (fazendaId e instituicaoId juntos) ou INSTITUICAO_OBRIGATORIA (sem fazendaId e sem instituicaoId) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    historicoUsina: {
+        parameters: {
+            query?: {
+                pagina?: number;
+                tamanho?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaHistoricoUsinas"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    listarVinculosUsina: {
+        parameters: {
+            query?: {
+                situacao?: "VIGENTES" | "ENCERRADOS" | "TODOS";
+                busca?: string;
+                concessionaria?: string;
+                inicioDesde?: string;
+                pagina?: number;
+                tamanho?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaVinculosUsina"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    vincularUc: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NovoVinculoRequest"];
+            };
+        };
+        responses: {
+            /** @description Vínculo cadastral criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VinculoUsina"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description UC_VINCULADA_A_OUTRA_USINA, VINCULO_JA_EXISTE ou UC_JA_VINCULADA, com o vínculo atual */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    encerrarVinculo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                vinculoId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EncerramentoVinculoRequest"];
+            };
+        };
+        responses: {
+            /** @description Vínculo encerrado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VinculoUsina"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description CONFLITO_CONCORRENTE ou VINCULO_JA_ENCERRADO */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    listarUsuarios: {
+        parameters: {
+            query?: {
+                pagina?: number;
+                tamanho?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaUsuarios"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    convidarUsuario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConviteRequest"];
+            };
+        };
+        responses: {
+            /** @description Usuário convidado; conviteEnviado indica se o e-mail foi enviado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConviteCriado"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description EMAIL_EM_USO, CONVITE_PENDENTE ou USUARIO_DESATIVADO */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    obterMinhaConta: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MinhaConta"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    editarMinhaConta: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EdicaoMinhaContaRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MinhaConta"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    obterMinhaFoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    enviarMinhaFoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    arquivo: string;
+                };
+            };
+        };
+        responses: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description FOTO_GRANDE_DEMAIS */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ARMAZENAMENTO_NAO_CONFIGURADO ou ARMAZENAMENTO_INDISPONIVEL */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    removerMinhaFoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    obterMinhasPreferencias: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreferenciasUsuario"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    definirMinhasPreferencias: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreferenciasUsuarioRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreferenciasUsuario"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    obterUsuario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Usuario"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    editarUsuario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EdicaoUsuarioRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Usuario"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    reenviarConvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Novo link emitido; conviteEnviado indica se o e-mail foi enviado */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReenvioConvite"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description MUITAS_TENTATIVAS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    desativarUsuario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Usuario"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    definirPerfis: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PerfisRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Usuario"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    reativarUsuario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Usuario"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    buscarUcsParaVinculo: {
+        parameters: {
+            query: {
+                busca: string;
+                limite?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UcCandidata"][];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
             };
         };
     };
