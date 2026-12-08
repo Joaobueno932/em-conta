@@ -74,7 +74,7 @@ public class LimitadorTentativas {
                     .param("chave", chave)
                     .query()
                     .singleRow();
-            Instant bloqueadoAte = linha.get("bloqueado_ate") instanceof Timestamp ts ? ts.toInstant() : null;
+            Instant bloqueadoAte = instante(linha.get("bloqueado_ate"));
             if (bloqueadoAte != null && bloqueadoAte.isAfter(agora)) {
                 return Optional.of(Duration.between(agora, bloqueadoAte));
             }
@@ -116,6 +116,20 @@ public class LimitadorTentativas {
                 .param("limite", Timestamp.from(agora.minus(Duration.ofDays(1))))
                 .param("agora", Timestamp.from(agora))
                 .update();
+    }
+
+    /**
+     * DATETIME lido por {@code listOfRows}: o driver devolve {@link java.time.LocalDateTime} (gravado em UTC), não
+     * {@link Timestamp}. Ler só Timestamp fazia o bloqueio gravado nunca ser visto.
+     */
+    static Instant instante(Object valor) {
+        return switch (valor) {
+            case null -> null;
+            case Timestamp ts -> ts.toInstant();
+            case java.time.LocalDateTime ldt -> ldt.toInstant(java.time.ZoneOffset.UTC);
+            case Instant i -> i;
+            default -> throw new IllegalStateException("Tipo de data inesperado: " + valor.getClass());
+        };
     }
 
     private static String chave(TipoLimite tipo, String valor) {
