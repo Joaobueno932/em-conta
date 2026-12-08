@@ -16,6 +16,9 @@ public class TestcontainersConfiguration {
 
     public static final String URL_PUBLICA = "http://localhost:5173";
 
+    /** Chave do JWT da API do cliente nos testes (fora dos testes e do profile local, só pelo ambiente). */
+    public static final String CHAVE_JWT_CLIENTE = "chave-de-teste-do-jwt-do-cliente-com-32-ou-mais";
+
     @Bean
     @ServiceConnection
     MySQLContainer mysqlContainer() {
@@ -53,6 +56,7 @@ public class TestcontainersConfiguration {
                     "mailpit.api",
                     () -> "http://" + mailpitContainer.getHost() + ":" + mailpitContainer.getMappedPort(8025));
             registry.add("emconta.acesso.url-publica", () -> URL_PUBLICA);
+            registry.add("emconta.cliente.jwt-chave", () -> CHAVE_JWT_CLIENTE);
         };
     }
 }

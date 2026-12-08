@@ -16,19 +16,19 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Lê as mensagens capturadas pelo Mailpit de teste, como faria a pessoa ao abrir o e-mail. */
-final class Mailpit {
+public final class Mailpit {
 
     private final String api;
     private final JsonMapper json;
     private final HttpClient http = HttpClient.newHttpClient();
 
-    Mailpit(String api, JsonMapper json) {
+    public Mailpit(String api, JsonMapper json) {
         this.api = api;
         this.json = json;
     }
 
     /** Textos das mensagens enviadas ao destinatário, da mais recente para a mais antiga. */
-    List<String> mensagens(String destinatario) {
+    public List<String> mensagens(String destinatario) {
         JsonNode busca = obter(
                 "/api/v1/search?query=" + URLEncoder.encode("to:\"" + destinatario + "\"", StandardCharsets.UTF_8));
         List<String> textos = new ArrayList<>();
@@ -41,7 +41,7 @@ final class Mailpit {
     }
 
     /** Aguarda até haver {@code quantidade} mensagens e devolve o token do link da mais recente. */
-    String aguardarToken(String destinatario, String caminho, int quantidade) {
+    public String aguardarToken(String destinatario, String caminho, int quantidade) {
         Pattern link = Pattern.compile(Pattern.quote(caminho) + "#token=([A-Za-z0-9_-]{43})");
         Instant limite = Instant.now().plusSeconds(15);
         while (Instant.now().isBefore(limite)) {

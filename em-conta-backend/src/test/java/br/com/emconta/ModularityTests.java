@@ -28,6 +28,7 @@ class ModularityTests {
                         "usinas",
                         "atendimento",
                         "comercial",
+                        "portal",
                         "contratos",
                         "faturamento",
                         "conciliacao",
