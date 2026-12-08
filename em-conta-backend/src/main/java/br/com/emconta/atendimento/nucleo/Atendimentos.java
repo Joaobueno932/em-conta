@@ -309,17 +309,19 @@ public class Atendimentos {
         if (repetida.isPresent()) {
             return repetida.get();
         }
-        if (!canal.configurado()) {
+        Estado estado = exigirPodeResponder(ator, atendimento, true);
+        boolean app = canalApp(estado.conversaId());
+        if (!app && !canal.configurado()) {
             throw FalhaAtendimento.canalNaoConfigurado();
         }
-        Estado estado = exigirPodeResponder(ator, atendimento, true);
         Instant agora = clock.instant();
         try {
             jdbc.sql(
                             "insert into atd_mensagem (correlacao, conversa_id, atendimento_id, direcao, autor_usuario_id, tipo,"
                                     + " texto, situacao, criado_em, atualizado_em, chave_idempotencia)"
-                                    + " values (:correlacao, :conversa, :atendimento, 'SAIDA', :ator, 'TEXTO', :texto, 'PENDENTE',"
+                                    + " values (:correlacao, :conversa, :atendimento, 'SAIDA', :ator, 'TEXTO', :texto, :situacao,"
                                     + " :agora, :agora, :chave)")
+                    .param("situacao", situacaoInicialSaida(app))
                     .param("correlacao", UUID.randomUUID().toString())
                     .param("conversa", estado.conversaId())
                     .param("atendimento", atendimento)
@@ -339,7 +341,9 @@ public class Atendimentos {
                 .param("id", estado.conversaId())
                 .update();
         avisos.conversa(estado.conversaId());
-        avisos.trabalho(); // envio
+        if (!app) {
+            avisos.trabalho(); // envio
+        }
         respondeu(atendimento);
         return jdbc.sql("select id from atd_mensagem where chave_idempotencia = :chave")
                 .param("chave", chaveIdempotencia)
@@ -358,7 +362,8 @@ public class Atendimentos {
      * AVISO_RESPONSAVEL: fica fora da primeira resposta humana e não muda a ordem da fila.
      */
     private void avisarResponsavel(long conversa, long atendimento, long responsavel, long versao, Instant agora) {
-        if (!avisoResponsavelHabilitado || !canal.configurado()) {
+        boolean app = canalApp(conversa);
+        if (!avisoResponsavelHabilitado || (!app && !canal.configurado())) {
             return;
         }
         String nome = autoria.nomes(java.util.List.of(responsavel)).get(responsavel);
@@ -368,7 +373,8 @@ public class Atendimentos {
         try {
             jdbc.sql("insert into atd_mensagem (correlacao, conversa_id, atendimento_id, direcao, tipo, texto,"
                             + " situacao, criado_em, atualizado_em, chave_idempotencia, origem) values (:correlacao, :c,"
-                            + " :a, 'SAIDA', 'TEXTO', :texto, 'PENDENTE', :agora, :agora, :chave, 'AVISO_RESPONSAVEL')")
+                            + " :a, 'SAIDA', 'TEXTO', :texto, :situacao, :agora, :agora, :chave, 'AVISO_RESPONSAVEL')")
+                    .param("situacao", situacaoInicialSaida(app))
                     .param("correlacao", UUID.randomUUID().toString())
                     .param("c", conversa)
                     .param("a", atendimento)
@@ -379,7 +385,9 @@ public class Atendimentos {
         } catch (DuplicateKeyException e) {
             return; // esta mudança já tem aviso
         }
-        avisos.trabalho(); // envio
+        if (!app) {
+            avisos.trabalho(); // envio
+        }
     }
 
     /** Intervalo mínimo entre pedidos de "digitando…" de um atendimento (o indicador dura até 25 s). */
@@ -399,7 +407,10 @@ public class Atendimentos {
         if (!digitandoHabilitado || !canal.configurado()) {
             return false;
         }
-        exigirPodeResponder(ator, atendimento, false);
+        Estado podeResponder = exigirPodeResponder(ator, atendimento, false);
+        if (canalApp(podeResponder.conversaId())) {
+            return false; // o app não tem indicador de digitação
+        }
         Instant agora = clock.instant();
         boolean[] liberado = {false};
         digitando.compute(atendimento, (id, ultimo) -> {
@@ -438,6 +449,9 @@ public class Atendimentos {
                 || estado.responsavel() != ator) {
             throw FalhaAtendimento.conflito("NAO_E_RESPONSAVEL", "Assuma o atendimento para responder esta conversa.");
         }
+        if (canalApp(estado.conversaId())) {
+            return estado; // chamado do app: sem a janela de 24 horas do WhatsApp
+        }
         Instant ultimaEntrada = jdbc.sql("select ultima_entrada_em from atd_conversa where id = :id")
                 .param("id", estado.conversaId())
                 .query((rs, n) ->
@@ -471,6 +485,25 @@ public class Atendimentos {
                 .optional()
                 .orElseThrow(() ->
                         FalhaAtendimento.naoEncontrado("ATENDIMENTO_NAO_ENCONTRADO", "Atendimento não encontrado."));
+    }
+
+    /** Conversa de um chamado do app (canal APP), e não do WhatsApp. */
+    boolean canalApp(long conversa) {
+        return "APP"
+                .equals(jdbc.sql("select c.canal from atd_conversa v join atd_contato c on c.id = v.contato_id"
+                                + " where v.id = :id")
+                        .param("id", conversa)
+                        .query(String.class)
+                        .optional()
+                        .orElse(null));
+    }
+
+    /**
+     * Situação de uma mensagem de saída ao ser registrada: PENDENTE para o {@link Envio} (WhatsApp) ou ENTREGUE no
+     * app, onde o cliente a lê pela API do cliente, sem envio externo.
+     */
+    static String situacaoInicialSaida(boolean app) {
+        return app ? "ENTREGUE" : "PENDENTE";
     }
 
     /** Janela de 24 h: aberta até o instante exato {@code ultimaEntrada + 24 h}, inclusive. */

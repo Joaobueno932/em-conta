@@ -10,7 +10,9 @@ public enum AcaoHistorico {
     UC_CADASTRADA(CategoriaHistorico.UNIDADES_CONSUMIDORAS),
     UC_ALTERADA(CategoriaHistorico.UNIDADES_CONSUMIDORAS),
     DOCUMENTO_ENVIADO(CategoriaHistorico.DOCUMENTOS),
-    DOCUMENTO_REMOVIDO(CategoriaHistorico.DOCUMENTOS);
+    DOCUMENTO_REMOVIDO(CategoriaHistorico.DOCUMENTOS),
+    /** Documento marcado ou desmarcado como visível ao cliente no app/portal. */
+    DOCUMENTO_VISIBILIDADE_CLIENTE(CategoriaHistorico.DOCUMENTOS);
 
     private final CategoriaHistorico categoria;
 

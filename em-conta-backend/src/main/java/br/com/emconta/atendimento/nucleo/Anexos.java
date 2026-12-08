@@ -131,14 +131,14 @@ public class Anexos {
             if (repetida.isPresent()) {
                 return repetida.get();
             }
-            if (!canal.configurado()) {
+            Atendimentos.Estado estado = atendimentos.exigirPodeResponder(ator, atendimento, false);
+            if (!atendimentos.canalApp(estado.conversaId()) && !canal.configurado()) {
                 throw FalhaAtendimento.canalNaoConfigurado();
             }
             if (!armazenamento.configurado()) {
                 throw FalhaAtendimento.indisponivel(
                         "ARMAZENAMENTO_NAO_CONFIGURADO", "O armazenamento de anexos não está configurado.");
             }
-            Atendimentos.Estado estado = atendimentos.exigirPodeResponder(ator, atendimento, false);
             return gravarERegistrar(estado, ator, formato, nome, validado, temporario, pedida, chave);
         } catch (IOException e) {
             throw FalhaAtendimento.indisponivel(
@@ -209,12 +209,14 @@ public class Anexos {
     /** Dentro da transação: trava, confere de novo e registra a mensagem com o anexo. */
     private long registrarMensagem(Operacao pedida, long anexo, String chave) {
         Atendimentos.Estado estado = atendimentos.exigirPodeResponder(pedida.autor(), pedida.atendimento(), true);
+        boolean app = atendimentos.canalApp(estado.conversaId());
         Instant agora = clock.instant();
         try {
             jdbc.sql(
                             "insert into atd_mensagem (correlacao, conversa_id, atendimento_id, direcao, autor_usuario_id, tipo,"
                                     + " texto, situacao, criado_em, atualizado_em, chave_idempotencia) values (:correlacao, :c, :a,"
-                                    + " 'SAIDA', :autor, :tipo, :texto, 'PENDENTE', :agora, :agora, :chave)")
+                                    + " 'SAIDA', :autor, :tipo, :texto, :situacao, :agora, :agora, :chave)")
+                    .param("situacao", Atendimentos.situacaoInicialSaida(app))
                     .param("correlacao", UUID.randomUUID().toString())
                     .param("c", estado.conversaId())
                     .param("a", pedida.atendimento())
@@ -250,7 +252,9 @@ public class Anexos {
                 .param("id", estado.conversaId())
                 .update();
         avisos.conversa(estado.conversaId());
-        avisos.trabalho(); // upload e envio
+        if (!app) {
+            avisos.trabalho(); // upload e envio
+        }
         atendimentos.respondeu(pedida.atendimento());
         return mensagem;
     }

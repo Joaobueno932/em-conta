@@ -66,6 +66,10 @@ public enum Permissao {
     COBRANCAS_CANCELAR("cobrancas:cancelar"),
     /** Disponibilizar a cobrança registrada ao associado. */
     COBRANCAS_DISPONIBILIZAR("cobrancas:disponibilizar"),
+    /** Portal do cliente: convidar pessoas, revogar acessos e ver a trilha da API do cliente no associado (M14). */
+    PORTAL_GERENCIAR_ACESSOS("portal:gerenciar-acessos"),
+    /** Publicar nova versão dos termos de uso e da política de privacidade do app/portal (M14). */
+    PORTAL_PUBLICAR_TERMOS("portal:publicar-termos"),
     /** Pendências cadastrais: lista, detalhe e tratamento registrado. */
     PENDENCIAS_CONSULTAR("pendencias:consultar"),
     /**

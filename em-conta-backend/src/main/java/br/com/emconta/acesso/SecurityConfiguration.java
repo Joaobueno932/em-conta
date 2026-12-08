@@ -191,6 +191,9 @@ class SecurityConfiguration {
                             "/api/v1/associados/*/documentos",
                             "/api/v1/associados/*/documentos/*/remocao")
                     .hasAuthority(Permissao.ASSOCIADOS_ENVIAR_DOCUMENTOS.autoridade());
+            // Quais documentos o cliente vê no app/portal (M14): quem envia documentos decide.
+            auth.requestMatchers(HttpMethod.PUT, "/api/v1/associados/*/documentos/*/visibilidade-cliente")
+                    .hasAuthority(Permissao.ASSOCIADOS_ENVIAR_DOCUMENTOS.autoridade());
 
             // Histórico de alterações entre associados (rota do módulo de associados).
             auth.requestMatchers(HttpMethod.GET, "/api/v1/historico", "/api/v1/historico/*")
@@ -275,6 +278,18 @@ class SecurityConfiguration {
                     .hasAuthority(Permissao.COBRANCAS_CANCELAR.autoridade());
             auth.requestMatchers(HttpMethod.POST, "/api/v1/cobrancas/*/disponibilizacao")
                     .hasAuthority(Permissao.COBRANCAS_DISPONIBILIZAR.autoridade());
+
+            // Portal do cliente, lado da equipe (M14). A API do cliente (/api/v1/cliente/**) tem cadeia própria.
+            auth.requestMatchers(
+                            HttpMethod.GET, "/api/v1/portal/associados/*/acessos", "/api/v1/portal/associados/*/trilha")
+                    .hasAuthority(Permissao.PORTAL_GERENCIAR_ACESSOS.autoridade());
+            auth.requestMatchers(
+                            HttpMethod.POST,
+                            "/api/v1/portal/associados/*/convites",
+                            "/api/v1/portal/associados/*/convites/*/cancelamento",
+                            "/api/v1/portal/associados/*/acessos/*/revogacao")
+                    .hasAuthority(Permissao.PORTAL_GERENCIAR_ACESSOS.autoridade());
+            auth.requestMatchers("/api/v1/portal/termos").hasAuthority(Permissao.PORTAL_PUBLICAR_TERMOS.autoridade());
 
             // Pendências cadastrais (M7).
             auth.requestMatchers(HttpMethod.GET, "/api/v1/pendencias", "/api/v1/pendencias/*")

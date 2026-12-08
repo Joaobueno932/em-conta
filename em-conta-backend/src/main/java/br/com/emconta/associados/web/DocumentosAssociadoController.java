@@ -1,6 +1,7 @@
 package br.com.emconta.associados.web;
 
 import br.com.emconta.acesso.Autoria;
+import br.com.emconta.associados.ClienteAssociados;
 import br.com.emconta.associados.cadastro.DocumentosAssociado;
 import br.com.emconta.associados.cadastro.DocumentosAssociado.Documento;
 import br.com.emconta.associados.cadastro.FalhaCadastro;
@@ -32,6 +33,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -50,10 +52,40 @@ class DocumentosAssociadoController {
 
     private final DocumentosAssociado documentos;
     private final Autoria autoria;
+    private final ClienteAssociados clienteAssociados;
+    private final java.time.Clock clock;
 
-    DocumentosAssociadoController(DocumentosAssociado documentos, Autoria autoria) {
+    DocumentosAssociadoController(
+            DocumentosAssociado documentos,
+            Autoria autoria,
+            ClienteAssociados clienteAssociados,
+            java.time.Clock clock) {
         this.documentos = documentos;
         this.autoria = autoria;
+        this.clienteAssociados = clienteAssociados;
+        this.clock = clock;
+    }
+
+    @PutMapping(path = "/{documentoId}/visibilidade-cliente", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(
+            operationId = "visibilidadeClienteDocumento",
+            summary = "Mostrar ou esconder o documento no app/portal do cliente (associados:enviar-documentos)",
+            description = """
+                    Marca (ou desmarca) o documento como visível ao cliente na API do cliente \
+                    (`GET /api/v1/cliente/documentos`). Só a visibilidade muda; o arquivo continua o mesmo. A mudança \
+                    entra no histórico do associado. Documento removido ou de outro associado: 404. Permissão \
+                    `associados:enviar-documentos`.""")
+    @ApiResponse(responseCode = "204", description = "Visibilidade definida")
+    @ApiResponse(responseCode = "404", description = "DOCUMENTO_NAO_ENCONTRADO")
+    ResponseEntity<Void> visibilidadeCliente(
+            @PathVariable long id,
+            @PathVariable long documentoId,
+            @RequestBody AssociadosApi.VisibilidadeClienteRequest corpo) {
+        if (!clienteAssociados.definirVisibilidade(
+                id, documentoId, corpo.visivel(), autoria.usuarioAtual(), clock.instant())) {
+            throw FalhaCadastro.naoEncontrado("DOCUMENTO_NAO_ENCONTRADO", "Documento não encontrado.");
+        }
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping
@@ -183,6 +215,7 @@ class DocumentosAssociadoController {
                 d.enviadoEm(),
                 new UsuarioReferenciaResponse(
                         d.enviadoPor(), nomes.getOrDefault(d.enviadoPor(), "Usuário #" + d.enviadoPor())),
-                d.versao());
+                d.versao(),
+                d.visivelCliente());
     }
 }

@@ -311,7 +311,14 @@ final class AssociadosApi {
             @Schema(requiredMode = REQUIRED) UsuarioReferenciaResponse enviadoPor,
 
             @Schema(requiredMode = REQUIRED, description = "Enviar de volta na remoção")
-            long versao) {}
+            long versao,
+
+            @Schema(description = "Visível ao cliente no app/portal (marcado pela equipe)")
+            Boolean visivelCliente) {}
+
+    @Schema(name = "VisibilidadeClienteRequest")
+    record VisibilidadeClienteRequest(
+            @Schema(requiredMode = REQUIRED) boolean visivel) {}
 
     @Schema(name = "AssociadoReferencia")
     record AssociadoReferenciaResponse(

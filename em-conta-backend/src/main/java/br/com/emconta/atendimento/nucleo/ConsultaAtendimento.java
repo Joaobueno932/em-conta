@@ -67,6 +67,7 @@ public class ConsultaAtendimento {
             long conversaId,
             String waId,
             String nomePerfil,
+            String canal,
             Long associadoId,
             Long responsavelId,
             Instant iniciadoEm,
@@ -76,11 +77,12 @@ public class ConsultaAtendimento {
             Long setorId,
             boolean emTriagem) {}
 
-    private static final String SELECT_RESUMO = "select a.id, a.situacao, a.conversa_id, c.wa_id, c.nome_perfil,"
-            + " v.associado_id, a.responsavel_id, a.iniciado_em, v.ultima_mensagem_em, a.encerrado_em, a.encerrado_por,"
-            + " a.setor_id, exists(select 1 from atd_triagem t where t.atendimento_id = a.id"
-            + " and t.situacao = 'AGUARDANDO_RESPOSTA') as em_triagem"
-            + " from atd_atendimento a join atd_conversa v on v.id = a.conversa_id join atd_contato c on c.id = v.contato_id";
+    private static final String SELECT_RESUMO =
+            "select a.id, a.situacao, a.conversa_id, c.wa_id, c.nome_perfil, c.canal,"
+                    + " v.associado_id, a.responsavel_id, a.iniciado_em, v.ultima_mensagem_em, a.encerrado_em, a.encerrado_por,"
+                    + " a.setor_id, exists(select 1 from atd_triagem t where t.atendimento_id = a.id"
+                    + " and t.situacao = 'AGUARDANDO_RESPOSTA') as em_triagem"
+                    + " from atd_atendimento a join atd_conversa v on v.id = a.conversa_id join atd_contato c on c.id = v.contato_id";
 
     @Transactional(readOnly = true)
     public Page<Resumo> fila(Visao visao, String busca, long ator, boolean maisAntigos, int pagina, int tamanho) {
@@ -685,6 +687,7 @@ public class ConsultaAtendimento {
                 rs.getLong("conversa_id"),
                 rs.getString("wa_id"),
                 rs.getString("nome_perfil"),
+                rs.getString("canal"),
                 rs.getObject("associado_id", Long.class),
                 rs.getObject("responsavel_id", Long.class),
                 instante(rs, "iniciado_em"),

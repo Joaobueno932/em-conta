@@ -103,6 +103,20 @@ emconta:
       # (spring.servlet.multipart) precisa continuar acima do limite do arquivo.
       limite-arquivo: ${EMCONTA_FATURA_LIMITE_ARQUIVO:10MB}
       maximo-paginas: ${EMCONTA_FATURA_MAXIMO_PAGINAS:20}
+  cliente:
+    # API do cliente (app/portal, M14). A chave do JWT vem só do ambiente (.env/cofre), sem valor padrão: sem
+    # ela a aplicação não sobe. Na troca, a antiga vai para EMCONTA_CLIENTE_JWT_CHAVE_ANTERIOR e continua aceita
+    # na validação até ser retirada. Nunca coloque valores reais aqui.
+    jwt-chave: ${EMCONTA_CLIENTE_JWT_CHAVE:}
+    jwt-chave-anterior: ${EMCONTA_CLIENTE_JWT_CHAVE_ANTERIOR:}
+    acesso-validade: ${EMCONTA_CLIENTE_ACESSO_VALIDADE:10m}
+    refresh-validade: ${EMCONTA_CLIENTE_REFRESH_VALIDADE:30d}
+    # Endereço do app/portal nos links de convite; vazio usa emconta.acesso.url-publica.
+    url-publica: ${EMCONTA_CLIENTE_URL_PUBLICA:}
+    requisicoes:
+      # Limite de requisições por minuto (em memória; uma instância — decisão provisória M14).
+      por-conta: ${EMCONTA_CLIENTE_REQUISICOES_POR_CONTA:120}
+      por-ip: ${EMCONTA_CLIENTE_REQUISICOES_POR_IP:300}
   security:
     # Libera /v3/api-docs e /swagger-ui sem autenticação. Ligado apenas no profile local.
     openapi-public: false

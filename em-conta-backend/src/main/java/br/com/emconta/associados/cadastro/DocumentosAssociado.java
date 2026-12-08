@@ -122,7 +122,9 @@ public class DocumentosAssociado {
             String chave,
             Instant enviadoEm,
             long enviadoPor,
-            long versao) {}
+            long versao,
+            /** Marcado pela equipe como visível ao cliente no app/portal. */
+            boolean visivelCliente) {}
 
     private record Copia(long tamanho, String sha256, Formato formato) {}
 
@@ -268,7 +270,7 @@ public class DocumentosAssociado {
 
     private static final String SELECAO = "select d.id, d.associado_id, d.uc_id, u.numero as uc_numero, d.tipo,"
             + " d.descricao, d.nome_arquivo, d.formato, d.tamanho, d.chave_objeto, d.enviado_em, d.enviado_por,"
-            + " d.versao from associado_documento d left join unidade_consumidora u on u.id = d.uc_id";
+            + " d.versao, d.visivel_cliente from associado_documento d left join unidade_consumidora u on u.id = d.uc_id";
 
     private Optional<Documento> consultar(String filtro, String nome, Object valor) {
         return jdbc.sql(SELECAO + filtro)
@@ -291,7 +293,8 @@ public class DocumentosAssociado {
                 rs.getString("chave_objeto"),
                 rs.getTimestamp("enviado_em").toInstant(),
                 rs.getLong("enviado_por"),
-                rs.getLong("versao"));
+                rs.getLong("versao"),
+                rs.getBoolean("visivel_cliente"));
     }
 
     // ------------------------------------------------------------------ arquivo

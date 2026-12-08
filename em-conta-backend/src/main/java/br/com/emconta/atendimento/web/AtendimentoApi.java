@@ -113,8 +113,17 @@ final class AtendimentoApi {
                     allowableValues = {"AGUARDANDO", "EM_ATENDIMENTO", "ENCERRADO"})
             String situacao,
 
-            @Schema(requiredMode = REQUIRED) String contatoNumero,
+            @Schema(description = "Número do WhatsApp do contato; vazio nos chamados do app (canal APP)")
+            String contatoNumero,
+
             String contatoNome,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    allowableValues = {"WHATSAPP", "APP"},
+                    description = "WHATSAPP (Cloud API) ou APP (chamado aberto pelo cliente no app/portal)")
+            String canal,
+
             AssociadoResponse associado,
             UsuarioResponse responsavel,
             @Schema(requiredMode = REQUIRED) Instant iniciadoEm,

@@ -144,14 +144,15 @@ class ExportacaoConversa {
                 DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm").withZone(consulta.fuso());
         DateTimeFormatter hora = DateTimeFormatter.ofPattern("HH:mm").withZone(consulta.fuso());
         DateTimeFormatter dia = DateTimeFormatter.ofPattern("dd/MM/yyyy");
-        String contato = r.nomePerfil() == null || r.nomePerfil().isBlank() ? "+" + r.waId() : r.nomePerfil();
+        String numero = r.waId() == null ? "app" : "+" + r.waId();
+        String contato = r.nomePerfil() == null || r.nomePerfil().isBlank() ? numero : r.nomePerfil();
 
         StringBuilder s = new StringBuilder();
         s.append("Em Conta · Conversa do atendimento ").append(protocolo).append('\n');
         s.append("Documento interno: inclui notas da equipe que o cliente não vê.\n\n");
         linha(s, "Protocolo", protocolo);
         linha(s, "Situação", "Encerrado");
-        linha(s, "Contato", contato.equals("+" + r.waId()) ? contato : contato + " (+" + r.waId() + ")");
+        linha(s, "Contato", contato.equals(numero) ? contato : contato + " (" + numero + ")");
         ResumoAssociado associado = r.associadoId() == null ? null : porId.get(r.associadoId());
         linha(s, "Associado", associado == null ? "—" : associado.nome() + " (" + associado.documentoMascarado() + ")");
         linha(s, "Atendente", nome(r.responsavelId(), nomes));

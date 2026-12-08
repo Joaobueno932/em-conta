@@ -424,6 +424,9 @@ class AtendimentoController {
             summary = "Associados com contato no mesmo telefone; só sugestão (atendimento:vincular-associado)")
     List<AssociadoResponse> sugeridos(@PathVariable long id) {
         var detalhe = consulta.detalhe(id).orElseThrow(AtendimentoController::naoEncontrado);
+        if (detalhe.resumo().waId() == null) {
+            return List.of(); // chamado do app: o associado já vem do acesso do cliente
+        }
         return associados.sugeridosPorTelefone(detalhe.resumo().waId(), 10).stream()
                 .map(AtendimentoController::associado)
                 .toList();
@@ -495,6 +498,7 @@ class AtendimentoController {
                         r.situacao(),
                         r.waId(),
                         r.nomePerfil(),
+                        r.canal(),
                         associado(porId.get(r.associadoId())),
                         usuario(r.responsavelId(), nomes),
                         r.iniciadoEm(),

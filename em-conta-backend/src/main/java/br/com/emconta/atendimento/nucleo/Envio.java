@@ -148,7 +148,7 @@ public class Envio {
                             + " from atd_mensagem m join atd_conversa v on v.id = m.conversa_id"
                             + " join atd_contato c on c.id = v.contato_id"
                             + " left join atd_anexo a on a.mensagem_id = m.id"
-                            + " where m.situacao = 'PENDENTE' and m.direcao = 'SAIDA'"
+                            + " where m.situacao = 'PENDENTE' and m.direcao = 'SAIDA' and c.canal = 'WHATSAPP'"
                             + " and (m.proxima_tentativa_em is null or m.proxima_tentativa_em <= :agora)"
                             + " order by m.id limit 1 for update of m skip locked")
                     .param("agora", Timestamp.from(agora))

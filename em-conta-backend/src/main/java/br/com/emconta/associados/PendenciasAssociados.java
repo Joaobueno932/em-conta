@@ -24,6 +24,17 @@ public class PendenciasAssociados {
                 associadoId, Categoria.FINANCEIRO, Regra.REVISAO_COBRANCA, codigoCobranca, descricao);
     }
 
+    /**
+     * Pedido de alteração cadastral do cliente (RN-APP-06): não altera o cadastro; a equipe confere, aplica pela
+     * tela do associado e resolve a pendência com o motivo. Uma por pedido ({@code referencia}).
+     *
+     * @return id da pendência
+     */
+    public long alteracaoSolicitadaPeloCliente(long associadoId, String referencia, String descricao) {
+        return pendencias.abrirAutomatica(
+                associadoId, Categoria.CADASTRO, Regra.ALTERACAO_CLIENTE, referencia, descricao);
+    }
+
     /** Dados do pagador incompletos (DP-12). Fecha sozinha quando o endereço é completado no cadastro. */
     public void dadosPagadorIncompletos(long associadoId, String descricao) {
         pendencias.abrirAutomatica(associadoId, Categoria.CADASTRO, Regra.DADOS_PAGADOR, null, descricao);

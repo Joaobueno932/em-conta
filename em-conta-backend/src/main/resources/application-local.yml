@@ -18,6 +18,9 @@ server:
 emconta:
   acesso:
     url-publica: ${EMCONTA_URL_PUBLICA:http://localhost:5173}
+  cliente:
+    # Só para desenvolvimento local; fora dele a chave vem do ambiente e não tem padrão.
+    jwt-chave: ${EMCONTA_CLIENTE_JWT_CHAVE:chave-local-de-desenvolvimento-nao-usar-fora-daqui}
   security:
     openapi-public: true
 

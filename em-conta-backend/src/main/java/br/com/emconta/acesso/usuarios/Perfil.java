@@ -52,6 +52,8 @@ public enum Perfil {
                     Permissao.FUNIL_EDITAR,
                     Permissao.COBRANCAS_CONSULTAR,
                     Permissao.COBRANCAS_EMITIR,
+                    Permissao.PORTAL_GERENCIAR_ACESSOS,
+                    Permissao.PORTAL_PUBLICAR_TERMOS,
                     Permissao.COBRANCAS_CANCELAR,
                     Permissao.COBRANCAS_DISPONIBILIZAR,
                     Permissao.PENDENCIAS_CONSULTAR,

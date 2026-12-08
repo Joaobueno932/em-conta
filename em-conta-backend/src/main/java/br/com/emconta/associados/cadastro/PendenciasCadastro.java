@@ -64,7 +64,9 @@ public class PendenciasCadastro {
         /** Cobrança que precisa de revisão (título bloqueado na Solução 360, segunda via de fatura já paga). */
         REVISAO_COBRANCA,
         /** Dados do pagador incompletos para emitir a cobrança (DP-12); fecha quando o endereço é completado. */
-        DADOS_PAGADOR
+        DADOS_PAGADOR,
+        /** Pedido de alteração cadastral feito pelo cliente no app/portal; resolvido por uma pessoa, com motivo. */
+        ALTERACAO_CLIENTE
     }
 
     /** Regras conferidas a cada mudança do cadastro; as da cobrança só abrem pela cobrança. */
@@ -414,7 +416,10 @@ public class PendenciasCadastro {
     @Transactional
     public void resolver(long autor, long id, long versao, String motivo) {
         Pendencia p = travarAberta(id, versao);
-        if (p.automatica() && p.regra() != Regra.DOCUMENTO_DUPLICADO && p.regra() != Regra.REVISAO_COBRANCA) {
+        if (p.automatica()
+                && p.regra() != Regra.DOCUMENTO_DUPLICADO
+                && p.regra() != Regra.REVISAO_COBRANCA
+                && p.regra() != Regra.ALTERACAO_CLIENTE) {
             throw FalhaCadastro.conflito(
                     "PENDENCIA_AUTOMATICA",
                     null,
