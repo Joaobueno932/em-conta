@@ -317,11 +317,7 @@ public class ContasCliente {
                 .param("agora", Timestamp.from(agora))
                 .param("expira", Timestamp.from(expira))
                 .update();
-        log.info(
-                "API do cliente: sessão aberta para a conta {} (acesso {}, refresh {})",
-                contaId,
-                Mascaras.token(acesso.token()),
-                Mascaras.token(refresh));
+        log.info("API do cliente: sessão aberta para a conta {}", contaId);
         return new Sessao(acesso.token(), acesso.expiraEm(), refresh, expira, ativo, acessos, termosPendentes(contaId));
     }
 

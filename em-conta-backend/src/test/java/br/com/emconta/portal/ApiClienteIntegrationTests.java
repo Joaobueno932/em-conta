@@ -502,7 +502,7 @@ class ApiClienteIntegrationTests extends ApiIntegracao {
             assertThat(logs)
                     .contains("login recusado para " + br.com.emconta.portal.nucleo.Mascaras.cpf(cpf))
                     .contains("login aceito para " + br.com.emconta.portal.nucleo.Mascaras.cpf(cpf))
-                    .contains("acesso " + br.com.emconta.portal.nucleo.Mascaras.token(app.tokenAcesso))
+                    .contains("sessão aberta para a conta ")
                     .contains("associado " + br.com.emconta.portal.nucleo.Mascaras.documento(cnpj))
                     .contains("linha digitável " + br.com.emconta.portal.nucleo.Mascaras.linhaDigitavel(linha))
                     .contains("Pix " + br.com.emconta.portal.nucleo.Mascaras.pix(pix));
@@ -516,6 +516,12 @@ class ApiClienteIntegrationTests extends ApiIntegracao {
                     .doesNotContain(linha)
                     .doesNotContain(linha.replaceAll("[^0-9]", ""))
                     .doesNotContain(pix);
+            // Nenhum token, nem cru nem em parte: nenhum trecho de 8 caracteres de qualquer um deles.
+            for (String token : List.of(app.tokenAcesso, app.refreshToken)) {
+                for (int i = 0; i + 8 <= token.length(); i++) {
+                    assertThat(logs).as("trecho do token").doesNotContain(token.substring(i, i + 8));
+                }
+            }
         } finally {
             raiz.detachAppender(eventos);
         }

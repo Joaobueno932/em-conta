@@ -56,14 +56,6 @@ public final class Mascaras {
         return "*".repeat(Math.max(0, limpo.length() - 2)) + limpo.substring(limpo.length() - 2);
     }
 
-    /** Token (JWT ou opaco): só os 6 primeiros caracteres, que não identificam nada. */
-    public static String token(String token) {
-        if (token == null || token.length() < 12) {
-            return "***";
-        }
-        return token.substring(0, 6) + "…";
-    }
-
     /** Linha digitável ou código de barras: só os 4 últimos dígitos. */
     public static String linhaDigitavel(String linha) {
         if (linha == null) {
