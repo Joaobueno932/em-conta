@@ -126,7 +126,7 @@ springdoc:
     enabled: false
   swagger-ui:
     enabled: false
-  paths-to-match: /api/**
+  # Cada grupo (interna, cliente, integracoes) define as suas rotas em OpenApiDocumentacao.
 
 management:
   endpoints:

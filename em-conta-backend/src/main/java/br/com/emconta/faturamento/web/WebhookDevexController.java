@@ -4,9 +4,9 @@ import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
 import br.com.emconta.faturamento.cobrancas.ValidadorAssinaturaDevex;
 import br.com.emconta.faturamento.cobrancas.WebhookDevex;
-import io.swagger.v3.oas.annotations.Hidden;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.time.Instant;
 import java.util.List;
@@ -27,7 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * Webhook da Devex (AppTrigger) e o acompanhamento dos eventos recebidos. O webhook é público (só esta rota),
  * guarda o corpo bruto antes do 200 e processa depois; a assinatura passa por {@link ValidadorAssinaturaDevex},
- * desligado até a Devex definir o esquema. Fora do contrato OpenAPI (o contrato é da Devex).
+ * desligado até a Devex definir o esquema. O webhook fica no grupo "integracoes" do OpenAPI.
  */
 @RestController
 @Tag(name = "Integração Devex", description = "Eventos recebidos da Solução 360")
@@ -44,8 +44,15 @@ class WebhookDevexController {
         this.assinatura = assinatura;
     }
 
-    @Hidden
     @PostMapping(path = "/api/v1/integracoes/devex/webhook", consumes = MediaType.ALL_VALUE)
+    @Operation(
+            operationId = "receberWebhookDevex",
+            summary = "Eventos da Solução 360 (Devex AppTrigger)",
+            description = """
+                    Aviso de mudança de títulos e boletos na Solução 360. Sem sessão de usuário. O corpo bruto (até 1 MB)                     é gravado uma única vez (pelo hash) antes do 200 e processado depois; o conteúdo do evento nunca é                     usado como verdade: ele só aciona uma nova consulta do título na Solução 360. A validação de                     assinatura existe (`ValidadorAssinaturaDevex`) e fica desligada até a Devex definir o esquema;                     ligada, assinatura inválida recebe 401. Repetições respondem 200 sem novo processamento.""")
+    @ApiResponse(responseCode = "200", description = "Evento guardado (ou repetido)")
+    @ApiResponse(responseCode = "400", description = "Corpo vazio ou acima de 1 MB")
+    @ApiResponse(responseCode = "401", description = "Assinatura inválida (só com a validação ligada)")
     ResponseEntity<Void> receber(
             @RequestBody(required = false) byte[] corpo, @RequestHeader Map<String, String> cabecalhos) {
         if (corpo == null || corpo.length == 0 || corpo.length > TAMANHO_MAXIMO) {

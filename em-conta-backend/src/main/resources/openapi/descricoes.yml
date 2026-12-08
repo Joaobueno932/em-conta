@@ -1,0 +1,524 @@
+# Regras de negócio de cada operação da API (descrição do OpenAPI), por operationId. Usadas quando a anotação
+# @Operation não traz `description`. A permissão, as respostas de erro e a segurança são acrescentadas pelo
+# OpenApiDocumentacao. O OpenApiContractTests falha se surgir operação sem descrição (aqui ou na anotação).
+
+# ------------------------------------------------------------------ autenticação e conta (API interna)
+entrar: >-
+  Autentica um usuário interno por e-mail e senha e abre a sessão no servidor (cookie HttpOnly
+  EMCONTA_SESSION, expira após 30 minutos sem uso). A resposta de erro é a mesma para e-mail inexistente,
+  senha errada ou conta inativa. Limite de tentativas por conta e por IP, com bloqueio temporário.
+sair: >-
+  Encerra a sessão atual e apaga os cookies de sessão e de CSRF. Idempotente: sem sessão também responde 204.
+obterSessao: >-
+  Devolve o usuário da sessão com perfis e permissões recarregados do banco: mudanças de perfil valem na
+  próxima requisição, sem novo login.
+obterCsrf: >-
+  Gera o token CSRF no cookie legível XSRF-TOKEN. O valor deve voltar no cabeçalho X-XSRF-TOKEN em todo
+  POST, PUT, PATCH e DELETE da API interna; sem ele, 403 CSRF_INVALIDO.
+solicitarRecuperacaoSenha: >-
+  Envia por e-mail um link de redefinição, se o e-mail for de uma conta ativa. A resposta é sempre a mesma,
+  para não revelar quem tem conta.
+redefinirSenha: >-
+  Define a nova senha pelo link de redefinição (uso único, com validade). Todas as sessões da conta são
+  encerradas. A senha segue a política (15 a 128 caracteres).
+validarToken: >-
+  Confere se o link de convite ou de redefinição ainda vale, sem consumi-lo, para a tela mostrar o
+  formulário ou o aviso de link vencido.
+aceitarConvite: >-
+  Define a senha pelo link do convite (uso único) e ativa a conta do usuário interno. A senha segue a
+  política (15 a 128 caracteres).
+alterarSenha: >-
+  Troca a senha confirmando a atual. A sessão atual continua; as demais sessões da conta são encerradas.
+obterMinhaConta: >-
+  Dados da própria conta (nome, e-mail, telefone, perfis), para qualquer sessão válida.
+editarMinhaConta: >-
+  Altera o próprio telefone. O nome é mantido pela administração de usuários.
+obterMinhaFoto: >-
+  Foto da própria conta, em streaming do armazenamento privado.
+enviarMinhaFoto: >-
+  Envia a foto da própria conta (JPG ou PNG até 2 MB, com tipo e assinatura conferidos). Substitui a anterior.
+removerMinhaFoto: >-
+  Remove a foto da própria conta. Idempotente.
+obterMinhasPreferencias: >-
+  Preferências pessoais da conta (tema da interface).
+definirMinhasPreferencias: >-
+  Grava o tema da interface na conta; ao entrar, vale o tema salvo.
+
+# ------------------------------------------------------------------ usuários e perfis
+listarUsuarios: >-
+  Usuários internos com situação, perfis e último acesso, com busca por nome ou e-mail.
+convidarUsuario: >-
+  Cria o usuário como CONVIDADO com os perfis informados e envia o convite por e-mail. O e-mail não pode
+  estar em uso nem ter convite pendente.
+obterUsuario: >-
+  Dados de um usuário interno, com perfis e situação.
+editarUsuario: >-
+  Edita o nome do usuário. Mudanças entram na auditoria de segurança.
+definirPerfis: >-
+  Substitui os perfis do usuário. Vale na próxima requisição dele; o próprio administrador não pode tirar o
+  último perfil de administrador do sistema.
+desativarUsuario: >-
+  Desativa o usuário e encerra as sessões dele na hora. O cadastro e a autoria dos registros ficam.
+reativarUsuario: >-
+  Reativa o usuário: volta a ATIVO se já tinha senha, ou a CONVIDADO (com novo convite) se nunca entrou.
+reenviarConvite: >-
+  Gera um novo link de convite e invalida o anterior. Limite de reenvios por hora.
+listarPerfis: >-
+  Perfis atribuíveis e as permissões de cada um.
+listarEquipe: >-
+  Usuários ativos (sem e-mail) para atribuir responsáveis e mencionar em notas.
+
+# ------------------------------------------------------------------ configurações e auditoria
+obterEmpresa: >-
+  Dados cadastrais da empresa usados nos modelos de documento (razão social, CNPJ, contatos e endereço).
+editarEmpresa: >-
+  Substitui os dados da empresa com controle de versão (409 CONFLITO_CONCORRENTE se outra pessoa salvou
+  antes). Cada campo alterado entra na auditoria com antes e depois. Razão social e CNPJ são obrigatórios.
+listarParametros: >-
+  Parâmetros do sistema com o valor vigente, limites e unidade. Parâmetro sem valor fica pendente e bloqueia
+  o que depende dele (ex.: emissão de cobranças sem o desconto padrão).
+alterarParametro: >-
+  Altera o valor dentro dos limites do parâmetro, com justificativa obrigatória (10 a 500 caracteres) e
+  controle de versão. Antes e depois vão para a auditoria e para o histórico do parâmetro.
+historicoParametro: >-
+  Alterações do parâmetro com valor anterior, novo valor, autor, data e justificativa.
+listarAuditoria: >-
+  Auditoria unificada e somente leitura: eventos de segurança, de configurações e o resumo do cadastro,
+  paginada, com filtros por tipo, área, autor e período.
+
+# ------------------------------------------------------------------ notificações
+listarNotificacoes: >-
+  Notificações da pessoa da sessão (nunca de outra), da mais recente, com o contador de não lidas.
+lerNotificacao: >-
+  Marca uma notificação da própria pessoa como lida. Repetir não muda a data da leitura.
+lerTodasNotificacoes: >-
+  Marca como lidas todas as notificações da pessoa da sessão.
+listarPreferenciasNotificacao: >-
+  Tipos de notificação com a situação (ligado ou desligado) para a pessoa da sessão; os obrigatórios vêm
+  marcados.
+definirPreferenciaNotificacao: >-
+  Liga ou desliga um tipo de notificação para a pessoa da sessão. Menção e atribuição são obrigatórias e não
+  desligam (422 NOTIFICACAO_OBRIGATORIA).
+
+# ------------------------------------------------------------------ sistema
+getSystemStatus: >-
+  Situação técnica pública da API (versão e conexão com o banco), para monitoramento. Não exige sessão e não
+  expõe dados de negócio.
+
+# ------------------------------------------------------------------ associados, contatos e UCs
+listarAssociados: >-
+  Associados PF e PJ, paginados e ordenados por nome ou cadastro recente. O CPF/CNPJ vem mascarado; a busca
+  aceita o documento com ou sem pontuação.
+cadastrarAssociado: >-
+  Cadastra o associado PF (CPF) ou PJ (CNPJ alfanumérico) com contatos, complemento, responsáveis e tags. O
+  documento é validado e único: duplicado devolve 409 com o associado existente. As regras de pendência
+  (documentos obrigatórios, meio de contato) são conferidas em seguida.
+obterAssociado: >-
+  Ficha completa do associado: dados, contatos ativos, complemento cadastral, responsáveis, tags, campos
+  personalizados e a versão para edição.
+editarAssociado: >-
+  Edita nome, nome fantasia e complemento com controle de versão. Tipo e documento não mudam por aqui (só
+  pela correção dentro da pendência). Cada mudança entra no histórico do associado.
+definirModeloComercial: >-
+  Define o modelo comercial do associado, necessário para emitir cobranças. Sem modelo, a emissão fica
+  bloqueada. Entra no histórico.
+adicionarContato: >-
+  Adiciona contato com nome e e-mail e/ou telefone (pelo menos um). Entra no histórico e reavalia a
+  pendência de meio de contato.
+editarContato: >-
+  Edita o contato com controle de versão. Entra no histórico.
+removerContato: >-
+  Tira o contato da ficha (remoção lógica, o registro fica para o histórico).
+listarUcs: >-
+  Unidades consumidoras do associado, com concessionária, número e denominação.
+cadastrarUc: >-
+  Cadastra a UC no associado. O número (zeros à esquerda preservados) é único na concessionária.
+obterUc: >-
+  Dados de uma UC do próprio associado; UC de outro associado responde 404.
+editarUc: >-
+  Edita denominação e endereço da UC com controle de versão; concessionária, número e titular não mudam.
+consultarHistorico: >-
+  Histórico do associado (cadastro, contatos, UCs, documentos e modelo comercial) com autor, data e antes e
+  depois de cada campo, com dados pessoais mascarados.
+listarNotasAssociado: >-
+  Notas internas da linha do tempo do associado, com autor e menções.
+registrarNotaAssociado: >-
+  Registra nota interna (somente inclusão) e avisa as pessoas da equipe mencionadas.
+listarDocumentosAssociado: >-
+  Documentos ativos do associado (tipo, UC quando houver, arquivo e quem enviou), do mais recente.
+enviarDocumentoAssociado: >-
+  Envia PDF, JPG ou PNG até 10 MB de um tipo da lista fixa. Formato, extensão e assinatura do arquivo são
+  conferidos; o arquivo fica no armazenamento privado. Arquivo igual em outro associado abre pendência de
+  duplicidade.
+conteudoDocumentoAssociado: >-
+  Arquivo do documento em streaming, com tipo fixo, nosniff e CSP restritiva.
+removerDocumentoAssociado: >-
+  Tira o documento da lista com controle de versão; o registro e o arquivo continuam guardados (RN-CLI-08).
+listarTagsAssociado: >-
+  Catálogo de tags dos associados, por nome.
+criarTagAssociado: >-
+  Cria a tag a partir do formulário de cadastro ou edição. O nome é único sem diferenciar maiúsculas e
+  acentos.
+listarCamposPersonalizados: >-
+  Campos personalizados (ativos e inativos) na ordem do catálogo, com tipo e obrigatoriedade.
+criarCampoPersonalizado: >-
+  Cria campo ativo. O nome é único entre os não excluídos.
+editarCampoPersonalizado: >-
+  Edita nome, descrição e obrigatoriedade; o tipo só muda enquanto não houver valores gravados.
+desativarCampoPersonalizado: >-
+  Tira o campo do formulário; os valores gravados continuam.
+ativarCampoPersonalizado: >-
+  Volta o campo ao formulário.
+excluirCampoPersonalizado: >-
+  Exclusão lógica: o campo sai do catálogo e da ficha, os valores ficam no banco.
+consultarHistoricoGeral: >-
+  Histórico de alterações de todos os associados, com busca, filtros por categoria e autor e período em
+  instantes UTC.
+obterRegistroHistorico: >-
+  Um registro do histórico geral com as alterações campo a campo.
+
+# ------------------------------------------------------------------ pendências cadastrais
+listarPendencias: >-
+  Pendências abertas ou resolvidas com filtros (categoria, origem, responsável) e as contagens das abertas.
+  As automáticas são abertas e fechadas pelas regras do cadastro e de outros módulos.
+abrirPendencia: >-
+  Abre pendência manual no associado, com categoria, descrição e responsável opcional.
+obterPendencia: >-
+  Pendência com o tratamento (identificação, atribuição, resolução) e, na de duplicidade, os cadastros
+  envolvidos.
+atribuirPendencia: >-
+  Atribui ou tira o responsável com controle de versão; o novo responsável recebe notificação.
+resolverPendencia: >-
+  Resolve com motivo a pendência manual e as automáticas resolvidas por pessoa (documento duplicado,
+  revisão de cobrança, pedido do cliente pelo app). As demais automáticas fecham sozinhas quando o cadastro é
+  corrigido.
+corrigirDocumentoPendencia: >-
+  Corrige o CPF/CNPJ do associado dentro da pendência de duplicidade ou de cadastro, com motivo. O novo
+  documento é validado e único; a correção vai para o histórico e resolve a pendência.
+verificarPendencias: >-
+  Reconfere as regras automáticas em todos os associados (carga inicial ou depois de mudar regras).
+
+# ------------------------------------------------------------------ instituições, fazendas, usinas e vínculos
+listarInstituicoes: >-
+  Instituições paginadas, ativas por padrão, com busca por nome ou código INS.
+cadastrarInstituicao: >-
+  Cadastra a instituição. O nome é único (sem diferenciar maiúsculas e acentos).
+obterInstituicao: >-
+  Dados e situação da instituição.
+editarInstituicao: >-
+  Renomeia a instituição com controle de versão. Entra no histórico.
+inativarInstituicao: >-
+  Inativa a instituição que não tem fazenda nem usina ligada (409 INSTITUICAO_EM_USO).
+reativarInstituicao: >-
+  Reativa a instituição.
+historicoInstituicao: >-
+  Cadastro, edições e mudanças de situação da instituição.
+opcoesInstituicoes: >-
+  Lista curta de instituições (id, nome, situação) para escolher no cadastro (só ativas) ou filtrar
+  (inclusive inativas).
+listarFazendas: >-
+  Fazendas paginadas com busca por nome ou código FZD e filtro por instituição.
+cadastrarFazenda: >-
+  Cadastra a fazenda. Nome parecido com outra da mesma localidade devolve 409 NOME_POSSIVEL_DUPLICIDADE, que
+  pode ser confirmado.
+obterFazenda: >-
+  Dados da fazenda com instituição e contagem de usinas.
+editarFazenda: >-
+  Edita a fazenda com controle de versão; mudar a instituição vale para as usinas dela.
+historicoFazenda: >-
+  Histórico de cadastro e edições da fazenda.
+listarUsinas: >-
+  Usinas paginadas com busca e filtros por fazenda, localidade, responsável, instituição efetiva e UCs
+  vinculadas.
+cadastrarUsina: >-
+  Cadastra a usina, com ou sem fazenda. Com fazenda, a instituição vem dela (422 se informada à parte); sem
+  fazenda, a instituição é obrigatória.
+obterUsina: >-
+  Dados da usina, complemento cadastral e contagens de vínculos.
+editarUsina: >-
+  Edita a usina com controle de versão. Entra no histórico.
+historicoUsina: >-
+  Histórico da usina e dos vínculos com UCs.
+localidadesUsinas: >-
+  UFs e cidades distintas das usinas cadastradas, para os filtros.
+listarVinculosUsina: >-
+  Vínculos cadastrais UC → usina (vigentes primeiro), com busca e filtros.
+vincularUc: >-
+  Vincula uma UC existente à usina a partir de uma data. Uma UC tem no máximo um vínculo vigente (409
+  UC_VINCULADA_A_OUTRA_USINA).
+encerrarVinculo: >-
+  Encerra o vínculo com data e motivo, com controle de versão; o registro fica no histórico.
+buscarUcsParaVinculo: >-
+  Busca UCs por número, titular ou CPF/CNPJ, com o vínculo vigente de cada uma, para escolher no vínculo.
+vinculosUsinaDoAssociado: >-
+  Vínculos (vigentes e encerrados) das UCs do associado, para a ficha.
+
+# ------------------------------------------------------------------ atendimento
+estadoCanal: >-
+  Se o canal WhatsApp está configurado. Sem configuração nada é enviado e o webhook recusa eventos.
+listarAtendimentos: >-
+  Fila paginada por visão (aguardando, em andamento, meus, encerrados) com busca e contagens. Inclui os
+  chamados do app (canal APP).
+obterAtendimento: >-
+  Detalhe do ciclo de atendimento: contato, canal, associado, responsável, setor, etiquetas e triagem.
+linhaDoTempo: >-
+  Mensagens, anexos, notas e eventos da conversa paginados por cursor, do mais recente para trás.
+situacoesMensagens: >-
+  Situação atual (enviada, entregue, lida, falha) de mensagens já carregadas na tela, até 100 por vez.
+eventosAtendimento: >-
+  Fluxo SSE que avisa mudanças na conversa sem conteúdo; a tela relê a linha do tempo.
+midiaAtendimento: >-
+  Anexos da conversa por categoria, do mais recente, por cursor.
+conteudoAnexoAtendimento: >-
+  Arquivo de um anexo da conversa em streaming (aceita Range), com tipo fixo e nosniff.
+exportarConversa: >-
+  Texto UTF-8 da conversa de um atendimento encerrado, com mensagens, situações, eventos, notas internas e a
+  lista de anexos.
+historicoAtendimentos: >-
+  Atendimentos encerrados com busca, período, setor e etiqueta.
+assumirAtendimento: >-
+  O usuário assume um atendimento aguardando e passa a ser o responsável. Cancela a triagem pendente e, no
+  WhatsApp, avisa o cliente de quem o atende.
+transferirAtendimento: >-
+  O responsável transfere para outra pessoa (que recebe notificação) ou devolve à fila, com motivo opcional.
+encerrarAtendimento: >-
+  O responsável encerra o ciclo; a conversa fica somente leitura. Nova mensagem do cliente abre outro ciclo.
+responderAtendimento: >-
+  Registra a resposta de texto do responsável com chave de idempotência (repetir não duplica). No WhatsApp,
+  é enviada depois, dentro da janela de 24 horas; no app (canal APP), fica entregue na hora.
+enviarAnexoAtendimento: >-
+  Registra um anexo do responsável (formato, extensão, assinatura e tamanho conferidos) com chave de
+  idempotência. Mesmas regras de canal e janela da resposta de texto.
+novaTentativaAnexo: >-
+  Baixa de novo um anexo recebido cujo download falhou. Não envia nada ao contato.
+indicarDigitando: >-
+  Mostra "digitando…" no WhatsApp do contato enquanto o responsável escreve (no máximo a cada 20 segundos).
+  No app não há indicador.
+registrarNotaInterna: >-
+  Nota interna na conversa: só a equipe vê, nunca vai ao cliente. Menções avisam as pessoas.
+classificarAtendimento: >-
+  O responsável define setor e etiquetas ativas do ciclo, substituindo os atuais.
+vincularAssociadoAtendimento: >-
+  Liga, troca ou remove o associado da conversa. O telefone só sugere; o vínculo é sempre feito por uma
+  pessoa.
+associadosSugeridos: >-
+  Associados com contato no mesmo telefone do WhatsApp, só como sugestão (vazio nos chamados do app).
+buscarAssociadosAtendimento: >-
+  Busca associados por nome ou documento para o vínculo da conversa.
+responsaveisAtendimento: >-
+  Usuários ativos com atendimento:responder, para a transferência.
+obterPresenca: >-
+  Presença do próprio atendente (disponível, ausente, ocupado; manual ou automática).
+definirPresenca: >-
+  Define a presença manual ou volta ao modo automático. Ocupado não recebe distribuição automática.
+registrarAtividadePresenca: >-
+  Sinal de atividade ao escrever: no modo automático, passa a Disponível.
+listarSetores: >-
+  Setores do atendimento (ativos e inativos), por nome.
+criarSetor: >-
+  Cadastra setor com nome único.
+editarSetor: >-
+  Renomeia o setor com controle de versão; vale para os atendimentos que já o usam.
+ativarSetor: >-
+  Ativa o setor.
+desativarSetor: >-
+  Desativa o setor, preservando o cadastro e os atendimentos que o usam.
+listarEtiquetas: >-
+  Etiquetas do atendimento (ativas e inativas), por nome.
+criarEtiqueta: >-
+  Cadastra etiqueta com nome único.
+editarEtiqueta: >-
+  Renomeia a etiqueta com controle de versão; vale para os atendimentos que já a usam.
+ativarEtiqueta: >-
+  Ativa a etiqueta.
+desativarEtiqueta: >-
+  Desativa a etiqueta, preservando o cadastro e os atendimentos que a usam.
+obterTriagem: >-
+  Configuração da triagem inicial do WhatsApp: ligada ou não e o setor de cada opção do menu.
+configurarTriagem: >-
+  Liga ou desliga a triagem e define o setor de cada opção do menu, com controle de versão. Vale para os
+  próximos ciclos.
+listarRespostasRapidas: >-
+  Catálogo de respostas rápidas (pessoais da pessoa e compartilhadas), com busca e situação.
+obterRespostaRapida: >-
+  Uma resposta rápida visível à pessoa da sessão.
+criarRespostaRapida: >-
+  Cadastra resposta rápida com atalho único: pessoal (de quem cria) ou compartilhada (exige
+  atendimento:gerenciar-respostas). Não libera envio fora da janela de 24 horas.
+editarRespostaRapida: >-
+  Edita com controle de versão: a pessoal só o dono; a compartilhada, quem gerencia respostas.
+ativarRespostaRapida: >-
+  Ativa a resposta rápida (mesma regra de dono da edição).
+desativarRespostaRapida: >-
+  Desativa a resposta rápida, preservando o cadastro (mesma regra de dono da edição).
+indicadoresAoVivo: >-
+  Fila e equipe agora (aguardando, em atendimento, presença) e as médias dos encerrados hoje, com filtro por
+  setor.
+indicadoresPeriodo: >-
+  Encerrados no período (dias inteiros no fuso de negócio): espera, primeira resposta, duração e volumes por
+  setor, etiqueta e atendente.
+falhasWebhook: >-
+  Eventos do webhook do WhatsApp em falha definitiva (só metadados, nunca o corpo).
+reprocessarWebhook: >-
+  Devolve um evento em falha à fila de processamento.
+
+# ------------------------------------------------------------------ comercial (funil)
+listarOportunidades: >-
+  Oportunidades do funil (até 500) com busca e filtros por etapa, responsável e origem.
+criarOportunidade: >-
+  Cria a oportunidade. Duplicidade (associado com o telefone ou CPF, ou oportunidade aberta com o telefone) é
+  recusada sem criar nada.
+obterOportunidade: >-
+  Oportunidade com tarefas e histórico de etapas.
+iniciarNegociacao: >-
+  Move a oportunidade para Em negociação; exige responsável.
+ligarContratoOportunidade: >-
+  Liga o contrato gerado em Contratos: a oportunidade vai para Pendente assinatura. Contrato assinado
+  converte em associado; recusado volta para Em negociação.
+marcarOportunidadePerdida: >-
+  Encerra como perdida, com motivo do catálogo.
+registrarNaoEncaixa: >-
+  Encerra como "não se encaixa", com critério e evidência em texto (5 a 500 caracteres).
+criarTarefaOportunidade: >-
+  Cria tarefa com prazo e responsável na oportunidade.
+concluirTarefaOportunidade: >-
+  Conclui a tarefa da oportunidade.
+resumirFunil: >-
+  Visão geral das oportunidades criadas no período (coorte): por etapa, resultado e origem.
+obterConfiguracaoFunil: >-
+  Etapas, motivos de perda e critérios de "não se encaixa".
+
+# ------------------------------------------------------------------ documentos (modelos)
+camposDocumento: >-
+  Catálogo de campos dinâmicos usados nos modelos (dados do associado, UCs, empresa e contrato).
+listarModelosDocumento: >-
+  Modelos de documento por nome, tipo e situação (disponível, rascunho).
+criarModeloDocumento: >-
+  Cria o modelo com o rascunho v1 em branco. O nome é único.
+obterModeloDocumento: >-
+  Modelo com todas as versões: no máximo uma disponível e um rascunho; as anteriores ficam preservadas.
+renomearModeloDocumento: >-
+  Renomeia o modelo com controle de versão.
+abrirRascunhoModeloDocumento: >-
+  Abre o rascunho a partir da versão disponível; se já houver rascunho, devolve o modelo sem mudar nada.
+salvarRascunhoModeloDocumento: >-
+  Salva os blocos do rascunho com controle de versão.
+disponibilizarModeloDocumento: >-
+  O rascunho vira a versão disponível (usada nos novos contratos), desde que todos os campos sejam
+  reconhecidos. A versão anterior fica preservada.
+previaDocumento: >-
+  PDF de um texto ainda não salvo, preenchido com dados de exemplo. Não grava nada.
+previaVersaoModeloDocumento: >-
+  PDF de uma versão do modelo com dados de exemplo. Não gera contrato.
+
+# ------------------------------------------------------------------ contratos
+listarContratos: >-
+  Contratos com situação, associado e as contagens por situação.
+candidatosContrato: >-
+  Associados aptos ao novo contrato, com as UCs e o que já está contratado.
+criarContrato: >-
+  Gera o contrato do modelo disponível com os dados reais e envia para assinatura em ordem (associado, depois
+  Em Conta). Se o sistema de assinatura falhar, fica em RASCUNHO para reenvio.
+previaContrato: >-
+  PDF do contrato com os dados reais, sem gravar nem enviar.
+obterContrato: >-
+  Contrato com signatários, situação de cada um e a trilha.
+documentoContrato: >-
+  PDF gerado do contrato.
+reenviarContrato: >-
+  Reenvia para assinatura o contrato em RASCUNHO.
+cancelarContrato: >-
+  Cancela a solicitação ainda não concluída, com motivo do catálogo (Outro exige observação).
+motivosCancelamentoContrato: >-
+  Catálogo de motivos de cancelamento de contrato.
+simularAssinaturaContrato: >-
+  Só com o adaptador falso de assinatura: simula a assinatura ou a recusa do signatário da vez.
+
+# ------------------------------------------------------------------ faturas da concessionária
+listarFaturas: >-
+  Faturas vigentes, importações em aberto e arquivos de lote sem UC, com busca e filtros.
+inserirFaturaManual: >-
+  Insere a fatura de uma UC cadastrada sem arquivo. Uma vigente por UC e competência; sem energia
+  compensada, a conferência fica pendente.
+obterFatura: >-
+  Fatura com as versões (segunda via) e a trilha de registro e conferência.
+conferirFatura: >-
+  Confirma a conferência pendente da fatura (separada do processamento), com controle de versão.
+buscarUcsParaFatura: >-
+  UCs por número, titular ou CPF/CNPJ (até 10), para a inserção manual e para ligar arquivo sem UC.
+importarLoteFaturas: >-
+  Importa até 20 PDFs; cada arquivo tem estado próprio e a UC é localizada pelo campo "Número da UC" da
+  fatura.
+obterLoteFaturas: >-
+  Lote com o estado de cada arquivo.
+ligarUcArquivoLote: >-
+  Liga o arquivo do lote sem UC localizada a uma UC (ou tenta localizar de novo) e abre a importação.
+faturasDaUc: >-
+  Faturas registradas e importações da UC do associado.
+importarFaturaDaUc: >-
+  Lê o PDF da fatura (layout Energisa MS DANF3E), guarda o original e abre a conferência com os campos
+  extraídos e as pendências. O mesmo arquivo não origina duas faturas.
+importacaoFaturaDaUc: >-
+  Importação com verificações, dados extraídos, pendências e histórico, para a conferência.
+arquivoImportacaoFatura: >-
+  PDF original da importação em streaming, com tipo fixo e CSP restritiva.
+identificarUcDaImportacao: >-
+  Informa a UC impressa quando o campo não foi lido; o servidor compara com a UC selecionada e registra
+  autor e data.
+confirmarImportacaoFatura: >-
+  Confere os dados (corrigidos ou informados) e registra a fatura da UC e competência. Competência já
+  registrada fica em conflito para segunda via.
+registrarSegundaViaFatura: >-
+  A importação em conflito vira a nova versão vigente; a anterior fica preservada e as cobranças dela são
+  marcadas ou revisadas.
+reprocessarImportacaoFatura: >-
+  Lê de novo o original guardado e refaz a extração e a conferência da UC.
+descartarImportacaoFatura: >-
+  Encerra a importação em aberto sem registrar fatura, com motivo; o original fica guardado.
+
+# ------------------------------------------------------------------ cobranças, links e renegociação
+listarCobrancas: >-
+  Cobranças com filtros (período, situação, competência, busca) e as somas emitido, recebido, aberto e
+  vencido.
+contextoCobranca: >-
+  Base de cálculo (energia compensada, tarifa da fatura ou informada, desconto, vencimento) e aptidão da UC
+  para gerar a cobrança, sem gravar.
+emitirCobranca: >-
+  Gera a cobrança da UC e competência (uma ativa por par) e envia à Solução 360. O boleto é registrado de
+  forma assíncrona; emissão incerta é retomada sem título duplicado.
+obterCobranca: >-
+  Detalhe com composição do valor, boleto (linha digitável, Pix), pagamento discriminado e histórico.
+pdfCobranca: >-
+  PDF do boleto obtido na Solução 360, só depois do registro.
+exportarCobrancas: >-
+  CSV das cobranças do filtro.
+novaTentativaCobranca: >-
+  Nova tentativa da emissão com falha ou incerta, na mesma cobrança e com o mesmo código.
+cancelarCobranca: >-
+  Cancela na Solução 360 depois de consultar o boleto: com pagamento total ou parcial, é recusado e a
+  cobrança é atualizada.
+alterarVencimentoCobranca: >-
+  Novo vencimento na Solução 360, com a mesma pré-consulta de pagamento do cancelamento.
+disponibilizarCobranca: >-
+  Registra a disponibilização ao associado (canais no histórico). A partir dela a cobrança aparece na API do
+  cliente.
+conferirLoteCobrancas: >-
+  Aptidão de cada UC do lote para a competência, sem gravar.
+gerarLoteCobrancas: >-
+  Gera e envia as cobranças das UCs (até 200), com resultado por UC e sem interromper nas falhas.
+ucsDoLote: >-
+  UCs com fatura vigente na competência, candidatas ao lote.
+listarLinks: >-
+  Links de pagamento Pix (renegociação e avulso) com busca e finalidade.
+criarLink: >-
+  Cria o link Pix na Solução 360. Na renegociação, guarda as cobranças de origem sem alterá-las.
+obterLink: >-
+  Detalhe do link com a situação do Pix consultada na Solução 360.
+associadosComDebitos: >-
+  Associados com cobranças vencidas, para a renegociação.
+debitosVencidos: >-
+  Cobranças vencidas do associado, para compor a renegociação.
+listarEventosDevex: >-
+  Eventos recebidos no webhook da Devex (sem o corpo), com situação de processamento.
+reprocessarEventoDevex: >-
+  Processa de novo um evento guardado do webhook da Devex (consulta a Solução 360 de novo).

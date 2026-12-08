@@ -2,7 +2,10 @@ package br.com.emconta.atendimento.web;
 
 import br.com.emconta.atendimento.nucleo.Recebimento;
 import br.com.emconta.integracoes.WhatsAppCloud;
-import io.swagger.v3.oas.annotations.Hidden;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -23,9 +26,9 @@ import org.springframework.web.bind.annotation.RestController;
  *
  * <p>Depois da assinatura, só a parte do número e da WABA configurados é gravada na caixa de entrada,
  * antes do 200; o restante é descartado sem persistir conteúdo. O processamento é assíncrono.
- * Fora do contrato OpenAPI da aplicação (é contrato da Meta).
+ * Documentado no grupo "integracoes" do OpenAPI; o formato do corpo é o da Meta.
  */
-@Hidden
+@Tag(name = "Webhook WhatsApp", description = "Eventos da WhatsApp Cloud API (Meta)")
 @RestController
 @RequestMapping("/api/v1/integracoes/whatsapp/webhook")
 class WebhookWhatsAppController {
@@ -43,6 +46,13 @@ class WebhookWhatsAppController {
     }
 
     @GetMapping(produces = MediaType.TEXT_PLAIN_VALUE)
+    @Operation(
+            operationId = "verificarWebhookWhatsApp",
+            summary = "Verificação do webhook pela Meta",
+            description = """
+                    Handshake de inscrição do webhook na Meta: com `hub.mode=subscribe` e o verify token configurado                     (`WHATSAPP_VERIFY_TOKEN`), devolve o `hub.challenge` em texto. Qualquer outro valor, ou canal não                     configurado, recebe 403. Sem sessão de usuário.""")
+    @ApiResponse(responseCode = "200", description = "Desafio devolvido em texto")
+    @ApiResponse(responseCode = "403", description = "Verify token incorreto ou canal não configurado")
     ResponseEntity<String> verificar(
             @RequestParam(name = "hub.mode", required = false) String modo,
             @RequestParam(name = "hub.verify_token", required = false) String token,
@@ -53,9 +63,17 @@ class WebhookWhatsAppController {
     }
 
     @PostMapping(consumes = MediaType.ALL_VALUE)
+    @Operation(operationId = "receberWebhookWhatsApp", summary = "Eventos da WhatsApp Cloud API", description = """
+                    Mensagens recebidas e situações de envio enviadas pela Meta. Sem sessão de usuário: cada evento é                     autenticado pela assinatura `X-Hub-Signature-256` (HMAC-SHA256 do corpo bruto com o App Secret,                     `sha256=<hex>`); assinatura ausente ou errada recebe 401. Depois da assinatura, só o que é do número                     e da WABA configurados é gravado na caixa de entrada antes do 200; o processamento é assíncrono e                     reentregas idênticas são descartadas pelo hash do corpo. Corpo de até 3 MB.""")
+    @ApiResponse(responseCode = "200", description = "Evento aceito (gravado ou descartado sem persistir)")
+    @ApiResponse(responseCode = "400", description = "Corpo vazio ou acima de 3 MB")
+    @ApiResponse(responseCode = "401", description = "Assinatura X-Hub-Signature-256 ausente ou inválida")
+    @ApiResponse(responseCode = "503", description = "Canal WhatsApp não configurado")
     ResponseEntity<Void> receber(
             @RequestBody(required = false) byte[] corpo,
-            @RequestHeader(name = "X-Hub-Signature-256", required = false) String assinatura) {
+            @Parameter(description = "sha256=<HMAC-SHA256 hexadecimal do corpo com o App Secret>")
+                    @RequestHeader(name = "X-Hub-Signature-256", required = false)
+                    String assinatura) {
         if (!canal.configurado()) {
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
         }

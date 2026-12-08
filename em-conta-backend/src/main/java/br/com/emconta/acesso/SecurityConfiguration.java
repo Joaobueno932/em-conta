@@ -61,152 +61,159 @@ class SecurityConfiguration {
             JsonMapper jsonMapper,
             SessoesUsuario sessoes,
             CookieCsrfTokenRepository csrfTokenRepository,
-            @Value("${emconta.security.openapi-public:false}") boolean openApiPublic) {
+            @Value("${emconta.security.openapi-public:false}") boolean openApiPublic,
+            RegrasAutorizacao registro) {
         http.authorizeHttpRequests(auth -> {
+            // Cada regra é aplicada ao filtro e gravada em RegrasAutorizacao (a documentação lê de lá).
+            registro.limpar();
+            RegrasAutorizacao.Gravador regras = registro.gravador(auth);
             auth.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll();
-            auth.requestMatchers(HttpMethod.GET, "/api/v1/system/status").permitAll();
-            auth.requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**")
+            regras.requestMatchers(HttpMethod.GET, "/api/v1/system/status").permitAll();
+            regras.requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**")
                     .permitAll();
             if (openApiPublic) {
-                auth.requestMatchers(HttpMethod.GET, OPENAPI_PATHS).permitAll();
+                regras.requestMatchers(HttpMethod.GET, OPENAPI_PATHS).permitAll();
             }
 
             // Sessão e credenciais (CSRF continua exigido nos POSTs).
-            auth.requestMatchers(HttpMethod.GET, "/api/v1/auth/csrf").permitAll();
-            auth.requestMatchers(HttpMethod.POST, AUTH_PUBLICOS).permitAll();
-            auth.requestMatchers(HttpMethod.GET, "/api/v1/auth/sessao").authenticated();
-            auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/senha/alteracao")
+            regras.requestMatchers(HttpMethod.GET, "/api/v1/auth/csrf").permitAll();
+            regras.requestMatchers(HttpMethod.POST, AUTH_PUBLICOS).permitAll();
+            regras.requestMatchers(HttpMethod.GET, "/api/v1/auth/sessao").authenticated();
+            regras.requestMatchers(HttpMethod.POST, "/api/v1/auth/senha/alteracao")
                     .authenticated();
 
             // Minha conta: só a própria, para qualquer sessão válida. Antes das regras de "/usuarios/*".
-            auth.requestMatchers("/api/v1/usuarios/eu", "/api/v1/usuarios/eu/foto", "/api/v1/usuarios/eu/preferencias")
+            regras.requestMatchers(
+                            "/api/v1/usuarios/eu", "/api/v1/usuarios/eu/foto", "/api/v1/usuarios/eu/preferencias")
                     .authenticated();
             // Notificações: cada usuário só vê e marca as próprias.
-            auth.requestMatchers(HttpMethod.GET, "/api/v1/notificacoes", "/api/v1/notificacoes/preferencias")
+            regras.requestMatchers(HttpMethod.GET, "/api/v1/notificacoes", "/api/v1/notificacoes/preferencias")
                     .authenticated();
-            auth.requestMatchers(HttpMethod.PUT, "/api/v1/notificacoes/preferencias/*")
+            regras.requestMatchers(HttpMethod.PUT, "/api/v1/notificacoes/preferencias/*")
                     .authenticated();
-            auth.requestMatchers(HttpMethod.POST, "/api/v1/notificacoes/leitura", "/api/v1/notificacoes/*/leitura")
+            regras.requestMatchers(HttpMethod.POST, "/api/v1/notificacoes/leitura", "/api/v1/notificacoes/*/leitura")
                     .authenticated();
 
             // Modelos de documento: consulta (inclui a prévia, que não grava), edição e disponibilização.
-            auth.requestMatchers(
+            regras.requestMatchers(
                             HttpMethod.GET,
                             "/api/v1/documentos/campos",
                             "/api/v1/documentos/modelos",
                             "/api/v1/documentos/modelos/*",
                             "/api/v1/documentos/modelos/*/versoes/*/previa")
                     .hasAuthority(Permissao.DOCUMENTOS_CONSULTAR.autoridade());
-            auth.requestMatchers(HttpMethod.POST, "/api/v1/documentos/previa")
+            regras.requestMatchers(HttpMethod.POST, "/api/v1/documentos/previa")
                     .hasAuthority(Permissao.DOCUMENTOS_CONSULTAR.autoridade());
-            auth.requestMatchers(HttpMethod.POST, "/api/v1/documentos/modelos", "/api/v1/documentos/modelos/*/rascunho")
+            regras.requestMatchers(
+                            HttpMethod.POST, "/api/v1/documentos/modelos", "/api/v1/documentos/modelos/*/rascunho")
                     .hasAuthority(Permissao.DOCUMENTOS_EDITAR.autoridade());
-            auth.requestMatchers(
+            regras.requestMatchers(
                             HttpMethod.PUT, "/api/v1/documentos/modelos/*", "/api/v1/documentos/modelos/*/rascunho")
                     .hasAuthority(Permissao.DOCUMENTOS_EDITAR.autoridade());
-            auth.requestMatchers(HttpMethod.POST, "/api/v1/documentos/modelos/*/disponibilizacao")
+            regras.requestMatchers(HttpMethod.POST, "/api/v1/documentos/modelos/*/disponibilizacao")
                     .hasAuthority(Permissao.DOCUMENTOS_DISPONIBILIZAR.autoridade());
 
             // Configurações: empresa e parâmetros; auditoria somente leitura.
-            auth.requestMatchers(
+            regras.requestMatchers(
                             HttpMethod.GET, "/api/v1/empresa", "/api/v1/parametros", "/api/v1/parametros/*/historico")
                     .hasAuthority(Permissao.CONFIGURACOES_CONSULTAR.autoridade());
-            auth.requestMatchers(HttpMethod.PUT, "/api/v1/empresa", "/api/v1/parametros/*")
+            regras.requestMatchers(HttpMethod.PUT, "/api/v1/empresa", "/api/v1/parametros/*")
                     .hasAuthority(Permissao.CONFIGURACOES_EDITAR.autoridade());
-            auth.requestMatchers(HttpMethod.GET, "/api/v1/auditoria")
+            regras.requestMatchers(HttpMethod.GET, "/api/v1/auditoria")
                     .hasAuthority(Permissao.AUDITORIA_CONSULTAR.autoridade());
 
             // Administração de usuários: uma permissão por ação.
-            auth.requestMatchers(HttpMethod.GET, "/api/v1/usuarios", "/api/v1/usuarios/*", "/api/v1/perfis")
+            regras.requestMatchers(HttpMethod.GET, "/api/v1/usuarios", "/api/v1/usuarios/*", "/api/v1/perfis")
                     .hasAuthority(Permissao.USUARIOS_CONSULTAR.autoridade());
-            auth.requestMatchers(HttpMethod.POST, "/api/v1/usuarios", "/api/v1/usuarios/*/convite")
+            regras.requestMatchers(HttpMethod.POST, "/api/v1/usuarios", "/api/v1/usuarios/*/convite")
                     .hasAuthority(Permissao.USUARIOS_CONVIDAR.autoridade());
-            auth.requestMatchers(HttpMethod.PATCH, "/api/v1/usuarios/*")
+            regras.requestMatchers(HttpMethod.PATCH, "/api/v1/usuarios/*")
                     .hasAuthority(Permissao.USUARIOS_EDITAR.autoridade());
-            auth.requestMatchers(HttpMethod.PUT, "/api/v1/usuarios/*/perfis")
+            regras.requestMatchers(HttpMethod.PUT, "/api/v1/usuarios/*/perfis")
                     .hasAuthority(Permissao.USUARIOS_ATRIBUIR_PERFIS.autoridade());
-            auth.requestMatchers(HttpMethod.POST, "/api/v1/usuarios/*/desativacao", "/api/v1/usuarios/*/reativacao")
+            regras.requestMatchers(HttpMethod.POST, "/api/v1/usuarios/*/desativacao", "/api/v1/usuarios/*/reativacao")
                     .hasAuthority(Permissao.USUARIOS_ALTERAR_SITUACAO.autoridade());
-            auth.requestMatchers(HttpMethod.GET, "/api/v1/equipe")
+            regras.requestMatchers(HttpMethod.GET, "/api/v1/equipe")
                     .hasAuthority(Permissao.EQUIPE_CONSULTAR.autoridade());
 
             // Catálogos do cadastro de associados, antes das regras genéricas de "/associados/*".
-            auth.requestMatchers(HttpMethod.GET, "/api/v1/associados/tags", "/api/v1/associados/campos-personalizados")
+            regras.requestMatchers(
+                            HttpMethod.GET, "/api/v1/associados/tags", "/api/v1/associados/campos-personalizados")
                     .hasAuthority(Permissao.ASSOCIADOS_CONSULTAR.autoridade());
-            auth.requestMatchers(
+            regras.requestMatchers(
                             HttpMethod.POST,
                             "/api/v1/associados/campos-personalizados",
                             "/api/v1/associados/campos-personalizados/*/ativacao",
                             "/api/v1/associados/campos-personalizados/*/desativacao",
                             "/api/v1/associados/campos-personalizados/*/exclusao")
                     .hasAuthority(Permissao.ASSOCIADOS_CONFIGURAR_CAMPOS.autoridade());
-            auth.requestMatchers(HttpMethod.PUT, "/api/v1/associados/campos-personalizados/*")
+            regras.requestMatchers(HttpMethod.PUT, "/api/v1/associados/campos-personalizados/*")
                     .hasAuthority(Permissao.ASSOCIADOS_CONFIGURAR_CAMPOS.autoridade());
             // A tag nasce no formulário de cadastro ou de edição.
-            auth.requestMatchers(HttpMethod.POST, "/api/v1/associados/tags")
+            regras.requestMatchers(HttpMethod.POST, "/api/v1/associados/tags")
                     .hasAnyAuthority(
                             Permissao.ASSOCIADOS_CADASTRAR.autoridade(), Permissao.ASSOCIADOS_EDITAR.autoridade());
 
             // Associados, contatos e UCs. "*" casa um único segmento do caminho.
-            auth.requestMatchers(HttpMethod.GET, "/api/v1/associados", "/api/v1/associados/*")
+            regras.requestMatchers(HttpMethod.GET, "/api/v1/associados", "/api/v1/associados/*")
                     .hasAuthority(Permissao.ASSOCIADOS_CONSULTAR.autoridade());
-            auth.requestMatchers(HttpMethod.POST, "/api/v1/associados")
+            regras.requestMatchers(HttpMethod.POST, "/api/v1/associados")
                     .hasAuthority(Permissao.ASSOCIADOS_CADASTRAR.autoridade());
-            auth.requestMatchers(
+            regras.requestMatchers(
                             HttpMethod.PUT,
                             "/api/v1/associados/*",
                             "/api/v1/associados/*/contatos/*",
                             "/api/v1/associados/*/modelo-comercial")
                     .hasAuthority(Permissao.ASSOCIADOS_EDITAR.autoridade());
-            auth.requestMatchers(
+            regras.requestMatchers(
                             HttpMethod.POST, "/api/v1/associados/*/contatos", "/api/v1/associados/*/contatos/*/remocao")
                     .hasAuthority(Permissao.ASSOCIADOS_EDITAR.autoridade());
-            auth.requestMatchers(HttpMethod.GET, "/api/v1/associados/*/historico")
+            regras.requestMatchers(HttpMethod.GET, "/api/v1/associados/*/historico")
                     .hasAuthority(Permissao.ASSOCIADOS_CONSULTAR_HISTORICO.autoridade());
-            auth.requestMatchers(HttpMethod.GET, "/api/v1/associados/*/ucs", "/api/v1/associados/*/ucs/*")
+            regras.requestMatchers(HttpMethod.GET, "/api/v1/associados/*/ucs", "/api/v1/associados/*/ucs/*")
                     .hasAuthority(Permissao.UCS_CONSULTAR.autoridade());
-            auth.requestMatchers(HttpMethod.POST, "/api/v1/associados/*/ucs")
+            regras.requestMatchers(HttpMethod.POST, "/api/v1/associados/*/ucs")
                     .hasAuthority(Permissao.UCS_CADASTRAR.autoridade());
-            auth.requestMatchers(HttpMethod.PUT, "/api/v1/associados/*/ucs/*")
+            regras.requestMatchers(HttpMethod.PUT, "/api/v1/associados/*/ucs/*")
                     .hasAuthority(Permissao.UCS_EDITAR.autoridade());
 
             // Notas da linha do tempo: a leitura acompanha o histórico do associado.
-            auth.requestMatchers(HttpMethod.GET, "/api/v1/associados/*/notas")
+            regras.requestMatchers(HttpMethod.GET, "/api/v1/associados/*/notas")
                     .hasAuthority(Permissao.ASSOCIADOS_CONSULTAR_HISTORICO.autoridade());
-            auth.requestMatchers(HttpMethod.POST, "/api/v1/associados/*/notas")
+            regras.requestMatchers(HttpMethod.POST, "/api/v1/associados/*/notas")
                     .hasAuthority(Permissao.ASSOCIADOS_ANOTAR.autoridade());
 
             // Vínculos de usina vistos pela ficha do associado (rota do módulo de usinas).
-            auth.requestMatchers(HttpMethod.GET, "/api/v1/associados/*/vinculos-usina")
+            regras.requestMatchers(HttpMethod.GET, "/api/v1/associados/*/vinculos-usina")
                     .hasAuthority(Permissao.VINCULOS_USINA_CONSULTAR.autoridade());
 
             // Documentos do associado: o conteúdo acompanha a consulta; a remoção, o envio.
-            auth.requestMatchers(
+            regras.requestMatchers(
                             HttpMethod.GET,
                             "/api/v1/associados/*/documentos",
                             "/api/v1/associados/*/documentos/*/conteudo")
                     .hasAuthority(Permissao.ASSOCIADOS_CONSULTAR_DOCUMENTOS.autoridade());
-            auth.requestMatchers(
+            regras.requestMatchers(
                             HttpMethod.POST,
                             "/api/v1/associados/*/documentos",
                             "/api/v1/associados/*/documentos/*/remocao")
                     .hasAuthority(Permissao.ASSOCIADOS_ENVIAR_DOCUMENTOS.autoridade());
             // Quais documentos o cliente vê no app/portal (M14): quem envia documentos decide.
-            auth.requestMatchers(HttpMethod.PUT, "/api/v1/associados/*/documentos/*/visibilidade-cliente")
+            regras.requestMatchers(HttpMethod.PUT, "/api/v1/associados/*/documentos/*/visibilidade-cliente")
                     .hasAuthority(Permissao.ASSOCIADOS_ENVIAR_DOCUMENTOS.autoridade());
 
             // Histórico de alterações entre associados (rota do módulo de associados).
-            auth.requestMatchers(HttpMethod.GET, "/api/v1/historico", "/api/v1/historico/*")
+            regras.requestMatchers(HttpMethod.GET, "/api/v1/historico", "/api/v1/historico/*")
                     .hasAuthority(Permissao.ASSOCIADOS_CONSULTAR_HISTORICO.autoridade());
 
             // Faturas da concessionária da UC (rotas do módulo de faturamento).
-            auth.requestMatchers(
+            regras.requestMatchers(
                             HttpMethod.GET,
                             "/api/v1/associados/*/ucs/*/faturas",
                             "/api/v1/associados/*/ucs/*/faturas/importacoes/*",
                             "/api/v1/associados/*/ucs/*/faturas/importacoes/*/arquivo")
                     .hasAuthority(Permissao.FATURAS_CONCESSIONARIA_CONSULTAR.autoridade());
-            auth.requestMatchers(
+            regras.requestMatchers(
                             HttpMethod.POST,
                             "/api/v1/associados/*/ucs/*/faturas/importacoes",
                             "/api/v1/associados/*/ucs/*/faturas/importacoes/*/identificacao-uc",
@@ -217,44 +224,44 @@ class SecurityConfiguration {
                     .hasAuthority(Permissao.FATURAS_CONCESSIONARIA_IMPORTAR.autoridade());
 
             // Contratos (M9).
-            auth.requestMatchers(HttpMethod.GET, "/api/v1/contratos/candidatos")
+            regras.requestMatchers(HttpMethod.GET, "/api/v1/contratos/candidatos")
                     .hasAuthority(Permissao.CONTRATOS_ENVIAR.autoridade());
-            auth.requestMatchers(
+            regras.requestMatchers(
                             HttpMethod.GET,
                             "/api/v1/contratos",
                             "/api/v1/contratos/motivos-cancelamento",
                             "/api/v1/contratos/*",
                             "/api/v1/contratos/*/documento")
                     .hasAuthority(Permissao.CONTRATOS_CONSULTAR.autoridade());
-            auth.requestMatchers(
+            regras.requestMatchers(
                             HttpMethod.POST,
                             "/api/v1/contratos",
                             "/api/v1/contratos/previa",
                             "/api/v1/contratos/*/envio",
                             "/api/v1/contratos/*/assinaturas/simulacao")
                     .hasAuthority(Permissao.CONTRATOS_ENVIAR.autoridade());
-            auth.requestMatchers(HttpMethod.POST, "/api/v1/contratos/*/cancelamento")
+            regras.requestMatchers(HttpMethod.POST, "/api/v1/contratos/*/cancelamento")
                     .hasAuthority(Permissao.CONTRATOS_CANCELAR.autoridade());
 
             // Funil de vendas (M10).
-            auth.requestMatchers(
+            regras.requestMatchers(
                             HttpMethod.GET,
                             "/api/v1/oportunidades",
                             "/api/v1/oportunidades/*",
                             "/api/v1/funil/resumo",
                             "/api/v1/funil/configuracao")
                     .hasAuthority(Permissao.FUNIL_CONSULTAR.autoridade());
-            auth.requestMatchers(HttpMethod.POST, "/api/v1/oportunidades", "/api/v1/oportunidades/**")
+            regras.requestMatchers(HttpMethod.POST, "/api/v1/oportunidades", "/api/v1/oportunidades/**")
                     .hasAuthority(Permissao.FUNIL_EDITAR.autoridade());
 
             // Cobranças, links e renegociação (M12).
-            auth.requestMatchers(
+            regras.requestMatchers(
                             HttpMethod.GET,
                             "/api/v1/cobrancas/contexto",
                             "/api/v1/cobrancas/lotes/ucs",
                             "/api/v1/integracoes/devex/eventos")
                     .hasAuthority(Permissao.COBRANCAS_EMITIR.autoridade());
-            auth.requestMatchers(
+            regras.requestMatchers(
                             HttpMethod.GET,
                             "/api/v1/cobrancas",
                             "/api/v1/cobrancas/exportacao",
@@ -265,7 +272,7 @@ class SecurityConfiguration {
                             "/api/v1/renegociacoes/associados",
                             "/api/v1/renegociacoes/associados/*/debitos")
                     .hasAuthority(Permissao.COBRANCAS_CONSULTAR.autoridade());
-            auth.requestMatchers(
+            regras.requestMatchers(
                             HttpMethod.POST,
                             "/api/v1/cobrancas",
                             "/api/v1/cobrancas/lotes",
@@ -274,27 +281,28 @@ class SecurityConfiguration {
                             "/api/v1/links",
                             "/api/v1/integracoes/devex/eventos/*/reprocessamento")
                     .hasAuthority(Permissao.COBRANCAS_EMITIR.autoridade());
-            auth.requestMatchers(HttpMethod.POST, "/api/v1/cobrancas/*/cancelamento", "/api/v1/cobrancas/*/vencimento")
+            regras.requestMatchers(
+                            HttpMethod.POST, "/api/v1/cobrancas/*/cancelamento", "/api/v1/cobrancas/*/vencimento")
                     .hasAuthority(Permissao.COBRANCAS_CANCELAR.autoridade());
-            auth.requestMatchers(HttpMethod.POST, "/api/v1/cobrancas/*/disponibilizacao")
+            regras.requestMatchers(HttpMethod.POST, "/api/v1/cobrancas/*/disponibilizacao")
                     .hasAuthority(Permissao.COBRANCAS_DISPONIBILIZAR.autoridade());
 
             // Portal do cliente, lado da equipe (M14). A API do cliente (/api/v1/cliente/**) tem cadeia própria.
-            auth.requestMatchers(
+            regras.requestMatchers(
                             HttpMethod.GET, "/api/v1/portal/associados/*/acessos", "/api/v1/portal/associados/*/trilha")
                     .hasAuthority(Permissao.PORTAL_GERENCIAR_ACESSOS.autoridade());
-            auth.requestMatchers(
+            regras.requestMatchers(
                             HttpMethod.POST,
                             "/api/v1/portal/associados/*/convites",
                             "/api/v1/portal/associados/*/convites/*/cancelamento",
                             "/api/v1/portal/associados/*/acessos/*/revogacao")
                     .hasAuthority(Permissao.PORTAL_GERENCIAR_ACESSOS.autoridade());
-            auth.requestMatchers("/api/v1/portal/termos").hasAuthority(Permissao.PORTAL_PUBLICAR_TERMOS.autoridade());
+            regras.requestMatchers("/api/v1/portal/termos").hasAuthority(Permissao.PORTAL_PUBLICAR_TERMOS.autoridade());
 
             // Pendências cadastrais (M7).
-            auth.requestMatchers(HttpMethod.GET, "/api/v1/pendencias", "/api/v1/pendencias/*")
+            regras.requestMatchers(HttpMethod.GET, "/api/v1/pendencias", "/api/v1/pendencias/*")
                     .hasAuthority(Permissao.PENDENCIAS_CONSULTAR.autoridade());
-            auth.requestMatchers(
+            regras.requestMatchers(
                             HttpMethod.POST,
                             "/api/v1/pendencias",
                             "/api/v1/pendencias/verificacao",
@@ -304,22 +312,22 @@ class SecurityConfiguration {
                     .hasAuthority(Permissao.PENDENCIAS_TRATAR.autoridade());
 
             // Financeiro — Faturas: lista geral, detalhe com versões, inserção manual, lote e conferência.
-            auth.requestMatchers(HttpMethod.GET, "/api/v1/faturas", "/api/v1/faturas/*", "/api/v1/faturas/lotes/*")
+            regras.requestMatchers(HttpMethod.GET, "/api/v1/faturas", "/api/v1/faturas/*", "/api/v1/faturas/lotes/*")
                     .hasAuthority(Permissao.FATURAS_CONCESSIONARIA_CONSULTAR.autoridade());
-            auth.requestMatchers(
+            regras.requestMatchers(
                             HttpMethod.POST,
                             "/api/v1/faturas",
                             "/api/v1/faturas/lotes",
                             "/api/v1/faturas/lotes/*/arquivos/*/uc")
                     .hasAuthority(Permissao.FATURAS_CONCESSIONARIA_IMPORTAR.autoridade());
-            auth.requestMatchers(HttpMethod.POST, "/api/v1/faturas/*/conferencia")
+            regras.requestMatchers(HttpMethod.POST, "/api/v1/faturas/*/conferencia")
                     .hasAuthority(Permissao.FATURAS_CONCESSIONARIA_CONFERIR.autoridade());
 
             // Qualquer outra rota de associados sem regra acima é negada, mesmo com sessão.
-            auth.requestMatchers("/api/v1/associados/**").denyAll();
+            regras.requestMatchers("/api/v1/associados/**").denyAll();
 
             // Instituições, fazendas, usinas e vínculos. Regras específicas antes das genéricas.
-            auth.requestMatchers(
+            regras.requestMatchers(
                             HttpMethod.GET,
                             "/api/v1/fazendas/*/historico",
                             "/api/v1/usinas/*/historico",
@@ -327,41 +335,41 @@ class SecurityConfiguration {
                     .hasAuthority(Permissao.USINAS_CONSULTAR_HISTORICO.autoridade());
             // Opções para escolher e filtrar a instituição em fazendas e usinas: quem consulta, cadastra ou edita
             // usinas (fazendas usam as mesmas permissões), sem precisar de instituicoes:consultar.
-            auth.requestMatchers(HttpMethod.GET, "/api/v1/instituicoes/opcoes")
+            regras.requestMatchers(HttpMethod.GET, "/api/v1/instituicoes/opcoes")
                     .hasAnyAuthority(
                             Permissao.USINAS_CONSULTAR.autoridade(),
                             Permissao.USINAS_CADASTRAR.autoridade(),
                             Permissao.USINAS_EDITAR.autoridade(),
                             Permissao.INSTITUICOES_CONSULTAR.autoridade());
-            auth.requestMatchers(HttpMethod.GET, "/api/v1/instituicoes", "/api/v1/instituicoes/*")
+            regras.requestMatchers(HttpMethod.GET, "/api/v1/instituicoes", "/api/v1/instituicoes/*")
                     .hasAuthority(Permissao.INSTITUICOES_CONSULTAR.autoridade());
-            auth.requestMatchers(HttpMethod.POST, "/api/v1/instituicoes")
+            regras.requestMatchers(HttpMethod.POST, "/api/v1/instituicoes")
                     .hasAuthority(Permissao.INSTITUICOES_CADASTRAR.autoridade());
-            auth.requestMatchers(HttpMethod.PUT, "/api/v1/instituicoes/*")
+            regras.requestMatchers(HttpMethod.PUT, "/api/v1/instituicoes/*")
                     .hasAuthority(Permissao.INSTITUICOES_EDITAR.autoridade());
-            auth.requestMatchers(
+            regras.requestMatchers(
                             HttpMethod.POST, "/api/v1/instituicoes/*/inativacao", "/api/v1/instituicoes/*/reativacao")
                     .hasAuthority(Permissao.INSTITUICOES_ALTERAR_SITUACAO.autoridade());
-            auth.requestMatchers(HttpMethod.GET, "/api/v1/usinas/*/vinculos")
+            regras.requestMatchers(HttpMethod.GET, "/api/v1/usinas/*/vinculos")
                     .hasAuthority(Permissao.VINCULOS_USINA_CONSULTAR.autoridade());
-            auth.requestMatchers(HttpMethod.GET, "/api/v1/vinculos-usina/ucs-candidatas")
+            regras.requestMatchers(HttpMethod.GET, "/api/v1/vinculos-usina/ucs-candidatas")
                     .hasAuthority(Permissao.VINCULOS_USINA_CRIAR.autoridade());
-            auth.requestMatchers(HttpMethod.POST, "/api/v1/usinas/*/vinculos")
+            regras.requestMatchers(HttpMethod.POST, "/api/v1/usinas/*/vinculos")
                     .hasAuthority(Permissao.VINCULOS_USINA_CRIAR.autoridade());
-            auth.requestMatchers(HttpMethod.POST, "/api/v1/usinas/*/vinculos/*/encerramento")
+            regras.requestMatchers(HttpMethod.POST, "/api/v1/usinas/*/vinculos/*/encerramento")
                     .hasAuthority(Permissao.VINCULOS_USINA_ENCERRAR.autoridade());
-            auth.requestMatchers(
+            regras.requestMatchers(
                             HttpMethod.GET,
                             "/api/v1/fazendas",
                             "/api/v1/fazendas/*",
                             "/api/v1/usinas",
                             "/api/v1/usinas/*")
                     .hasAuthority(Permissao.USINAS_CONSULTAR.autoridade());
-            auth.requestMatchers(HttpMethod.POST, "/api/v1/fazendas", "/api/v1/usinas")
+            regras.requestMatchers(HttpMethod.POST, "/api/v1/fazendas", "/api/v1/usinas")
                     .hasAuthority(Permissao.USINAS_CADASTRAR.autoridade());
-            auth.requestMatchers(HttpMethod.PUT, "/api/v1/fazendas/*", "/api/v1/usinas/*")
+            regras.requestMatchers(HttpMethod.PUT, "/api/v1/fazendas/*", "/api/v1/usinas/*")
                     .hasAuthority(Permissao.USINAS_EDITAR.autoridade());
-            auth.requestMatchers(
+            regras.requestMatchers(
                             "/api/v1/fazendas/**",
                             "/api/v1/usinas/**",
                             "/api/v1/vinculos-usina/**",
@@ -369,12 +377,12 @@ class SecurityConfiguration {
                     .denyAll();
 
             // Atendimento pelo WhatsApp.
-            auth.requestMatchers(
+            regras.requestMatchers(
                             HttpMethod.GET,
                             "/api/v1/atendimento/indicadores/ao-vivo",
                             "/api/v1/atendimento/indicadores/periodo")
                     .hasAuthority(Permissao.ATENDIMENTO_CONSULTAR_INDICADORES.autoridade());
-            auth.requestMatchers(
+            regras.requestMatchers(
                             HttpMethod.GET,
                             "/api/v1/atendimento/canal",
                             "/api/v1/atendimento/presenca",
@@ -391,35 +399,35 @@ class SecurityConfiguration {
                             "/api/v1/atendimento/etiquetas",
                             "/api/v1/atendimento/triagem")
                     .hasAuthority(Permissao.ATENDIMENTO_CONSULTAR.autoridade());
-            auth.requestMatchers(HttpMethod.PUT, "/api/v1/atendimento/triagem")
+            regras.requestMatchers(HttpMethod.PUT, "/api/v1/atendimento/triagem")
                     .hasAuthority(Permissao.TRIAGEM_CONFIGURAR.autoridade());
-            auth.requestMatchers(HttpMethod.PUT, "/api/v1/atendimento/atendimentos/*/classificacao")
+            regras.requestMatchers(HttpMethod.PUT, "/api/v1/atendimento/atendimentos/*/classificacao")
                     .hasAuthority(Permissao.ATENDIMENTO_CLASSIFICAR.autoridade());
 
             // Cadastros de setores e etiquetas (a lista acompanha atendimento:consultar, acima).
-            auth.requestMatchers(HttpMethod.POST, "/api/v1/atendimento/setores")
+            regras.requestMatchers(HttpMethod.POST, "/api/v1/atendimento/setores")
                     .hasAuthority(Permissao.SETORES_CADASTRAR.autoridade());
-            auth.requestMatchers(HttpMethod.PUT, "/api/v1/atendimento/setores/*")
+            regras.requestMatchers(HttpMethod.PUT, "/api/v1/atendimento/setores/*")
                     .hasAuthority(Permissao.SETORES_EDITAR.autoridade());
-            auth.requestMatchers(
+            regras.requestMatchers(
                             HttpMethod.POST,
                             "/api/v1/atendimento/setores/*/ativacao",
                             "/api/v1/atendimento/setores/*/desativacao")
                     .hasAuthority(Permissao.SETORES_ALTERAR_SITUACAO.autoridade());
-            auth.requestMatchers(HttpMethod.POST, "/api/v1/atendimento/etiquetas")
+            regras.requestMatchers(HttpMethod.POST, "/api/v1/atendimento/etiquetas")
                     .hasAuthority(Permissao.ETIQUETAS_CADASTRAR.autoridade());
-            auth.requestMatchers(HttpMethod.PUT, "/api/v1/atendimento/etiquetas/*")
+            regras.requestMatchers(HttpMethod.PUT, "/api/v1/atendimento/etiquetas/*")
                     .hasAuthority(Permissao.ETIQUETAS_EDITAR.autoridade());
-            auth.requestMatchers(
+            regras.requestMatchers(
                             HttpMethod.POST,
                             "/api/v1/atendimento/etiquetas/*/ativacao",
                             "/api/v1/atendimento/etiquetas/*/desativacao")
                     .hasAuthority(Permissao.ETIQUETAS_ALTERAR_SITUACAO.autoridade());
-            auth.requestMatchers(HttpMethod.PUT, "/api/v1/atendimento/presenca")
+            regras.requestMatchers(HttpMethod.PUT, "/api/v1/atendimento/presenca")
                     .hasAuthority(Permissao.ATENDIMENTO_CONSULTAR.autoridade());
-            auth.requestMatchers(HttpMethod.POST, "/api/v1/atendimento/atendimentos/*/assuncao")
+            regras.requestMatchers(HttpMethod.POST, "/api/v1/atendimento/atendimentos/*/assuncao")
                     .hasAuthority(Permissao.ATENDIMENTO_ASSUMIR.autoridade());
-            auth.requestMatchers(
+            regras.requestMatchers(
                             HttpMethod.POST,
                             "/api/v1/atendimento/atendimentos/*/mensagens",
                             "/api/v1/atendimento/presenca/atividade",
@@ -428,41 +436,41 @@ class SecurityConfiguration {
                             "/api/v1/atendimento/atendimentos/*/anexos",
                             "/api/v1/atendimento/atendimentos/*/anexos/*/nova-tentativa")
                     .hasAuthority(Permissao.ATENDIMENTO_RESPONDER.autoridade());
-            auth.requestMatchers(HttpMethod.POST, "/api/v1/atendimento/atendimentos/*/transferencia")
+            regras.requestMatchers(HttpMethod.POST, "/api/v1/atendimento/atendimentos/*/transferencia")
                     .hasAuthority(Permissao.ATENDIMENTO_TRANSFERIR.autoridade());
-            auth.requestMatchers(HttpMethod.GET, "/api/v1/atendimento/responsaveis")
+            regras.requestMatchers(HttpMethod.GET, "/api/v1/atendimento/responsaveis")
                     .hasAuthority(Permissao.ATENDIMENTO_TRANSFERIR.autoridade());
-            auth.requestMatchers(HttpMethod.POST, "/api/v1/atendimento/atendimentos/*/encerramento")
+            regras.requestMatchers(HttpMethod.POST, "/api/v1/atendimento/atendimentos/*/encerramento")
                     .hasAuthority(Permissao.ATENDIMENTO_ENCERRAR.autoridade());
-            auth.requestMatchers(HttpMethod.PUT, "/api/v1/atendimento/atendimentos/*/associado")
+            regras.requestMatchers(HttpMethod.PUT, "/api/v1/atendimento/atendimentos/*/associado")
                     .hasAuthority(Permissao.ATENDIMENTO_VINCULAR_ASSOCIADO.autoridade());
-            auth.requestMatchers(
+            regras.requestMatchers(
                             HttpMethod.GET,
                             "/api/v1/atendimento/atendimentos/*/associados-sugeridos",
                             "/api/v1/atendimento/associados")
                     .hasAuthority(Permissao.ATENDIMENTO_VINCULAR_ASSOCIADO.autoridade());
-            auth.requestMatchers(HttpMethod.GET, "/api/v1/atendimento/webhook-falhas")
+            regras.requestMatchers(HttpMethod.GET, "/api/v1/atendimento/webhook-falhas")
                     .hasAuthority(Permissao.ATENDIMENTO_REPROCESSAR.autoridade());
-            auth.requestMatchers(HttpMethod.POST, "/api/v1/atendimento/webhook-eventos/*/reprocessamento")
+            regras.requestMatchers(HttpMethod.POST, "/api/v1/atendimento/webhook-eventos/*/reprocessamento")
                     .hasAuthority(Permissao.ATENDIMENTO_REPROCESSAR.autoridade());
 
             // Respostas rápidas (catálogo interno de textos; não são templates da Meta).
-            auth.requestMatchers(
+            regras.requestMatchers(
                             HttpMethod.GET,
                             "/api/v1/atendimento/respostas-rapidas",
                             "/api/v1/atendimento/respostas-rapidas/*")
                     .hasAuthority(Permissao.RESPOSTAS_RAPIDAS_CONSULTAR.autoridade());
             // Escrita: pessoais com atendimento:responder (só as próprias); compartilhadas exigem
             // atendimento:gerenciar-respostas, conferido no serviço.
-            auth.requestMatchers(HttpMethod.POST, "/api/v1/atendimento/respostas-rapidas")
+            regras.requestMatchers(HttpMethod.POST, "/api/v1/atendimento/respostas-rapidas")
                     .hasAnyAuthority(
                             Permissao.ATENDIMENTO_GERENCIAR_RESPOSTAS.autoridade(),
                             Permissao.ATENDIMENTO_RESPONDER.autoridade());
-            auth.requestMatchers(HttpMethod.PUT, "/api/v1/atendimento/respostas-rapidas/*")
+            regras.requestMatchers(HttpMethod.PUT, "/api/v1/atendimento/respostas-rapidas/*")
                     .hasAnyAuthority(
                             Permissao.ATENDIMENTO_GERENCIAR_RESPOSTAS.autoridade(),
                             Permissao.ATENDIMENTO_RESPONDER.autoridade());
-            auth.requestMatchers(
+            regras.requestMatchers(
                             HttpMethod.POST,
                             "/api/v1/atendimento/respostas-rapidas/*/ativacao",
                             "/api/v1/atendimento/respostas-rapidas/*/desativacao")
@@ -471,10 +479,10 @@ class SecurityConfiguration {
                             Permissao.ATENDIMENTO_RESPONDER.autoridade());
 
             // Webhook da Meta: sem sessão; cada evento é autenticado pela assinatura no controller.
-            auth.requestMatchers(HttpMethod.GET, WEBHOOK_WHATSAPP).permitAll();
-            auth.requestMatchers(HttpMethod.POST, WEBHOOK_WHATSAPP).permitAll();
+            regras.requestMatchers(HttpMethod.GET, WEBHOOK_WHATSAPP).permitAll();
+            regras.requestMatchers(HttpMethod.POST, WEBHOOK_WHATSAPP).permitAll();
             // Webhook da Devex: só esta rota, só POST; assinatura plugável no controller (desligada por ora).
-            auth.requestMatchers(HttpMethod.POST, WEBHOOK_DEVEX).permitAll();
+            regras.requestMatchers(HttpMethod.POST, WEBHOOK_DEVEX).permitAll();
 
             // Negação por padrão: rota nova sem regra explícita acima não é acessível nem para administrador.
             auth.anyRequest().denyAll();

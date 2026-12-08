@@ -1,0 +1,37 @@
+# 409 e 422 de cada operação, documentados um a um (substituem a descrição genérica do código). Cobrem as rotas
+# de cobrança, links e eventos da Devex; as do cliente estão nas anotações dos controllers do portal, e os
+# webhooks (grupo integracoes) não devolvem 409 nem 422. As rotas internas antigas seguem a convenção geral.
+
+emitirCobranca:
+  409: >-
+    COBRANCA_JA_EMITIDA: já existe cobrança ativa para a UC e a competência (o corpo traz `cobrancaId`).
+  422: >-
+    COBRANCA_IMPEDIDA: a cobrança não pode ser calculada; `motivos` lista o que falta (modelo comercial ausente
+    ou sem regra de cálculo, fatura não conferida, tarifa ausente, desconto ou vencimento sem parâmetro, dados do
+    pagador incompletos).
+gerarLoteCobrancas:
+  400: >-
+    DADOS_INVALIDOS no lote como um todo (nenhuma UC ou mais de 200, competência inválida). Não há 409 nem 422:
+    as recusas de cada UC (COBRANCA_JA_EMITIDA, COBRANCA_IMPEDIDA) vêm no resultado por UC, com 200.
+novaTentativaCobranca:
+  409: >-
+    COBRANCA_SEM_FALHA: só cobrança com falha, em processamento ou com emissão incerta pode ter nova tentativa.
+cancelarCobranca:
+  409: >-
+    COBRANCA_NAO_CANCELAVEL (já cancelada, paga ou renegociada), COBRANCA_COM_PAGAMENTO (o boleto já tem
+    pagamento total ou parcial na Solução 360: a cobrança é atualizada e nada é cancelado) ou
+    CONFLITO_CONCORRENTE (versão desatualizada).
+alterarVencimentoCobranca:
+  409: >-
+    VENCIMENTO_NAO_ALTERAVEL (só aguardando pagamento ou vencida), COBRANCA_COM_PAGAMENTO (o boleto já tem
+    pagamento na Solução 360; nada é alterado) ou CONFLITO_CONCORRENTE (versão desatualizada).
+disponibilizarCobranca:
+  409: >-
+    COBRANCA_NAO_REGISTRADA: só depois do registro do boleto e do Pix (nunca cancelada ou com falha).
+pdfCobranca:
+  409: >-
+    COBRANCA_NAO_REGISTRADA: o boleto ainda não foi registrado na Solução 360.
+criarLink:
+  409: >-
+    PAGADOR_SEM_CADASTRO_S360: o associado ainda não tem cadastro na Solução 360 (é criado na primeira
+    cobrança).

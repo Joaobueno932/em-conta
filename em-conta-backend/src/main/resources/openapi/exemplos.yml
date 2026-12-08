@@ -1,0 +1,101 @@
+# Exemplos de requisição, resposta e erro das rotas principais, por operationId (dados fictícios).
+
+entrar:
+  requisicao: {email: "ana.lima@emconta.com.br", senha: "uma senha longa e só minha"}
+  resposta:
+    id: 7
+    nome: "Ana Lima"
+    email: "ana.lima@emconta.com.br"
+    perfis: ["ADMINISTRADOR"]
+    permissoes: ["associados:consultar", "cobrancas:consultar"]
+  erro:
+    401: {type: "about:blank", title: "Unauthorized", status: 401, detail: "E-mail ou senha incorretos.", instance: "/api/v1/auth/login", codigo: "CREDENCIAIS_INVALIDAS"}
+
+cadastrarAssociado:
+  requisicao:
+    tipo: "PJ"
+    documento: "12.345.678/0001-95"
+    nome: "Agropecuária Aurora Ltda"
+    nomeFantasia: "Aurora"
+    contatos: [{nome: "Ricardo Alves", email: "ricardo@aurora.com.br", telefone: "67999994410"}]
+  erro:
+    409: {type: "about:blank", title: "Conflict", status: 409, detail: "Já existe associado com este CNPJ.", instance: "/api/v1/associados", codigo: "DOCUMENTO_JA_CADASTRADO"}
+
+editarAssociado:
+  erro:
+    409: {type: "about:blank", title: "Conflict", status: 409, detail: "Outra pessoa salvou este cadastro antes. Recarregue e tente de novo.", instance: "/api/v1/associados/7", codigo: "CONFLITO_CONCORRENTE"}
+
+emitirCobranca:
+  requisicao: {ucId: 31, competencia: "2026-10"}
+
+contextoCobranca:
+  resposta:
+    aptidao: "APTA"
+    energiaKwh: 229
+    tarifaKwh: 1.30983
+    tarifaOrigem: "FATURA"
+    descontoPercentual: 15
+    valor: 254.97
+    vencimento: "2026-11-10"
+
+responderAtendimento:
+  requisicao: {texto: "Olá! Vou verificar a sua fatura.", chaveIdempotencia: "4f6c1d2e-9a7b-4c3d-8e5f-0a1b2c3d4e5f"}
+  resposta: {mensagemId: 4120}
+  erro:
+    409: {type: "about:blank", title: "Conflict", status: 409, detail: "Assuma o atendimento para responder esta conversa.", instance: "/api/v1/atendimento/atendimentos/123/mensagens", codigo: "NAO_E_RESPONSAVEL"}
+
+inserirFaturaManual:
+  requisicao: {ucId: 31, competencia: "2026-10", valorConta: 191.93, vencimento: "2026-11-03", energiaCompensadaKwh: 229, tarifaKwh: 1.30983}
+
+clienteLogin:
+  requisicao: {login: "maria@exemplo.com", senha: "uma senha longa e só minha"}
+  resposta:
+    tokenAcesso: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImEwYjFjMmQzZTRmNSJ9.eyJzdWIiOiIxMSJ9.assinatura"
+    acessoExpiraEm: "2026-12-08T12:10:00Z"
+    refreshToken: "N3p8wq0f5rS2kX9vL1mB6cT4yH7jD0aE2uG5iK8oP3Q"
+    refreshExpiraEm: "2027-01-07T12:00:00Z"
+    associadoAtivo: 7
+    associados: [{associadoId: 7, nome: "Agropecuária Aurora Ltda", documentoMascarado: "12.***.***/0001-**", papel: "REPRESENTANTE"}]
+    termosPendentes: false
+  erro:
+    401: {type: "about:blank", title: "Unauthorized", status: 401, detail: "E-mail/CPF ou senha incorretos, ou acesso bloqueado.", instance: "/api/v1/cliente/auth/login", codigo: "CREDENCIAIS_INVALIDAS"}
+
+clienteRenovarSessao:
+  requisicao: {refreshToken: "N3p8wq0f5rS2kX9vL1mB6cT4yH7jD0aE2uG5iK8oP3Q"}
+
+clienteIniciarAutocadastro:
+  requisicao: {documento: "12.345.678/0001-95"}
+  resposta:
+    solicitacao: "8b3ed0f3-cdc8-4182-80a3-6eac8c66ee17"
+    meio: "EMAIL"
+    destinoMascarado: "r***@a***.br"
+    mensagem: "Se houver cadastro, enviamos um código para o contato registrado."
+
+clienteCobrancas:
+  resposta:
+    - id: 42
+      codigo: "COB-000042"
+      ucId: 31
+      ucNumero: "0123456789"
+      competencia: "2026-10"
+      situacao: "AGUARDANDO"
+      valor: 254.97
+      vencimento: "2026-11-10"
+      energiaKwh: 229
+      linhaDigitavel: "34191.79001 01043.510047 91020.150008 1 12340000025497"
+      codigoBarras: "34191123400000254971790001043510049102015000"
+      pixCopiaCola: "00020126580014BR.GOV.BCB.PIX0136a1b2c3d4-0000-0000-0000-000000000000520400005303986540625497"
+      boletoDisponivel: true
+      faturaSubstituida: false
+      disponibilizadaEm: "2026-11-01T13:00:00Z"
+
+clienteAbrirChamado:
+  requisicao: {texto: "Minha fatura de outubro veio com valor acima do esperado."}
+  erro:
+    409: {type: "about:blank", title: "Conflict", status: 409, detail: "Já existe um chamado em andamento. Envie a mensagem nele ou aguarde o encerramento.", instance: "/api/v1/cliente/chamados", codigo: "CHAMADO_EM_ANDAMENTO"}
+
+clientePedirAlteracaoCadastral:
+  requisicao: {alteracoes: {ENDERECO_LOGRADOURO: "Rua das Palmeiras", ENDERECO_NUMERO: "120"}, observacao: "Mudamos de sede."}
+
+portalConvidar:
+  requisicao: {nome: "Rita Souza", email: "rita@aurora.com.br", cpf: "529.982.247-25", papel: "REPRESENTANTE"}
