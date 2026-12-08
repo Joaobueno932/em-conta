@@ -240,14 +240,29 @@ O que `verify` cobre:
 
 ## Contrato OpenAPI
 
-`contract/openapi.json` é a fonte versionada do contrato. Após mudar a API:
+Três grupos, cada um com o seu contrato versionado em `contract/`:
+
+| Grupo | Arquivo | Página | Autenticação |
+|---|---|---|---|
+| `interna` | `openapi.json` (também o contrato do frontend) | `docs/api/interna.html` | sessão por cookie + CSRF |
+| `cliente` | `openapi-cliente.json` | `docs/api/cliente.html` | token Bearer do cliente |
+| `integracoes` | `openapi-integracoes.json` | `docs/api/integracoes.html` | assinatura dos webhooks |
+
+As páginas em `docs/api/` são Redoc estático, para entregar a quem for consumir a API sem abrir o
+Swagger UI, que só existe no profile `local`. O `redoc.standalone.js` fica versionado ao lado, sem
+CDN, e cada página carrega o `<grupo>.json` vizinho. Sirva a pasta por HTTP, por exemplo com
+`npx http-server docs/api`; abrir o arquivo direto do disco não funciona. Após mudar a API:
 
 ```powershell
 .\mvnw.cmd test "-Dtest=OpenApiContractTests" "-Dcontract.update=true"
+cd ..\em-conta-frontend
+npm run contract:update -- ../em-conta-backend/contract/openapi.json
+npm run api-docs
 ```
 
-Revise o diff e faça commit. O frontend mantém uma cópia própria (ver README do
-`em-conta-frontend`, seção *Contrato da API*).
+Revise o diff e faça commit. O `OpenApiContractTests` falha se o contrato estiver desatualizado ou se
+uma operação ficar sem descrição de regra de negócio, sem o `security` do grupo ou com erro fora do
+formato `Problema`. O `npm run verify` do frontend falha se as páginas estiverem desatualizadas.
 
 ## Estrutura
 

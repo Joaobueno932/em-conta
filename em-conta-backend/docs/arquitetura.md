@@ -151,6 +151,21 @@ Problem Details (RFC 9457, `application/problem+json`):
 
 ## OpenAPI
 
-springdoc-openapi gera o documento a partir dos controllers. `contract/openapi.json` é a versão
-versionada e conferida em teste. Swagger UI e `/v3/api-docs` só ficam ativos e liberados no profile
-`local`.
+springdoc-openapi gera o documento a partir dos controllers, em três grupos (`interna`, `cliente` e
+`integracoes`, em `plataforma.OpenApiDocumentacao`), cada um versionado em `contract/` e conferido em
+teste. O customizador completa cada operação:
+
+- **Descrição:** as regras de negócio vêm da anotação ou de `src/main/resources/openapi/descricoes.yml`,
+  pelo `operationId`.
+- **Permissão:** lida das mesmas regras que o filtro aplica (`acesso.RegrasAutorizacao`, pela interface
+  `plataforma.ExigenciasDeAcesso`), em `x-acesso` e `x-permissao`. O `PermissoesDocumentadasIntegrationTests`
+  faz a requisição de cada operação com e sem a permissão documentada.
+- **`security` do grupo:** `sessaoCookie` (+ `csrf` nos métodos que alteram) na interna, `bearerCliente`
+  no cliente e nenhuma nos webhooks.
+- **Erros:** 400 com entrada, 401/403 fora das rotas públicas, 404 com id no caminho e os declarados em
+  `@ApiResponse`, todos com o corpo `Problema` (Problem Details com `codigo`).
+- **Exemplos:** os de `openapi/exemplos.yml`.
+
+Rota nova sem descrição faz o `OpenApiContractTests` falhar. Swagger UI e `/v3/api-docs` só ficam
+ativos e liberados no profile `local`. As páginas Redoc estáticas ficam em `docs/api/` (geradas pelo
+`npm run api-docs` do frontend).

@@ -86,3 +86,15 @@ incerta. As demais, provisórias:
 | M14 | Trilha da conta registra login, downloads, chamados, pedidos e convites; listagens não são registradas (volume sem valor de auditoria). | `AuditoriaCliente` |
 | M14 | Push: só a interface, sem envio nem tabela de dispositivos (desenho em api-cliente.md) até a plataforma do app ser definida. | `NotificacaoPushCliente` |
 | M14 | Permissões novas `portal:gerenciar-acessos` e `portal:publicar-termos`, só ADMINISTRADOR. A visibilidade de documento ao cliente usa `associados:enviar-documentos`. | `Permissao`, `SecurityConfiguration` |
+
+## 08/12/2026 — M14, Parte 1 (documentação OpenAPI)
+
+| Módulo | Decisão | Onde |
+| ------ | ------- | ---- |
+| M14 | As regras de negócio das operações antigas ficam em `openapi/descricoes.yml` (por `operationId`) em vez de espalhadas nos 30 controllers; a anotação continua valendo quando tem `description`. | `OpenApiDocumentacao` |
+| M14 | Erros documentados por convenção: 400 em toda operação com entrada, 401/403 nas autenticadas, 404 nas com id no caminho, além dos códigos específicos já declarados. 422 só onde a operação declara. | `OpenApiDocumentacao` |
+| M14 | O contrato interno continua em `contract/openapi.json` (o do frontend); os grupos do cliente e dos webhooks ganham arquivos próprios. Os webhooks saem do `@Hidden` e entram no grupo `integracoes`. | `OpenApiContractTests` |
+| M14 | Páginas Redoc em `docs/api/`: o `redoc.standalone.js` (Redoc 3.3.0, MIT, com a licença ao lado) versionado uma vez só, sem CDN, e três páginas HTML pequenas que carregam o `<grupo>.json` ao lado. O `npm run verify` do frontend falha se o JSON ou a página estiver desatualizado. As páginas precisam de um servidor HTTP estático: o módulo JavaScript e o `fetch` do JSON não funcionam abrindo o arquivo direto do disco. Atualizar o Redoc é trocar esse arquivo à mão. | `scripts/api-docs.mjs` |
+| M14 | A permissão documentada vem das regras que o filtro aplica: `RegrasAutorizacao` grava cada regra no momento em que a `SecurityConfiguration` a registra, e o texto entre parênteses saiu dos resumos. Um teste faz a requisição de cada operação interna com e sem a permissão documentada. | `RegrasAutorizacao`, `PermissoesDocumentadasIntegrationTests` |
+| M14 | 409 e 422 documentados um a um nas rotas do cliente (anotações e as regras de estado `TERMOS_PENDENTES`, `ASSOCIADO_NAO_SELECIONADO` e 429) e nas de cobrança e links (`openapi/erros.yml`). Os webhooks não devolvem 409 nem 422. Nas rotas internas antigas, vale a convenção. | `OpenApiDocumentacao` |
+

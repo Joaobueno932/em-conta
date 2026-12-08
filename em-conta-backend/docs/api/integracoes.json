@@ -1,0 +1,210 @@
+{
+  "openapi" : "3.1.0",
+  "info" : {
+    "title" : "Em Conta API — webhooks de integração",
+    "description" : "Webhooks de entrada, chamados pelos provedores, sem sessão de usuário: cada evento é autenticado por assinatura sobre o corpo bruto, gravado antes do 200 e processado depois. Reentregas idênticas são descartadas. Webhooks de saída para terceiros não existem.",
+    "version" : "0.1.0-SNAPSHOT"
+  },
+  "servers" : [ {
+    "url" : "/"
+  } ],
+  "tags" : [ {
+    "name" : "Integração Devex",
+    "description" : "Eventos recebidos da Solução 360"
+  }, {
+    "name" : "Webhook WhatsApp",
+    "description" : "Eventos da WhatsApp Cloud API (Meta)"
+  } ],
+  "paths" : {
+    "/api/v1/integracoes/devex/webhook" : {
+      "post" : {
+        "tags" : [ "Integração Devex" ],
+        "summary" : "Eventos da Solução 360 (Devex AppTrigger)",
+        "description" : "Aviso de mudança de títulos e boletos na Solução 360. Sem sessão de usuário. O corpo bruto (até 1 MB)                     é gravado uma única vez (pelo hash) antes do 200 e processado depois; o conteúdo do evento nunca é                     usado como verdade: ele só aciona uma nova consulta do título na Solução 360. A validação de                     assinatura existe (`ValidadorAssinaturaDevex`) e fica desligada até a Devex definir o esquema;                     ligada, assinatura inválida recebe 401. Repetições respondem 200 sem novo processamento.",
+        "operationId" : "receberWebhookDevex",
+        "requestBody" : {
+          "content" : {
+            "*/*" : {
+              "schema" : {
+                "type" : "string",
+                "format" : "byte"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "Evento guardado (ou repetido)"
+          },
+          "400" : {
+            "description" : "Corpo vazio ou acima de 1 MB"
+          },
+          "401" : {
+            "description" : "Assinatura inválida (só com a validação ligada)"
+          }
+        },
+        "security" : [ ]
+      }
+    },
+    "/api/v1/integracoes/whatsapp/webhook" : {
+      "get" : {
+        "tags" : [ "Webhook WhatsApp" ],
+        "summary" : "Verificação do webhook pela Meta",
+        "description" : "Handshake de inscrição do webhook na Meta: com `hub.mode=subscribe` e o verify token configurado                     (`WHATSAPP_VERIFY_TOKEN`), devolve o `hub.challenge` em texto. Qualquer outro valor, ou canal não                     configurado, recebe 403. Sem sessão de usuário.",
+        "operationId" : "verificarWebhookWhatsApp",
+        "parameters" : [ {
+          "name" : "hub.mode",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "hub.verify_token",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "hub.challenge",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Desafio devolvido em texto",
+            "content" : {
+              "text/plain" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Verify token incorreto ou canal não configurado",
+            "content" : {
+              "text/plain" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ ]
+      },
+      "post" : {
+        "tags" : [ "Webhook WhatsApp" ],
+        "summary" : "Eventos da WhatsApp Cloud API",
+        "description" : "Mensagens recebidas e situações de envio enviadas pela Meta. Sem sessão de usuário: cada evento é                     autenticado pela assinatura `X-Hub-Signature-256` (HMAC-SHA256 do corpo bruto com o App Secret,                     `sha256=<hex>`); assinatura ausente ou errada recebe 401. Depois da assinatura, só o que é do número                     e da WABA configurados é gravado na caixa de entrada antes do 200; o processamento é assíncrono e                     reentregas idênticas são descartadas pelo hash do corpo. Corpo de até 3 MB.",
+        "operationId" : "receberWebhookWhatsApp",
+        "parameters" : [ {
+          "name" : "X-Hub-Signature-256",
+          "in" : "header",
+          "description" : "sha256=<HMAC-SHA256 hexadecimal do corpo com o App Secret>",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "*/*" : {
+              "schema" : {
+                "type" : "string",
+                "format" : "byte"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "Evento aceito (gravado ou descartado sem persistir)"
+          },
+          "400" : {
+            "description" : "Corpo vazio ou acima de 3 MB"
+          },
+          "401" : {
+            "description" : "Assinatura X-Hub-Signature-256 ausente ou inválida"
+          },
+          "503" : {
+            "description" : "Canal WhatsApp não configurado"
+          }
+        },
+        "security" : [ ]
+      }
+    }
+  },
+  "components" : {
+    "schemas" : {
+      "Problema" : {
+        "type" : "object",
+        "description" : "Erro no formato Problem Details (RFC 9457) com `codigo` estável. Toda resposta 4xx/5xx da API usa este corpo (`application/problem+json`).",
+        "properties" : {
+          "type" : {
+            "type" : "string",
+            "example" : "about:blank"
+          },
+          "title" : {
+            "type" : "string",
+            "example" : "Conflict"
+          },
+          "status" : {
+            "type" : "integer",
+            "format" : "int32",
+            "example" : 409
+          },
+          "detail" : {
+            "type" : "string",
+            "description" : "Mensagem para a pessoa, em português"
+          },
+          "instance" : {
+            "type" : "string",
+            "description" : "Caminho da requisição"
+          },
+          "codigo" : {
+            "type" : "string",
+            "description" : "Código estável do erro (ex.: CONFLITO_CONCORRENTE)"
+          },
+          "campo" : {
+            "type" : "string",
+            "description" : "Campo do erro, quando houver um só"
+          },
+          "campos" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            },
+            "description" : "Campos inválidos na validação do corpo (sem ecoar os valores)"
+          }
+        },
+        "required" : [ "detail", "status" ]
+      }
+    },
+    "securitySchemes" : {
+      "sessaoCookie" : {
+        "type" : "apiKey",
+        "description" : "Sessão da API interna, aberta em POST /api/v1/auth/login. Cookie HttpOnly; expira após 30 minutos sem uso.",
+        "name" : "EMCONTA_SESSION",
+        "in" : "cookie"
+      },
+      "csrf" : {
+        "type" : "apiKey",
+        "description" : "Valor do cookie XSRF-TOKEN (GET /api/v1/auth/csrf), exigido em POST, PUT, PATCH e DELETE da API interna.",
+        "name" : "X-XSRF-TOKEN",
+        "in" : "header"
+      },
+      "bearerCliente" : {
+        "type" : "http",
+        "description" : "Token de acesso da API do cliente (10 minutos), obtido no login, no código, no convite ou no autocadastro; renove com o refresh token em POST /api/v1/cliente/auth/refresh.",
+        "scheme" : "bearer",
+        "bearerFormat" : "JWT"
+      }
+    }
+  }
+}
