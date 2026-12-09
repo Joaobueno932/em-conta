@@ -1,7 +1,11 @@
 package br.com.emconta;
 
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
@@ -10,20 +14,58 @@ import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.mysql.MySQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
-/** MySQL e Mailpit reais, nas mesmas versões do Docker Compose local. */
+/**
+ * MySQL e Mailpit reais, nas mesmas versões do Docker Compose local.
+ *
+ * <p>O MySQL é um só para a JVM de testes, e cada contexto Spring ganha um banco próprio e vazio nele. Antes, cada
+ * contexto (cada combinação distinta de {@code @SpringBootTest}, profile e propriedades) subia o próprio container,
+ * e o cache de contextos do Spring mantém todos vivos até o fim da suíte: no meio do verify havia 9 MySQL de ~450
+ * MB cada na VM do Docker (8 GB), e o contexto seguinte a ser criado ({@code OpenApiContractTests}, o único com
+ * propriedades próprias naquele ponto) esgotava o tempo de conexão com o container novo. O Mailpit (~9 MB)
+ * continua por contexto, porque os testes de e-mail leem a caixa inteira.
+ */
 @TestConfiguration(proxyBeanMethods = false)
 public class TestcontainersConfiguration {
+
+    /** Um contexto abre um pool Hikari (10 conexões) e os contextos ficam em cache: folga sobre o padrão de 151. */
+    private static final MySQLContainer MYSQL = new MySQLContainer(DockerImageName.parse("mysql:8.4.13"))
+            .withCommand(
+                    "--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci", "--max-connections=500");
+
+    private static final AtomicInteger BANCOS = new AtomicInteger();
 
     public static final String URL_PUBLICA = "http://localhost:5173";
 
     /** Chave do JWT da API do cliente nos testes (fora dos testes e do profile local, só pelo ambiente). */
     public static final String CHAVE_JWT_CLIENTE = "chave-de-teste-do-jwt-do-cliente-com-32-ou-mais";
 
-    @Bean
-    @ServiceConnection
+    /**
+     * O container compartilhado. Sem método de destruição: fechar um contexto não pode derrubar o banco dos outros;
+     * o Ryuk do Testcontainers o remove quando a JVM termina.
+     */
+    @Bean(destroyMethod = "")
     MySQLContainer mysqlContainer() {
-        return new MySQLContainer(DockerImageName.parse("mysql:8.4.13"))
-                .withCommand("--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci");
+        MYSQL.start();
+        return MYSQL;
+    }
+
+    /** Banco novo e vazio para este contexto; o Flyway do contexto o migra do zero, como num container novo. */
+    @Bean
+    DynamicPropertyRegistrar bancoDoContexto(MySQLContainer mysqlContainer) throws SQLException {
+        String banco = "contexto_" + BANCOS.incrementAndGet();
+        String raiz =
+                mysqlContainer.getJdbcUrl().replaceFirst("/" + mysqlContainer.getDatabaseName() + "(\\?|$)", "/$1");
+        try (Connection root = DriverManager.getConnection(raiz, "root", mysqlContainer.getPassword());
+                Statement sql = root.createStatement()) {
+            sql.execute("create database " + banco + " character set utf8mb4 collate utf8mb4_0900_ai_ci");
+            sql.execute("grant all on " + banco + ".* to '" + mysqlContainer.getUsername() + "'@'%'");
+        }
+        String url = raiz.replaceFirst("/(\\?|$)", "/" + banco + "$1");
+        return registry -> {
+            registry.add("spring.datasource.url", () -> url);
+            registry.add("spring.datasource.username", mysqlContainer::getUsername);
+            registry.add("spring.datasource.password", mysqlContainer::getPassword);
+        };
     }
 
     @Bean
