@@ -173,7 +173,8 @@ class InstituicoesIntegrationTests extends ApiIntegracao {
                         .optional())
                 .isEmpty();
         assertThat(jdbc.sql("select count(*) from information_schema.check_constraints"
-                                + " where constraint_name = 'usina_fazenda_ou_instituicao_ck'")
+                                + " where constraint_schema = database()"
+                                + " and constraint_name = 'usina_fazenda_ou_instituicao_ck'")
                         .query(Long.class)
                         .single())
                 .isEqualTo(1);
