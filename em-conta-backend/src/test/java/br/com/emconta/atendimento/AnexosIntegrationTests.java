@@ -852,7 +852,9 @@ class AnexosIntegrationTests extends AtendimentoIntegracao {
     @Test
     void buscaDaFilaEDoHistoricoPeloNomeDoAssociadoPfEPj() throws Exception {
         Navegador admin = administrador();
-        String marca = UUID.randomUUID().toString().substring(0, 8);
+        // Só letras: com 4 ou mais dígitos, a busca também procura no número do WhatsApp e poderia achar o
+        // contato aleatório de outro teste.
+        String marca = UUID.randomUUID().toString().replaceAll("[^a-f]", "") + "xyzw";
         long pj = criarAssociado(admin, "PJ", cnpjValido(), "Cooperativa BuscaPJ" + marca);
         long pf = criarAssociado(admin, "PF", cpfValido(), "Maria BuscaPF" + marca);
         long atendimentoPj = novoAtendimento(numeroUnico());
