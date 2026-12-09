@@ -54,6 +54,8 @@ import FaturasPage from '@/features/financeiro/faturas/FaturasPage.vue'
 import DocumentosPage from '@/features/documentos/DocumentosPage.vue'
 import EditorModeloPage from '@/features/documentos/EditorModeloPage.vue'
 import PreviaModeloPage from '@/features/documentos/PreviaModeloPage.vue'
+import ComissoesPage from '@/features/funil/ComissoesPage.vue'
+import MetasPage from '@/features/funil/MetasPage.vue'
 import OportunidadesPage from '@/features/funil/OportunidadesPage.vue'
 import VisaoGeralFunilPage from '@/features/funil/VisaoGeralFunilPage.vue'
 import EmBrevePage from '@/features/inicio/EmBrevePage.vue'
@@ -399,6 +401,19 @@ export const routes: RouteRecordRaw[] = [
         name: 'oportunidades',
         component: OportunidadesPage,
         meta: { permissao: 'funil:consultar' },
+      },
+      // Metas e comissões (M13): dados da API.
+      {
+        path: 'funil/metas',
+        name: 'metas',
+        component: MetasPage,
+        meta: { permissao: 'metas:consultar' },
+      },
+      {
+        path: 'funil/comissoes',
+        name: 'comissoes',
+        component: ComissoesPage,
+        meta: { permissao: 'comissoes:consultar' },
       },
       {
         path: 'documentos',

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import type { Barra } from './dashboard.mock'
+import type { Barra } from './dashboard-formatos'
 
 /**
  * "Volume por fila/etiqueta" (CardVolumePorFila, DA-01..03): barras de 12 px (rótulo de 84 px, valor

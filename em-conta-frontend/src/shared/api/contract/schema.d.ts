@@ -2162,6 +2162,204 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/comercial/resultado": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Contratos, recebido na 1ª cobrança, meta, rankings e comissões do mês
+         * @description Bloco "Resultado comercial" do Dashboard: contratos assinados, recebido na 1ª cobrança, meta da equipe nesse indicador, rankings por vendedor e comissões do mês.
+         *
+         *     **Permissão:** `comissoes:consultar`.
+         */
+        get: operations["obterResultadoComercial"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/comissoes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Comissões (até 1.000) com filtros de mês, vendedor e situação
+         * @description Comissões com filtros de mês, vendedor e situação, o total da lista e o percentual vigente. A comissão é uma por associado: nasce prevista na primeira cobrança emitida, é apurada sobre o principal pago (sem juros e multa) da primeira cobrança paga e guarda o percentual usado. Sem percentual cadastrado, fica prevista.
+         *
+         *     **Permissão:** `comissoes:consultar`.
+         */
+        get: operations["listarComissoes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/comissoes/aprovacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Aprova as apuradas do mês, menos as do próprio aprovador; sem pendentes, fecha o mês
+         * @description Aprova as comissões apuradas do mês, menos as do próprio aprovador, que precisam de outro administrador. Sem apurada pendente, o mês fecha: comissões e apuração das metas ficam congeladas, e mudanças posteriores viram ajuste no mês aberto seguinte.
+         *
+         *     **Permissão:** `comissoes:aprovar`.
+         */
+        post: operations["aprovarComissoes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/comissoes/exportacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * CSV das comissões do filtro
+         * @description CSV (separador ";", decimal com vírgula) das comissões do filtro, com ajustes e pagamento.
+         *
+         *     **Permissão:** `comissoes:consultar`.
+         */
+        get: operations["exportarComissoes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/comissoes/resumo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Por vendedor no mês: associados, recebido e comissão, com ajustes
+         * @description Por vendedor no mês: associados, principal recebido e comissão (com ajustes negativos; sem estornadas).
+         *
+         *     **Permissão:** `comissoes:consultar`.
+         */
+        get: operations["resumirComissoes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/comissoes/sincronizacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reprocessa as comissões a partir das cobranças; idempotente
+         * @description Reprocessa as comissões de todos os associados com cobrança. Idempotente: nunca cria uma segunda comissão para o mesmo associado. Também roda a cada pagamento confirmado e periodicamente.
+         *
+         *     **Permissão:** `comissoes:aprovar`.
+         */
+        post: operations["sincronizarComissoes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/comissoes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Comissão com o histórico
+         * @description Comissão com o histórico: prevista, apurada, aprovada, paga, estornos e ajustes.
+         *
+         *     **Permissão:** `comissoes:consultar`.
+         */
+        get: operations["obterComissao"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/comissoes/{id}/estorno": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Estorno manual com motivo; aprovada ou paga vira ajuste negativo no mês aberto
+         * @description Estorno manual com motivo. Apurada vira estornada; aprovada ou paga mantém o mês fechado e ganha um lançamento negativo no mês aberto seguinte, ligado à original. O estorno automático só ocorre quando o pagamento-base é desfeito.
+         *
+         *     **Permissão:** `comissoes:aprovar`.
+         */
+        post: operations["estornarComissao"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/comissoes/{id}/pagamento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Registra o pagamento
+         * @description Registra a data e a referência do pagamento de uma comissão aprovada (sem integração com folha).
+         *
+         *     **Permissão:** `comissoes:pagar`.
+         */
+        post: operations["registrarPagamentoComissao"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/contratos": {
         parameters: {
             query?: never;
@@ -3147,6 +3345,150 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/metas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Metas do mês
+         * @description Metas do mês (AAAA-MM), da equipe e individuais.
+         *
+         *     **Permissão:** `metas:consultar`.
+         */
+        get: operations["listarMetas"];
+        put?: never;
+        /**
+         * Cria a meta da equipe ou de uma pessoa
+         * @description Cria a meta de um indicador para a equipe ou para uma pessoa no mês. Uma por alvo, indicador e mês; mês fechado não aceita meta nova.
+         *
+         *     **Permissão:** `metas:editar`.
+         */
+        post: operations["criarMeta"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/metas/apuracao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Realizado de cada meta do mês: ao vivo, ou congelado no fechamento
+         * @description Realizado e percentual atingido de cada meta do mês, com fórmula, fonte e quando foi calculado. No mês aberto o cálculo é feito na hora; no mês fechado vale a apuração congelada no fechamento.
+         *
+         *     **Permissão:** `metas:consultar`.
+         */
+        get: operations["apurarMetas"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/metas/apuracao/exportacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * CSV da apuração das metas do mês
+         * @description CSV (separador ";", decimal com vírgula) da apuração das metas do mês.
+         *
+         *     **Permissão:** `metas:consultar`.
+         */
+        get: operations["exportarApuracaoMetas"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/metas/indicadores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Catálogo de indicadores
+         * @description Catálogo de indicadores que uma meta pode usar, com unidade (quantidade, reais ou percentual), fórmula e fonte. Só dados que já existem: contratos, funil, cobranças e atendimento.
+         *
+         *     **Permissão:** `metas:consultar`.
+         */
+        get: operations["listarIndicadoresComerciais"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/metas/indicadores/{indicador}/detalhe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Registros que compõem o total do indicador no mês, da equipe ou de uma pessoa
+         * @description Registros que compõem o total do indicador no mês (contrato, oportunidade, cobrança ou atendimento), da equipe ou de uma pessoa, para conferir o número (RN-BI-05).
+         *
+         *     **Permissão:** `metas:consultar`.
+         */
+        get: operations["detalharIndicadorComercial"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/metas/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Altera o valor-alvo
+         * @description Altera o valor-alvo de uma meta de mês aberto, com controle de versão.
+         *
+         *     **Permissão:** `metas:editar`.
+         */
+        put: operations["editarMeta"];
+        post?: never;
+        /**
+         * Exclui a meta de mês aberto
+         * @description Exclui a meta de mês aberto, com controle de versão.
+         *
+         *     **Permissão:** `metas:editar`.
+         */
+        delete: operations["excluirMeta"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4492,6 +4834,34 @@ export interface components {
         PreferenciaNotificacaoRequest: {
             ativa: boolean;
         };
+        EdicaoMetaComercial: {
+            /** Format: int64 */
+            versao: number;
+            valorAlvo: number;
+        };
+        MetaComercial: {
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            alvo: "EQUIPE" | "USUARIO";
+            /** @description Ausente na meta da equipe */
+            pessoa?: components["schemas"]["PessoaComercial"];
+            /** @enum {string} */
+            indicador: "CONTRATOS_ASSINADOS" | "OPORTUNIDADES_CONVERTIDAS" | "TAXA_CONVERSAO" | "ASSOCIADOS_ATIVADOS" | "RECEBIDO_PRIMEIRA_COBRANCA" | "VALOR_RECEBIDO" | "ATENDIMENTOS_ENCERRADOS";
+            /** @example 2026-12 */
+            competencia: string;
+            valorAlvo: number;
+            /** Format: date-time */
+            atualizadaEm: string;
+            atualizadaPor: components["schemas"]["PessoaComercial"];
+            /** Format: int64 */
+            versao: number;
+        };
+        PessoaComercial: {
+            /** Format: int64 */
+            id: number;
+            nome: string;
+        };
         EdicaoInstituicaoRequest: {
             /** Format: int64 */
             versao: number;
@@ -5402,6 +5772,20 @@ export interface components {
              */
             contratoId: number;
         };
+        NovaMetaComercial: {
+            /** @enum {string} */
+            alvo: "EQUIPE" | "USUARIO";
+            /**
+             * Format: int64
+             * @description Obrigatório na meta individual
+             */
+            usuarioId?: number;
+            /** @enum {string} */
+            indicador: "CONTRATOS_ASSINADOS" | "OPORTUNIDADES_CONVERTIDAS" | "TAXA_CONVERSAO" | "ASSOCIADOS_ATIVADOS" | "RECEBIDO_PRIMEIRA_COBRANCA" | "VALOR_RECEBIDO" | "ATENDIMENTOS_ENCERRADOS";
+            /** @example 2026-12 */
+            competencia: string;
+            valorAlvo: number;
+        };
         NovoLinkRequest: {
             /** Format: int64 */
             associadoId: number;
@@ -5732,6 +6116,86 @@ export interface components {
             signatarioId: number;
             assinou: boolean;
             motivo?: string;
+        };
+        PagamentoComissao: {
+            /** Format: int64 */
+            versao: number;
+            /** Format: date */
+            data: string;
+            referencia: string;
+        };
+        Comissao: {
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            tipo: "NORMAL" | "AJUSTE";
+            /** Format: int64 */
+            associadoId: number;
+            associadoNome: string;
+            vendedor: components["schemas"]["PessoaComercial"];
+            /** Format: int64 */
+            cobrancaId: number;
+            cobrancaCodigo: string;
+            /**
+             * Format: int64
+             * @description No ajuste: a comissão estornada
+             */
+            comissaoOrigemId?: number;
+            /** @enum {string} */
+            situacao: "PREVISTA" | "APURADA" | "APROVADA" | "PAGA" | "ESTORNADA" | "DESCARTADA";
+            /** @description Ausente enquanto prevista */
+            competencia?: string;
+            /** @description Principal pago; negativo no ajuste */
+            baseValor?: number;
+            /** Format: int32 */
+            percentual?: number;
+            valor?: number;
+            motivo?: string;
+            /** Format: date-time */
+            aprovadaEm?: string;
+            aprovadaPor?: components["schemas"]["PessoaComercial"];
+            /** Format: date */
+            pagaEm?: string;
+            pagamentoReferencia?: string;
+            /** Format: date-time */
+            criadaEm: string;
+            /** Format: int64 */
+            versao: number;
+        };
+        DetalheComissao: {
+            comissao: components["schemas"]["Comissao"];
+            eventos: components["schemas"]["EventoComissao"][];
+        };
+        EventoComissao: {
+            tipo: string;
+            detalhe?: string;
+            /** @description Ausente: o sistema */
+            autor?: components["schemas"]["PessoaComercial"];
+            /** Format: date-time */
+            ocorridoEm: string;
+        };
+        EstornoComissao: {
+            /** Format: int64 */
+            versao: number;
+            motivo: string;
+        };
+        ResultadoSincronizacao: {
+            /** Format: int32 */
+            associadosConferidos: number;
+        };
+        AprovacaoComissoes: {
+            /** @example 2026-11 */
+            competencia: string;
+        };
+        ResultadoAprovacao: {
+            /** Format: int32 */
+            aprovadas: number;
+            /**
+             * Format: int32
+             * @description Do próprio aprovador: precisam de outro administrador
+             */
+            aguardandoOutroAprovador: number;
+            mesFechado: boolean;
         };
         NovaCobrancaRequest: {
             /** Format: int64 */
@@ -6519,6 +6983,58 @@ export interface components {
             /** @description Menção e atribuição: não podem ser desligadas */
             obrigatoria: boolean;
         };
+        IndicadorComercial: {
+            /** @enum {string} */
+            codigo: "CONTRATOS_ASSINADOS" | "OPORTUNIDADES_CONVERTIDAS" | "TAXA_CONVERSAO" | "ASSOCIADOS_ATIVADOS" | "RECEBIDO_PRIMEIRA_COBRANCA" | "VALOR_RECEBIDO" | "ATENDIMENTOS_ENCERRADOS";
+            rotulo: string;
+            /** @enum {string} */
+            unidade: "QUANTIDADE" | "REAIS" | "PERCENTUAL";
+            formula: string;
+            fonte: string;
+        };
+        DetalheIndicador: {
+            indicador: components["schemas"]["IndicadorComercial"];
+            competencia: string;
+            total: number;
+            /** Format: date-time */
+            calculadoEm: string;
+            registros: components["schemas"]["RegistroIndicador"][];
+        };
+        /** @description Registro que compõe o total do indicador (RN-BI-05) */
+        RegistroIndicador: {
+            referencia: string;
+            descricao: string;
+            pessoa?: components["schemas"]["PessoaComercial"];
+            valor: number;
+            /** Format: date */
+            data?: string;
+        };
+        ApuracaoMetas: {
+            competencia: string;
+            /** @description Mês fechado: apuração congelada no fechamento */
+            fechada: boolean;
+            /** Format: date-time */
+            fechadaEm?: string;
+            metas: components["schemas"]["MetaApurada"][];
+        };
+        MetaApurada: {
+            /** Format: int64 */
+            metaId: number;
+            /** @enum {string} */
+            alvo: "EQUIPE" | "USUARIO";
+            pessoa?: components["schemas"]["PessoaComercial"];
+            /** @enum {string} */
+            indicador: "CONTRATOS_ASSINADOS" | "OPORTUNIDADES_CONVERTIDAS" | "TAXA_CONVERSAO" | "ASSOCIADOS_ATIVADOS" | "RECEBIDO_PRIMEIRA_COBRANCA" | "VALOR_RECEBIDO" | "ATENDIMENTOS_ENCERRADOS";
+            unidade: string;
+            valorAlvo: number;
+            realizado: number;
+            /** @description Realizado ÷ alvo × 100, uma casa */
+            percentualAtingido: number;
+            formula: string;
+            fonte: string;
+            /** Format: date-time */
+            calculadoEm: string;
+        };
         EventoDevex: {
             /** Format: int64 */
             id: number;
@@ -6805,6 +7321,44 @@ export interface components {
             denominacao?: string;
             /** @description Já está num contrato assinado */
             contratada: boolean;
+        };
+        ListaComissoes: {
+            itens: components["schemas"]["Comissao"][];
+            /** @description Soma dos valores apurados, aprovados e pagos da lista */
+            total: number;
+            /**
+             * Format: int32
+             * @description Percentual vigente; ausente: parâmetro sem valor, apuração bloqueada
+             */
+            percentualVigente?: number;
+        };
+        ResumoVendedor: {
+            vendedor: components["schemas"]["PessoaComercial"];
+            /** Format: int64 */
+            associados: number;
+            recebido: number;
+            comissao: number;
+        };
+        ItemRanking: {
+            pessoa: components["schemas"]["PessoaComercial"];
+            valor: number;
+        };
+        /** @description Bloco "Resultado comercial" do Dashboard */
+        ResultadoComercial: {
+            competencia: string;
+            contratos: number;
+            /** @description Recebido na 1ª cobrança */
+            recebido: number;
+            /** @description Meta da equipe em "Recebido na 1ª cobrança"; ausente: não cadastrada */
+            meta?: number;
+            rankingValor: components["schemas"]["ItemRanking"][];
+            rankingQuantidade: components["schemas"]["ItemRanking"][];
+            comissoes: components["schemas"]["ResumoVendedor"][];
+            /** Format: int32 */
+            percentualComissao?: number;
+            indicadores: components["schemas"]["IndicadorComercial"][];
+            /** Format: date-time */
+            calculadoEm: string;
         };
         PaginaCobrancas: {
             itens: components["schemas"]["CobrancaResumo"][];
@@ -13735,6 +14289,468 @@ export interface operations {
             };
         };
     };
+    obterResultadoComercial: {
+        parameters: {
+            query?: {
+                competencia?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultadoComercial"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    listarComissoes: {
+        parameters: {
+            query?: {
+                competencia?: string;
+                vendedorId?: number;
+                situacao?: "PREVISTA" | "APURADA" | "APROVADA" | "PAGA" | "ESTORNADA" | "DESCARTADA";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListaComissoes"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    aprovarComissoes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AprovacaoComissoes"];
+            };
+        };
+        responses: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description MES_FECHADO */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    exportarComissoes: {
+        parameters: {
+            query?: {
+                competencia?: string;
+                vendedorId?: number;
+                situacao?: "PREVISTA" | "APURADA" | "APROVADA" | "PAGA" | "ESTORNADA" | "DESCARTADA";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    resumirComissoes: {
+        parameters: {
+            query: {
+                competencia: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResumoVendedor"][];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    sincronizarComissoes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultadoSincronizacao"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    obterComissao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description COMISSAO_NAO_ENCONTRADA */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    estornarComissao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EstornoComissao"];
+            };
+        };
+        responses: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description COMISSAO_NAO_ENCONTRADA */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ESTORNO_INVALIDO, JA_ESTORNADA ou CONFLITO_CONCORRENTE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    registrarPagamentoComissao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PagamentoComissao"];
+            };
+        };
+        responses: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description COMISSAO_NAO_ENCONTRADA */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description PAGAMENTO_INVALIDO ou CONFLITO_CONCORRENTE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
     listarContratos: {
         parameters: {
             query?: {
@@ -16699,6 +17715,441 @@ export interface operations {
             };
         };
     };
+    listarMetas: {
+        parameters: {
+            query: {
+                competencia: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetaComercial"][];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    criarMeta: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NovaMetaComercial"];
+            };
+        };
+        responses: {
+            /** @description Criada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetaComercial"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description META_JA_CADASTRADA ou MES_FECHADO */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    apurarMetas: {
+        parameters: {
+            query: {
+                competencia: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApuracaoMetas"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    exportarApuracaoMetas: {
+        parameters: {
+            query: {
+                competencia: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    listarIndicadoresComerciais: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IndicadorComercial"][];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    detalharIndicadorComercial: {
+        parameters: {
+            query: {
+                competencia: string;
+                pessoaId?: number;
+            };
+            header?: never;
+            path: {
+                indicador: "CONTRATOS_ASSINADOS" | "OPORTUNIDADES_CONVERTIDAS" | "TAXA_CONVERSAO" | "ASSOCIADOS_ATIVADOS" | "RECEBIDO_PRIMEIRA_COBRANCA" | "VALOR_RECEBIDO" | "ATENDIMENTOS_ENCERRADOS";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetalheIndicador"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    editarMeta: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EdicaoMetaComercial"];
+            };
+        };
+        responses: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description META_NAO_ENCONTRADA */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description MES_FECHADO ou CONFLITO_CONCORRENTE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    excluirMeta: {
+        parameters: {
+            query: {
+                versao: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Excluída */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description META_NAO_ENCONTRADA */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description MES_FECHADO ou CONFLITO_CONCORRENTE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
     listarNotificacoes: {
         parameters: {
             query?: {
@@ -17508,7 +18959,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                chave: "LEMBRETE_ASSINATURA_HORAS" | "INADIMPLENCIA_DESCADASTRAMENTO_DIAS" | "PRAZO_DESCADASTRO_DIAS" | "INADIMPLENCIA_LIMITACAO_RATEIO_DIAS" | "COBRANCA_DESCONTO_PERCENTUAL" | "COBRANCA_DIA_VENCIMENTO";
+                chave: "LEMBRETE_ASSINATURA_HORAS" | "INADIMPLENCIA_DESCADASTRAMENTO_DIAS" | "PRAZO_DESCADASTRO_DIAS" | "INADIMPLENCIA_LIMITACAO_RATEIO_DIAS" | "COBRANCA_DESCONTO_PERCENTUAL" | "COBRANCA_DIA_VENCIMENTO" | "COMISSAO_PERCENTUAL";
             };
             cookie?: never;
         };
@@ -17573,7 +19024,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                chave: "LEMBRETE_ASSINATURA_HORAS" | "INADIMPLENCIA_DESCADASTRAMENTO_DIAS" | "PRAZO_DESCADASTRO_DIAS" | "INADIMPLENCIA_LIMITACAO_RATEIO_DIAS" | "COBRANCA_DESCONTO_PERCENTUAL" | "COBRANCA_DIA_VENCIMENTO";
+                chave: "LEMBRETE_ASSINATURA_HORAS" | "INADIMPLENCIA_DESCADASTRAMENTO_DIAS" | "PRAZO_DESCADASTRO_DIAS" | "INADIMPLENCIA_LIMITACAO_RATEIO_DIAS" | "COBRANCA_DESCONTO_PERCENTUAL" | "COBRANCA_DIA_VENCIMENTO" | "COMISSAO_PERCENTUAL";
             };
             cookie?: never;
         };

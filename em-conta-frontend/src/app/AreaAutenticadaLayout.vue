@@ -214,6 +214,16 @@ const SUBMENUS: Record<string, Subitem[]> = {
       para: { name: 'oportunidades' },
       ativo: (c) => c.startsWith('/funil/oportunidades'),
     },
+    {
+      rotulo: 'Metas',
+      para: { name: 'metas' },
+      ativo: (c) => c.startsWith('/funil/metas'),
+    },
+    {
+      rotulo: 'Comissões',
+      para: { name: 'comissoes' },
+      ativo: (c) => c.startsWith('/funil/comissoes'),
+    },
   ],
   associados: [
     {

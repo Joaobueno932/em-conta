@@ -59,10 +59,30 @@ const api = (permissoes = ['atendimento:consultar', 'atendimento:consultar-indic
     'GET /api/v1/atendimento/indicadores/ao-vivo': () => jsonResponse(aoVivo),
     'GET /api/v1/atendimento/indicadores/periodo': (_init, url) =>
       jsonResponse(periodo(url?.includes('setorId=1') ? 4 : 9)),
+    'GET /api/v1/comercial/resultado': () =>
+      jsonResponse({
+        competencia: '2026-12',
+        contratos: 12,
+        recebido: 2465,
+        meta: 5000,
+        rankingValor: [{ pessoa: { id: 7, nome: 'Paula Martins' }, valor: 2465 }],
+        rankingQuantidade: [{ pessoa: { id: 7, nome: 'Paula Martins' }, valor: 12 }],
+        comissoes: [
+          {
+            vendedor: { id: 7, nome: 'Paula Martins' },
+            associados: 3,
+            recebido: 2465,
+            comissao: 246.5,
+          },
+        ],
+        percentualComissao: 10,
+        indicadores: [],
+        calculadoEm: '2026-12-05T15:00:00Z',
+      }),
   })
 
 describe('Dashboard de atendimento (DA-01..DA-04)', () => {
-  it('visão geral mostra os indicadores da API; só o bloco comercial é ilustrativo (DA-01)', async () => {
+  it('visão geral mostra os indicadores da API, inclusive o resultado comercial (DA-01)', async () => {
     const { router } = await montarApp(api().fetchFn, '/atendimento/dashboard')
 
     expect(await screen.findByRole('heading', { name: 'Atendimento ao vivo' })).toBeTruthy()
@@ -70,14 +90,16 @@ describe('Dashboard de atendimento (DA-01..DA-04)', () => {
     expect(screen.getByText('01min 20s')).toBeTruthy() // 1ª resposta média de hoje
     expect(screen.getByText('11min 30s')).toBeTruthy() // duração média de hoje
     expect(screen.getByText('Sem setor')).toBeTruthy()
-    expect(screen.getAllByText('Dados ilustrativos')).toHaveLength(1)
-    expect(screen.getByText('49,3% atingido')).toBeTruthy()
+    expect(screen.queryAllByText('Dados ilustrativos')).toHaveLength(0)
+    expect(await screen.findByText('49,3% atingido')).toBeTruthy()
+    expect(screen.getAllByText('Recebido na 1ª cobrança').length).toBeGreaterThan(0)
 
     await fireEvent.click(screen.getByRole('link', { name: 'Comercial' }))
     await waitFor(() => expect(router.currentRoute.value.query.aba).toBe('comercial'))
     const tabela = await screen.findByRole('table')
     const total = within(tabela).getByRole('rowheader', { name: 'TOTAL' }).closest('tr')!
-    expect(total.textContent).toContain('R$ 2.323,52')
+    expect(total.textContent).toMatch(/R\$\s246,50/)
+    expect(total.textContent).toMatch(/R\$\s2\.465,00/)
   })
 
   it('ao vivo mostra a equipe, a maior espera e filtra a busca (DA-02)', async () => {

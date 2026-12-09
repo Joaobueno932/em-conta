@@ -36,7 +36,9 @@ import { iniciais, ROTULO_PRESENCA } from '../atendimento-api'
 import { listarCadastro } from '../classificacoes-api'
 import BarrasVolume from './BarrasVolume.vue'
 import CartaoEstatistica from './CartaoEstatistica.vue'
-import { arredondar, COMERCIAL, MES_DEMO, MESES, porcento, reais } from './dashboard.mock'
+import { obterResultadoComercial } from '@/features/funil/comercial-api'
+
+import { arredondar, MESES, mesCorrente, porcento, reais } from './dashboard-formatos'
 import {
   barras,
   chavesIndicadores,
@@ -55,8 +57,9 @@ import ListaRanking from './ListaRanking.vue'
  * Atendimento. Quatro abas na URL (?aba=): Visão geral, Ao vivo, Dados históricos e Comercial;
  * filtros de setor e período; Exportar abre o modal de exportação. Ao vivo e Dados históricos vêm
  * de GET /atendimento/indicadores (ver indicadores-api.ts para as definições de espera, 1ª resposta e
- * duração). Metas, contratos e comissões ainda não têm endpoint: o bloco Comercial segue ilustrativo
- * (dashboard.mock.ts). O filtro de instituição do protótipo não se aplica ao atendimento (decisão
+ * duração). O bloco Comercial vem de GET /comercial/resultado (M13): contratos assinados, recebido
+ * na 1ª cobrança (principal, sem juros e multa), meta da equipe nesse indicador, rankings e as
+ * comissões do mês com o percentual vigente. O filtro de instituição do protótipo não se aplica ao atendimento (decisão
  * pendente) e não aparece.
  */
 type Aba = 'visao-geral' | 'ao-vivo' | 'historico' | 'comercial'
@@ -111,8 +114,9 @@ const setores = useQuery({
 const padrao = periodoPadrao()
 const de = ref(padrao.de)
 const ate = ref(padrao.ate)
-const mes = ref(MES_DEMO.mes)
-const ano = ref(MES_DEMO.ano)
+const AGORA = mesCorrente()
+const mes = ref(AGORA.mes)
+const ano = ref(AGORA.ano)
 const periodoAberto = ref(false)
 const mesAberto = ref(false)
 const mesCardAberto = ref(false)
@@ -120,8 +124,7 @@ const paraTela = (iso: string) => (iso ? iso.split('-').reverse().join('/') : '�
 const rotuloPeriodo = computed(() => `${paraTela(de.value)} – ${paraTela(ate.value)}`)
 const rotuloMes = computed(() => `${MESES[mes.value]} ${ano.value}`)
 const mesCurto = computed(() => `${MESES[mes.value]!.slice(0, 3).toLowerCase()}/${ano.value}`)
-const mesFuturo = (m: number) =>
-  ano.value > MES_DEMO.ano || (ano.value === MES_DEMO.ano && m > MES_DEMO.mes)
+const mesFuturo = (m: number) => ano.value > AGORA.ano || (ano.value === AGORA.ano && m > AGORA.mes)
 function escolherMes(m: number, fechar: () => void) {
   mes.value = m
   fechar()
@@ -129,8 +132,8 @@ function escolherMes(m: number, fechar: () => void) {
 function limparPeriodo() {
   de.value = padrao.de
   ate.value = padrao.ate
-  mes.value = MES_DEMO.mes
-  ano.value = MES_DEMO.ano
+  mes.value = AGORA.mes
+  ano.value = AGORA.ano
 }
 const nomeSetor = computed(
   () => setores.data.value?.itens.find((s) => s.id === setor.value)?.nome ?? null,
@@ -227,19 +230,68 @@ const registrosExportacao = computed<Record<Aba, number>>(() => ({
   'visao-geral': (vivo.value?.emEspera ?? 0) + (vivo.value?.emAndamento ?? 0),
   'ao-vivo': (vivo.value?.emEspera ?? 0) + (vivo.value?.emAndamento ?? 0),
   historico: hist.value?.finalizados ?? 0,
-  comercial: COMERCIAL.contratos,
+  comercial: comercial.value.contratos,
 }))
 
-const falta = arredondar(COMERCIAL.meta - COMERCIAL.valor)
-const atingido = porcento(COMERCIAL.valor, COMERCIAL.meta)
-const comissoes = COMERCIAL.comissoes.map((c) => ({
-  ...c,
-  comissao: arredondar(c.recebido * COMERCIAL.taxaComissao),
-}))
-const totalComissoes = arredondar(comissoes.reduce((s, c) => s + c.comissao, 0))
-const totalRecebido = arredondar(comissoes.reduce((s, c) => s + c.recebido, 0))
-const totalAssociados = comissoes.reduce((s, c) => s + c.associados, 0)
-const totalQuantidade = COMERCIAL.rankingQuantidade.reduce((s, r) => s + r.valor, 0)
+// ------------------------------------------------------------------ comercial (M13)
+const competencia = computed(() => `${ano.value}-${String(mes.value + 1).padStart(2, '0')}`)
+const resultado = useQuery({
+  queryKey: computed(() => ['comercial', 'resultado', competencia.value]),
+  queryFn: () => obterResultadoComercial(http, competencia.value),
+  placeholderData: keepPreviousData,
+})
+const comercial = computed(() => {
+  const r = resultado.data.value
+  return {
+    contratos: r?.contratos ?? 0,
+    valor: r?.recebido ?? 0,
+    meta: r?.meta ?? null,
+    percentual: r?.percentualComissao ?? null,
+    rankingValor: (r?.rankingValor ?? []).map((x) => ({ nome: x.pessoa.nome, valor: x.valor })),
+    rankingQuantidade: (r?.rankingQuantidade ?? []).map((x) => ({
+      nome: x.pessoa.nome,
+      valor: x.valor,
+    })),
+  }
+})
+const reaisOu = (v: number | null) => (v == null ? '—' : reais(v))
+const falta = computed(() =>
+  comercial.value.meta == null
+    ? null
+    : arredondar(Math.max(0, comercial.value.meta - comercial.value.valor)),
+)
+const atingido = computed(() =>
+  comercial.value.meta ? porcento(comercial.value.valor, comercial.value.meta) : '—',
+)
+const larguraMeta = computed(() =>
+  comercial.value.meta
+    ? `${Math.min(100, (comercial.value.valor / comercial.value.meta) * 100)}%`
+    : '0%',
+)
+const faltaDaMeta = computed(() =>
+  comercial.value.meta ? `${porcento(falta.value ?? 0, comercial.value.meta)} da meta` : 'sem meta',
+)
+const rotuloPercentual = computed(() =>
+  comercial.value.percentual == null ? 'percentual não definido' : `${comercial.value.percentual}%`,
+)
+const comissoes = computed(() =>
+  (resultado.data.value?.comissoes ?? []).map((c) => ({
+    nome: c.vendedor.nome,
+    associados: c.associados,
+    recebido: c.recebido,
+    comissao: c.comissao,
+  })),
+)
+const totalComissoes = computed(() =>
+  arredondar(comissoes.value.reduce((s, c) => s + c.comissao, 0)),
+)
+const totalRecebido = computed(() =>
+  arredondar(comissoes.value.reduce((s, c) => s + c.recebido, 0)),
+)
+const totalAssociados = computed(() => comissoes.value.reduce((s, c) => s + c.associados, 0))
+const totalQuantidade = computed(() =>
+  comercial.value.rankingQuantidade.reduce((s, r) => s + r.valor, 0),
+)
 </script>
 
 <template>
@@ -438,7 +490,6 @@ const totalQuantidade = COMERCIAL.rankingQuantidade.reduce((s, r) => s + r.valor
       <section class="cartao-dash" aria-labelledby="t-comercial">
         <div class="titulo-cartao">
           <h2 id="t-comercial">Resultado comercial</h2>
-          <span class="dados-ilustrativos">Dados ilustrativos</span>
           <PainelFlutuante
             v-model:aberto="mesCardAberto"
             rotulo="Mês do resultado comercial"
@@ -479,59 +530,59 @@ const totalQuantidade = COMERCIAL.rankingQuantidade.reduce((s, r) => s + r.valor
           <CartaoEstatistica
             :icone="arquivo24"
             rotulo="Contratos assinados"
-            :valor="COMERCIAL.contratos"
+            :valor="comercial.contratos"
             detalhe="no mês"
           />
           <CartaoEstatistica
             :icone="moeda24"
-            rotulo="Valor em contratos"
-            :valor="reais(COMERCIAL.valor)"
-            detalhe="Base: fatura de locação"
+            rotulo="Recebido na 1ª cobrança"
+            :valor="reais(comercial.valor)"
+            detalhe="Principal, sem juros e multa"
           />
           <CartaoEstatistica
             :icone="alvo24"
             rotulo="Meta do mês"
-            :valor="reais(COMERCIAL.meta)"
-            detalhe="definida no sistema"
+            :valor="reaisOu(comercial.meta)"
+            :detalhe="comercial.meta == null ? 'não cadastrada' : 'Meta da equipe'"
           />
           <CartaoEstatistica
             :icone="tendencia24"
             rotulo="Falta para a meta"
-            :valor="reais(falta)"
-            :detalhe="`${porcento(falta, COMERCIAL.meta)} da meta`"
+            :valor="reaisOu(falta)"
+            :detalhe="faltaDaMeta"
           />
         </div>
         <div class="cartao-interno meta">
           <div class="meta-linha">
             <h3>Meta de {{ MESES[mes] }}</h3>
             <span class="trilha-meta" aria-hidden="true">
-              <span :style="{ width: atingido.replace(',', '.') }" />
+              <span :style="{ width: larguraMeta }" />
             </span>
             <strong>{{ atingido }} atingido</strong>
           </div>
           <div class="legenda">
             <span
               ><img :src="ponto12" alt="" /> <span class="nota">Realizado</span>
-              {{ reais(COMERCIAL.valor) }}</span
+              {{ reais(comercial.valor) }}</span
             >
             <span
               ><img :src="ponto12Cinza" alt="" /> <span class="nota">Restante</span>
-              {{ reais(falta) }}</span
+              {{ reaisOu(falta) }}</span
             >
           </div>
         </div>
         <div class="linha">
           <ListaRanking
-            titulo="Ranking por valor de contratos"
-            :subtitulo="`Participação no valor de ${mesCurto} — total ${reais(COMERCIAL.valor)}`"
-            :itens="COMERCIAL.rankingValor"
+            titulo="Ranking por recebido na 1ª cobrança"
+            :subtitulo="`Participação no recebido de ${mesCurto} — total ${reais(comercial.valor)}`"
+            :itens="comercial.rankingValor"
             :formatar="reais"
             :largura-valor="86"
           />
           <ListaRanking
             titulo="Ranking por quantidade de contratos"
             :subtitulo="`Participação em contratos de ${mesCurto} — total ${totalQuantidade}`"
-            :itens="COMERCIAL.rankingQuantidade"
+            :itens="comercial.rankingQuantidade"
             :formatar="String"
             :largura-valor="30"
           />
@@ -545,14 +596,16 @@ const totalQuantidade = COMERCIAL.rankingQuantidade.reduce((s, r) => s + r.valor
               <strong>{{ reais(totalComissoes) }}</strong>
             </span>
           </div>
-          <p class="nota">12% sobre a primeira fatura recebida no mês</p>
+          <p class="nota">
+            {{ rotuloPercentual }} sobre o recebido na 1ª cobrança paga, no mês da baixa
+          </p>
           <table class="tabela-dash">
             <thead>
               <tr>
                 <th scope="col">Vendedor</th>
                 <th scope="col">Associados</th>
-                <th scope="col">Recebido na 1ª fatura</th>
-                <th scope="col">Comissão (12%)</th>
+                <th scope="col">Recebido na 1ª cobrança</th>
+                <th scope="col">Comissão ({{ rotuloPercentual }})</th>
               </tr>
             </thead>
             <tbody>
@@ -847,7 +900,6 @@ const totalQuantidade = COMERCIAL.rankingQuantidade.reduce((s, r) => s + r.valor
       <section class="cartao-dash" aria-labelledby="t-vendas">
         <div class="titulo-cartao">
           <h2 id="t-vendas">Gestão de vendas</h2>
-          <span class="dados-ilustrativos">Dados ilustrativos</span>
           <span class="nota">{{ atualizadoEm }}</span>
           <button type="button" class="icone-acao" aria-label="Atualizar dados" @click="atualizar">
             <img :src="atualizar17" alt="" width="17" height="17" />
@@ -859,52 +911,52 @@ const totalQuantidade = COMERCIAL.rankingQuantidade.reduce((s, r) => s + r.valor
           <CartaoEstatistica
             :icone="arquivo24"
             rotulo="Contratos assinados"
-            :valor="COMERCIAL.contratos"
+            :valor="comercial.contratos"
             detalhe="no mês"
           />
           <CartaoEstatistica
             :icone="moeda24"
-            rotulo="Valor em contratos"
-            :valor="reais(COMERCIAL.valor)"
-            detalhe="Base: fatura de locação"
+            rotulo="Recebido na 1ª cobrança"
+            :valor="reais(comercial.valor)"
+            detalhe="Principal, sem juros e multa"
           />
           <CartaoEstatistica
             :icone="alvo24"
             rotulo="Meta do mês"
-            :valor="reais(COMERCIAL.meta)"
+            :valor="reaisOu(comercial.meta)"
             detalhe="Meta da equipe"
           />
           <CartaoEstatistica
             :icone="tendencia24"
             rotulo="Falta para a meta"
-            :valor="reais(falta)"
-            :detalhe="`${porcento(falta, COMERCIAL.meta)} da meta`"
+            :valor="reaisOu(falta)"
+            :detalhe="faltaDaMeta"
           />
         </div>
         <div class="cartao-interno meta">
           <div class="meta-linha">
             <h3>Meta de {{ MESES[mes]!.toLowerCase() }}</h3>
             <span class="trilha-meta" aria-hidden="true">
-              <span :style="{ width: atingido.replace(',', '.') }" />
+              <span :style="{ width: larguraMeta }" />
             </span>
             <strong>{{ atingido }} atingido</strong>
           </div>
           <div class="legenda">
             <span
               ><img :src="ponto12" alt="" /> <span class="nota">Realizado</span>
-              {{ reais(COMERCIAL.valor) }}</span
+              {{ reais(comercial.valor) }}</span
             >
             <span
               ><img :src="ponto12Cinza" alt="" /> <span class="nota">Restante</span>
-              {{ reais(falta) }}</span
+              {{ reaisOu(falta) }}</span
             >
           </div>
         </div>
         <div class="linha">
           <ListaRanking
-            titulo="Ranking por valor de contratos"
-            :subtitulo="`Total  ${reais(COMERCIAL.valor)}`"
-            :itens="COMERCIAL.rankingValor"
+            titulo="Ranking por recebido na 1ª cobrança"
+            :subtitulo="`Total  ${reais(comercial.valor)}`"
+            :itens="comercial.rankingValor"
             :formatar="reais"
             :largura-valor="86"
             avatar
@@ -912,7 +964,7 @@ const totalQuantidade = COMERCIAL.rankingQuantidade.reduce((s, r) => s + r.valor
           <ListaRanking
             titulo="Ranking por quantidade de contratos"
             :subtitulo="`Total  ${totalQuantidade}`"
-            :itens="COMERCIAL.rankingQuantidade"
+            :itens="comercial.rankingQuantidade"
             :formatar="String"
             :largura-valor="30"
             avatar
@@ -928,14 +980,16 @@ const totalQuantidade = COMERCIAL.rankingQuantidade.reduce((s, r) => s + r.valor
             <strong>{{ reais(totalComissoes) }}</strong>
           </span>
         </div>
-        <p class="nota">12% sobre o valor recebido da primeira fatura no mês.</p>
+        <p class="nota">
+          {{ rotuloPercentual }} sobre o recebido na 1ª cobrança paga (principal), no mês da baixa.
+        </p>
         <table class="tabela-dash">
           <thead>
             <tr>
               <th scope="col">Vendedor</th>
               <th scope="col">Associados</th>
-              <th scope="col">Recebido na 1ª fatura</th>
-              <th scope="col">Comissão (12%)</th>
+              <th scope="col">Recebido na 1ª cobrança</th>
+              <th scope="col">Comissão ({{ rotuloPercentual }})</th>
             </tr>
           </thead>
           <tbody>

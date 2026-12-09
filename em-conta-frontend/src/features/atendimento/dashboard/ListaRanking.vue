@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 
 import { iniciais } from '../atendimento-api'
-import { porcento } from './dashboard.mock'
+import { porcento } from './dashboard-formatos'
 
 /**
  * "Ranking por valor/quantidade de contratos" (DA-01 e DA-04): posição (ou avatar de 28 px, no

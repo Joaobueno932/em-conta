@@ -60,6 +60,10 @@
       "description": "Links Pix (renegociação e avulso) na Solução 360"
     },
     {
+      "name": "Metas e comissões",
+      "description": "Metas por indicador, apuração, comissões e resultado comercial"
+    },
+    {
       "name": "Notificações",
       "description": "Avisos no sistema (sino)"
     },
@@ -10031,6 +10035,734 @@
         ]
       }
     },
+    "/api/v1/comercial/resultado": {
+      "get": {
+        "tags": [
+          "Metas e comissões"
+        ],
+        "summary": "Contratos, recebido na 1ª cobrança, meta, rankings e comissões do mês",
+        "description": "Bloco \"Resultado comercial\" do Dashboard: contratos assinados, recebido na 1ª cobrança, meta da equipe nesse indicador, rankings por vendedor e comissões do mês.\n\n**Permissão:** `comissoes:consultar`.",
+        "operationId": "obterResultadoComercial",
+        "parameters": [
+          {
+            "name": "competencia",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 7,
+              "minLength": 7
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultadoComercial"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO: sem a permissão exigida",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessaoCookie": []
+          }
+        ],
+        "x-acesso": "PERMISSAO",
+        "x-permissao": [
+          "comissoes:consultar"
+        ]
+      }
+    },
+    "/api/v1/comissoes": {
+      "get": {
+        "tags": [
+          "Metas e comissões"
+        ],
+        "summary": "Comissões (até 1.000) com filtros de mês, vendedor e situação",
+        "description": "Comissões com filtros de mês, vendedor e situação, o total da lista e o percentual vigente. A comissão é uma por associado: nasce prevista na primeira cobrança emitida, é apurada sobre o principal pago (sem juros e multa) da primeira cobrança paga e guarda o percentual usado. Sem percentual cadastrado, fica prevista.\n\n**Permissão:** `comissoes:consultar`.",
+        "operationId": "listarComissoes",
+        "parameters": [
+          {
+            "name": "competencia",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 7,
+              "minLength": 7
+            }
+          },
+          {
+            "name": "vendedorId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "situacao",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PREVISTA",
+                "APURADA",
+                "APROVADA",
+                "PAGA",
+                "ESTORNADA",
+                "DESCARTADA"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListaComissoes"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO: sem a permissão exigida",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessaoCookie": []
+          }
+        ],
+        "x-acesso": "PERMISSAO",
+        "x-permissao": [
+          "comissoes:consultar"
+        ]
+      }
+    },
+    "/api/v1/comissoes/aprovacao": {
+      "post": {
+        "tags": [
+          "Metas e comissões"
+        ],
+        "summary": "Aprova as apuradas do mês, menos as do próprio aprovador; sem pendentes, fecha o mês",
+        "description": "Aprova as comissões apuradas do mês, menos as do próprio aprovador, que precisam de outro administrador. Sem apurada pendente, o mês fecha: comissões e apuração das metas ficam congeladas, e mudanças posteriores viram ajuste no mês aberto seguinte.\n\n**Permissão:** `comissoes:aprovar`.",
+        "operationId": "aprovarComissoes",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AprovacaoComissoes"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "MES_FECHADO",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessaoCookie": [],
+            "csrf": []
+          }
+        ],
+        "x-acesso": "PERMISSAO",
+        "x-permissao": [
+          "comissoes:aprovar"
+        ]
+      }
+    },
+    "/api/v1/comissoes/exportacao": {
+      "get": {
+        "tags": [
+          "Metas e comissões"
+        ],
+        "summary": "CSV das comissões do filtro",
+        "description": "CSV (separador \";\", decimal com vírgula) das comissões do filtro, com ajustes e pagamento.\n\n**Permissão:** `comissoes:consultar`.",
+        "operationId": "exportarComissoes",
+        "parameters": [
+          {
+            "name": "competencia",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 7,
+              "minLength": 7
+            }
+          },
+          {
+            "name": "vendedorId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "situacao",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PREVISTA",
+                "APURADA",
+                "APROVADA",
+                "PAGA",
+                "ESTORNADA",
+                "DESCARTADA"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO: sem a permissão exigida",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessaoCookie": []
+          }
+        ],
+        "x-acesso": "PERMISSAO",
+        "x-permissao": [
+          "comissoes:consultar"
+        ]
+      }
+    },
+    "/api/v1/comissoes/resumo": {
+      "get": {
+        "tags": [
+          "Metas e comissões"
+        ],
+        "summary": "Por vendedor no mês: associados, recebido e comissão, com ajustes",
+        "description": "Por vendedor no mês: associados, principal recebido e comissão (com ajustes negativos; sem estornadas).\n\n**Permissão:** `comissoes:consultar`.",
+        "operationId": "resumirComissoes",
+        "parameters": [
+          {
+            "name": "competencia",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 7,
+              "minLength": 7
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ResumoVendedor"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO: sem a permissão exigida",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessaoCookie": []
+          }
+        ],
+        "x-acesso": "PERMISSAO",
+        "x-permissao": [
+          "comissoes:consultar"
+        ]
+      }
+    },
+    "/api/v1/comissoes/sincronizacao": {
+      "post": {
+        "tags": [
+          "Metas e comissões"
+        ],
+        "summary": "Reprocessa as comissões a partir das cobranças; idempotente",
+        "description": "Reprocessa as comissões de todos os associados com cobrança. Idempotente: nunca cria uma segunda comissão para o mesmo associado. Também roda a cada pagamento confirmado e periodicamente.\n\n**Permissão:** `comissoes:aprovar`.",
+        "operationId": "sincronizarComissoes",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultadoSincronizacao"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessaoCookie": [],
+            "csrf": []
+          }
+        ],
+        "x-acesso": "PERMISSAO",
+        "x-permissao": [
+          "comissoes:aprovar"
+        ]
+      }
+    },
+    "/api/v1/comissoes/{id}": {
+      "get": {
+        "tags": [
+          "Metas e comissões"
+        ],
+        "summary": "Comissão com o histórico",
+        "description": "Comissão com o histórico: prevista, apurada, aprovada, paga, estornos e ajustes.\n\n**Permissão:** `comissoes:consultar`.",
+        "operationId": "obterComissao",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO: sem a permissão exigida",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "COMISSAO_NAO_ENCONTRADA",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessaoCookie": []
+          }
+        ],
+        "x-acesso": "PERMISSAO",
+        "x-permissao": [
+          "comissoes:consultar"
+        ]
+      }
+    },
+    "/api/v1/comissoes/{id}/estorno": {
+      "post": {
+        "tags": [
+          "Metas e comissões"
+        ],
+        "summary": "Estorno manual com motivo; aprovada ou paga vira ajuste negativo no mês aberto",
+        "description": "Estorno manual com motivo. Apurada vira estornada; aprovada ou paga mantém o mês fechado e ganha um lançamento negativo no mês aberto seguinte, ligado à original. O estorno automático só ocorre quando o pagamento-base é desfeito.\n\n**Permissão:** `comissoes:aprovar`.",
+        "operationId": "estornarComissao",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EstornoComissao"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "COMISSAO_NAO_ENCONTRADA",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ESTORNO_INVALIDO, JA_ESTORNADA ou CONFLITO_CONCORRENTE",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessaoCookie": [],
+            "csrf": []
+          }
+        ],
+        "x-acesso": "PERMISSAO",
+        "x-permissao": [
+          "comissoes:aprovar"
+        ]
+      }
+    },
+    "/api/v1/comissoes/{id}/pagamento": {
+      "post": {
+        "tags": [
+          "Metas e comissões"
+        ],
+        "summary": "Registra o pagamento",
+        "description": "Registra a data e a referência do pagamento de uma comissão aprovada (sem integração com folha).\n\n**Permissão:** `comissoes:pagar`.",
+        "operationId": "registrarPagamentoComissao",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PagamentoComissao"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "COMISSAO_NAO_ENCONTRADA",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PAGAMENTO_INVALIDO ou CONFLITO_CONCORRENTE",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessaoCookie": [],
+            "csrf": []
+          }
+        ],
+        "x-acesso": "PERMISSAO",
+        "x-permissao": [
+          "comissoes:pagar"
+        ]
+      }
+    },
     "/api/v1/contratos": {
       "get": {
         "tags": [
@@ -14743,6 +15475,658 @@
         ]
       }
     },
+    "/api/v1/metas": {
+      "get": {
+        "tags": [
+          "Metas e comissões"
+        ],
+        "summary": "Metas do mês",
+        "description": "Metas do mês (AAAA-MM), da equipe e individuais.\n\n**Permissão:** `metas:consultar`.",
+        "operationId": "listarMetas",
+        "parameters": [
+          {
+            "name": "competencia",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 7,
+              "minLength": 7
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MetaComercial"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO: sem a permissão exigida",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessaoCookie": []
+          }
+        ],
+        "x-acesso": "PERMISSAO",
+        "x-permissao": [
+          "metas:consultar"
+        ]
+      },
+      "post": {
+        "tags": [
+          "Metas e comissões"
+        ],
+        "summary": "Cria a meta da equipe ou de uma pessoa",
+        "description": "Cria a meta de um indicador para a equipe ou para uma pessoa no mês. Uma por alvo, indicador e mês; mês fechado não aceita meta nova.\n\n**Permissão:** `metas:editar`.",
+        "operationId": "criarMeta",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NovaMetaComercial"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Criada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetaComercial"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "META_JA_CADASTRADA ou MES_FECHADO",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessaoCookie": [],
+            "csrf": []
+          }
+        ],
+        "x-acesso": "PERMISSAO",
+        "x-permissao": [
+          "metas:editar"
+        ]
+      }
+    },
+    "/api/v1/metas/apuracao": {
+      "get": {
+        "tags": [
+          "Metas e comissões"
+        ],
+        "summary": "Realizado de cada meta do mês: ao vivo, ou congelado no fechamento",
+        "description": "Realizado e percentual atingido de cada meta do mês, com fórmula, fonte e quando foi calculado. No mês aberto o cálculo é feito na hora; no mês fechado vale a apuração congelada no fechamento.\n\n**Permissão:** `metas:consultar`.",
+        "operationId": "apurarMetas",
+        "parameters": [
+          {
+            "name": "competencia",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 7,
+              "minLength": 7
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApuracaoMetas"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO: sem a permissão exigida",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessaoCookie": []
+          }
+        ],
+        "x-acesso": "PERMISSAO",
+        "x-permissao": [
+          "metas:consultar"
+        ]
+      }
+    },
+    "/api/v1/metas/apuracao/exportacao": {
+      "get": {
+        "tags": [
+          "Metas e comissões"
+        ],
+        "summary": "CSV da apuração das metas do mês",
+        "description": "CSV (separador \";\", decimal com vírgula) da apuração das metas do mês.\n\n**Permissão:** `metas:consultar`.",
+        "operationId": "exportarApuracaoMetas",
+        "parameters": [
+          {
+            "name": "competencia",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 7,
+              "minLength": 7
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO: sem a permissão exigida",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessaoCookie": []
+          }
+        ],
+        "x-acesso": "PERMISSAO",
+        "x-permissao": [
+          "metas:consultar"
+        ]
+      }
+    },
+    "/api/v1/metas/indicadores": {
+      "get": {
+        "tags": [
+          "Metas e comissões"
+        ],
+        "summary": "Catálogo de indicadores",
+        "description": "Catálogo de indicadores que uma meta pode usar, com unidade (quantidade, reais ou percentual), fórmula e fonte. Só dados que já existem: contratos, funil, cobranças e atendimento.\n\n**Permissão:** `metas:consultar`.",
+        "operationId": "listarIndicadoresComerciais",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/IndicadorComercial"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO: sem a permissão exigida",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessaoCookie": []
+          }
+        ],
+        "x-acesso": "PERMISSAO",
+        "x-permissao": [
+          "metas:consultar"
+        ]
+      }
+    },
+    "/api/v1/metas/indicadores/{indicador}/detalhe": {
+      "get": {
+        "tags": [
+          "Metas e comissões"
+        ],
+        "summary": "Registros que compõem o total do indicador no mês, da equipe ou de uma pessoa",
+        "description": "Registros que compõem o total do indicador no mês (contrato, oportunidade, cobrança ou atendimento), da equipe ou de uma pessoa, para conferir o número (RN-BI-05).\n\n**Permissão:** `metas:consultar`.",
+        "operationId": "detalharIndicadorComercial",
+        "parameters": [
+          {
+            "name": "indicador",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "CONTRATOS_ASSINADOS",
+                "OPORTUNIDADES_CONVERTIDAS",
+                "TAXA_CONVERSAO",
+                "ASSOCIADOS_ATIVADOS",
+                "RECEBIDO_PRIMEIRA_COBRANCA",
+                "VALOR_RECEBIDO",
+                "ATENDIMENTOS_ENCERRADOS"
+              ]
+            }
+          },
+          {
+            "name": "competencia",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 7,
+              "minLength": 7
+            }
+          },
+          {
+            "name": "pessoaId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetalheIndicador"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO: sem a permissão exigida",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso do caminho inexistente (o `codigo` diz qual)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessaoCookie": []
+          }
+        ],
+        "x-acesso": "PERMISSAO",
+        "x-permissao": [
+          "metas:consultar"
+        ]
+      }
+    },
+    "/api/v1/metas/{id}": {
+      "put": {
+        "tags": [
+          "Metas e comissões"
+        ],
+        "summary": "Altera o valor-alvo",
+        "description": "Altera o valor-alvo de uma meta de mês aberto, com controle de versão.\n\n**Permissão:** `metas:editar`.",
+        "operationId": "editarMeta",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EdicaoMetaComercial"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "META_NAO_ENCONTRADA",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "MES_FECHADO ou CONFLITO_CONCORRENTE",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessaoCookie": [],
+            "csrf": []
+          }
+        ],
+        "x-acesso": "PERMISSAO",
+        "x-permissao": [
+          "metas:editar"
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Metas e comissões"
+        ],
+        "summary": "Exclui a meta de mês aberto",
+        "description": "Exclui a meta de mês aberto, com controle de versão.\n\n**Permissão:** `metas:editar`.",
+        "operationId": "excluirMeta",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "versao",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Excluída"
+          },
+          "400": {
+            "description": "DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "META_NAO_ENCONTRADA",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "MES_FECHADO ou CONFLITO_CONCORRENTE",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessaoCookie": [],
+            "csrf": []
+          }
+        ],
+        "x-acesso": "PERMISSAO",
+        "x-permissao": [
+          "metas:editar"
+        ]
+      }
+    },
     "/api/v1/notificacoes": {
       "get": {
         "tags": [
@@ -16003,7 +17387,8 @@
                 "PRAZO_DESCADASTRO_DIAS",
                 "INADIMPLENCIA_LIMITACAO_RATEIO_DIAS",
                 "COBRANCA_DESCONTO_PERCENTUAL",
-                "COBRANCA_DIA_VENCIMENTO"
+                "COBRANCA_DIA_VENCIMENTO",
+                "COMISSAO_PERCENTUAL"
               ]
             }
           }
@@ -16103,7 +17488,8 @@
                 "PRAZO_DESCADASTRO_DIAS",
                 "INADIMPLENCIA_LIMITACAO_RATEIO_DIAS",
                 "COBRANCA_DESCONTO_PERCENTUAL",
-                "COBRANCA_DIA_VENCIMENTO"
+                "COBRANCA_DIA_VENCIMENTO",
+                "COMISSAO_PERCENTUAL"
               ]
             }
           },
@@ -20428,6 +21814,98 @@
           "ativa"
         ]
       },
+      "EdicaoMetaComercial": {
+        "type": "object",
+        "properties": {
+          "versao": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "valorAlvo": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "valorAlvo",
+          "versao"
+        ]
+      },
+      "MetaComercial": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "alvo": {
+            "type": "string",
+            "enum": [
+              "EQUIPE",
+              "USUARIO"
+            ]
+          },
+          "pessoa": {
+            "$ref": "#/components/schemas/PessoaComercial",
+            "description": "Ausente na meta da equipe"
+          },
+          "indicador": {
+            "type": "string",
+            "enum": [
+              "CONTRATOS_ASSINADOS",
+              "OPORTUNIDADES_CONVERTIDAS",
+              "TAXA_CONVERSAO",
+              "ASSOCIADOS_ATIVADOS",
+              "RECEBIDO_PRIMEIRA_COBRANCA",
+              "VALOR_RECEBIDO",
+              "ATENDIMENTOS_ENCERRADOS"
+            ]
+          },
+          "competencia": {
+            "type": "string",
+            "example": "2026-12"
+          },
+          "valorAlvo": {
+            "type": "number"
+          },
+          "atualizadaEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "atualizadaPor": {
+            "$ref": "#/components/schemas/PessoaComercial"
+          },
+          "versao": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "alvo",
+          "atualizadaEm",
+          "atualizadaPor",
+          "competencia",
+          "id",
+          "indicador",
+          "valorAlvo",
+          "versao"
+        ]
+      },
+      "PessoaComercial": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nome": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "nome"
+        ]
+      },
       "EdicaoInstituicaoRequest": {
         "type": "object",
         "properties": {
@@ -23079,6 +24557,50 @@
           "versao"
         ]
       },
+      "NovaMetaComercial": {
+        "type": "object",
+        "properties": {
+          "alvo": {
+            "type": "string",
+            "enum": [
+              "EQUIPE",
+              "USUARIO"
+            ]
+          },
+          "usuarioId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Obrigatório na meta individual"
+          },
+          "indicador": {
+            "type": "string",
+            "enum": [
+              "CONTRATOS_ASSINADOS",
+              "OPORTUNIDADES_CONVERTIDAS",
+              "TAXA_CONVERSAO",
+              "ASSOCIADOS_ATIVADOS",
+              "RECEBIDO_PRIMEIRA_COBRANCA",
+              "VALOR_RECEBIDO",
+              "ATENDIMENTOS_ENCERRADOS"
+            ]
+          },
+          "competencia": {
+            "type": "string",
+            "example": "2026-12",
+            "maxLength": 7,
+            "minLength": 7
+          },
+          "valorAlvo": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "alvo",
+          "competencia",
+          "indicador",
+          "valorAlvo"
+        ]
+      },
       "NovoLinkRequest": {
         "type": "object",
         "properties": {
@@ -24075,6 +25597,237 @@
         "required": [
           "assinou",
           "signatarioId"
+        ]
+      },
+      "PagamentoComissao": {
+        "type": "object",
+        "properties": {
+          "versao": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "data": {
+            "type": "string",
+            "format": "date"
+          },
+          "referencia": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "data",
+          "referencia",
+          "versao"
+        ]
+      },
+      "Comissao": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "NORMAL",
+              "AJUSTE"
+            ]
+          },
+          "associadoId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "associadoNome": {
+            "type": "string"
+          },
+          "vendedor": {
+            "$ref": "#/components/schemas/PessoaComercial"
+          },
+          "cobrancaId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "cobrancaCodigo": {
+            "type": "string"
+          },
+          "comissaoOrigemId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "No ajuste: a comissão estornada"
+          },
+          "situacao": {
+            "type": "string",
+            "enum": [
+              "PREVISTA",
+              "APURADA",
+              "APROVADA",
+              "PAGA",
+              "ESTORNADA",
+              "DESCARTADA"
+            ]
+          },
+          "competencia": {
+            "type": "string",
+            "description": "Ausente enquanto prevista"
+          },
+          "baseValor": {
+            "type": "number",
+            "description": "Principal pago; negativo no ajuste"
+          },
+          "percentual": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "valor": {
+            "type": "number"
+          },
+          "motivo": {
+            "type": "string"
+          },
+          "aprovadaEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "aprovadaPor": {
+            "$ref": "#/components/schemas/PessoaComercial"
+          },
+          "pagaEm": {
+            "type": "string",
+            "format": "date"
+          },
+          "pagamentoReferencia": {
+            "type": "string"
+          },
+          "criadaEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "versao": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "associadoId",
+          "associadoNome",
+          "cobrancaCodigo",
+          "cobrancaId",
+          "criadaEm",
+          "id",
+          "situacao",
+          "tipo",
+          "vendedor",
+          "versao"
+        ]
+      },
+      "DetalheComissao": {
+        "type": "object",
+        "properties": {
+          "comissao": {
+            "$ref": "#/components/schemas/Comissao"
+          },
+          "eventos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EventoComissao"
+            }
+          }
+        },
+        "required": [
+          "comissao",
+          "eventos"
+        ]
+      },
+      "EventoComissao": {
+        "type": "object",
+        "properties": {
+          "tipo": {
+            "type": "string"
+          },
+          "detalhe": {
+            "type": "string"
+          },
+          "autor": {
+            "$ref": "#/components/schemas/PessoaComercial",
+            "description": "Ausente: o sistema"
+          },
+          "ocorridoEm": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "ocorridoEm",
+          "tipo"
+        ]
+      },
+      "EstornoComissao": {
+        "type": "object",
+        "properties": {
+          "versao": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "motivo": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "motivo",
+          "versao"
+        ]
+      },
+      "ResultadoSincronizacao": {
+        "type": "object",
+        "properties": {
+          "associadosConferidos": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "required": [
+          "associadosConferidos"
+        ]
+      },
+      "AprovacaoComissoes": {
+        "type": "object",
+        "properties": {
+          "competencia": {
+            "type": "string",
+            "example": "2026-11",
+            "maxLength": 7,
+            "minLength": 7
+          }
+        },
+        "required": [
+          "competencia"
+        ]
+      },
+      "ResultadoAprovacao": {
+        "type": "object",
+        "properties": {
+          "aprovadas": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "aguardandoOutroAprovador": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Do próprio aprovador: precisam de outro administrador"
+          },
+          "mesFechado": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "aguardandoOutroAprovador",
+          "aprovadas",
+          "mesFechado"
         ]
       },
       "NovaCobrancaRequest": {
@@ -26429,6 +28182,198 @@
           "tipo"
         ]
       },
+      "IndicadorComercial": {
+        "type": "object",
+        "properties": {
+          "codigo": {
+            "type": "string",
+            "enum": [
+              "CONTRATOS_ASSINADOS",
+              "OPORTUNIDADES_CONVERTIDAS",
+              "TAXA_CONVERSAO",
+              "ASSOCIADOS_ATIVADOS",
+              "RECEBIDO_PRIMEIRA_COBRANCA",
+              "VALOR_RECEBIDO",
+              "ATENDIMENTOS_ENCERRADOS"
+            ]
+          },
+          "rotulo": {
+            "type": "string"
+          },
+          "unidade": {
+            "type": "string",
+            "enum": [
+              "QUANTIDADE",
+              "REAIS",
+              "PERCENTUAL"
+            ]
+          },
+          "formula": {
+            "type": "string"
+          },
+          "fonte": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "codigo",
+          "fonte",
+          "formula",
+          "rotulo",
+          "unidade"
+        ]
+      },
+      "DetalheIndicador": {
+        "type": "object",
+        "properties": {
+          "indicador": {
+            "$ref": "#/components/schemas/IndicadorComercial"
+          },
+          "competencia": {
+            "type": "string"
+          },
+          "total": {
+            "type": "number"
+          },
+          "calculadoEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "registros": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RegistroIndicador"
+            }
+          }
+        },
+        "required": [
+          "calculadoEm",
+          "competencia",
+          "indicador",
+          "registros",
+          "total"
+        ]
+      },
+      "RegistroIndicador": {
+        "type": "object",
+        "description": "Registro que compõe o total do indicador (RN-BI-05)",
+        "properties": {
+          "referencia": {
+            "type": "string"
+          },
+          "descricao": {
+            "type": "string"
+          },
+          "pessoa": {
+            "$ref": "#/components/schemas/PessoaComercial"
+          },
+          "valor": {
+            "type": "number"
+          },
+          "data": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": [
+          "descricao",
+          "referencia",
+          "valor"
+        ]
+      },
+      "ApuracaoMetas": {
+        "type": "object",
+        "properties": {
+          "competencia": {
+            "type": "string"
+          },
+          "fechada": {
+            "type": "boolean",
+            "description": "Mês fechado: apuração congelada no fechamento"
+          },
+          "fechadaEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "metas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MetaApurada"
+            }
+          }
+        },
+        "required": [
+          "competencia",
+          "fechada",
+          "metas"
+        ]
+      },
+      "MetaApurada": {
+        "type": "object",
+        "properties": {
+          "metaId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "alvo": {
+            "type": "string",
+            "enum": [
+              "EQUIPE",
+              "USUARIO"
+            ]
+          },
+          "pessoa": {
+            "$ref": "#/components/schemas/PessoaComercial"
+          },
+          "indicador": {
+            "type": "string",
+            "enum": [
+              "CONTRATOS_ASSINADOS",
+              "OPORTUNIDADES_CONVERTIDAS",
+              "TAXA_CONVERSAO",
+              "ASSOCIADOS_ATIVADOS",
+              "RECEBIDO_PRIMEIRA_COBRANCA",
+              "VALOR_RECEBIDO",
+              "ATENDIMENTOS_ENCERRADOS"
+            ]
+          },
+          "unidade": {
+            "type": "string"
+          },
+          "valorAlvo": {
+            "type": "number"
+          },
+          "realizado": {
+            "type": "number"
+          },
+          "percentualAtingido": {
+            "type": "number",
+            "description": "Realizado ÷ alvo × 100, uma casa"
+          },
+          "formula": {
+            "type": "string"
+          },
+          "fonte": {
+            "type": "string"
+          },
+          "calculadoEm": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "alvo",
+          "calculadoEm",
+          "fonte",
+          "formula",
+          "indicador",
+          "metaId",
+          "percentualAtingido",
+          "realizado",
+          "unidade",
+          "valorAlvo"
+        ]
+      },
       "EventoDevex": {
         "type": "object",
         "properties": {
@@ -27274,6 +29219,131 @@
           "contratada",
           "id",
           "numero"
+        ]
+      },
+      "ListaComissoes": {
+        "type": "object",
+        "properties": {
+          "itens": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Comissao"
+            }
+          },
+          "total": {
+            "type": "number",
+            "description": "Soma dos valores apurados, aprovados e pagos da lista"
+          },
+          "percentualVigente": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Percentual vigente; ausente: parâmetro sem valor, apuração bloqueada"
+          }
+        },
+        "required": [
+          "itens",
+          "total"
+        ]
+      },
+      "ResumoVendedor": {
+        "type": "object",
+        "properties": {
+          "vendedor": {
+            "$ref": "#/components/schemas/PessoaComercial"
+          },
+          "associados": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "recebido": {
+            "type": "number"
+          },
+          "comissao": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "associados",
+          "comissao",
+          "recebido",
+          "vendedor"
+        ]
+      },
+      "ItemRanking": {
+        "type": "object",
+        "properties": {
+          "pessoa": {
+            "$ref": "#/components/schemas/PessoaComercial"
+          },
+          "valor": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "pessoa",
+          "valor"
+        ]
+      },
+      "ResultadoComercial": {
+        "type": "object",
+        "description": "Bloco \"Resultado comercial\" do Dashboard",
+        "properties": {
+          "competencia": {
+            "type": "string"
+          },
+          "contratos": {
+            "type": "number"
+          },
+          "recebido": {
+            "type": "number",
+            "description": "Recebido na 1ª cobrança"
+          },
+          "meta": {
+            "type": "number",
+            "description": "Meta da equipe em \"Recebido na 1ª cobrança\"; ausente: não cadastrada"
+          },
+          "rankingValor": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ItemRanking"
+            }
+          },
+          "rankingQuantidade": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ItemRanking"
+            }
+          },
+          "comissoes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResumoVendedor"
+            }
+          },
+          "percentualComissao": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "indicadores": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IndicadorComercial"
+            }
+          },
+          "calculadoEm": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "calculadoEm",
+          "comissoes",
+          "competencia",
+          "contratos",
+          "indicadores",
+          "rankingQuantidade",
+          "rankingValor",
+          "recebido"
         ]
       },
       "PaginaCobrancas": {
