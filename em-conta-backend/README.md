@@ -127,6 +127,8 @@ e-mails de convite e de recuperação aparecem no Mailpit: http://localhost:8025
 | `GET /api/v1/atendimento/indicadores/ao-vivo`, `…/periodo` | `atendimento:consultar-indicadores` | indicadores do Dashboard (ver docs/atendimento.md) |
 | `GET /api/v1/documentos/campos`, `…/modelos`, `…/modelos/{id}`, rascunho, disponibilização e prévia em PDF | `documentos:consultar` / `editar` / `disponibilizar` | modelos de documento (ver docs/documentos.md) |
 | `GET`/`POST /api/v1/oportunidades`, ações de etapa e tarefas; `GET /api/v1/funil/resumo` e `…/configuracao` | `funil:consultar` / `editar` | funil de vendas (ver docs/funil.md) |
+| `/api/v1/metas/**` | `metas:consultar` / `editar` | metas comerciais, apuração e detalhe dos indicadores (ver docs/metas-comissoes.md) |
+| `/api/v1/comissoes/**`, `GET /api/v1/comercial/resultado` | `comissoes:consultar` / `aprovar` / `pagar` | comissões, fechamento do mês e resultado comercial do Dashboard |
 | `/api/v1/portal/**` (acessos, convites, trilha, termos) | `portal:gerenciar-acessos` / `portal:publicar-termos` | lado da equipe do app do cliente (ver docs/api-cliente.md) |
 | `/api/v1/cliente/**` | token do cliente (Bearer), sem sessão nem CSRF | API do app/portal do cliente (ver docs/api-cliente.md) |
 | `/api/v1/cobrancas/**`, `/api/v1/links/**`, `/api/v1/renegociacoes/**` | `cobrancas:consultar` / `emitir` / `cancelar` / `disponibilizar` | cobranças na Solução 360 (ver docs/cobrancas.md e docs/integracao-devex.md) |
@@ -273,7 +275,7 @@ src/main/java/br/com/emconta/
   associados/    associados PF/PJ, contatos, UCs e histórico (cadastro/ e web/)
   usinas/        fazendas, usinas e vínculos cadastrais UC → usina (cadastro/ e web/)
   atendimento/   atendimento                     (somente descritor)
-  comercial/     CRM e propostas                 (somente descritor)
+  comercial/     funil, metas e comissões        (nucleo/ e web/)
   contratos/     contratos e assinatura          (somente descritor)
   faturamento/   faturamento e inadimplência     (somente descritor)
   conciliacao/   conciliação                     (somente descritor)

@@ -15,7 +15,7 @@ lógicos**: cada pacote direto de `br.com.emconta` é um módulo do Spring Modul
 | `notificacoes` | notificações no sistema (sino), criadas por ouvintes de eventos de outros módulos, com preferências por tipo | ligados: atendimento transferido e menção em nota |
 | `documentos` | modelos de documento com versões e prévia em PDF | implementado sem textos oficiais (ver documentos.md) |
 | `atendimento` | atendimento ao cliente | descritor |
-| `comercial` | funil de vendas: oportunidades, etapas, resultado, tarefas e visão geral (propostas na DP-02) | implementado (ver funil.md) |
+| `comercial` | funil de vendas: oportunidades, etapas, resultado, tarefas e visão geral (propostas na DP-02); metas, indicadores e comissões (M13) | implementado (ver funil.md e metas-comissoes.md) |
 | `contratos` | contratos gerados do modelo de Documentos, assinatura eletrônica em ordem (adaptador falso), lembretes e cancelamento | implementado (ver contratos.md) |
 | `faturamento` | faturamento, pagamentos, inadimplência | faturas da concessionária por UC (ver faturas.md); cobranças, conciliação, links Pix e webhook da Devex (ver cobrancas.md) |
 | `conciliacao` | conciliação de pagamentos | descritor |

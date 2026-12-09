@@ -98,3 +98,21 @@ incerta. As demais, provisórias:
 | M14 | A permissão documentada vem das regras que o filtro aplica: `RegrasAutorizacao` grava cada regra no momento em que a `SecurityConfiguration` a registra, e o texto entre parênteses saiu dos resumos. Um teste faz a requisição de cada operação interna com e sem a permissão documentada. | `RegrasAutorizacao`, `PermissoesDocumentadasIntegrationTests` |
 | M14 | 409 e 422 documentados um a um nas rotas do cliente (anotações e as regras de estado `TERMOS_PENDENTES`, `ASSOCIADO_NAO_SELECIONADO` e 429) e nas de cobrança e links (`openapi/erros.yml`). Os webhooks não devolvem 409 nem 422. Nas rotas internas antigas, vale a convenção. | `OpenApiDocumentacao` |
 
+
+## 09/12/2026 — M13 (metas e comissões)
+
+O documento não traz regra de meta nem de comissão. As decisões abaixo são do responsável (09/12/2026); o que ficou sem valor está como parâmetro vazio, que bloqueia o cálculo.
+
+| Módulo | Decisão | Onde |
+| ------ | ------- | ---- |
+| M13 | Vendedor da comissão: o do cadastro do associado, gravado quando a comissão nasce (prevista). Mudar o cadastro depois não move comissões existentes. Associado sem vendedor não gera comissão e abre a pendência `SEM_VENDEDOR`, fechada sozinha quando a comissão nasce. | `Comissoes`, `PendenciasAssociados` |
+| M13 | Base: o principal pago (sem juros, multa e acréscimos) da primeira cobrança **paga** do associado com principal > 0. Canceladas, renegociadas e com falha não contam. Competência: o mês da baixa (ou o primeiro mês aberto depois, se aquele fechou). | `Comissoes` |
+| M13 | Percentual: parâmetro único `COMISSAO_PERCENTUAL`, **vazio** até o responsável preencher. Vazio deixa a comissão prevista, com o motivo. O percentual usado fica gravado; alterar o parâmetro não recalcula. Arredondamento: duas casas, metade para cima. | `ParametroSistema`, `Comissoes` |
+| M13 | Uma comissão por associado, garantida por chave única no banco (`N:<associado>` fora das descartadas) e pela trava da linha do associado na sincronização; evento repetido, reprocessamento e rotina periódica (15 min) são idempotentes. A estornada continua sendo a comissão do associado. | `V43`, `Comissoes` |
+| M13 | Prevista cuja cobrança foi cancelada, renegociada ou falhou antes do pagamento: vira `DESCARTADA` (oculta nas listas, com histórico, sem estorno) e outra cobrança emitida pode originar a prevista. | `Comissoes` |
+| M13 | Estorno automático só quando o pagamento-base é desfeito; os demais são manuais, com motivo (5 a 300 caracteres). Apurada → `ESTORNADA`. Aprovada ou paga → o mês fechado não muda: nasce um `AJUSTE` negativo no primeiro mês aberto, ligado à original (um por comissão). | `Comissoes` |
+| M13 | Aprovação por mês: aprova as apuradas, menos as do próprio aprovador (precisam de outro administrador). Sem apurada pendente, o mês fecha: comissões e a apuração das metas ficam congeladas (`fechamento_comercial`), e qualquer mudança posterior vira ajuste no mês seguinte. Mês futuro não é aprovado. | `Comissoes`, `MetasComerciais` |
+| M13 | Pagamento da comissão: só registro de data e referência, sem integração com folha. | `Comissoes` |
+| M13 | "Associado ativado" (provisório até o R2): primeira cobrança emitida com valor > 0. | `IndicadoresComerciais` |
+| M13 | Metas da equipe e por pessoa, de qualquer indicador do catálogo (quantidade, reais ou percentual, este até 100). "Por pessoa" é o vendedor atual do associado, o responsável da oportunidade ou do atendimento. "Meta do mês" do Dashboard usa a meta da equipe em "Recebido na 1ª cobrança". | `IndicadoresComerciais`, `MetasComerciais` |
+| M13 | Permissões novas `metas:consultar`, `metas:editar`, `comissoes:consultar`, `comissoes:aprovar` (aprovar, estornar, sincronizar) e `comissoes:pagar`, só ADMINISTRADOR. | `Permissao`, `SecurityConfiguration` |
