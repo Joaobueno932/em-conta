@@ -254,6 +254,25 @@ class SecurityConfiguration {
             regras.requestMatchers(HttpMethod.POST, "/api/v1/oportunidades", "/api/v1/oportunidades/**")
                     .hasAuthority(Permissao.FUNIL_EDITAR.autoridade());
 
+            // Metas e comissões (M13).
+            regras.requestMatchers(HttpMethod.GET, "/api/v1/metas", "/api/v1/metas/**")
+                    .hasAuthority(Permissao.METAS_CONSULTAR.autoridade());
+            regras.requestMatchers(HttpMethod.POST, "/api/v1/metas").hasAuthority(Permissao.METAS_EDITAR.autoridade());
+            regras.requestMatchers(HttpMethod.PUT, "/api/v1/metas/*").hasAuthority(Permissao.METAS_EDITAR.autoridade());
+            regras.requestMatchers(HttpMethod.DELETE, "/api/v1/metas/*")
+                    .hasAuthority(Permissao.METAS_EDITAR.autoridade());
+            regras.requestMatchers(
+                            HttpMethod.GET, "/api/v1/comissoes", "/api/v1/comissoes/**", "/api/v1/comercial/resultado")
+                    .hasAuthority(Permissao.COMISSOES_CONSULTAR.autoridade());
+            regras.requestMatchers(HttpMethod.POST, "/api/v1/comissoes/*/pagamento")
+                    .hasAuthority(Permissao.COMISSOES_PAGAR.autoridade());
+            regras.requestMatchers(
+                            HttpMethod.POST,
+                            "/api/v1/comissoes/sincronizacao",
+                            "/api/v1/comissoes/aprovacao",
+                            "/api/v1/comissoes/*/estorno")
+                    .hasAuthority(Permissao.COMISSOES_APROVAR.autoridade());
+
             // Cobranças, links e renegociação (M12).
             regras.requestMatchers(
                             HttpMethod.GET,

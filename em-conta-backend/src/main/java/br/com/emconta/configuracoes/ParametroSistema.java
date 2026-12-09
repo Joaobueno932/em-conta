@@ -58,7 +58,16 @@ public enum ParametroSistema {
             1,
             28,
             "GC (vencimento sugerido; decisão provisória de 07/12/2026, o documento não dá valor)",
-            "Cobranças geradas depois da alteração.");
+            "Cobranças geradas depois da alteração."),
+    COMISSAO_PERCENTUAL(
+            "Percentual da comissão do vendedor",
+            "Percentual sobre o principal recebido (sem juros e multa) da primeira cobrança paga do associado. Sem"
+                    + " valor, nenhuma comissão é apurada: as previstas ficam aguardando.",
+            Unidade.PERCENTUAL,
+            0,
+            100,
+            "M13 (decisão do responsável de 09/12/2026; o documento não dá valor)",
+            "Comissões apuradas depois da alteração; as já apuradas mantêm o percentual gravado.");
 
     public enum Unidade {
         HORAS,

@@ -388,6 +388,54 @@ resumirFunil: >-
 obterConfiguracaoFunil: >-
   Etapas, motivos de perda e critérios de "não se encaixa".
 
+# ------------------------------------------------------------------ metas e comissões (M13)
+listarIndicadoresComerciais: >-
+  Catálogo de indicadores que uma meta pode usar, com unidade (quantidade, reais ou percentual), fórmula e
+  fonte. Só dados que já existem: contratos, funil, cobranças e atendimento.
+listarMetas: >-
+  Metas do mês (AAAA-MM), da equipe e individuais.
+criarMeta: >-
+  Cria a meta de um indicador para a equipe ou para uma pessoa no mês. Uma por alvo, indicador e mês; mês
+  fechado não aceita meta nova.
+editarMeta: >-
+  Altera o valor-alvo de uma meta de mês aberto, com controle de versão.
+excluirMeta: >-
+  Exclui a meta de mês aberto, com controle de versão.
+apurarMetas: >-
+  Realizado e percentual atingido de cada meta do mês, com fórmula, fonte e quando foi calculado. No mês
+  aberto o cálculo é feito na hora; no mês fechado vale a apuração congelada no fechamento.
+exportarApuracaoMetas: >-
+  CSV (separador ";", decimal com vírgula) da apuração das metas do mês.
+detalharIndicadorComercial: >-
+  Registros que compõem o total do indicador no mês (contrato, oportunidade, cobrança ou atendimento), da
+  equipe ou de uma pessoa, para conferir o número (RN-BI-05).
+listarComissoes: >-
+  Comissões com filtros de mês, vendedor e situação, o total da lista e o percentual vigente. A comissão é uma
+  por associado: nasce prevista na primeira cobrança emitida, é apurada sobre o principal pago (sem juros e
+  multa) da primeira cobrança paga e guarda o percentual usado. Sem percentual cadastrado, fica prevista.
+exportarComissoes: >-
+  CSV (separador ";", decimal com vírgula) das comissões do filtro, com ajustes e pagamento.
+resumirComissoes: >-
+  Por vendedor no mês: associados, principal recebido e comissão (com ajustes negativos; sem estornadas).
+obterComissao: >-
+  Comissão com o histórico: prevista, apurada, aprovada, paga, estornos e ajustes.
+sincronizarComissoes: >-
+  Reprocessa as comissões de todos os associados com cobrança. Idempotente: nunca cria uma segunda comissão
+  para o mesmo associado. Também roda a cada pagamento confirmado e periodicamente.
+aprovarComissoes: >-
+  Aprova as comissões apuradas do mês, menos as do próprio aprovador, que precisam de outro administrador.
+  Sem apurada pendente, o mês fecha: comissões e apuração das metas ficam congeladas, e mudanças posteriores
+  viram ajuste no mês aberto seguinte.
+registrarPagamentoComissao: >-
+  Registra a data e a referência do pagamento de uma comissão aprovada (sem integração com folha).
+estornarComissao: >-
+  Estorno manual com motivo. Apurada vira estornada; aprovada ou paga mantém o mês fechado e ganha um
+  lançamento negativo no mês aberto seguinte, ligado à original. O estorno automático só ocorre quando o
+  pagamento-base é desfeito.
+obterResultadoComercial: >-
+  Bloco "Resultado comercial" do Dashboard: contratos assinados, recebido na 1ª cobrança, meta da equipe
+  nesse indicador, rankings por vendedor e comissões do mês.
+
 # ------------------------------------------------------------------ documentos (modelos)
 camposDocumento: >-
   Catálogo de campos dinâmicos usados nos modelos (dados do associado, UCs, empresa e contrato).

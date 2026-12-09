@@ -58,6 +58,16 @@ public enum Permissao {
     FUNIL_CONSULTAR("funil:consultar"),
     /** Criar oportunidades, movê-las no funil, ligar o contrato, registrar o resultado e as tarefas. */
     FUNIL_EDITAR("funil:editar"),
+    /** Metas comerciais: lista, catálogo de indicadores, apuração, detalhe por indicador e exportação (M13). */
+    METAS_CONSULTAR("metas:consultar"),
+    /** Criar, editar e excluir metas de meses ainda abertos. */
+    METAS_EDITAR("metas:editar"),
+    /** Comissões: lista, detalhe com histórico, resumo por vendedor, resultado comercial e exportação (M13). */
+    COMISSOES_CONSULTAR("comissoes:consultar"),
+    /** Aprovar as comissões apuradas do mês (nunca a própria), fechar o mês, estornar e sincronizar. */
+    COMISSOES_APROVAR("comissoes:aprovar"),
+    /** Registrar o pagamento da comissão aprovada. */
+    COMISSOES_PAGAR("comissoes:pagar"),
     /** Cobranças: lista, detalhe, PDF, exportação, links e renegociações (M12). */
     COBRANCAS_CONSULTAR("cobrancas:consultar"),
     /** Gerar cobranças (avulsa e lote), nova tentativa, links Pix e eventos do webhook da Devex. */

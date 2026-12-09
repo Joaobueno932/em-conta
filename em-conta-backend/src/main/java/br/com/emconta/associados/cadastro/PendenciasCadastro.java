@@ -66,7 +66,12 @@ public class PendenciasCadastro {
         /** Dados do pagador incompletos para emitir a cobrança (DP-12); fecha quando o endereço é completado. */
         DADOS_PAGADOR,
         /** Pedido de alteração cadastral feito pelo cliente no app/portal; resolvido por uma pessoa, com motivo. */
-        ALTERACAO_CLIENTE
+        ALTERACAO_CLIENTE,
+        /**
+         * Associado com a primeira cobrança emitida e sem vendedor no cadastro: nenhuma comissão nasce. Fecha sozinha
+         * quando a comissão é criada (o vendedor foi informado).
+         */
+        SEM_VENDEDOR
     }
 
     /** Regras conferidas a cada mudança do cadastro; as da cobrança só abrem pela cobrança. */
@@ -338,6 +343,18 @@ public class PendenciasCadastro {
         long id = chave.getKey().longValue();
         evento(id, TipoEvento.IDENTIFICADA, regra == null ? null : "Regra " + regra.name(), autor, agora);
         return id;
+    }
+
+    /** Fecha (pelo sistema) a pendência automática aberta da regra no associado, se houver. */
+    @Transactional
+    public void fecharAutomatica(long associadoId, Regra regra, String resolucao) {
+        Instant agora = clock.instant();
+        jdbc.sql("select id from pendencia where associado_id = :a and situacao = 'ABERTA' and regra = :r")
+                .param("a", associadoId)
+                .param("r", regra.name())
+                .query(Long.class)
+                .list()
+                .forEach(id -> fechar(id, null, resolucao, agora));
     }
 
     private void fechar(long id, Long autor, String resolucao, Instant agora) {

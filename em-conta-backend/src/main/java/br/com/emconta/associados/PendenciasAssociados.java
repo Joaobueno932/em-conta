@@ -35,6 +35,22 @@ public class PendenciasAssociados {
                 associadoId, Categoria.CADASTRO, Regra.ALTERACAO_CLIENTE, referencia, descricao);
     }
 
+    /** Associado com a primeira cobrança emitida e sem vendedor: a comissão não nasce (M13). */
+    public void semVendedor(long associadoId) {
+        pendencias.abrirAutomatica(
+                associadoId,
+                Categoria.CADASTRO,
+                Regra.SEM_VENDEDOR,
+                null,
+                "Sem vendedor no cadastro: a comissão da primeira cobrança não foi gerada");
+    }
+
+    /** O vendedor foi informado e a comissão nasceu: fecha a pendência "sem vendedor". */
+    public void vendedorInformado(long associadoId) {
+        pendencias.fecharAutomatica(
+                associadoId, Regra.SEM_VENDEDOR, "Vendedor informado no cadastro; a comissão foi gerada.");
+    }
+
     /** Dados do pagador incompletos (DP-12). Fecha sozinha quando o endereço é completado no cadastro. */
     public void dadosPagadorIncompletos(long associadoId, String descricao) {
         pendencias.abrirAutomatica(associadoId, Categoria.CADASTRO, Regra.DADOS_PAGADOR, null, descricao);
