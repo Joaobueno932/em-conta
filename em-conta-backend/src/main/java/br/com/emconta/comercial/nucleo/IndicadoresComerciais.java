@@ -162,7 +162,7 @@ public class IndicadoresComerciais {
                         + " ('PROCESSANDO', 'FALHA') group by c.associado_id) p on p.associado_id = a.id"
                         + " where p.primeira >= :inicio and p.primeira < :fim";
             case RECEBIDO_PRIMEIRA_COBRANCA ->
-                "select coalesce(convert(c.codigo using utf8mb4), concat('Cobrança ', c.id)) ref, a.nome descricao, "
+                "select c.codigo ref, c.id cobranca_id, a.nome descricao, "
                         + VENDEDOR.formatted("c.associado_id") + " pessoa, " + PRINCIPAL + " valor, c.data_baixa data"
                         + " from cobranca c join associado a on a.id = c.associado_id where c.situacao = 'PAGA'"
                         + " and " + PRINCIPAL + " > 0 and c.data_baixa >= :diaInicio and c.data_baixa < :diaFim"
@@ -170,7 +170,7 @@ public class IndicadoresComerciais {
                         + " and x.situacao = 'PAGA' and " + PRINCIPAL.replace("c.", "x.") + " > 0 and (x.data_baixa"
                         + " < c.data_baixa or (x.data_baixa = c.data_baixa and x.id < c.id)))";
             case VALOR_RECEBIDO ->
-                "select coalesce(convert(c.codigo using utf8mb4), concat('Cobrança ', c.id)) ref, a.nome descricao, "
+                "select c.codigo ref, c.id cobranca_id, a.nome descricao, "
                         + VENDEDOR.formatted("c.associado_id") + " pessoa, " + PRINCIPAL + " valor, c.data_baixa data"
                         + " from cobranca c join associado a on a.id = c.associado_id where c.situacao in ('PAGA',"
                         + " 'PARCIAL') and c.data_baixa >= :diaInicio and c.data_baixa < :diaFim";
@@ -188,12 +188,23 @@ public class IndicadoresComerciais {
                 .param("diaFim", mes.plusMonths(1).atDay(1))
                 .params(pessoa == null ? Map.of() : Map.of("pessoa", pessoa))
                 .query((rs, n) -> new Registro(
-                        rs.getString("ref"),
+                        rs.getString("ref") != null
+                                ? rs.getString("ref")
+                                : referenciaCobranca(null, rs.getLong("cobranca_id")),
                         rs.getString("descricao"),
                         rs.getObject("pessoa", Long.class),
                         rs.getBigDecimal("valor"),
                         data(rs.getObject("data"))))
                 .list();
+    }
+
+    /**
+     * Rótulo de uma cobrança nos detalhes e no histórico: o código dela ou, se a Solução 360 ainda não devolveu um,
+     * "Cobrança N". Montado aqui e não no SQL, porque {@code cobranca.codigo} é ascii_bin e misturá-lo com um literal
+     * utf8mb4 na consulta exigiria conversão de charset.
+     */
+    static String referenciaCobranca(String codigo, long id) {
+        return codigo != null ? codigo : "Cobrança " + id;
     }
 
     private LocalDate data(Object valor) {

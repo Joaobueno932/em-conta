@@ -256,7 +256,13 @@ public class Comissoes {
                     .param("agora", Timestamp.from(agora))
                     .param("id", id)
                     .update();
-            evento(id, "COBRANCA_TROCADA", "Primeira cobrança paga: " + paga.get("ref"), null, agora);
+            evento(
+                    id,
+                    "COBRANCA_TROCADA",
+                    "Primeira cobrança paga: "
+                            + IndicadoresComerciais.referenciaCobranca((String) paga.get("codigo"), cobranca),
+                    null,
+                    agora);
         }
         if (percentual.isEmpty()) {
             jdbc.sql("update comissao set motivo = :m where id = :id and coalesce(motivo, '') <> :m")
@@ -287,13 +293,12 @@ public class Comissoes {
 
     private Optional<Map<String, Object>> primeiraPaga(long associado) {
         return jdbc
-                .sql(
-                        "select c.id, coalesce(convert(c.codigo using utf8mb4), concat('Cobrança ', c.id)) ref, c.data_baixa, "
-                                + IndicadoresComerciais.PRINCIPAL
-                                + " principal from cobranca c where c.associado_id = :a"
-                                + " and c.situacao = 'PAGA' and c.data_baixa is not null and "
-                                + IndicadoresComerciais.PRINCIPAL
-                                + " > 0 order by c.data_baixa, c.id limit 1")
+                .sql("select c.id, c.codigo, c.data_baixa, "
+                        + IndicadoresComerciais.PRINCIPAL
+                        + " principal from cobranca c where c.associado_id = :a"
+                        + " and c.situacao = 'PAGA' and c.data_baixa is not null and "
+                        + IndicadoresComerciais.PRINCIPAL
+                        + " > 0 order by c.data_baixa, c.id limit 1")
                 .param("a", associado)
                 .query()
                 .listOfRows()
@@ -541,8 +546,7 @@ public class Comissoes {
     }
 
     private static final String SELECT =
-            "select c.*, a.nome associado_nome, coalesce(convert(b.codigo using utf8mb4), concat('Cobrança ', b.id))"
-                    + " cobranca_codigo from comissao c join associado a on a.id = c.associado_id join cobranca b on b.id ="
+            "select c.*, a.nome associado_nome, b.codigo cobranca_codigo from comissao c join associado a on a.id = c.associado_id join cobranca b on b.id ="
                     + " c.cobranca_id";
 
     private static Comissao comissao(java.sql.ResultSet rs) throws java.sql.SQLException {
@@ -556,7 +560,7 @@ public class Comissoes {
                 rs.getString("associado_nome"),
                 rs.getLong("vendedor_id"),
                 rs.getLong("cobranca_id"),
-                rs.getString("cobranca_codigo"),
+                IndicadoresComerciais.referenciaCobranca(rs.getString("cobranca_codigo"), rs.getLong("cobranca_id")),
                 rs.getObject("comissao_origem_id", Long.class),
                 Situacao.valueOf(rs.getString("situacao")),
                 comp == null ? null : YearMonth.parse(comp),
