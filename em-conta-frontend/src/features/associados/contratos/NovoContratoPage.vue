@@ -250,7 +250,7 @@ async function abrirPreviaPdf() {
     })
     window.open(URL.createObjectURL(pdf), '_blank', 'noopener')
   } catch (erro) {
-    avisar('Prévia indisponível', describeApiError(erro), undefined, 'info')
+    avisar('Prévia indisponível', describeApiError(erro), undefined, 'erro')
   } finally {
     abrindoPrevia.value = false
   }

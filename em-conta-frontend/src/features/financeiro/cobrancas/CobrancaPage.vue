@@ -121,7 +121,7 @@ async function aoTentarNovamente() {
       'Não foi possível tentar novamente',
       'Recarregue a página e tente de novo.',
       undefined,
-      'info',
+      'erro',
     )
   } finally {
     enviando.value = false
@@ -162,7 +162,7 @@ async function aoDisponibilizar(canais: string[]) {
       'Não foi possível disponibilizar',
       'O boleto ainda não foi registrado.',
       undefined,
-      'info',
+      'erro',
     )
   }
 }

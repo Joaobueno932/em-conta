@@ -45,7 +45,7 @@ const publicacao = useMutation({
   },
   onError: (e) => {
     const detalhe = e instanceof ApiError && e.problem?.detail ? e.problem.detail : 'Tente de novo.'
-    avisar('Não foi possível publicar', detalhe, undefined, 'info')
+    avisar('Não foi possível publicar', detalhe, undefined, 'erro')
   },
 })
 

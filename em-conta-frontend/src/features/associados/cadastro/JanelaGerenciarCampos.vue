@@ -51,7 +51,7 @@ const lista = computed(() => {
 
 const recarregar = () => queryClient.invalidateQueries({ queryKey: chavesCadastro.campos })
 const falha = (erro: unknown) =>
-  avisar('Não foi possível concluir', describeApiError(erro), undefined, 'info')
+  avisar('Não foi possível concluir', describeApiError(erro), undefined, 'erro')
 
 const alternar = useMutation({
   mutationFn: (campo: CampoPersonalizado) => alterarSituacaoCampo(http, campo, !campo.ativo),

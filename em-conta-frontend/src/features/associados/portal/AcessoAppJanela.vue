@@ -78,7 +78,7 @@ async function cancelar(conviteId: number) {
     await cancelarConvite(http, props.associadoId, conviteId)
     await cliente.invalidateQueries({ queryKey: chave.value })
   } catch (e) {
-    avisar('Não foi possível cancelar o convite', mensagem(e), undefined, 'info')
+    avisar('Não foi possível cancelar o convite', mensagem(e), undefined, 'erro')
   }
 }
 
@@ -90,7 +90,7 @@ async function revogar(contaId: number, nome: string) {
     avisar('Acesso revogado', `${nome} não acessa mais este associado pelo app.`)
     await cliente.invalidateQueries({ queryKey: chave.value })
   } catch (e) {
-    avisar('Não foi possível revogar', mensagem(e), undefined, 'info')
+    avisar('Não foi possível revogar', mensagem(e), undefined, 'erro')
   }
 }
 

@@ -157,7 +157,7 @@ async function gerar() {
     await recarregar()
   } catch (e) {
     const texto = e instanceof ApiError && e.problem?.detail ? e.problem.detail : 'Tente de novo.'
-    avisar('Não foi possível gerar a cobrança', texto, undefined, 'info')
+    avisar('Não foi possível gerar a cobrança', texto, undefined, 'erro')
     await contexto.refetch()
   } finally {
     gerando.value = false

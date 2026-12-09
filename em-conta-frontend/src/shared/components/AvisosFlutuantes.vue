@@ -4,15 +4,23 @@ import { RouterLink } from 'vue-router'
 import check22 from '@/shared/assets/figma/check-circulo-22-destaque.svg'
 import fechar17 from '@/shared/assets/figma/fechar-17-texto2.svg'
 import informacao22 from '@/shared/assets/figma/informacao-22-info.svg'
+import xCirculo22 from '@/shared/assets/figma/x-circulo-22-erro.svg'
 
-import { avisosAtivos, fecharAviso } from './use-avisos'
+import { avisosAtivos, fecharAviso, type TomAviso } from './use-avisos'
+
+const ICONES: Record<TomAviso, string> = {
+  sucesso: check22,
+  info: informacao22,
+  erro: xCirculo22,
+}
 
 /**
  * Toast do protótipo (componente "Toast" lido pelo MCP figma em CT-06, OV-C12 e OV-C13): 380 px, a
  * 84 px do topo e 32 px da direita; superfície com borda, raio de 10 px e a sombra dos toasts; barra
  * de 4 × 40 px, ícone de 21,6 px, título de 14 px SemiBold, texto de 13 px e o fechar de 16,8 px.
- * Verde para confirmações, azul para os avisos informativos. A região viva fica sempre presente: o
- * leitor de tela anuncia cada aviso novo sem tirar o foco.
+ * Verde para confirmações, azul para os avisos informativos e vermelho para falhas; a falha também
+ * leva o ícone de X e o prefixo "Erro:" no título, para não depender só da cor. A região viva fica
+ * sempre presente: o leitor de tela anuncia cada aviso novo sem tirar o foco.
  */
 </script>
 
@@ -20,14 +28,17 @@ import { avisosAtivos, fecharAviso } from './use-avisos'
   <div class="avisos" role="status" aria-live="polite">
     <div v-for="aviso in avisosAtivos" :key="aviso.id" class="aviso" :class="`aviso--${aviso.tom}`">
       <span class="barra" aria-hidden="true" />
-      <img :src="aviso.tom === 'info' ? informacao22 : check22" alt="" />
+      <img :src="ICONES[aviso.tom]" alt="" />
       <component
         :is="aviso.para ? RouterLink : 'div'"
         :to="aviso.para"
         class="textos"
         @click="aviso.para && fecharAviso(aviso.id)"
       >
-        <strong>{{ aviso.titulo }}</strong>
+        <strong
+          ><span v-if="aviso.tom === 'erro'" class="prefixo-erro">Erro: </span
+          >{{ aviso.titulo }}</strong
+        >
         <span v-if="aviso.texto">{{ aviso.texto }}</span>
       </component>
       <button
@@ -80,6 +91,18 @@ import { avisosAtivos, fecharAviso } from './use-avisos'
 
 .aviso--info .barra {
   background: var(--cor-info);
+}
+
+.aviso--erro {
+  border-color: var(--cor-erro);
+}
+
+.aviso--erro .barra {
+  background: var(--cor-erro-icone);
+}
+
+.aviso--erro .textos strong {
+  color: var(--cor-erro);
 }
 
 .aviso img {

@@ -98,7 +98,7 @@ async function conferir() {
     }))
     etapa.value = 2
   } catch {
-    avisar('Não foi possível conferir o lote', 'Tente de novo.', undefined, 'info')
+    avisar('Não foi possível conferir o lote', 'Tente de novo.', undefined, 'erro')
   } finally {
     conferindo.value = false
   }
@@ -177,7 +177,7 @@ async function gerar() {
       'Não foi possível gerar o lote',
       'Nenhuma cobrança nova foi confirmada. Tente de novo.',
       undefined,
-      'info',
+      'erro',
     )
   } finally {
     gerando.value = false

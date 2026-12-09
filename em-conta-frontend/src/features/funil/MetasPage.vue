@@ -147,7 +147,7 @@ const excluir = useMutation({
   },
   onError: (e) => {
     exclusao.value = null
-    avisar('Meta não excluída', mensagem(e), undefined, 'info')
+    avisar('Meta não excluída', mensagem(e), undefined, 'erro')
   },
 })
 

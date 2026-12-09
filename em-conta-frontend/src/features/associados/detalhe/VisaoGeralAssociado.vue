@@ -139,7 +139,7 @@ const envio = useMutation({
     avisar('Registrado com sucesso', `${documento.nomeArquivo} anexado ao cadastro.`)
   },
   onError: (erro, arquivo) =>
-    avisar(`${arquivo.name} não foi anexado`, describeApiError(erro), undefined, 'info'),
+    avisar(`${arquivo.name} não foi anexado`, describeApiError(erro), undefined, 'erro'),
 })
 
 function anexar(arquivos: FileList | null | undefined) {
@@ -149,7 +149,7 @@ function anexar(arquivos: FileList | null | undefined) {
         `${arquivo.name} não foi anexado`,
         'Arquivo acima do limite de 10 MB.',
         undefined,
-        'info',
+        'erro',
       )
     } else {
       envio.mutate(arquivo)
@@ -170,7 +170,7 @@ const remocao = useMutation({
     await recarregarDocumentos()
     avisar('Registrado com sucesso', `${documento.nomeArquivo} removido do cadastro.`)
   },
-  onError: (erro) => avisar('Não foi possível remover', describeApiError(erro), undefined, 'info'),
+  onError: (erro) => avisar('Não foi possível remover', describeApiError(erro), undefined, 'erro'),
 })
 
 const visibilidade = useMutation({
@@ -186,7 +186,7 @@ const visibilidade = useMutation({
     )
   },
   onError: (erro) =>
-    avisar('Não foi possível alterar a visibilidade', describeApiError(erro), undefined, 'info'),
+    avisar('Não foi possível alterar a visibilidade', describeApiError(erro), undefined, 'erro'),
 })
 
 function desvincularGeradora(indice: number) {

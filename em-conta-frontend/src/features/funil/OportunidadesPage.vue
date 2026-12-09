@@ -250,7 +250,7 @@ async function concluir(acao: () => Promise<unknown>, titulo: string, texto: str
   try {
     await acao()
   } catch (e) {
-    avisar('Não foi possível concluir', describeApiError(e), undefined, 'info')
+    avisar('Não foi possível concluir', describeApiError(e), undefined, 'erro')
     return
   }
   janela.value = null

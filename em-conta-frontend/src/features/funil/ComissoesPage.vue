@@ -104,7 +104,7 @@ const aprovar = useMutation({
     )
     void invalidar()
   },
-  onError: (e) => avisar('Aprovação não concluída', mensagem(e), undefined, 'info'),
+  onError: (e) => avisar('Aprovação não concluída', mensagem(e), undefined, 'erro'),
 })
 const sincronizar = useMutation({
   mutationFn: () => sincronizarComissoes(http),
@@ -112,7 +112,7 @@ const sincronizar = useMutation({
     avisar('Comissões conferidas', `${r.associadosConferidos} associados com cobrança.`)
     void invalidar()
   },
-  onError: (e) => avisar('Reprocessamento não concluído', mensagem(e), undefined, 'info'),
+  onError: (e) => avisar('Reprocessamento não concluído', mensagem(e), undefined, 'erro'),
 })
 
 // ------------------------------------------------------------------ detalhe, pagamento e estorno

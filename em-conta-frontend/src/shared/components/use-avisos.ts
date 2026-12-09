@@ -6,9 +6,11 @@ import type { RouteLocationRaw } from 'vue-router'
  * direito da área autenticada. Só confirmam operações que o servidor já concluiu; erros continuam
  * nos banners da própria página, perto do que falhou. Com `para`, o texto do aviso vira link (o toast
  * "Pendência resolvida" leva às pendências resolvidas). `info` é o tom azul dos avisos que só
- * informam, sem confirmar uma gravação ("Link de assinatura copiado", "Download iniciado").
+ * informam, sem confirmar uma gravação ("Link de assinatura copiado", "Download iniciado"). `erro`
+ * avisa que uma operação falhou ("Meta não excluída"): cor de erro, ícone de X e o prefixo "Erro:"
+ * no título, para que a falha não dependa só da cor.
  */
-export type TomAviso = 'sucesso' | 'info'
+export type TomAviso = 'sucesso' | 'info' | 'erro'
 
 export interface AvisoFlutuante {
   id: number
