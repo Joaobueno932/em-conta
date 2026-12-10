@@ -17,6 +17,7 @@ export const CATEGORIAS: Record<
   UC: { rotulo: 'Unidade consumidora', tom: 'neutro', icone: casaRaio, slug: 'uc' },
   DUPLICIDADE: { rotulo: 'Duplicidade', tom: 'erro', icone: alerta14, slug: 'duplicidade' },
   FINANCEIRO: { rotulo: 'Financeiro', tom: 'erro', icone: alerta14, slug: 'financeiro' },
+  RATEIO: { rotulo: 'Rateio', tom: 'destaque', icone: casaRaio, slug: 'rateio' },
 }
 
 export function categoriaDoSlug(slug: string): CategoriaPendencia | '' {

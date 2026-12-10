@@ -348,17 +348,44 @@ describe('listagem de associados — overlays', () => {
       'GET /api/v1/associados': () => pagina([resumo], 1),
     })
 
-  it('o popover filtra pelo tipo e mostra desabilitados os filtros sem backend', async () => {
+  it('filtra por situação, negativação e origem GDASH pela URL e pela API', async () => {
+    const { fetchFn, chamadas } = api()
+    const { router } = await montarApp(fetchFn, '/associados')
+    await screen.findByRole('link', { name: 'Agropecuária Aurora Ltda.' })
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Filtros' }))
+    const popover = screen.getByRole('dialog', { name: 'Filtros de associados' })
+    await fireEvent.click(within(popover).getByRole('button', { name: 'Aguardando ativação' }))
+    await fireEvent.click(within(popover).getByRole('button', { name: 'Negativados' }))
+    await fireEvent.click(within(popover).getByRole('button', { name: 'Importados do GDASH' }))
+    await fireEvent.click(within(popover).getByRole('button', { name: 'Aplicar filtros' }))
+
+    await waitFor(() => expect(router.currentRoute.value.query.situacao).toBe('CADASTRADO'))
+    expect(router.currentRoute.value.query).toMatchObject({ negativado: 'sim', gdash: 'sim' })
+    expect(await screen.findByText('Situação: Aguardando ativação')).toBeInTheDocument()
+    await waitFor(() =>
+      expect(
+        chamadas.some(
+          (c) =>
+            c.includes('situacao=CADASTRADO') &&
+            c.includes('negativado=true') &&
+            c.includes('gdash=true'),
+        ),
+      ).toBe(true),
+    )
+  })
+
+  it('o popover filtra pelo tipo e mantém desabilitadas as pendências sem backend', async () => {
     const { router } = await montarApp(api().fetchFn, '/associados')
     await screen.findByRole('link', { name: 'Agropecuária Aurora Ltda.' })
 
     await fireEvent.click(screen.getByRole('button', { name: 'Filtros' }))
     const popover = screen.getByRole('dialog', { name: 'Filtros de associados' })
-    expect(within(popover).getByRole('button', { name: 'Todos' })).toHaveAttribute(
+    expect(within(popover).getAllByRole('button', { name: 'Todos' })[0]).toHaveAttribute(
       'aria-pressed',
       'true',
     )
-    expect(within(popover).getByRole('button', { name: 'Aguardando ativação' })).toBeDisabled()
+    expect(within(popover).getByRole('button', { name: 'Aguardando ativação' })).toBeEnabled()
     expect(within(popover).getByRole('button', { name: 'Com pendências' })).toBeDisabled()
     expect(within(popover).getByLabelText('Responsável')).toBeDisabled()
 

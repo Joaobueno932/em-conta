@@ -490,6 +490,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/associados/{id}/dados-comerciais": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Desconto do associado, investidor, negativação e marca Descadastrar
+         * @description Altera desconto percentual (vazio usa o parâmetro global), investidor (instituição), marcas de negativação (SCPC, protesto, cobrança judicial) com a data e a marca "Descadastrar", que abre a pendência do rateio. Controle de versão; entra no histórico.
+         *
+         *     **Permissão:** `associados:editar`.
+         */
+        put: operations["alterarDadosComerciais"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/associados/{id}/documentos": {
         parameters: {
             query?: never;
@@ -650,6 +672,28 @@ export interface paths {
          *     **Permissão:** `associados:anotar`.
          */
         post: operations["registrarNotaAssociado"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/associados/{id}/situacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Troca a situação do associado (aguardando ativação, ativo, inativo, benemérito); ao ficar inativo, a marca Descadastrar sai
+         * @description Altera a situação do associado (Aguardando ativação, Ativo, Inativo, Benemérito) com controle de versão. Benemérito exige associado sem usina vinculada e sem cobranças em aberto; ir para Inativo tira a marca "Descadastrar" e fecha a pendência do rateio. Entra no histórico.
+         *
+         *     **Permissão:** `associados:editar`.
+         */
+        put: operations["alterarSituacaoAssociado"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1914,6 +1958,94 @@ export interface paths {
          *     **Permissão:** `cobrancas:emitir`.
          */
         post: operations["emitirCobranca"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cobrancas-gdash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cobranças históricas do GDASH com filtros e somas
+         * @description Cobranças históricas importadas do GDASH, somente leitura: filtro por associado, situação (paga, vencida, aguardando pagamento), competência, investidor, busca e baixa manual, com totais. Não vão à Solução 360, não notificam e não geram comissão.
+         *
+         *     **Permissão:** `cobrancas:consultar`.
+         */
+        get: operations["listarCobrancasGdash"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cobrancas-gdash/exportacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * CSV do filtro
+         * @description Exporta em CSV as cobranças históricas do GDASH com os mesmos filtros da lista.
+         *
+         *     **Permissão:** `cobrancas:consultar`.
+         */
+        get: operations["exportarCobrancasGdash"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cobrancas-gdash/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cobrança do GDASH com a trilha
+         * @description Cobrança histórica do GDASH com os valores, a baixa manual (se houver) e a trilha de eventos (importada, atualizada pela reimportação, baixa manual).
+         *
+         *     **Permissão:** `cobrancas:consultar`.
+         */
+        get: operations["obterCobrancaGdash"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cobrancas-gdash/{id}/baixa-manual": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Registra o pagamento de uma cobrança do GDASH em aberto, recebido fora do GDASH; prevalece sobre reimportações
+         * @description Registra a baixa manual de uma cobrança histórica do GDASH em aberto (vencida ou aguardando pagamento), com data, valor e observação, enquanto ela não migra para a Solução 360. Controle de versão; a reimportação não desfaz a baixa manual e o conflito vai para o relatório da importação.
+         *
+         *     **Permissão:** `cobrancas-gdash:baixar`.
+         */
+        post: operations["registrarBaixaManualGdash"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3452,7 +3584,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Registros que compõem o total do indicador no mês, da equipe ou de uma pessoa
+         * Registros que compõem o total do indicador no mês, da equipe ou de uma pessoa, com recorte por origem (Em Conta ou GDASH) e investidor
          * @description Registros que compõem o total do indicador no mês (contrato, oportunidade, cobrança ou atendimento), da equipe ou de uma pessoa, para conferir o número (RN-BI-05).
          *
          *     **Permissão:** `metas:consultar`.
@@ -5306,6 +5438,8 @@ export interface components {
              * @enum {string}
              */
             modeloComercial?: "ASSOCIACAO" | "LOCACAO" | "AUTOCONSUMO" | "VAREJO";
+            /** @description Situação, dados comerciais e o que veio do GDASH */
+            comercial: components["schemas"]["DadosComerciaisAssociado"];
         };
         /** @description Usuário interno que realizou a operação */
         Autor: {
@@ -5322,6 +5456,52 @@ export interface components {
             telefone?: string;
             /** Format: int64 */
             versao: number;
+        };
+        DadosComerciaisAssociado: {
+            /** @enum {string} */
+            situacao: "CADASTRADO" | "ATIVO" | "INATIVO" | "BENEMERITO";
+            /** Format: date-time */
+            situacaoDesde?: string;
+            /** @description Desconto do associado (%); ausente: vale o parâmetro geral da cobrança */
+            descontoPercentual?: number;
+            /**
+             * Format: int64
+             * @description Investidor (instituição) do associado
+             */
+            instituicaoId?: number;
+            instituicaoNome?: string;
+            negativacao: ("SCPC" | "PROTESTO" | "COBRANCA_JUDICIAL")[];
+            /** Format: date */
+            negativadoEm?: string;
+            /** @description Pediu cancelamento: o rateio precisa descadastrar */
+            descadastrar: boolean;
+            motivoSaida?: string;
+            /** Format: date */
+            saidaAssinadaEm?: string;
+            representanteNome?: string;
+            /** @description CPF do representante legal (PJ), mascarado */
+            representanteCpf?: string;
+            /** Format: date */
+            captadoEm?: string;
+            /** Format: date */
+            assinadoEm?: string;
+            /** Format: date */
+            ativadoEm?: string;
+            /** @description Origem do contato por extenso (parceiro, convênio...) */
+            origemDetalhe?: string;
+            gdash?: components["schemas"]["OrigemGdashAssociado"];
+        };
+        /** @description Dados que vieram do GDASH; só referência */
+        OrigemGdashAssociado: {
+            gdashId: string;
+            /** Format: date-time */
+            importadoEm?: string;
+            /** @description STATUS DO CLIENTE original no GDASH */
+            situacaoGdash?: string;
+            /** @description E-mail do GDASH para cadastro na concessionária; nunca recebe envio */
+            emailConcessionaria?: string;
+            /** @description Valor Fatura Locação do GDASH (informativo) */
+            valorFaturaLocacao?: number;
         };
         TagAssociado: {
             /** Format: int64 */
@@ -5371,6 +5551,21 @@ export interface components {
             atualizadoEm: string;
             /** Format: int64 */
             versao: number;
+            /** @description Nº da instalação na concessionária */
+            numeroInstalacao?: string;
+            consumoMedioKwh?: number;
+            /** @description Tipo de ligação (monofásica, bifásica, trifásica...) */
+            tipoLigacao?: string;
+        };
+        /** @description Troca manual da situação do associado */
+        SituacaoAssociadoRequest: {
+            /**
+             * Format: int64
+             * @description Versão da ficha lida
+             */
+            versao: number;
+            /** @enum {string} */
+            situacao: "CADASTRADO" | "ATIVO" | "INATIVO" | "BENEMERITO";
         };
         /** @description Modelo comercial do associado; nulo limpa */
         ModeloComercialRequest: {
@@ -5384,6 +5579,22 @@ export interface components {
         };
         VisibilidadeClienteRequest: {
             visivel: boolean;
+        };
+        /** @description Desconto, investidor, negativação e marca Descadastrar */
+        DadosComerciaisRequest: {
+            /**
+             * Format: int64
+             * @description Versão da ficha lida
+             */
+            versao: number;
+            /** @description 0 a 99,99; nulo: usar o parâmetro geral da cobrança */
+            descontoPercentual?: number;
+            /** Format: int64 */
+            instituicaoId?: number;
+            negativacao?: ("SCPC" | "PROTESTO" | "COBRANCA_JUDICIAL")[];
+            /** Format: date */
+            negativadoEm?: string;
+            descadastrar?: boolean;
         };
         EdicaoContatoRequest: {
             /** Format: int64 */
@@ -5560,7 +5771,7 @@ export interface components {
             /** Format: int64 */
             associadoId: number;
             /** @enum {string} */
-            categoria: "DOCUMENTACAO" | "CADASTRO" | "CONTATO" | "UC" | "DUPLICIDADE" | "FINANCEIRO";
+            categoria: "DOCUMENTACAO" | "CADASTRO" | "CONTATO" | "UC" | "DUPLICIDADE" | "FINANCEIRO" | "RATEIO";
             descricao: string;
             /** Format: int64 */
             responsavelId?: number;
@@ -5603,7 +5814,7 @@ export interface components {
             id: number;
             associado: components["schemas"]["AssociadoDaPendencia"];
             /** @enum {string} */
-            categoria: "DOCUMENTACAO" | "CADASTRO" | "CONTATO" | "UC" | "DUPLICIDADE" | "FINANCEIRO";
+            categoria: "DOCUMENTACAO" | "CADASTRO" | "CONTATO" | "UC" | "DUPLICIDADE" | "FINANCEIRO" | "RATEIO";
             descricao: string;
             /** @description Aberta por regra automática (fecha sozinha) */
             automatica: boolean;
@@ -5657,7 +5868,7 @@ export interface components {
             cpf?: string;
             email?: string;
             /** @enum {string} */
-            origem: "WHATSAPP" | "LP" | "INDICACAO";
+            origem: "WHATSAPP" | "LP" | "INDICACAO" | "GDASH";
             /** Format: int64 */
             responsavelId?: number;
         };
@@ -5688,7 +5899,7 @@ export interface components {
             cpfMascarado?: string;
             email?: string;
             /** @enum {string} */
-            origem: "WHATSAPP" | "LP" | "INDICACAO";
+            origem: "WHATSAPP" | "LP" | "INDICACAO" | "GDASH";
             responsavel?: components["schemas"]["AutorOportunidade"];
             /** @description Código da etapa (ConfiguracaoFunil) */
             etapa: string;
@@ -6221,7 +6432,7 @@ export interface components {
             tarifaKwh: number;
             /** @enum {string} */
             tarifaOrigem: "FATURA" | "INFORMADA";
-            /** Format: int32 */
+            /** @description Desconto aplicado (%), até duas casas decimais */
             descontoPercentual: number;
             linhaDigitavel?: string;
             codigoBarras?: string;
@@ -6352,7 +6563,7 @@ export interface components {
             tarifaOrigem?: "FATURA" | "INFORMADA";
             /** @description Última tarifa usada na UC, para pré-preencher */
             tarifaSugerida?: number;
-            /** Format: int32 */
+            /** @description Desconto do associado ou, sem ele, o parâmetro geral (%) */
             descontoPercentual?: number;
             valor?: number;
             /** Format: date */
@@ -6360,6 +6571,80 @@ export interface components {
             modeloComercial?: string;
             /** Format: int64 */
             cobrancaExistenteId?: number;
+        };
+        BaixaManualGdashRequest: {
+            /** Format: int64 */
+            versao: number;
+            /** Format: date */
+            data: string;
+            valor: number;
+            observacao: string;
+        };
+        AutorCobrancaGdash: {
+            /** Format: int64 */
+            id: number;
+            nome: string;
+        };
+        BaixaManualGdash: {
+            /** Format: date */
+            data: string;
+            valor: number;
+            observacao: string;
+            autor?: components["schemas"]["AutorCobrancaGdash"];
+        };
+        /** @description Cobrança histórica do GDASH (somente leitura) */
+        CobrancaGdash: {
+            /** Format: int64 */
+            id: number;
+            /** @description Id da cobrança no GDASH */
+            gdashId: string;
+            /** Format: int64 */
+            associadoId: number;
+            associadoNome: string;
+            /** Format: int64 */
+            ucId?: number;
+            ucNumero?: string;
+            /** @description AAAA-MM */
+            competencia?: string;
+            /** Format: date */
+            vencimento?: string;
+            /** Format: date */
+            pagamento?: string;
+            /** @enum {string} */
+            situacao: "PAGA" | "VENCIDA" | "AGUARDANDO_PAGAMENTO";
+            /** @description Status original no GDASH */
+            situacaoGdash?: string;
+            codigoBarras?: string;
+            valorTotal?: number;
+            valorPago?: number;
+            multasJuros?: number;
+            desconto?: number;
+            valorFaturaConcessionaria?: number;
+            outrosValoresSpe?: number;
+            consumoCompensadoKwh?: number;
+            usinaNome?: string;
+            /** Format: int64 */
+            usinaId?: number;
+            /** @description Endereço da cobrança no GDASH */
+            url?: string;
+            baixaManual?: components["schemas"]["BaixaManualGdash"];
+            /** Format: date-time */
+            importadaEm: string;
+            /** Format: date-time */
+            atualizadaEm: string;
+            /** Format: int64 */
+            versao: number;
+        };
+        DetalheCobrancaGdash: {
+            cobranca: components["schemas"]["CobrancaGdash"];
+            eventos: components["schemas"]["EventoCobrancaGdash"][];
+        };
+        EventoCobrancaGdash: {
+            tipo: string;
+            detalhe?: string;
+            autor?: components["schemas"]["AutorCobrancaGdash"];
+            /** Format: date-time */
+            ocorridoEm: string;
         };
         ValidacaoTokenRequest: {
             token: string;
@@ -7008,6 +7293,11 @@ export interface components {
             valor: number;
             /** Format: date */
             data?: string;
+            /**
+             * @description Em Conta (sistema) ou histórico importado do GDASH
+             * @enum {string}
+             */
+            origem: "EM_CONTA" | "GDASH";
         };
         ApuracaoMetas: {
             competencia: string;
@@ -7114,7 +7404,7 @@ export interface components {
             ocorridoEm: string;
             associado: components["schemas"]["AssociadoReferencia"];
             /** @enum {string} */
-            acao: "ASSOCIADO_CADASTRADO" | "ASSOCIADO_ALTERADO" | "CONTATO_ADICIONADO" | "CONTATO_ALTERADO" | "CONTATO_REMOVIDO" | "UC_CADASTRADA" | "UC_ALTERADA" | "DOCUMENTO_ENVIADO" | "DOCUMENTO_REMOVIDO" | "DOCUMENTO_VISIBILIDADE_CLIENTE";
+            acao: "ASSOCIADO_CADASTRADO" | "ASSOCIADO_ALTERADO" | "CONTATO_ADICIONADO" | "CONTATO_ALTERADO" | "CONTATO_REMOVIDO" | "UC_CADASTRADA" | "UC_ALTERADA" | "DOCUMENTO_ENVIADO" | "DOCUMENTO_REMOVIDO" | "DOCUMENTO_VISIBILIDADE_CLIENTE" | "SITUACAO_ALTERADA" | "DADOS_COMERCIAIS_ALTERADOS" | "IMPORTADO_GDASH";
             /** @enum {string} */
             categoria: "CADASTRO" | "CONTATOS" | "UNIDADES_CONSUMIDORAS" | "DOCUMENTOS";
             /** Format: int64 */
@@ -7382,6 +7672,18 @@ export interface components {
             associadoNome: string;
             /** Format: int64 */
             faturaId: number;
+        };
+        PaginaCobrancasGdash: {
+            itens: components["schemas"]["CobrancaGdash"][];
+            /** Format: int64 */
+            total: number;
+            totais: components["schemas"]["TotaisCobrancasGdash"];
+        };
+        TotaisCobrancasGdash: {
+            total: number;
+            pago: number;
+            aberto: number;
+            vencido: number;
         };
         Csrf: {
             /** @example X-XSRF-TOKEN */
@@ -7731,6 +8033,16 @@ export interface components {
             responsaveis: components["schemas"]["UsuarioReferencia"][];
             /** Format: date-time */
             criadoEm: string;
+            /** @enum {string} */
+            situacao: "CADASTRADO" | "ATIVO" | "INATIVO" | "BENEMERITO";
+            /** Format: int64 */
+            instituicaoId?: number;
+            instituicaoNome?: string;
+            /** @description Tem marca de negativação */
+            negativado: boolean;
+            descadastrar: boolean;
+            /** @description Importado do GDASH */
+            gdash: boolean;
         };
         PaginaAssociados: {
             itens: components["schemas"]["AssociadoResumo"][];
@@ -7771,7 +8083,7 @@ export interface components {
             /** Format: date-time */
             ocorridoEm: string;
             /** @enum {string} */
-            acao: "ASSOCIADO_CADASTRADO" | "ASSOCIADO_ALTERADO" | "CONTATO_ADICIONADO" | "CONTATO_ALTERADO" | "CONTATO_REMOVIDO" | "UC_CADASTRADA" | "UC_ALTERADA" | "DOCUMENTO_ENVIADO" | "DOCUMENTO_REMOVIDO" | "DOCUMENTO_VISIBILIDADE_CLIENTE";
+            acao: "ASSOCIADO_CADASTRADO" | "ASSOCIADO_ALTERADO" | "CONTATO_ADICIONADO" | "CONTATO_ALTERADO" | "CONTATO_REMOVIDO" | "UC_CADASTRADA" | "UC_ALTERADA" | "DOCUMENTO_ENVIADO" | "DOCUMENTO_REMOVIDO" | "DOCUMENTO_VISIBILIDADE_CLIENTE" | "SITUACAO_ALTERADA" | "DADOS_COMERCIAIS_ALTERADOS" | "IMPORTADO_GDASH";
             /** @enum {string} */
             categoria: "CADASTRO" | "CONTATOS" | "UNIDADES_CONSUMIDORAS" | "DOCUMENTOS";
             /** Format: int64 */
@@ -7830,6 +8142,11 @@ export interface operations {
                 ordenacao?: "NOME" | "CADASTRO_RECENTE";
                 pagina?: number;
                 tamanho?: number;
+                situacao?: "CADASTRADO" | "ATIVO" | "INATIVO" | "BENEMERITO";
+                instituicaoId?: number;
+                tagId?: number;
+                negativado?: boolean;
+                gdash?: boolean;
             };
             header?: never;
             path?: never;
@@ -9388,6 +9705,68 @@ export interface operations {
             };
         };
     };
+    alterarDadosComerciais: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DadosComerciaisRequest"];
+            };
+        };
+        responses: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description CONFLITO_CONCORRENTE: versão desatualizada */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
     listarDocumentosAssociado: {
         parameters: {
             query?: never;
@@ -9964,6 +10343,77 @@ export interface operations {
             };
             /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    alterarSituacaoAssociado: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SituacaoAssociadoRequest"];
+            };
+        };
+        responses: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description CONFLITO_CONCORRENTE: versão desatualizada */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description BENEMERITO_COM_USINA ou BENEMERITO_COM_COBRANCA */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -13497,6 +13947,7 @@ export interface operations {
                 busca?: string;
                 pagina?: number;
                 tamanho?: number;
+                instituicaoId?: number;
             };
             header?: never;
             path?: never;
@@ -13617,6 +14068,227 @@ export interface operations {
             };
         };
     };
+    listarCobrancasGdash: {
+        parameters: {
+            query?: {
+                associadoId?: number;
+                situacao?: ("PAGA" | "VENCIDA" | "AGUARDANDO_PAGAMENTO")[];
+                competencia?: string;
+                instituicaoId?: number;
+                busca?: string;
+                baixaManual?: boolean;
+                pagina?: number;
+                tamanho?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaCobrancasGdash"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    exportarCobrancasGdash: {
+        parameters: {
+            query?: {
+                associadoId?: number;
+                situacao?: ("PAGA" | "VENCIDA" | "AGUARDANDO_PAGAMENTO")[];
+                competencia?: string;
+                instituicaoId?: number;
+                busca?: string;
+                baixaManual?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    obterCobrancaGdash: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description COBRANCA_GDASH_NAO_ENCONTRADA */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    registrarBaixaManualGdash: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BaixaManualGdashRequest"];
+            };
+        };
+        responses: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description CONFLITO_CONCORRENTE ou COBRANCA_JA_PAGA */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
     contextoCobranca: {
         parameters: {
             query: {
@@ -13688,6 +14360,7 @@ export interface operations {
                 situacao?: ("PROCESSANDO" | "AGUARDANDO" | "VENCIDA" | "PARCIAL" | "PAGA" | "RENEGOCIADA" | "FALHA" | "CANCELADA")[];
                 competencia?: string;
                 busca?: string;
+                instituicaoId?: number;
             };
             header?: never;
             path?: never;
@@ -14293,6 +14966,8 @@ export interface operations {
         parameters: {
             query?: {
                 competencia?: string;
+                origem?: "EM_CONTA" | "GDASH";
+                instituicaoId?: number;
             };
             header?: never;
             path?: never;
@@ -16818,7 +17493,7 @@ export interface operations {
                 inicio: string;
                 fim: string;
                 responsavelId?: number;
-                origem?: "WHATSAPP" | "LP" | "INDICACAO";
+                origem?: "WHATSAPP" | "LP" | "INDICACAO" | "GDASH";
             };
             header?: never;
             path?: never;
@@ -16869,7 +17544,7 @@ export interface operations {
             query?: {
                 busca?: string;
                 categoria?: "CADASTRO" | "CONTATOS" | "UNIDADES_CONSUMIDORAS" | "DOCUMENTOS";
-                acao?: ("ASSOCIADO_CADASTRADO" | "ASSOCIADO_ALTERADO" | "CONTATO_ADICIONADO" | "CONTATO_ALTERADO" | "CONTATO_REMOVIDO" | "UC_CADASTRADA" | "UC_ALTERADA" | "DOCUMENTO_ENVIADO" | "DOCUMENTO_REMOVIDO" | "DOCUMENTO_VISIBILIDADE_CLIENTE")[];
+                acao?: ("ASSOCIADO_CADASTRADO" | "ASSOCIADO_ALTERADO" | "CONTATO_ADICIONADO" | "CONTATO_ALTERADO" | "CONTATO_REMOVIDO" | "UC_CADASTRADA" | "UC_ALTERADA" | "DOCUMENTO_ENVIADO" | "DOCUMENTO_REMOVIDO" | "DOCUMENTO_VISIBILIDADE_CLIENTE" | "SITUACAO_ALTERADA" | "DADOS_COMERCIAIS_ALTERADOS" | "IMPORTADO_GDASH")[];
                 associadoId?: number;
                 autorId?: number;
                 desde?: string;
@@ -17965,6 +18640,8 @@ export interface operations {
             query: {
                 competencia: string;
                 pessoaId?: number;
+                origem?: "EM_CONTA" | "GDASH";
+                instituicaoId?: number;
             };
             header?: never;
             path: {
@@ -18398,7 +19075,7 @@ export interface operations {
             query?: {
                 busca?: string;
                 etapa?: string[];
-                origem?: ("WHATSAPP" | "LP" | "INDICACAO")[];
+                origem?: ("WHATSAPP" | "LP" | "INDICACAO" | "GDASH")[];
                 responsavelId?: number[];
                 /** @description Com tarefa aberta ou vencida */
                 tarefas?: "PENDENTE" | "VENCIDA";
@@ -19082,7 +19759,7 @@ export interface operations {
             query?: {
                 situacao?: "ABERTA" | "RESOLVIDA";
                 busca?: string;
-                categoria?: "DOCUMENTACAO" | "CADASTRO" | "CONTATO" | "UC" | "DUPLICIDADE" | "FINANCEIRO";
+                categoria?: "DOCUMENTACAO" | "CADASTRO" | "CONTATO" | "UC" | "DUPLICIDADE" | "FINANCEIRO" | "RATEIO";
                 responsavelId?: number;
                 associadoId?: number;
                 desde?: string;

@@ -20,7 +20,7 @@ import EstadoSemResultados from '@/shared/components/EstadoSemResultados.vue'
 import {
   chavesFunil,
   contarAbertas,
-  ORIGENS,
+  ORIGENS_FILTRO,
   resumoFunil,
   rotuloEtapa,
   type Origem,
@@ -58,7 +58,7 @@ const filtro = computed(() => ({
     ? texto(route.query.periodo)
     : ATUAL,
   responsavel: /^\d+$/.test(texto(route.query.responsavel)) ? texto(route.query.responsavel) : '',
-  origem: (ORIGENS as string[]).includes(texto(route.query.origem))
+  origem: (ORIGENS_FILTRO as string[]).includes(texto(route.query.origem))
     ? (texto(route.query.origem) as Origem)
     : ('' as const),
 }))
@@ -221,7 +221,7 @@ function acaoVazio() {
           @change="aplicar({ origem: ($event.target as HTMLSelectElement).value })"
         >
           <option value="">Origem: todas</option>
-          <option v-for="o in ORIGENS" :key="o" :value="o">Origem: {{ o }}</option>
+          <option v-for="o in ORIGENS_FILTRO" :key="o" :value="o">Origem: {{ o }}</option>
         </select>
         <img :src="setaAbaixo17" alt="" width="16.8" height="16.8" />
       </label>

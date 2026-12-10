@@ -13,6 +13,7 @@ import mais19 from '@/shared/assets/figma/mais-circulo-19-branco.svg'
 import mensagem33 from '@/shared/assets/figma/mensagem-33-destaque.svg'
 import planilha19 from '@/shared/assets/figma/planilha-19-texto.svg'
 import setaAbaixo17 from '@/shared/assets/figma/seta-abaixo-17-texto.svg'
+import usina19 from '@/shared/assets/figma/usina-19-texto2.svg'
 import AbasSegmento from '@/shared/components/AbasSegmento.vue'
 import BotaoAcao from '@/shared/components/BotaoAcao.vue'
 import CabecalhoPagina from '@/shared/components/CabecalhoPagina.vue'
@@ -28,6 +29,7 @@ import PopoverFiltros from '@/shared/components/PopoverFiltros.vue'
 import { avisar } from '@/shared/components/use-avisos'
 import { useHttpClient } from '@/app/injection'
 import { competenciasRecentes } from '@/features/financeiro/faturas/faturas-api'
+import { opcoesInstituicoes } from '@/features/usinas/usinas-api'
 
 import {
   chavesCobrancas,
@@ -95,6 +97,7 @@ function filtroDaUrl(q: LocationQuery): FiltroCobrancas {
     associado: texto(q.associado),
     uc: texto(q.uc),
     competencia: texto(q.competencia),
+    instituicao: texto(q.investidor),
     pagina: inteiro(q.pagina, 0),
     tamanho: (TAMANHOS_COBRANCAS as readonly number[]).includes(tamanho) ? tamanho : PADRAO_TAMANHO,
   }
@@ -115,6 +118,7 @@ function consulta(f: FiltroCobrancas) {
     associado: f.associado || undefined,
     uc: f.uc || undefined,
     competencia: f.competencia || undefined,
+    investidor: f.instituicao || undefined,
     pagina: f.pagina ? String(f.pagina) : undefined,
     tamanho: f.tamanho !== PADRAO_TAMANHO ? String(f.tamanho) : undefined,
   }
@@ -154,6 +158,7 @@ const rascunho = ref({
   associado: '',
   uc: '',
   competencia: '',
+  instituicao: '',
   inicio: PADRAO_PERIODO.inicio,
 })
 function abrirFiltros() {
@@ -163,6 +168,7 @@ function abrirFiltros() {
     associado: f.associado,
     uc: f.uc,
     competencia: f.competencia,
+    instituicao: f.instituicao ?? '',
     inicio: f.inicio,
   }
 }
@@ -172,13 +178,25 @@ function aplicarFiltros() {
   aplicar({ ...resto, inicio: p.inicio, fim: p.fim })
 }
 const limparFiltros = () =>
-  aplicar({ busca: '', situacao: [], associado: '', uc: '', competencia: '' })
+  aplicar({ busca: '', situacao: [], associado: '', uc: '', competencia: '', instituicao: '' })
 
 const todos = (rotulo: string, valores: string[]) => [
   { valor: '', rotulo },
   ...valores.map((v) => ({ valor: v, rotulo: v })),
 ]
 const opcoesCompetencia = todos('Todas', competenciasRecentes())
+// Investidor (instituição): sem permissão de usinas, a lista vem vazia e o filtro some.
+const instituicoes = useQuery({
+  queryKey: ['instituicoes', 'opcoes', true],
+  queryFn: () => opcoesInstituicoes(http, true),
+  retry: false,
+})
+const opcoesInvestidor = computed(() => [
+  { valor: '', rotulo: 'Todos' },
+  ...(instituicoes.data.value ?? []).map((i) => ({ valor: String(i.id), rotulo: i.nome })),
+])
+const nomeInvestidor = (id: string) =>
+  instituicoes.data.value?.find((i) => String(i.id) === id)?.nome ?? `#${id}`
 
 function listaEmTexto(itens: string[]) {
   if (itens.length < 2) return itens.join('')
@@ -199,6 +217,8 @@ const filtrosAtivos = computed(() => {
     })
   if (f.uc) ativos.push({ chave: 'uc', rotulo: `UC: ${itens.value[0]?.ucs[0]?.uc ?? `#${f.uc}`}` })
   if (f.competencia) ativos.push({ chave: 'competencia', rotulo: `Competência: ${f.competencia}` })
+  if (f.instituicao)
+    ativos.push({ chave: 'instituicao', rotulo: `Investidor: ${nomeInvestidor(f.instituicao)}` })
   return ativos
 })
 function removerFiltro(chave: string) {
@@ -265,7 +285,7 @@ function exportado() {
   const f = filtro.value
   const base =
     escopo.value === 'todas'
-      ? { ...f, busca: '', situacao: [], associado: '', uc: '', competencia: '' }
+      ? { ...f, busca: '', situacao: [], associado: '', uc: '', competencia: '', instituicao: '' }
       : f
   window.location.assign(urlExportacao(base))
   avisar('Exportação gerada', 'CSV com todas as páginas do escopo.', undefined, 'info')
@@ -323,6 +343,11 @@ const LARGURAS_ESQUELETO = [90, 180, 60, 80, 80, 80, 80, 140]
         {
           rotulo: 'Links de renegociação',
           para: { name: 'links' },
+          ativa: false,
+        },
+        {
+          rotulo: 'Histórico do GDASH',
+          para: { name: 'cobrancas-gdash' },
           ativa: false,
         },
       ]"
@@ -434,6 +459,13 @@ const LARGURAS_ESQUELETO = [90, 180, 60, 80, 80, 80, 80, 140]
             rotulo="Vencimento"
             :icone="calendario19"
             :opcoes="PERIODOS.map((p) => ({ valor: p.inicio, rotulo: p.rotulo }))"
+          />
+          <CampoEscolhaFiltro
+            v-if="instituicoes.data.value?.length"
+            v-model="rascunho.instituicao"
+            rotulo="Investidor"
+            :icone="usina19"
+            :opcoes="opcoesInvestidor"
           />
         </PopoverFiltros>
         <BotaoAcao :icone="planilha19" @click="exportarAberta = true">Exportar</BotaoAcao>

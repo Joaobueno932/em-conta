@@ -17,7 +17,7 @@ type OrigemApi = OportunidadeApi['origem']
 
 export type Etapa =
   'OPORTUNIDADE' | 'NEGOCIACAO' | 'PENDENTE' | 'ASSOCIADO' | 'PERDIDO' | 'NAO_ENCAIXA'
-export type Origem = 'WhatsApp' | 'LP NOVO' | 'Indicação'
+export type Origem = 'WhatsApp' | 'LP NOVO' | 'Indicação' | 'GDASH'
 
 /** Colunas do quadro, na ordem da tabela `funil_etapa`. */
 export const ETAPAS: { valor: Etapa; rotulo: string; resultado?: boolean }[] = [
@@ -32,12 +32,15 @@ const ORIGEM: Record<OrigemApi, Origem> = {
   WHATSAPP: 'WhatsApp',
   LP: 'LP NOVO',
   INDICACAO: 'Indicação',
+  GDASH: 'GDASH',
 }
 const ORIGEM_API = Object.fromEntries(Object.entries(ORIGEM).map(([k, v]) => [v, k])) as Record<
   Origem,
   OrigemApi
 >
 export const ORIGENS: Origem[] = ['WhatsApp', 'LP NOVO', 'Indicação']
+/** Filtros: inclui as oportunidades importadas do GDASH (não se cria oportunidade com essa origem). */
+export const ORIGENS_FILTRO: Origem[] = [...ORIGENS, 'GDASH']
 
 export interface ItemFunil {
   id: number

@@ -102,6 +102,8 @@ export interface FiltroCobrancas {
   uc: string
   /** MM/AAAA */
   competencia: string
+  /** Id da instituição (investidor), texto; vazio = todas. */
+  instituicao?: string
   pagina: number
   tamanho: number
 }
@@ -334,6 +336,7 @@ function parametros(f: Omit<FiltroCobrancas, 'pagina' | 'tamanho'>) {
   if (f.associado) params.set('associadoId', f.associado)
   if (f.uc) params.set('ucId', f.uc)
   if (f.competencia) params.set('competencia', competenciaApi(f.competencia))
+  if (f.instituicao) params.set('instituicaoId', f.instituicao)
   return params
 }
 

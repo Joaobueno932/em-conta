@@ -24,6 +24,7 @@ import {
   vencida,
   type Etapa,
   type Oportunidade,
+  type Origem,
 } from './funil-api'
 
 /**
@@ -37,7 +38,12 @@ const emit = defineEmits<{ abrir: []; tarefa: []; mover: [destino: Etapa] }>()
 const menuAberto = ref(false)
 
 const o = computed(() => props.oportunidade)
-const ORIGEM_ICONE = { WhatsApp: whatsapp13, 'LP NOVO': origemLp13, Indicação: indicacao13 }
+const ORIGEM_ICONE: Record<Origem, string> = {
+  WhatsApp: whatsapp13,
+  'LP NOVO': origemLp13,
+  Indicação: indicacao13,
+  GDASH: origemLp13,
+}
 const iniciais = (n: string) =>
   n
     .split(' ')

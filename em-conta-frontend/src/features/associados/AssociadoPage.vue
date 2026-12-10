@@ -22,6 +22,7 @@ import { chavesContratos, contratosDoAssociado } from './contratos/contratos-api
 import DadosCadastraisAba from './DadosCadastraisAba.vue'
 import { complementoDo, complementoVazio } from './detalhe/associado-demo.mock'
 import CobrancasAba from './detalhe/CobrancasAba.vue'
+import DadosComerciaisCartao from './detalhe/DadosComerciaisCartao.vue'
 import ContratosAba from './detalhe/ContratosAba.vue'
 import FaturasAba from './detalhe/FaturasAba.vue'
 import JanelasAssociado, { type JanelaAssociado } from './detalhe/JanelasAssociado.vue'
@@ -192,6 +193,7 @@ const subtitulo = computed(() => {
     <template v-if="associado">
       <SituacoesAssociado
         :complemento
+        :comercial="associado.comercial"
         :quantidade-ucs="ucs.data.value?.length ?? associado.quantidadeUcs"
       />
 
@@ -210,13 +212,15 @@ const subtitulo = computed(() => {
           @aba="abrirAba"
           @acao="janela = $event"
         />
-        <DadosCadastraisAba
-          v-else-if="aba === 'dados'"
-          :associado
-          :complemento
-          :ucs="ucs.data.value"
-          :pode-editar="podeEditar"
-        />
+        <div v-else-if="aba === 'dados'" class="aba-dados">
+          <DadosComerciaisCartao :associado :pode-editar="podeEditar" />
+          <DadosCadastraisAba
+            :associado
+            :complemento
+            :ucs="ucs.data.value"
+            :pode-editar="podeEditar"
+          />
+        </div>
         <UcsAba
           v-else-if="aba === 'ucs'"
           :associado
@@ -258,6 +262,12 @@ const subtitulo = computed(() => {
 .pagina-associado {
   gap: 16px;
   padding-bottom: 20px;
+}
+
+.aba-dados {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
 .cabecalho {

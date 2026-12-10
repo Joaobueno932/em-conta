@@ -371,6 +371,11 @@ const LARGURAS_ESQUELETO = [180, 40, 130, 60, 110, 150, 120, 110]
           para: { name: 'links' },
           ativa: false,
         },
+        {
+          rotulo: 'Histórico do GDASH',
+          para: { name: 'cobrancas-gdash' },
+          ativa: false,
+        },
       ]"
     />
 

@@ -8,6 +8,7 @@ import checkCirculo15 from '@/shared/assets/figma/check-circulo-15-destaque-fort
 import pontoAtivo from '@/shared/assets/figma/ponto-9-destaque.svg'
 import pontoAguardando from '@/shared/assets/figma/ponto-9-info.svg'
 
+import { formatarData, ROTULO_SITUACAO_ASSOCIADO, type DadosComerciais } from '../associados-api'
 import { ROTULO_SITUACAO, type ComplementoAssociado } from './associado-demo.mock'
 
 /**
@@ -17,7 +18,29 @@ import { ROTULO_SITUACAO, type ComplementoAssociado } from './associado-demo.moc
  * ativação), situação contratual com o selo de assinatura, a contagem de UCs e as pendências com o
  * alerta âmbar (ou "0 · Nenhuma pendência."). A quantidade de UCs vem da API.
  */
-const props = defineProps<{ complemento: ComplementoAssociado; quantidadeUcs: number }>()
+const props = defineProps<{
+  complemento: ComplementoAssociado
+  quantidadeUcs: number
+  /** Situação real da API (ciclo do associado); sem ela, a do complemento demonstrativo. */
+  comercial?: DadosComerciais
+}>()
+
+const situacaoReal = computed(() => {
+  const c = props.comercial
+  if (!c) return null
+  const marcas = [
+    c.descadastrar ? 'Descadastrar' : '',
+    c.negativacao.length ? 'Negativado' : '',
+    c.gdash ? 'Importado do GDASH' : '',
+  ].filter(Boolean)
+  return {
+    ativo: c.situacao === 'ATIVO',
+    rotulo: ROTULO_SITUACAO_ASSOCIADO[c.situacao],
+    detalhe: [c.situacaoDesde ? `Desde ${formatarData(c.situacaoDesde)}` : '', ...marcas]
+      .filter(Boolean)
+      .join(' · '),
+  }
+})
 
 const pendentes = computed(() => props.complemento.pendencias.filter((p) => !p.concluida).length)
 const ucs = computed(() => `${props.quantidadeUcs} ${props.quantidadeUcs === 1 ? 'UC' : 'UCs'}`)
@@ -35,12 +58,19 @@ const selo = computed(() =>
   <ul class="situacoes" aria-label="Situações do associado">
     <li>
       <span class="rotulo">Situação do cliente</span>
-      <span v-if="complemento.situacao" class="situacao-cliente">
+      <template v-if="situacaoReal">
+        <span class="situacao-cliente">
+          <img :src="situacaoReal.ativo ? pontoAtivo : pontoAguardando" alt="" />
+          {{ situacaoReal.rotulo }}
+        </span>
+        <span v-if="situacaoReal.detalhe" class="detalhe">{{ situacaoReal.detalhe }}</span>
+      </template>
+      <span v-else-if="complemento.situacao" class="situacao-cliente">
         <img :src="complemento.situacao === 'ATIVO' ? pontoAtivo : pontoAguardando" alt="" />
         {{ ROTULO_SITUACAO[complemento.situacao] }}
       </span>
       <span v-else class="valor">—</span>
-      <span v-if="complemento.situacaoDetalhe" class="detalhe">
+      <span v-if="!situacaoReal && complemento.situacaoDetalhe" class="detalhe">
         {{ complemento.situacaoDetalhe }}
       </span>
     </li>

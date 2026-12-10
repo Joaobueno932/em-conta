@@ -15,6 +15,10 @@ export type TipoPessoa = Associado['tipo']
 export type Concessionaria = UnidadeConsumidora['concessionaria']
 export type CategoriaHistorico = RegistroHistorico['categoria']
 export type Ordenacao = 'NOME' | 'CADASTRO_RECENTE'
+export type DadosComerciais = components['schemas']['DadosComerciaisAssociado']
+export type SituacaoAssociado = DadosComerciais['situacao']
+export type MarcaNegativacao = DadosComerciais['negativacao'][number]
+export type AlteracaoDadosComerciais = components['schemas']['DadosComerciaisRequest']
 
 /**
  * Chaves do TanStack Query. Cada mutação invalida só o que muda: a ficha do associado, suas UCs,
@@ -35,6 +39,15 @@ export interface FiltroAssociados {
   tipo: TipoPessoa | ''
   /** Id do usuário responsável; ausente ou 0 = todos. */
   responsavelId?: number
+  situacao?: SituacaoAssociado | ''
+  /** Id da instituição (investidor); ausente ou 0 = todos. */
+  instituicaoId?: number
+  /** Id da tag; ausente ou 0 = todas. */
+  tagId?: number
+  /** Só negativados (SCPC, protesto ou cobrança judicial). */
+  negativado?: boolean
+  /** Só importados do GDASH. */
+  gdash?: boolean
   ordenacao: Ordenacao
   pagina: number
   tamanho: number
@@ -46,6 +59,26 @@ export const ROTULO_TIPO: Record<TipoPessoa, string> = {
   PF: 'Pessoa física',
   PJ: 'Pessoa jurídica',
 }
+
+/** Ciclo do associado (decisão de 10/12/2026): assinou = aguardando ativação; ativo na primeira cobrança. */
+export const ROTULO_SITUACAO_ASSOCIADO: Record<SituacaoAssociado, string> = {
+  CADASTRADO: 'Aguardando ativação',
+  ATIVO: 'Ativo',
+  INATIVO: 'Inativo',
+  BENEMERITO: 'Benemérito',
+}
+
+export const ROTULO_NEGATIVACAO: Record<MarcaNegativacao, string> = {
+  SCPC: 'SCPC',
+  PROTESTO: 'Protesto',
+  COBRANCA_JUDICIAL: 'Cobrança judicial',
+}
+
+/** "17,5%"; ausente = parâmetro geral da cobrança. */
+export const descontoTexto = (d?: number | null) =>
+  d === undefined || d === null
+    ? 'Padrão da cobrança'
+    : `${Number(d).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%`
 
 export const CONCESSIONARIAS: { valor: Concessionaria; rotulo: string }[] = [
   { valor: 'ENERGISA_MS', rotulo: 'Energisa MS' },
@@ -62,6 +95,9 @@ export const ROTULO_ACAO: Record<RegistroHistorico['acao'], string> = {
   DOCUMENTO_ENVIADO: 'Documento enviado',
   DOCUMENTO_REMOVIDO: 'Documento removido',
   DOCUMENTO_VISIBILIDADE_CLIENTE: 'Visibilidade do documento no app alterada',
+  SITUACAO_ALTERADA: 'Situação alterada',
+  DADOS_COMERCIAIS_ALTERADOS: 'Dados comerciais atualizados',
+  IMPORTADO_GDASH: 'Importado do GDASH',
 }
 
 export const ROTULO_CATEGORIA: Record<CategoriaHistorico, string> = {
@@ -96,6 +132,27 @@ export const ROTULO_CAMPO: Record<string, string> = {
   responsaveis: 'Responsáveis',
   compartilhadoCom: 'Compartilhado com',
   tags: 'Tags',
+  situacao: 'Situação',
+  motivo: 'Motivo',
+  descadastrar: 'Descadastrar',
+  descontoPercentual: 'Desconto (%)',
+  instituicao: 'Investidor',
+  negativacao: 'Negativação',
+  negativadoEm: 'Negativado em',
+  situacaoGdash: 'Status no GDASH',
+  aditivo: 'Aditivo',
+  gdash_id: 'Id no GDASH',
+  situacao_gdash: 'Status no GDASH',
+  motivo_saida: 'Motivo do cancelamento/perda',
+  saida_assinada_em: 'Assinatura do cancelamento',
+  representante_nome: 'Representante legal',
+  representante_cpf: 'CPF do representante legal',
+  captado_em: 'Data de captação',
+  assinado_em: 'Data de assinatura',
+  ativado_em: 'Data de ativação',
+  origem_detalhe: 'Origem (texto do GDASH)',
+  email_concessionaria: 'E-mail na concessionária (GDASH)',
+  valor_fatura_locacao: 'Valor fatura locação (informativo)',
 }
 
 const PREFIXO_CAMPO_PERSONALIZADO = 'campoPersonalizado:'
@@ -117,6 +174,11 @@ export function listarAssociados(http: HttpClient, filtro: FiltroAssociados) {
   if (filtro.busca.trim()) params.set('busca', filtro.busca.trim())
   if (filtro.tipo) params.set('tipo', filtro.tipo)
   if (filtro.responsavelId) params.set('responsavelId', String(filtro.responsavelId))
+  if (filtro.situacao) params.set('situacao', filtro.situacao)
+  if (filtro.instituicaoId) params.set('instituicaoId', String(filtro.instituicaoId))
+  if (filtro.tagId) params.set('tagId', String(filtro.tagId))
+  if (filtro.negativado) params.set('negativado', 'true')
+  if (filtro.gdash) params.set('gdash', 'true')
   return http.get<PaginaAssociados>(`/v1/associados?${params}`)
 }
 
@@ -131,6 +193,25 @@ export function cadastrarAssociado(http: HttpClient, dados: NovoAssociado) {
 /** Substitui dados, complemento e atribuições: o que não vier fica vazio. */
 export function editarAssociado(http: HttpClient, id: number, dados: EdicaoAssociado) {
   return http.request<Associado>('PUT', `/v1/associados/${id}`, { body: dados })
+}
+
+export function alterarSituacaoAssociado(
+  http: HttpClient,
+  id: number,
+  versao: number,
+  situacao: SituacaoAssociado,
+) {
+  return http.request<Associado>('PUT', `/v1/associados/${id}/situacao`, {
+    body: { versao, situacao },
+  })
+}
+
+export function alterarDadosComerciais(
+  http: HttpClient,
+  id: number,
+  dados: AlteracaoDadosComerciais,
+) {
+  return http.request<Associado>('PUT', `/v1/associados/${id}/dados-comerciais`, { body: dados })
 }
 
 export function adicionarContato(http: HttpClient, id: number, dados: DadosContato) {

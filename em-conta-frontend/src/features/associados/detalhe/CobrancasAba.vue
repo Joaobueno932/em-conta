@@ -1,5 +1,17 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { useQuery } from '@tanstack/vue-query'
+import { computed, ref } from 'vue'
+import { RouterLink } from 'vue-router'
+
+import { useHttpClient } from '@/app/injection'
+import { temPermissao, useSessao } from '@/features/auth/auth-api'
+import {
+  chavesCobrancasGdash,
+  FILTRO_VAZIO_GDASH,
+  listarCobrancasGdash,
+} from '@/features/financeiro/cobrancas/cobrancas-gdash-api'
+import JanelaCobrancaGdash from '@/features/financeiro/cobrancas/JanelaCobrancaGdash.vue'
+import TabelaCobrancasGdash from '@/features/financeiro/cobrancas/TabelaCobrancasGdash.vue'
 
 import AvisoCaixa from '@/shared/components/AvisoCaixa.vue'
 import BotaoAcao from '@/shared/components/BotaoAcao.vue'
@@ -21,6 +33,23 @@ const props = defineProps<{ associado: Associado }>()
 defineEmits<{ gerar: [] }>()
 
 const cobrancas = computed(() => cobrancasDoAssociado(props.associado.nome))
+
+// Histórico importado do GDASH (somente leitura), quando o associado veio de lá.
+const http = useHttpClient()
+const { data: sessao } = useSessao()
+const filtroGdash = computed(() => ({
+  ...FILTRO_VAZIO_GDASH,
+  associado: String(props.associado.id),
+  tamanho: 100,
+}))
+const gdash = useQuery({
+  queryKey: computed(() => chavesCobrancasGdash.lista(filtroGdash.value)),
+  queryFn: () => listarCobrancasGdash(http, filtroGdash.value),
+  enabled: computed(
+    () => !!props.associado.comercial.gdash && temPermissao(sessao.value, 'cobrancas:consultar'),
+  ),
+})
+const gdashAberta = ref<number | null>(null)
 const SITUACOES: Record<CobrancaAssociado['situacao'], { rotulo: string; classe: string }> = {
   AGUARDANDO: { rotulo: 'Aguardando pagamento', classe: 'aguardando' },
   PAGA: { rotulo: 'Paga', classe: 'paga' },
@@ -102,6 +131,32 @@ function baixarPdf(codigo?: string) {
         </tbody>
       </table>
       <p v-else class="vazio">Nenhuma cobrança Em Conta emitida para este associado.</p>
+    </section>
+
+    <section v-if="associado.comercial.gdash" class="cartao-aba" aria-labelledby="titulo-gdash">
+      <div class="titulo">
+        <h2 id="titulo-gdash">Histórico do GDASH</h2>
+        <span class="complemento">Importado, somente leitura · não gera comissão</span>
+        <span class="espaco" />
+        <RouterLink
+          v-if="gdash.data.value?.totalItens"
+          :to="{ name: 'cobrancas-gdash', query: { associado: String(associado.id) } }"
+          class="ver-todas"
+          >Ver no Financeiro</RouterLink
+        >
+      </div>
+      <TabelaCobrancasGdash
+        v-if="gdash.isPending.value || gdash.data.value?.itens.length"
+        :itens="gdash.data.value?.itens ?? []"
+        :carregando="gdash.isPending.value"
+        sem-associado
+        @abrir="gdashAberta = $event.id"
+      />
+      <p v-else-if="gdash.isError.value" class="vazio">
+        Não foi possível carregar o histórico do GDASH.
+      </p>
+      <p v-else class="vazio">Nenhuma cobrança do GDASH para este associado.</p>
+      <JanelaCobrancaGdash :id="gdashAberta" @fechar="gdashAberta = null" />
     </section>
 
     <AvisoCaixa tom="info" suave class="aviso">{{ avisoAtivacao(cobrancas) }}</AvisoCaixa>
@@ -230,6 +285,12 @@ tbody tr:not(:last-child) td {
   border: none;
   background: none;
   cursor: pointer;
+}
+
+.ver-todas {
+  color: var(--cor-destaque-forte);
+  font-size: 13px;
+  font-weight: 500;
 }
 
 .vazio {

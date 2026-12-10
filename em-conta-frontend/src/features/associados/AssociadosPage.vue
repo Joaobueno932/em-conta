@@ -5,6 +5,7 @@ import { RouterLink, useRoute, useRouter, type LocationQuery } from 'vue-router'
 
 import { useHttpClient } from '@/app/injection'
 import { temPermissao, useSessao } from '@/features/auth/auth-api'
+import { opcoesInstituicoes } from '@/features/usinas/usinas-api'
 import BotaoAcao from '@/shared/components/BotaoAcao.vue'
 import BotaoIconeTabela from '@/shared/components/BotaoIconeTabela.vue'
 import CabecalhoPagina from '@/shared/components/CabecalhoPagina.vue'
@@ -27,12 +28,14 @@ import upload20 from '@/shared/assets/figma/upload-20-texto.svg'
 import {
   chaves,
   listarAssociados,
+  ROTULO_SITUACAO_ASSOCIADO,
   ROTULO_TIPO,
   TAMANHOS_PAGINA,
   type FiltroAssociados,
+  type SituacaoAssociado,
   type TipoPessoa,
 } from './associados-api'
-import { chavesCadastro, listarEquipe } from './cadastro/cadastro-api'
+import { chavesCadastro, listarEquipe, listarTags } from './cadastro/cadastro-api'
 import JanelaImportacao from './importacao/JanelaImportacao.vue'
 import MenuAssociado from './MenuAssociado.vue'
 
@@ -59,11 +62,17 @@ function filtroDaUrl(query: LocationQuery): FiltroAssociados {
     return Number.isInteger(n) && n >= 0 ? n : padrao
   }
   const tipo = texto(query.tipo)
+  const situacao = texto(query.situacao)
   const tamanho = inteiro(query.tamanho, PADRAO_TAMANHO)
   return {
     busca: texto(query.busca).slice(0, 100),
     tipo: tipo === 'PF' || tipo === 'PJ' ? tipo : '',
     responsavelId: inteiro(query.responsavel, 0),
+    situacao: situacao in ROTULO_SITUACAO_ASSOCIADO ? (situacao as SituacaoAssociado) : '',
+    instituicaoId: inteiro(query.investidor, 0),
+    tagId: inteiro(query.tag, 0),
+    negativado: texto(query.negativado) === 'sim',
+    gdash: texto(query.gdash) === 'sim',
     ordenacao: texto(query.ordenacao) === 'CADASTRO_RECENTE' ? 'CADASTRO_RECENTE' : 'NOME',
     pagina: inteiro(query.pagina, 0),
     tamanho: (TAMANHOS_PAGINA as readonly number[]).includes(tamanho) ? tamanho : PADRAO_TAMANHO,
@@ -84,6 +93,11 @@ function aplicar(mudancas: Partial<FiltroAssociados>) {
       ...(novo.busca ? { busca: novo.busca } : {}),
       ...(novo.tipo ? { tipo: novo.tipo } : {}),
       ...(novo.responsavelId ? { responsavel: String(novo.responsavelId) } : {}),
+      ...(novo.situacao ? { situacao: novo.situacao } : {}),
+      ...(novo.instituicaoId ? { investidor: String(novo.instituicaoId) } : {}),
+      ...(novo.tagId ? { tag: String(novo.tagId) } : {}),
+      ...(novo.negativado ? { negativado: 'sim' } : {}),
+      ...(novo.gdash ? { gdash: 'sim' } : {}),
       ...(novo.ordenacao !== 'NOME' ? { ordenacao: novo.ordenacao } : {}),
       ...(novo.pagina ? { pagina: String(novo.pagina) } : {}),
       ...(novo.tamanho !== PADRAO_TAMANHO ? { tamanho: String(novo.tamanho) } : {}),
@@ -111,19 +125,38 @@ function abrir(id: number) {
 const podeCadastrar = computed(() => temPermissao(sessao.value, 'associados:cadastrar'))
 const podeEditar = computed(() => temPermissao(sessao.value, 'associados:editar'))
 const temFiltro = computed(
-  () => !!(filtro.value.busca || filtro.value.tipo || filtro.value.responsavelId),
+  () =>
+    !!(
+      filtro.value.busca ||
+      filtro.value.tipo ||
+      filtro.value.responsavelId ||
+      filtro.value.situacao ||
+      filtro.value.instituicaoId ||
+      filtro.value.tagId ||
+      filtro.value.negativado ||
+      filtro.value.gdash
+    ),
 )
 
-// Popover de filtros (OV-A01). Tipo de pessoa e responsável existem no backend; situação e
-// pendências ficam desabilitados, em "Todas", até a API ter esses dados.
+// Popover de filtros (OV-A01). Pendências ficam desabilitadas, em "Todas", até a API filtrar por elas.
+// Situação, investidor, tag, negativação e origem GDASH vieram com o importador do GDASH.
 const TIPOS = [
   { valor: 'TODOS', rotulo: 'Todos' },
   { valor: 'PF', rotulo: 'PF' },
   { valor: 'PJ', rotulo: 'PJ' },
 ]
-const SITUACOES = ['Todas', 'Ativo', 'Aguardando ativação', 'Em contratação', 'Inativo'].map(
-  (rotulo) => ({ valor: rotulo, rotulo }),
-)
+const SITUACOES = [
+  { valor: 'TODAS', rotulo: 'Todas' },
+  ...Object.entries(ROTULO_SITUACAO_ASSOCIADO).map(([valor, rotulo]) => ({ valor, rotulo })),
+]
+const NEGATIVACAO = [
+  { valor: 'TODOS', rotulo: 'Todos' },
+  { valor: 'SIM', rotulo: 'Negativados' },
+]
+const ORIGEM = [
+  { valor: 'TODAS', rotulo: 'Todas' },
+  { valor: 'GDASH', rotulo: 'Importados do GDASH' },
+]
 const PENDENCIAS = ['Todas', 'Com pendências', 'Sem pendências'].map((rotulo) => ({
   valor: rotulo,
   rotulo,
@@ -139,10 +172,31 @@ const responsaveis = computed(() => [
 ])
 const nomeResponsavel = (id: number) =>
   equipe.data.value?.find((m) => m.id === id)?.nome ?? `Usuário #${id}`
+const instituicoes = useQuery({
+  queryKey: ['instituicoes', 'opcoes', true],
+  queryFn: () => opcoesInstituicoes(http, true),
+})
+const investidores = computed(() => [
+  { valor: '', rotulo: 'Todos' },
+  ...(instituicoes.data.value ?? []).map((i) => ({ valor: String(i.id), rotulo: i.nome })),
+])
+const nomeInvestidor = (id: number) =>
+  instituicoes.data.value?.find((i) => i.id === id)?.nome ?? `Investidor #${id}`
+const tags = useQuery({ queryKey: chavesCadastro.tags, queryFn: () => listarTags(http) })
+const opcoesTags = computed(() => [
+  { valor: '', rotulo: 'Todas' },
+  ...(tags.data.value ?? []).map((t) => ({ valor: String(t.id), rotulo: t.nome })),
+])
+const nomeTag = (id: number) => tags.data.value?.find((t) => t.id === id)?.nome ?? `Tag #${id}`
 
 const filtrosAbertos = ref(false)
 const tipoRascunho = ref<TipoPessoa | ''>('')
 const responsavelRascunho = ref('')
+const situacaoRascunho = ref('TODAS')
+const investidorRascunho = ref('')
+const tagRascunho = ref('')
+const negativadoRascunho = ref('TODOS')
+const origemRascunho = ref('TODAS')
 const tipoMarcado = computed({
   get: () => tipoRascunho.value || 'TODOS',
   set: (valor: string) => (tipoRascunho.value = valor === 'PF' || valor === 'PJ' ? valor : ''),
@@ -150,20 +204,66 @@ const tipoMarcado = computed({
 function abrirFiltros() {
   tipoRascunho.value = filtro.value.tipo
   responsavelRascunho.value = filtro.value.responsavelId ? String(filtro.value.responsavelId) : ''
+  situacaoRascunho.value = filtro.value.situacao || 'TODAS'
+  investidorRascunho.value = filtro.value.instituicaoId ? String(filtro.value.instituicaoId) : ''
+  tagRascunho.value = filtro.value.tagId ? String(filtro.value.tagId) : ''
+  negativadoRascunho.value = filtro.value.negativado ? 'SIM' : 'TODOS'
+  origemRascunho.value = filtro.value.gdash ? 'GDASH' : 'TODAS'
 }
 const aplicarFiltros = () =>
-  aplicar({ tipo: tipoRascunho.value, responsavelId: Number(responsavelRascunho.value) || 0 })
-const limparFiltros = () => aplicar({ busca: '', tipo: '', responsavelId: 0 })
+  aplicar({
+    tipo: tipoRascunho.value,
+    responsavelId: Number(responsavelRascunho.value) || 0,
+    situacao:
+      situacaoRascunho.value === 'TODAS' ? '' : (situacaoRascunho.value as SituacaoAssociado),
+    instituicaoId: Number(investidorRascunho.value) || 0,
+    tagId: Number(tagRascunho.value) || 0,
+    negativado: negativadoRascunho.value === 'SIM',
+    gdash: origemRascunho.value === 'GDASH',
+  })
+const SEM_FILTROS: Partial<FiltroAssociados> = {
+  tipo: '',
+  responsavelId: 0,
+  situacao: '',
+  instituicaoId: 0,
+  tagId: 0,
+  negativado: false,
+  gdash: false,
+}
+const limparFiltros = () => aplicar({ busca: '', ...SEM_FILTROS })
+const removerFiltro = (chave: string) =>
+  aplicar({ [chave]: SEM_FILTROS[chave as keyof FiltroAssociados] })
 const filtrosAtivos = computed(() => [
   ...(filtro.value.tipo ? [{ chave: 'tipo', rotulo: `Tipo: ${filtro.value.tipo}` }] : []),
   ...(filtro.value.responsavelId
     ? [
         {
-          chave: 'responsavel',
+          chave: 'responsavelId',
           rotulo: `Responsável: ${nomeResponsavel(filtro.value.responsavelId)}`,
         },
       ]
     : []),
+  ...(filtro.value.situacao
+    ? [
+        {
+          chave: 'situacao',
+          rotulo: `Situação: ${ROTULO_SITUACAO_ASSOCIADO[filtro.value.situacao]}`,
+        },
+      ]
+    : []),
+  ...(filtro.value.instituicaoId
+    ? [
+        {
+          chave: 'instituicaoId',
+          rotulo: `Investidor: ${nomeInvestidor(filtro.value.instituicaoId)}`,
+        },
+      ]
+    : []),
+  ...(filtro.value.tagId
+    ? [{ chave: 'tagId', rotulo: `Tag: ${nomeTag(filtro.value.tagId)}` }]
+    : []),
+  ...(filtro.value.negativado ? [{ chave: 'negativado', rotulo: 'Negativados' }] : []),
+  ...(filtro.value.gdash ? [{ chave: 'gdash', rotulo: 'Importados do GDASH' }] : []),
 ])
 
 // Menu da linha (OV-A03), importação (OV-A04 a OV-A08) e exportação (OV-A09, OV-A10).
@@ -263,17 +363,16 @@ function alternarOrdenacao() {
           rotulo="Filtros de associados"
           :largura="320"
           :contagem="filtrosAtivos.length"
-          dica="Filtrar por tipo, situação, responsável e pendências"
+          dica="Filtrar por tipo, situação, responsável, investidor, tag, negativação e origem"
           @abrir="abrirFiltros"
           @aplicar="aplicarFiltros"
           @limpar="limparFiltros"
         >
           <ChipsFiltro v-model="tipoMarcado" rotulo="Tipo de pessoa" :opcoes="TIPOS" />
           <ChipsFiltro
-            model-value="Todas"
+            v-model="situacaoRascunho"
             rotulo="Situação do cliente"
             :opcoes="SITUACOES"
-            desabilitado
           />
           <CampoEscolhaFiltro
             v-model="responsavelRascunho"
@@ -281,6 +380,20 @@ function alternarOrdenacao() {
             :opcoes="responsaveis"
             :desabilitado="!equipe.data.value"
           />
+          <CampoEscolhaFiltro
+            v-model="investidorRascunho"
+            rotulo="Investidor"
+            :opcoes="investidores"
+            :desabilitado="!instituicoes.data.value"
+          />
+          <CampoEscolhaFiltro
+            v-model="tagRascunho"
+            rotulo="Tag"
+            :opcoes="opcoesTags"
+            :desabilitado="!tags.data.value"
+          />
+          <ChipsFiltro v-model="negativadoRascunho" rotulo="Negativação" :opcoes="NEGATIVACAO" />
+          <ChipsFiltro v-model="origemRascunho" rotulo="Origem" :opcoes="ORIGEM" />
           <ChipsFiltro
             model-value="Todas"
             rotulo="Pendências cadastrais"
@@ -300,9 +413,7 @@ function alternarOrdenacao() {
       <FiltrosAplicados
         v-if="filtrosAtivos.length"
         :filtros="filtrosAtivos"
-        @remover="
-          (chave: string) => aplicar(chave === 'tipo' ? { tipo: '' } : { responsavelId: 0 })
-        "
+        @remover="removerFiltro"
         @limpar="limparFiltros"
       />
 

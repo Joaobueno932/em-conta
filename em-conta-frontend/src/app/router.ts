@@ -49,6 +49,7 @@ import GerarCobrancaPage from '@/features/financeiro/cobrancas/GerarCobrancaPage
 import GerarLotePage from '@/features/financeiro/cobrancas/GerarLotePage.vue'
 import LinkPage from '@/features/financeiro/cobrancas/LinkPage.vue'
 import LinksPage from '@/features/financeiro/cobrancas/LinksPage.vue'
+import CobrancasGdashPage from '@/features/financeiro/cobrancas/CobrancasGdashPage.vue'
 import RenegociacaoPage from '@/features/financeiro/cobrancas/RenegociacaoPage.vue'
 import FaturasPage from '@/features/financeiro/faturas/FaturasPage.vue'
 import DocumentosPage from '@/features/documentos/DocumentosPage.vue'
@@ -375,6 +376,13 @@ export const routes: RouteRecordRaw[] = [
         path: 'financeiro/links',
         name: 'links',
         component: LinksPage,
+        meta: { permissao: 'cobrancas:consultar' },
+      },
+      // Histórico de cobranças importado do GDASH: somente leitura, com baixa manual (10/12/2026).
+      {
+        path: 'financeiro/historico-gdash',
+        name: 'cobrancas-gdash',
+        component: CobrancasGdashPage,
         meta: { permissao: 'cobrancas:consultar' },
       },
       {

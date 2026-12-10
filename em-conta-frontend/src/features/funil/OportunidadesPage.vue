@@ -39,7 +39,7 @@ import {
   marcarPerdido,
   motivoBloqueio,
   obterOportunidade,
-  ORIGENS,
+  ORIGENS_FILTRO,
   registrarNaoEncaixa,
   salvarTarefa,
   type Etapa,
@@ -95,7 +95,7 @@ function filtroDaUrl(q: LocationQuery): FiltroOportunidades {
       q.etapas,
       ETAPAS.map((e) => e.valor),
     ),
-    origens: lista(q.origens, ORIGENS),
+    origens: lista(q.origens, ORIGENS_FILTRO),
     responsaveis: texto(q.responsaveis)
       .split(',')
       .filter((x) => /^\d+$/.test(x)),
@@ -372,7 +372,7 @@ async function aoConcluirTarefa(id: number) {
         <ChipsFiltro
           v-model="rascunho.origens"
           rotulo="Origem"
-          :opcoes="ORIGENS.map((o: Origem) => ({ valor: o, rotulo: o }))"
+          :opcoes="ORIGENS_FILTRO.map((o: Origem) => ({ valor: o, rotulo: o }))"
         />
         <ChipsFiltro v-model="rascunho.responsaveis" rotulo="Responsável" :opcoes="responsaveis" />
         <ChipsFiltro v-model="rascunho.tarefas" rotulo="Tarefas" :opcoes="TAREFAS" />
