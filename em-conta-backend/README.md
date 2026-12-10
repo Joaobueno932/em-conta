@@ -171,6 +171,8 @@ Combine **um ambiente** com **uma função de processo**:
 | `api` | processo | Servidor HTTP na porta 8080, sessão JDBC, cookies |
 | `worker` | processo | Sem servidor HTTP (`web-application-type: none`), mantém o processo ativo. Executa apenas a limpeza periódica de contadores e tokens vencidos |
 | `bootstrap-admin` | comando | Cria o primeiro administrador e encerra (ver acima) |
+| `importar-gdash` | comando | Importa clientes e cobranças do GDASH (simulação por padrão) e encerra. Ver [docs/importacao-gdash.md](docs/importacao-gdash.md) |
+| `importar-modelo-comercial` | comando | Define o modelo comercial em lote por planilha (simulação por padrão) e encerra |
 
 Sem `local`, valem os padrões seguros de produção: `DB_USERNAME`/`DB_PASSWORD` obrigatórios, cookie
 `Secure`, OpenAPI desligado.

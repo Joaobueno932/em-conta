@@ -272,6 +272,8 @@ envia autoridades: o `Ator` de cada operação é montado das permissões calcul
 | `cobrancas:emitir` | `GET /api/v1/cobrancas/contexto`, `/lotes/ucs`; `POST /api/v1/cobrancas`, `/lotes`, `/lotes/conferencia`, `/{id}/nova-tentativa`; `POST /api/v1/links`; eventos do webhook da Devex (`GET …/devex/eventos`, `POST …/{id}/reprocessamento`) |
 | `cobrancas:cancelar` | `POST /api/v1/cobrancas/{id}/cancelamento` e `/{id}/vencimento` |
 | `cobrancas:disponibilizar` | `POST /api/v1/cobrancas/{id}/disponibilizacao` |
+| `cobrancas:consultar` | também `GET /api/v1/cobrancas-gdash`, `/exportacao` e `/{id}` (cobranças históricas do GDASH, somente leitura) |
+| `cobrancas-gdash:baixar` | `POST /api/v1/cobrancas-gdash/{id}/baixa-manual` (exige `versao`; só administrador) — ver [importacao-gdash.md](importacao-gdash.md) |
 | `pendencias:consultar` | `GET /api/v1/pendencias` e `GET /api/v1/pendencias/{id}` |
 | `pendencias:tratar` | `POST /api/v1/pendencias` (manual), `…/verificacao`, `…/{id}/atribuicao`, `…/{id}/resolucao` e `…/{id}/correcao-documento` (a única forma de corrigir CPF/CNPJ) |
 | `faturas-concessionaria:consultar` | `GET /api/v1/associados/{id}/ucs/{ucId}/faturas`, `GET …/faturas/importacoes/{importacaoId}` e `…/arquivo` (só importação da UC e associado da rota); `GET /api/v1/faturas`, `…/faturas/{id}`, `…/faturas/ucs`, `…/faturas/lotes/{id}` — ver [faturas.md](faturas.md) |

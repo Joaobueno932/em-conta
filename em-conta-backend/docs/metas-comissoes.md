@@ -59,6 +59,9 @@ O ciclo de vida de uma comissão:
 ### Regras da comissão
 
 - **Base:** principal pago da primeira cobrança paga do associado.
+- **GDASH:** cobranças históricas do GDASH nunca geram comissão. Se a primeira fatura paga do cliente (pela data de
+  pagamento, ou da baixa manual) foi do GDASH, o cliente nunca gera comissão; a prevista é descartada com esse
+  motivo. Os indicadores contam o histórico do GDASH (filtro e detalhe por origem); as comissões não.
 - **Percentual:** o do parâmetro `COMISSAO_PERCENTUAL`, que fica vazio até o responsável preencher.
   - O percentual usado fica gravado na comissão.
   - Alterar o parâmetro depois não recalcula as comissões já apuradas.

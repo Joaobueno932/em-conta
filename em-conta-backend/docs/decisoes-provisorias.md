@@ -116,3 +116,22 @@ O documento não traz regra de meta nem de comissão. As decisões abaixo são d
 | M13 | "Associado ativado" (provisório até o R2): primeira cobrança emitida com valor > 0. | `IndicadoresComerciais` |
 | M13 | Metas da equipe e por pessoa, de qualquer indicador do catálogo (quantidade, reais ou percentual, este até 100). "Por pessoa" é o vendedor atual do associado, o responsável da oportunidade ou do atendimento. "Meta do mês" do Dashboard usa a meta da equipe em "Recebido na 1ª cobrança". | `IndicadoresComerciais`, `MetasComerciais` |
 | M13 | Permissões novas `metas:consultar`, `metas:editar`, `comissoes:consultar`, `comissoes:aprovar` (aprovar, estornar, sincronizar) e `comissoes:pagar`, só ADMINISTRADOR. | `Permissao`, `SecurityConfiguration` |
+
+
+## 10/12/2026 — Importação do GDASH
+
+Regras de ciclo de vida, mapeamento de status, comissão, investidor, indicadores e cobranças em aberto decididas pelo responsável em 10/12/2026 (ver `docs/importacao-gdash.md`). Abaixo, o que é interpretação ou detalhe de implementação ainda não confirmado.
+
+| Módulo | Decisão | Onde |
+| ------ | ------- | ---- |
+| Associados | "Ativo quando recebe a primeira cobrança" = na **emissão** da primeira cobrança do Em Conta (não no pagamento). A mesma regra vale para o indicador "Associado ativado", que agora também conta o histórico do GDASH (data de criação da cobrança no GDASH, senão o vencimento). | `CicloAssociados`, `EmissaoCobrancas`, `IndicadoresComerciais` |
+| Associados | Carga inicial (V44): associados que já têm cobrança do Em Conta com valor > 0 (fora processando, falha e cancelada) ficam Ativos; os demais, Aguardando ativação. `situacao_desde` = última atualização do cadastro. | `V44` |
+| Associados | Benemérito: só sem usina vinculada e sem cobrança do Em Conta em aberto. Com o vínculo e a emissão bloqueados, não há rateio nem cobrança e, portanto, nenhuma comissão. | `DadosComerciaisAssociado`, `CicloAssociados` |
+| Associados | Locação: ao definir o modelo, as usinas do associado não podem ter outro cliente; ao vincular, a usina locada não aceita outro associado e o associado de locação não entra em usina de outro. Na planilha, usina com locação e mais de um cliente não ganha vínculo (aviso). | `ModeloComercialAssociado`, `CicloAssociados` |
+| Associados | Desconto percentual com duas casas, de 0 a 99,99. Vazio usa o parâmetro global `COBRANCA_DESCONTO_PERCENTUAL`. O desconto da cobrança passou a ser decimal. | `DadosComerciaisAssociado`, `EmissaoCobrancas` |
+| Importação | Documento repetido na planilha: **todas** as linhas com esse documento vão para o relatório (nenhuma é escolhida). UC repetida: o cliente entra sem a UC. | `ImportadorGdash` |
+| Importação | Inativos não ganham vínculo com usina (o vínculo seria vigente). | `ImportadorGdash` |
+| Importação | Falha do cadastro ao criar a UC ou definir o modelo recusa a linha inteira (o cliente não entra), porque a transação da linha fica marcada para desfazer. | `ImportacaoGdashCadastro` |
+| Importação | Na simulação, vendedores que não existem não são criados; a linha segue sem vendedor e o resumo conta quantos seriam criados. | `ImportadorGdash` |
+| Importação | Reimportação acrescenta contatos e tags que faltam, nunca remove; mantém responsáveis, compartilhados e campos personalizados; troca o vendedor pelo da planilha. | `ImportacaoGdashCadastro` |
+| Faturamento | Cobranças em aberto do GDASH: baixa manual pela tela (permissão nova `cobrancas-gdash:baixar`, só ADMINISTRADOR), com data, valor e observação; a reimportação não desfaz a baixa manual. | `CobrancasGdash` |

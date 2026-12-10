@@ -17,7 +17,13 @@ valor = energia compensada (kWh) × tarifa (R$/kWh) × (1 − desconto/100)   (2
 - **Tarifa**: preço unitário com tributos do item de consumo, extraído do DANF3E da Energisa MS e gravado na
   fatura (`tarifa_kwh`). Sem tarifa na fatura, a geração pede a tarifa, pré-preenchida com a última usada na UC.
   A tarifa usada e a origem (`FATURA`/`INFORMADA`) ficam na cobrança.
-- **Desconto**: parâmetro `COBRANCA_DESCONTO_PERCENTUAL` (sem valor inicial).
+- **Desconto**: o do associado (`desconto_percentual`, duas casas, editável em
+  `PUT /api/v1/associados/{id}/dados-comerciais` e importado do GDASH); vazio usa o parâmetro
+  `COBRANCA_DESCONTO_PERCENTUAL` (sem valor inicial).
+- **Bloqueios**: associado benemérito não recebe cobrança; UC e competência já cobradas no GDASH também não
+  (as cobranças históricas do GDASH ficam em `/api/v1/cobrancas-gdash`, ver
+  [importacao-gdash.md](importacao-gdash.md)).
+- **Ativação**: a primeira cobrança emitida passa o associado de "Aguardando ativação" para "Ativo".
 - **Modelo comercial**: no associado (`PUT /api/v1/associados/{id}/modelo-comercial`). Locação, Autoconsumo e
   Varejo: "regra de cálculo não definida para o modelo comercial".
 
