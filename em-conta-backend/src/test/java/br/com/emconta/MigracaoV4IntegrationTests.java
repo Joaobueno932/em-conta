@@ -6,7 +6,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.zaxxer.hikari.HikariDataSource;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.testcontainers.mysql.MySQLContainer;
 
@@ -16,8 +15,7 @@ import org.testcontainers.mysql.MySQLContainer;
  */
 class MigracaoV4IntegrationTests extends ApiIntegracao {
 
-    @Autowired
-    MySQLContainer mysql;
+    private final MySQLContainer mysql = TestcontainersConfiguration.mysql();
 
     @Test
     void migraBaseNaVersao3PreservandoDados() {

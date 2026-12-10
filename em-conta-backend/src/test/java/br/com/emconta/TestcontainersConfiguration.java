@@ -40,18 +40,19 @@ public class TestcontainersConfiguration {
     public static final String CHAVE_JWT_CLIENTE = "chave-de-teste-do-jwt-do-cliente-com-32-ou-mais";
 
     /**
-     * O container compartilhado. Sem método de destruição: fechar um contexto não pode derrubar o banco dos outros;
-     * o Ryuk do Testcontainers o remove quando a JVM termina.
+     * O container compartilhado, iniciado na primeira chamada. De propósito não é bean: o Spring Boot para todo bean
+     * {@code Startable} quando o contexto fecha (mesmo com {@code destroyMethod = ""}), e o primeiro contexto a
+     * fechar derrubaria o banco dos outros. Ninguém o para; o Ryuk do Testcontainers o remove quando a JVM termina.
      */
-    @Bean(destroyMethod = "")
-    MySQLContainer mysqlContainer() {
+    public static synchronized MySQLContainer mysql() {
         MYSQL.start();
         return MYSQL;
     }
 
     /** Banco novo e vazio para este contexto; o Flyway do contexto o migra do zero, como num container novo. */
     @Bean
-    DynamicPropertyRegistrar bancoDoContexto(MySQLContainer mysqlContainer) throws SQLException {
+    DynamicPropertyRegistrar bancoDoContexto() throws SQLException {
+        MySQLContainer mysqlContainer = mysql();
         String banco = "contexto_" + BANCOS.incrementAndGet();
         String raiz =
                 mysqlContainer.getJdbcUrl().replaceFirst("/" + mysqlContainer.getDatabaseName() + "(\\?|$)", "/$1");
