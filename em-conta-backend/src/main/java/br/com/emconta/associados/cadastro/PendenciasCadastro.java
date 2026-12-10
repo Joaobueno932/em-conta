@@ -54,7 +54,9 @@ public class PendenciasCadastro {
         UC,
         DUPLICIDADE,
         /** Aberta pela cobrança (M12). */
-        FINANCEIRO
+        FINANCEIRO,
+        /** Para o time de rateio (ex.: associado a descadastrar na Energisa). */
+        RATEIO
     }
 
     public enum Regra {
@@ -71,7 +73,12 @@ public class PendenciasCadastro {
          * Associado com a primeira cobrança emitida e sem vendedor no cadastro: nenhuma comissão nasce. Fecha sozinha
          * quando a comissão é criada (o vendedor foi informado).
          */
-        SEM_VENDEDOR
+        SEM_VENDEDOR,
+        /**
+         * Associado marcado "Descadastrar" (pediu cancelamento e assinou o termo): o rateio notifica a Energisa e para a
+         * compensação. Fecha sozinha quando a marca sai (a saída foi concluída e o associado ficou inativo).
+         */
+        DESCADASTRAR
     }
 
     /** Regras conferidas a cada mudança do cadastro; as da cobrança só abrem pela cobrança. */

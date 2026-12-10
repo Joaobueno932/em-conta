@@ -38,7 +38,9 @@ public class Funil {
     public enum Origem {
         WHATSAPP,
         LP,
-        INDICACAO
+        INDICACAO,
+        /** Importada do GDASH (clientes que ainda não tinham assinado ou que foram perdidos). */
+        GDASH
     }
 
     public static class Falha extends RuntimeException {
@@ -212,6 +214,140 @@ public class Funil {
         return id;
     }
 
+    // ------------------------------------------------------------------ importação do GDASH
+
+    /** Etapas em que uma pessoa do GDASH entra no funil (ainda não assinou, ou foi perdida). */
+    public enum EtapaImportada {
+        OPORTUNIDADE,
+        NEGOCIACAO,
+        PENDENTE,
+        PERDIDO
+    }
+
+    public record Importada(
+            String gdashId,
+            String nome,
+            String telefone,
+            String cpf,
+            String email,
+            Long responsavelId,
+            EtapaImportada etapa,
+            String resultadoTexto,
+            Instant resultadoEm) {}
+
+    public enum AcaoImportacao {
+        CRIADA,
+        ATUALIZADA,
+        SEM_MUDANCA
+    }
+
+    /**
+     * Cria (ou atualiza, pelo id do GDASH) a oportunidade de quem ainda não assinou ou foi perdido. A pendente
+     * assinatura fica marcada "importada do GDASH, sem contrato no sistema" e aceita ligar o contrato depois. Depois de
+     * a oportunidade andar no funil, a reimportação só atualiza nome, e-mail e responsável. As mesmas recusas de
+     * duplicidade da criação manual valem aqui ({@link Falha} com código DUPLICIDADE).
+     */
+    @Transactional
+    public AcaoImportacao importarGdash(long autor, Importada i) {
+        String nome = i.nome() == null ? "" : i.nome().strip();
+        if (nome.length() < 3) {
+            throw campo("nome", "Nome ausente ou curto demais.");
+        }
+        if (nome.length() > 200) {
+            nome = nome.substring(0, 200);
+        }
+        String telefone =
+                i.telefone() == null ? "" : NAO_DIGITO.matcher(i.telefone()).replaceAll("");
+        if (telefone.length() > 11 && telefone.startsWith("55")) {
+            telefone = telefone.substring(2);
+        }
+        if (telefone.length() < 10 || telefone.length() > 13) {
+            throw campo("telefone", "Sem telefone com DDD: a oportunidade exige telefone.");
+        }
+        String cpf = i.cpf() == null || i.cpf().isBlank()
+                ? null
+                : NAO_DIGITO.matcher(i.cpf()).replaceAll("");
+        if (cpf != null && !cpfValido(cpf)) {
+            cpf = null;
+        }
+        String email = i.email() == null || i.email().isBlank()
+                ? null
+                : i.email().strip().toLowerCase();
+        if (email != null && (!EMAIL.matcher(email).matches() || email.length() > 254)) {
+            email = null;
+        }
+        String texto = i.resultadoTexto() == null || i.resultadoTexto().isBlank()
+                ? null
+                : i.resultadoTexto().strip();
+        if (texto != null && texto.length() > 500) {
+            texto = texto.substring(0, 500);
+        }
+        Instant agora = clock.instant();
+        Optional<Map<String, Object>> existente = jdbc
+                .sql("select id, nome, email, responsavel_id, etapa from oportunidade where gdash_id = :g for update")
+                .param("g", i.gdashId())
+                .query()
+                .listOfRows()
+                .stream()
+                .findFirst();
+        if (existente.isPresent()) {
+            Map<String, Object> o = existente.get();
+            long id = ((Number) o.get("id")).longValue();
+            Long responsavelAtual =
+                    o.get("responsavel_id") == null ? null : ((Number) o.get("responsavel_id")).longValue();
+            if (nome.equals(o.get("nome"))
+                    && java.util.Objects.equals(email, o.get("email"))
+                    && java.util.Objects.equals(responsavelAtual, i.responsavelId())) {
+                return AcaoImportacao.SEM_MUDANCA;
+            }
+            jdbc.sql("update oportunidade set nome = :nome, email = :email, responsavel_id = :resp, versao = versao + 1"
+                            + " where id = :id")
+                    .param("nome", nome)
+                    .param("email", email)
+                    .param("resp", i.responsavelId())
+                    .param("id", id)
+                    .update();
+            evento(id, "NOTA", null, "Atualizada pela reimportação do GDASH", null, autor, agora);
+            return AcaoImportacao.ATUALIZADA;
+        }
+        duplicidade(telefone, cpf);
+        String etapa = i.etapa().name();
+        boolean resultado = i.etapa() == EtapaImportada.PERDIDO;
+        boolean semContrato = i.etapa() == EtapaImportada.PENDENTE;
+        String pendencia = semContrato ? "Importada do GDASH, sem contrato no sistema: gere o contrato e ligue" : null;
+        GeneratedKeyHolder chave = new GeneratedKeyHolder();
+        jdbc.sql("insert into oportunidade (nome, telefone, cpf, email, origem, responsavel_id, etapa, etapa_desde,"
+                        + " resultado_texto, resultado_em, pendencia, gdash_id, importada_gdash_em, sem_contrato_gdash,"
+                        + " criado_em, criado_por) values (:nome, :telefone, :cpf, :email, 'GDASH', :responsavel, :etapa,"
+                        + " :agora, :texto, :resultadoEm, :pendencia, :gdash, :agora, :semContrato, :agora, :autor)")
+                .param("nome", nome)
+                .param("telefone", telefone)
+                .param("cpf", cpf)
+                .param("email", email)
+                .param("responsavel", i.responsavelId())
+                .param("etapa", etapa)
+                .param("agora", Timestamp.from(agora))
+                .param("texto", texto)
+                .param(
+                        "resultadoEm",
+                        resultado ? Timestamp.from(i.resultadoEm() == null ? agora : i.resultadoEm()) : null)
+                .param("pendencia", pendencia)
+                .param("gdash", i.gdashId())
+                .param("semContrato", semContrato)
+                .param("autor", autor)
+                .update(chave);
+        long id = chave.getKey().longValue();
+        evento(
+                id,
+                "ETAPA",
+                etapa,
+                resultado ? "Importada do GDASH como perdida" : "Importada do GDASH",
+                texto,
+                autor,
+                agora);
+        return AcaoImportacao.CRIADA;
+    }
+
     /** Já é associado (telefone ou CPF) ou já há oportunidade aberta com o telefone: nada é criado nem sobrescrito. */
     private void duplicidade(String telefone, String cpf) {
         Map<String, Object> extras = new LinkedHashMap<>();
@@ -317,7 +453,12 @@ public class Funil {
     @Transactional
     public void ligarContrato(long autor, long id, long versao, long contratoId) {
         Map<String, Object> o = travarAberta(id, versao);
-        if (!"NEGOCIACAO".equals(o.get("etapa"))) {
+        // A pendente assinatura importada do GDASH não tem contrato no sistema: o contrato é gerado e ligado depois.
+        boolean semContratoGdash = "PENDENTE".equals(o.get("etapa"))
+                && o.get("contrato_id") == null
+                && (Boolean.TRUE.equals(o.get("sem_contrato_gdash"))
+                        || Integer.valueOf(1).equals(o.get("sem_contrato_gdash")));
+        if (!"NEGOCIACAO".equals(o.get("etapa")) && !semContratoGdash) {
             throw conflito("ETAPA_INVALIDA", "O contrato é ligado à oportunidade em negociação.");
         }
         String situacao = contratos
@@ -335,7 +476,8 @@ public class Funil {
         Instant agora = clock.instant();
         try {
             jdbc.sql("update oportunidade set etapa = 'PENDENTE', etapa_desde = :agora, contrato_id = :c,"
-                            + " pendencia = 'Aguardando assinaturas', versao = versao + 1 where id = :id")
+                            + " pendencia = 'Aguardando assinaturas', sem_contrato_gdash = false,"
+                            + " versao = versao + 1 where id = :id")
                     .param("agora", Timestamp.from(agora))
                     .param("c", contratoId)
                     .param("id", id)

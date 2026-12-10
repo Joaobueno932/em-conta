@@ -6,6 +6,7 @@ import br.com.emconta.ApiIntegracao;
 import br.com.emconta.acesso.Navegador;
 import br.com.emconta.acesso.usuarios.Perfil;
 import br.com.emconta.comercial.nucleo.Comissoes;
+import br.com.emconta.faturamento.CobrancasHistoricasGdash;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.sql.Date;
@@ -97,6 +98,77 @@ class ComissoesIntegrationTests extends ApiIntegracao {
                         .query(BigDecimal.class)
                         .single())
                 .isEqualByComparingTo("10.00");
+    }
+
+    @Test
+    void primeiraFaturaPagaNoGdashNuncaGeraComissao() {
+        long vendedor = criarAtivo(emailUnico("vend"), Perfil.ADMINISTRADOR).getId();
+        Cenario c = cenario(vendedor);
+        YearMonth mes = mesUnico();
+        historicaGdash(c, mes.atDay(2), CobrancasHistoricasGdash.Situacao.PAGA);
+        long cobranca = cobranca(c, "AGUARDANDO", "100.00");
+        comissoes.sincronizar(c.associado());
+        assertThat(situacoes(c.associado())).isEmpty();
+
+        pagar(cobranca, "100.00", "0", "0", mes.atDay(15));
+        comissoes.sincronizar(c.associado());
+        assertThat(situacoes(c.associado())).isEmpty();
+    }
+
+    @Test
+    void historicaDoGdashPagaDepoisNaoTiraAComissao() {
+        long vendedor = criarAtivo(emailUnico("vend"), Perfil.ADMINISTRADOR).getId();
+        Cenario c = cenario(vendedor);
+        YearMonth mes = mesUnico();
+        long cobranca = cobranca(c, "AGUARDANDO", "100.00");
+        pagar(cobranca, "100.00", "0", "0", mes.atDay(5));
+        historicaGdash(c, mes.atDay(20), CobrancasHistoricasGdash.Situacao.PAGA);
+        comissoes.sincronizar(c.associado());
+        assertThat(situacoes(c.associado())).containsExactly("APURADA");
+    }
+
+    @Test
+    void historicaDoGdashNaoPagaNaoContaComoPrimeira() {
+        long vendedor = criarAtivo(emailUnico("vend"), Perfil.ADMINISTRADOR).getId();
+        Cenario c = cenario(vendedor);
+        historicaGdash(c, null, CobrancasHistoricasGdash.Situacao.VENCIDA);
+        long cobranca = cobranca(c, "AGUARDANDO", "100.00");
+        pagar(cobranca, "100.00", "0", "0", mesUnico().atDay(5));
+        comissoes.sincronizar(c.associado());
+        assertThat(situacoes(c.associado())).containsExactly("APURADA");
+    }
+
+    @Autowired
+    CobrancasHistoricasGdash historicas;
+
+    private void historicaGdash(Cenario c, LocalDate pagamento, CobrancasHistoricasGdash.Situacao situacao) {
+        historicas.gravar(
+                adminId,
+                new CobrancasHistoricasGdash.Historica(
+                        "SINT-" + ThreadLocalRandom.current().nextLong(1_000_000_000L),
+                        "CLI-SINT",
+                        c.associado(),
+                        c.uc(),
+                        YearMonth.of(2025, 10),
+                        LocalDate.of(2025, 11, 10),
+                        pagamento,
+                        situacao,
+                        situacao.name(),
+                        null,
+                        new BigDecimal("90.00"),
+                        pagamento == null ? null : new BigDecimal("90.00"),
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        "Empresa sintética",
+                        null,
+                        null,
+                        null,
+                        null));
     }
 
     @Test

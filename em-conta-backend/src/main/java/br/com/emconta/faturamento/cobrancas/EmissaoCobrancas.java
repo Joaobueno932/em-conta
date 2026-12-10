@@ -1,8 +1,10 @@
 package br.com.emconta.faturamento.cobrancas;
 
 import br.com.emconta.associados.CatalogoAssociados;
+import br.com.emconta.associados.CicloAssociados;
 import br.com.emconta.associados.ModeloComercial;
 import br.com.emconta.associados.PendenciasAssociados;
+import br.com.emconta.associados.SituacaoAssociado;
 import br.com.emconta.associados.UnidadesConsumidoras;
 import br.com.emconta.associados.UnidadesConsumidoras.ResumoUc;
 import br.com.emconta.configuracoes.ParametroSistema;
@@ -70,6 +72,7 @@ public class EmissaoCobrancas {
     private final ParametrosSistema parametros;
     private final TransactionTemplate transacao;
     private final Clock clock;
+    private final CicloAssociados ciclo;
 
     EmissaoCobrancas(
             JdbcClient jdbc,
@@ -81,7 +84,9 @@ public class EmissaoCobrancas {
             PendenciasAssociados pendencias,
             ParametrosSistema parametros,
             TransactionTemplate transacao,
-            Clock clock) {
+            Clock clock,
+            CicloAssociados ciclo) {
+        this.ciclo = ciclo;
         this.jdbc = jdbc;
         this.registro = registro;
         this.conciliacao = conciliacao;
@@ -113,7 +118,7 @@ public class EmissaoCobrancas {
             BigDecimal tarifaKwh,
             OrigemTarifa tarifaOrigem,
             BigDecimal tarifaSugerida,
-            Integer descontoPercentual,
+            BigDecimal descontoPercentual,
             BigDecimal valor,
             LocalDate vencimento,
             String modeloComercial,
@@ -167,10 +172,20 @@ public class EmissaoCobrancas {
         } else if (tarifa == null) {
             impeditivos.add("Tarifa não informada: a fatura não traz a tarifa");
         }
-        Integer desconto =
-                parametros.valor(ParametroSistema.COBRANCA_DESCONTO_PERCENTUAL).orElse(null);
+        if (ciclo.situacao(uc.associadoId()).orElse(null) == SituacaoAssociado.BENEMERITO) {
+            impeditivos.add("Associado benemérito não recebe cobrança");
+        }
+        if (cobradaNoGdash(ucId, competencia)) {
+            impeditivos.add("Já cobrada no GDASH: há cobrança histórica do GDASH para a UC e competência");
+        }
+        // Desconto do associado; sem ele, o parâmetro geral; sem os dois, a emissão fica impedida.
+        BigDecimal desconto = ciclo.descontoPercentual(uc.associadoId())
+                .or(() -> parametros
+                        .valor(ParametroSistema.COBRANCA_DESCONTO_PERCENTUAL)
+                        .map(BigDecimal::valueOf))
+                .orElse(null);
         if (desconto == null) {
-            impeditivos.add("Desconto padrão da cobrança não configurado");
+            impeditivos.add("Desconto não informado no associado e desconto padrão da cobrança não configurado");
         }
         LocalDate vencimento = vencimentoInformado != null
                 ? vencimentoInformado
@@ -190,9 +205,7 @@ public class EmissaoCobrancas {
         }
         BigDecimal valor = null;
         if (energia != null && tarifa != null && desconto != null) {
-            valor = energia.multiply(tarifa)
-                    .multiply(CEM.subtract(BigDecimal.valueOf(desconto)))
-                    .divide(CEM, 2, RoundingMode.HALF_UP);
+            valor = energia.multiply(tarifa).multiply(CEM.subtract(desconto)).divide(CEM, 2, RoundingMode.HALF_UP);
             if (valor.signum() <= 0 && impeditivos.isEmpty()) {
                 impeditivos.add("Valor calculado igual a zero");
             }
@@ -227,6 +240,16 @@ public class EmissaoCobrancas {
                 vencimento,
                 modelo.map(Enum::name).orElse(null),
                 existente.map(Cobranca::id).orElse(null));
+    }
+
+    /** Cobrança histórica do GDASH na mesma UC e competência: a emissão é impedida para não cobrar duas vezes. */
+    private boolean cobradaNoGdash(long ucId, YearMonth competencia) {
+        return jdbc.sql("select count(*) from cobranca_gdash where uc_id = :uc and competencia = :c")
+                        .param("uc", ucId)
+                        .param("c", competencia.toString())
+                        .query(Long.class)
+                        .single()
+                > 0;
     }
 
     private Optional<BigDecimal> ultimaTarifa(long ucId) {
@@ -307,9 +330,11 @@ public class EmissaoCobrancas {
                 "Base: " + c.energiaKwh().stripTrailingZeros().toPlainString() + " kWh × R$ "
                         + c.tarifaKwh().stripTrailingZeros().toPlainString() + " (tarifa "
                         + (c.tarifaOrigem() == OrigemTarifa.FATURA ? "da fatura" : "informada") + ") × (1 − "
-                        + c.descontoPercentual() + "%)",
+                        + c.descontoPercentual().stripTrailingZeros().toPlainString() + "%)",
                 ator,
                 agora);
+        // Recebeu a primeira cobrança da Em Conta: o associado aguardando ativação fica ativo.
+        ciclo.primeiraCobrancaEmitida(ator, c.associadoId());
         return id;
     }
 

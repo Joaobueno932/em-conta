@@ -267,6 +267,74 @@ class CobrancasIntegrationTests extends ApiIntegracao {
         assertThat(pendencias(semEndereco.associadoId(), "DADOS_PAGADOR")).isEqualTo(1);
     }
 
+    @Autowired
+    CobrancasHistoricasGdash historicas;
+
+    /** Desconto do associado no M12, ativação na primeira cobrança, benemérito e cobrança já feita no GDASH. */
+    @Test
+    void usaODescontoDoAssociadoAtivaNaPrimeiraEBloqueiaBeneméritoEGdash() {
+        Cenario c = cenario("ASSOCIACAO", true, TARIFA);
+        assertThat(situacao(c.associadoId())).isEqualTo("CADASTRADO");
+        jdbc.sql("update associado set desconto_percentual = 20.5 where id = :id")
+                .param("id", c.associadoId())
+                .update();
+        JsonNode contexto = corpo(admin.get(BASE + "/contexto?ucId=" + c.ucId() + "&competencia=" + c.competencia()));
+        BigDecimal esperado =
+                KWH.multiply(TARIFA).multiply(new BigDecimal("0.795")).setScale(2, RoundingMode.HALF_UP);
+        assertThat(contexto.get("valor").decimalValue()).isEqualByComparingTo(esperado);
+        emitir(c);
+        assertThat(situacao(c.associadoId())).isEqualTo("ATIVO");
+
+        Cenario b = cenario("ASSOCIACAO", true, TARIFA);
+        jdbc.sql("update associado set situacao = 'BENEMERITO' where id = :id")
+                .param("id", b.associadoId())
+                .update();
+        MockHttpServletResponse benemerito = admin.post(
+                BASE, Map.of("ucId", b.ucId(), "competencia", b.competencia().toString()));
+        assertThat(benemerito.getStatus()).isEqualTo(422);
+        assertThat(corpo(benemerito).get("motivos").toString()).contains("benemérito");
+
+        Cenario g = cenario("ASSOCIACAO", true, TARIFA);
+        historicas.gravar(
+                usuarios.findAll().get(0).getId(),
+                new CobrancasHistoricasGdash.Historica(
+                        "SINT-" + UUID.randomUUID().toString().substring(0, 18),
+                        "CLI-SINT",
+                        g.associadoId(),
+                        g.ucId(),
+                        g.competencia(),
+                        g.competencia().plusMonths(1).atDay(10),
+                        null,
+                        CobrancasHistoricasGdash.Situacao.AGUARDANDO_PAGAMENTO,
+                        "Aguardando pagamento",
+                        null,
+                        new BigDecimal("100.00"),
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        "Empresa sintética",
+                        null,
+                        null,
+                        null,
+                        null));
+        MockHttpServletResponse gdash = admin.post(
+                BASE, Map.of("ucId", g.ucId(), "competencia", g.competencia().toString()));
+        assertThat(gdash.getStatus()).isEqualTo(422);
+        assertThat(corpo(gdash).get("motivos").toString()).contains("GDASH");
+    }
+
+    private String situacao(long associadoId) {
+        return jdbc.sql("select situacao from associado where id = :id")
+                .param("id", associadoId)
+                .query(String.class)
+                .single();
+    }
+
     @Test
     void webhookGuardaOCorpoUmaVezEConciliaPeloBoleto() throws Exception {
         JsonNode cobranca = emitir(cenario("ASSOCIACAO", true, TARIFA));

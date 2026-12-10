@@ -148,7 +148,9 @@ class CobrancasController {
                     allowableValues = {"FATURA", "INFORMADA"})
             String tarifaOrigem,
 
-            @Schema(requiredMode = REQUIRED) int descontoPercentual,
+            @Schema(requiredMode = REQUIRED, description = "Desconto aplicado (%), até duas casas decimais")
+            BigDecimal descontoPercentual,
+
             String linhaDigitavel,
             String codigoBarras,
 
@@ -192,7 +194,9 @@ class CobrancasController {
             @Schema(description = "Última tarifa usada na UC, para pré-preencher")
             BigDecimal tarifaSugerida,
 
-            Integer descontoPercentual,
+            @Schema(description = "Desconto do associado ou, sem ele, o parâmetro geral (%)")
+            BigDecimal descontoPercentual,
+
             BigDecimal valor,
             LocalDate vencimento,
             String modeloComercial,
@@ -297,10 +301,18 @@ class CobrancasController {
             @RequestParam(required = false) @Size(max = 7) String competencia,
             @RequestParam(required = false) @Size(max = 100) String busca,
             @RequestParam(defaultValue = "0") @Min(0) @Max(100_000) int pagina,
-            @RequestParam(defaultValue = "20") @Min(1) @Max(ConsultaCobrancas.TAMANHO_MAXIMO) int tamanho) {
+            @RequestParam(defaultValue = "20") @Min(1) @Max(ConsultaCobrancas.TAMANHO_MAXIMO) int tamanho,
+            @RequestParam(required = false) Long instituicaoId) {
         ConsultaCobrancas.Pagina p = consulta.listar(
                 new ConsultaCobrancas.Filtro(
-                        inicio, fim, situacao, associadoId, ucId, competencia(competencia, false), busca),
+                        inicio,
+                        fim,
+                        situacao,
+                        associadoId,
+                        ucId,
+                        competencia(competencia, false),
+                        busca,
+                        instituicaoId),
                 pagina,
                 tamanho);
         return new PaginaResponse(
@@ -320,9 +332,10 @@ class CobrancasController {
             @RequestParam(required = false) LocalDate fim,
             @RequestParam(required = false) List<Situacao> situacao,
             @RequestParam(required = false) @Size(max = 7) String competencia,
-            @RequestParam(required = false) @Size(max = 100) String busca) {
+            @RequestParam(required = false) @Size(max = 100) String busca,
+            @RequestParam(required = false) Long instituicaoId) {
         String csv = consulta.csv(new ConsultaCobrancas.Filtro(
-                inicio, fim, situacao, null, null, competencia(competencia, false), busca));
+                inicio, fim, situacao, null, null, competencia(competencia, false), busca, instituicaoId));
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"cobrancas.csv\"")
                 .contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))

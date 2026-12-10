@@ -61,6 +61,7 @@ public enum Perfil {
                     Permissao.PORTAL_PUBLICAR_TERMOS,
                     Permissao.COBRANCAS_CANCELAR,
                     Permissao.COBRANCAS_DISPONIBILIZAR,
+                    Permissao.COBRANCAS_GDASH_BAIXAR,
                     Permissao.PENDENCIAS_CONSULTAR,
                     Permissao.PENDENCIAS_TRATAR,
                     Permissao.FATURAS_CONCESSIONARIA_CONSULTAR,

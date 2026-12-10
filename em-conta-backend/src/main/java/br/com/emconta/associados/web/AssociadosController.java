@@ -1,11 +1,13 @@
 package br.com.emconta.associados.web;
 
 import br.com.emconta.acesso.Autoria;
+import br.com.emconta.associados.SituacaoAssociado;
 import br.com.emconta.associados.cadastro.AcaoHistorico.CategoriaHistorico;
 import br.com.emconta.associados.cadastro.CadastroAssociados;
 import br.com.emconta.associados.cadastro.CadastroAssociados.Ficha;
 import br.com.emconta.associados.cadastro.ConsultaAssociados;
 import br.com.emconta.associados.cadastro.ConsultaAssociados.Ordenacao;
+import br.com.emconta.associados.cadastro.DadosComerciaisAssociado;
 import br.com.emconta.associados.cadastro.DadosContato;
 import br.com.emconta.associados.cadastro.Documentos;
 import br.com.emconta.associados.cadastro.EquipeAssociado;
@@ -73,6 +75,7 @@ class AssociadosController {
     private final EquipeAssociado equipes;
     private final Autoria autoria;
     private final br.com.emconta.associados.cadastro.ModeloComercialAssociado modelos;
+    private final DadosComerciaisAssociado dadosComerciais;
 
     AssociadosController(
             CadastroAssociados cadastro,
@@ -80,7 +83,9 @@ class AssociadosController {
             HistoricoCadastro historico,
             EquipeAssociado equipes,
             Autoria autoria,
-            br.com.emconta.associados.cadastro.ModeloComercialAssociado modelos) {
+            br.com.emconta.associados.cadastro.ModeloComercialAssociado modelos,
+            DadosComerciaisAssociado dadosComerciais) {
+        this.dadosComerciais = dadosComerciais;
         this.modelos = modelos;
         this.cadastro = cadastro;
         this.consulta = consulta;
@@ -100,9 +105,24 @@ class AssociadosController {
             @RequestParam(required = false) Long responsavelId,
             @RequestParam(defaultValue = "NOME") Ordenacao ordenacao,
             @RequestParam(defaultValue = "0") @Min(0) @Max(100_000) int pagina,
-            @RequestParam(defaultValue = "20") @Min(1) @Max(ConsultaAssociados.TAMANHO_MAXIMO_PAGINA) int tamanho) {
-        Page<ConsultaAssociados.Resumo> resumos =
-                consulta.listar(new ConsultaAssociados.Filtro(busca, tipo, responsavelId, ordenacao, pagina, tamanho));
+            @RequestParam(defaultValue = "20") @Min(1) @Max(ConsultaAssociados.TAMANHO_MAXIMO_PAGINA) int tamanho,
+            @RequestParam(required = false) SituacaoAssociado situacao,
+            @RequestParam(required = false) Long instituicaoId,
+            @RequestParam(required = false) Long tagId,
+            @RequestParam(required = false) Boolean negativado,
+            @RequestParam(required = false) Boolean gdash) {
+        Page<ConsultaAssociados.Resumo> resumos = consulta.listar(new ConsultaAssociados.Filtro(
+                busca,
+                tipo,
+                responsavelId,
+                ordenacao,
+                pagina,
+                tamanho,
+                situacao,
+                instituicaoId,
+                tagId,
+                negativado,
+                gdash));
         Map<Long, Equipe> equipesDaPagina = equipes.deAssociados(
                 resumos.getContent().stream().map(ConsultaAssociados.Resumo::id).toList());
         Set<Long> responsaveis = new HashSet<>();
@@ -170,6 +190,38 @@ class AssociadosController {
     AssociadoResponse definirModeloComercial(
             @PathVariable long id, @Valid @RequestBody AssociadosApi.ModeloComercialRequest corpo) {
         modelos.definir(autoria.usuarioAtual(), id, corpo.versao(), corpo.modelo());
+        return resposta(cadastro.obter(id));
+    }
+
+    @PutMapping(path = "/{id}/situacao", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(
+            operationId = "alterarSituacaoAssociado",
+            summary = "Troca a situação do associado (aguardando ativação, ativo, inativo, benemérito); ao ficar"
+                    + " inativo, a marca Descadastrar sai (associados:editar)")
+    @ApiResponse(responseCode = "409", description = "CONFLITO_CONCORRENTE: versão desatualizada")
+    @ApiResponse(responseCode = "422", description = "BENEMERITO_COM_USINA ou BENEMERITO_COM_COBRANCA")
+    AssociadoResponse alterarSituacao(@PathVariable long id, @Valid @RequestBody AssociadosApi.SituacaoRequest corpo) {
+        dadosComerciais.alterarSituacao(autoria.usuarioAtual(), id, corpo.versao(), corpo.situacao());
+        return resposta(cadastro.obter(id));
+    }
+
+    @PutMapping(path = "/{id}/dados-comerciais", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(
+            operationId = "alterarDadosComerciais",
+            summary = "Desconto do associado, investidor, negativação e marca Descadastrar (associados:editar)")
+    @ApiResponse(responseCode = "409", description = "CONFLITO_CONCORRENTE: versão desatualizada")
+    AssociadoResponse alterarDadosComerciais(
+            @PathVariable long id, @Valid @RequestBody AssociadosApi.DadosComerciaisRequest corpo) {
+        dadosComerciais.alterar(
+                autoria.usuarioAtual(),
+                id,
+                corpo.versao(),
+                new DadosComerciaisAssociado.Alteracao(
+                        corpo.descontoPercentual(),
+                        corpo.instituicaoId(),
+                        corpo.negativacao() == null ? Set.of() : Set.copyOf(corpo.negativacao()),
+                        corpo.negativadoEm(),
+                        corpo.descadastrar()));
         return resposta(cadastro.obter(id));
     }
 
@@ -312,7 +364,8 @@ class AssociadosController {
                 associado.getAtualizadoEm(),
                 autor(associado.getAtualizadoPor(), nomes),
                 associado.getVersao(),
-                associado.getModeloComercial());
+                associado.getModeloComercial(),
+                AssociadosApi.DadosComerciaisResponse.de(dadosComerciais.obter(associado.getId())));
     }
 
     private static AutorResponse autor(long id, Map<Long, String> nomes) {

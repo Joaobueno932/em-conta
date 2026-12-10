@@ -51,19 +51,21 @@ public class IndicadoresComerciais {
         ASSOCIADOS_ATIVADOS(
                 "Associados ativados",
                 Unidade.QUANTIDADE,
-                "Associados cuja primeira cobrança com valor maior que zero foi emitida no mês (provisório até o R2)",
-                "Cobranças (M12); pessoa = vendedor atual do associado"),
+                "Associados que receberam a primeira cobrança no mês (da Em Conta ou, no histórico, do GDASH): é quando"
+                        + " o associado fica ativo",
+                "Cobranças (M12) e histórico do GDASH; pessoa = vendedor atual do associado"),
         RECEBIDO_PRIMEIRA_COBRANCA(
                 "Recebido na 1ª cobrança",
                 Unidade.REAIS,
                 "Soma do principal pago (sem juros, multa e acréscimos) da primeira cobrança paga de cada associado,"
-                        + " pela data da baixa no mês",
-                "Cobranças (M12); pessoa = vendedor atual do associado"),
+                        + " da Em Conta ou do GDASH, pela data de pagamento no mês",
+                "Cobranças (M12) e histórico do GDASH; pessoa = vendedor atual do associado"),
         VALOR_RECEBIDO(
                 "Valor recebido",
                 Unidade.REAIS,
-                "Soma do principal pago de todas as cobranças baixadas no mês (separado de emitido e vencido)",
-                "Cobranças (M12); pessoa = vendedor atual do associado"),
+                "Soma do principal pago de todas as cobranças baixadas no mês, da Em Conta e do GDASH (separado de"
+                        + " emitido e vencido)",
+                "Cobranças (M12) e histórico do GDASH; pessoa = vendedor atual do associado"),
         ATENDIMENTOS_ENCERRADOS(
                 "Atendimentos encerrados",
                 Unidade.QUANTIDADE,
@@ -83,8 +85,20 @@ public class IndicadoresComerciais {
         }
     }
 
+    /** De onde vem o registro: o sistema (Em Conta) ou o histórico importado do GDASH. */
+    public enum Origem {
+        EM_CONTA,
+        GDASH
+    }
+
+    /** Recorte do painel: origem (nula = todas) e investidor/instituição do associado (nulo = todos). */
+    public record Filtro(Origem origem, Long instituicaoId) {
+        public static final Filtro TODOS = new Filtro(null, null);
+    }
+
     /** Linha do detalhe: o registro que compõe o total. */
-    public record Registro(String referencia, String descricao, Long pessoaId, BigDecimal valor, LocalDate data) {}
+    public record Registro(
+            String referencia, String descricao, Long pessoaId, BigDecimal valor, LocalDate data, Origem origem) {}
 
     public record Resultado(Indicador indicador, BigDecimal valor, Instant calculadoEm) {}
 
@@ -108,7 +122,12 @@ public class IndicadoresComerciais {
     /** Total do indicador no mês, da equipe ({@code pessoa} nulo) ou de uma pessoa. */
     @Transactional(readOnly = true)
     public Resultado calcular(Indicador indicador, YearMonth mes, Long pessoa) {
-        List<Registro> registros = detalhe(indicador, mes, pessoa);
+        return calcular(indicador, mes, pessoa, Filtro.TODOS);
+    }
+
+    @Transactional(readOnly = true)
+    public Resultado calcular(Indicador indicador, YearMonth mes, Long pessoa, Filtro filtro) {
+        List<Registro> registros = detalhe(indicador, mes, pessoa, filtro);
         BigDecimal valor;
         if (indicador == Indicador.TAXA_CONVERSAO) {
             long encerradas = registros.size();
@@ -127,8 +146,13 @@ public class IndicadoresComerciais {
     /** Total por pessoa (ranking), sem os registros sem pessoa. */
     @Transactional(readOnly = true)
     public Map<Long, BigDecimal> porPessoa(Indicador indicador, YearMonth mes) {
+        return porPessoa(indicador, mes, Filtro.TODOS);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<Long, BigDecimal> porPessoa(Indicador indicador, YearMonth mes, Filtro filtro) {
         Map<Long, BigDecimal> totais = new LinkedHashMap<>();
-        detalhe(indicador, mes, null).stream()
+        detalhe(indicador, mes, null, filtro).stream()
                 .filter(r -> r.pessoaId() != null)
                 .forEach(r -> totais.merge(r.pessoaId(), r.valor(), BigDecimal::add));
         return totais;
@@ -137,66 +161,120 @@ public class IndicadoresComerciais {
     /** Registros que compõem o total (para a quantidade, valor 1 por registro; na taxa, 1 = convertida). */
     @Transactional(readOnly = true)
     public List<Registro> detalhe(Indicador indicador, YearMonth mes, Long pessoa) {
+        return detalhe(indicador, mes, pessoa, Filtro.TODOS);
+    }
+
+    /**
+     * Cada consulta devolve ref, cobranca_id (só cobranças sem código), descrição, pessoa, valor, data, origem
+     * ({@code EM_CONTA}/{@code GDASH}) e o associado (nulo onde não há, como no atendimento), para os recortes.
+     */
+    @Transactional(readOnly = true)
+    public List<Registro> detalhe(Indicador indicador, YearMonth mes, Long pessoa, Filtro filtro) {
+        Filtro f = filtro == null ? Filtro.TODOS : filtro;
         Timestamp inicio = Timestamp.from(mes.atDay(1).atStartOfDay(fuso).toInstant());
         Timestamp fim =
                 Timestamp.from(mes.plusMonths(1).atDay(1).atStartOfDay(fuso).toInstant());
         String sql = switch (indicador) {
             case CONTRATOS_ASSINADOS ->
-                "select concat('Contrato ', c.id) ref, a.nome descricao, " + VENDEDOR.formatted("c.associado_id")
-                        + " pessoa, 1 valor, c.concluido_em data from contrato c join associado a on a.id ="
+                "select concat('Contrato ', c.id) ref, null cobranca_id, a.nome descricao, "
+                        + VENDEDOR.formatted("c.associado_id") + " pessoa, 1 valor, c.concluido_em data, 'EM_CONTA'"
+                        + " origem, c.associado_id associado from contrato c join associado a on a.id ="
                         + " c.associado_id where c.tipo = 'ADESAO' and c.situacao = 'ASSINADO' and c.concluido_em"
                         + " >= :inicio and c.concluido_em < :fim";
             case OPORTUNIDADES_CONVERTIDAS ->
-                "select concat('Oportunidade ', o.id) ref, o.nome descricao, o.responsavel_id pessoa, 1 valor,"
-                        + " o.resultado_em data from oportunidade o where o.etapa = 'ASSOCIADO'"
+                "select concat('Oportunidade ', o.id) ref, null cobranca_id, o.nome descricao, o.responsavel_id"
+                        + " pessoa, 1 valor, o.resultado_em data, if(o.gdash_id is null, 'EM_CONTA', 'GDASH') origem,"
+                        + " o.associado_id associado from oportunidade o where o.etapa = 'ASSOCIADO'"
                         + " and o.resultado_em >= :inicio and o.resultado_em < :fim";
             case TAXA_CONVERSAO ->
-                "select concat('Oportunidade ', o.id) ref, concat(o.nome, ' — ', o.etapa) descricao,"
-                        + " o.responsavel_id pessoa, if(o.etapa = 'ASSOCIADO', 1, 0) valor, o.resultado_em data"
+                "select concat('Oportunidade ', o.id) ref, null cobranca_id, concat(o.nome, ' — ', o.etapa)"
+                        + " descricao, o.responsavel_id pessoa, if(o.etapa = 'ASSOCIADO', 1, 0) valor, o.resultado_em"
+                        + " data, if(o.gdash_id is null, 'EM_CONTA', 'GDASH') origem, o.associado_id associado"
                         + " from oportunidade o where o.etapa in ('ASSOCIADO', 'PERDIDO', 'NAO_ENCAIXA')"
                         + " and o.resultado_em >= :inicio and o.resultado_em < :fim";
             case ASSOCIADOS_ATIVADOS ->
-                "select concat('Associado ', a.id) ref, a.nome descricao, " + VENDEDOR.formatted("a.id")
-                        + " pessoa, 1 valor, p.primeira data from associado a join (select c.associado_id,"
-                        + " min(c.criada_em) primeira from cobranca c where c.valor > 0 and c.situacao not in"
-                        + " ('PROCESSANDO', 'FALHA') group by c.associado_id) p on p.associado_id = a.id"
-                        + " where p.primeira >= :inicio and p.primeira < :fim";
+                // Ativação: a primeira cobrança recebida (da Em Conta ou, no histórico, do GDASH).
+                "with primeiras as (select associado_id, d, o, row_number() over (partition by associado_id"
+                        + " order by d, o) n from (select c.associado_id, c.criada_em d, 'EM_CONTA' o from cobranca c"
+                        + " where c.valor > 0 and c.situacao not in ('PROCESSANDO', 'FALHA', 'CANCELADA') union all"
+                        + " select g.associado_id, coalesce(g.criada_gdash_em, timestamp(g.vencimento)) d, 'GDASH' o"
+                        + " from cobranca_gdash g where coalesce(g.criada_gdash_em, g.vencimento) is not null) u)"
+                        + " select concat('Associado ', a.id) ref, null cobranca_id, a.nome descricao, "
+                        + VENDEDOR.formatted("a.id") + " pessoa, 1 valor, p.d data, p.o origem, a.id associado"
+                        + " from associado a join primeiras p on p.associado_id = a.id and p.n = 1"
+                        + " where p.d >= :inicio and p.d < :fim";
             case RECEBIDO_PRIMEIRA_COBRANCA ->
-                "select c.codigo ref, c.id cobranca_id, a.nome descricao, "
-                        + VENDEDOR.formatted("c.associado_id") + " pessoa, " + PRINCIPAL + " valor, c.data_baixa data"
-                        + " from cobranca c join associado a on a.id = c.associado_id where c.situacao = 'PAGA'"
-                        + " and " + PRINCIPAL + " > 0 and c.data_baixa >= :diaInicio and c.data_baixa < :diaFim"
-                        + " and not exists (select 1 from cobranca x where x.associado_id = c.associado_id"
-                        + " and x.situacao = 'PAGA' and " + PRINCIPAL.replace("c.", "x.") + " > 0 and (x.data_baixa"
-                        + " < c.data_baixa or (x.data_baixa = c.data_baixa and x.id < c.id)))";
+                // A primeira paga de cada associado entre as da Em Conta e as do GDASH, pela data de pagamento.
+                "with pagas as (select x.*, row_number() over (partition by x.associado_id order by x.data, x.o,"
+                        + " x.id) n from (" + PAGAS_EM_CONTA + " where c.situacao = 'PAGA' and " + PRINCIPAL
+                        + " > 0 union all " + PAGAS_GDASH + ") x) select p.ref, p.cobranca_id, a.nome descricao, "
+                        + VENDEDOR.formatted("p.associado_id") + " pessoa, p.valor, p.data, p.o origem,"
+                        + " p.associado_id associado from pagas p join associado a on a.id = p.associado_id"
+                        + " where p.n = 1 and p.data >= :diaInicio and p.data < :diaFim";
             case VALOR_RECEBIDO ->
-                "select c.codigo ref, c.id cobranca_id, a.nome descricao, "
-                        + VENDEDOR.formatted("c.associado_id") + " pessoa, " + PRINCIPAL + " valor, c.data_baixa data"
-                        + " from cobranca c join associado a on a.id = c.associado_id where c.situacao in ('PAGA',"
-                        + " 'PARCIAL') and c.data_baixa >= :diaInicio and c.data_baixa < :diaFim";
+                "select p.ref, p.cobranca_id, a.nome descricao, " + VENDEDOR.formatted("p.associado_id")
+                        + " pessoa, p.valor, p.data, p.o origem, p.associado_id associado from (" + PAGAS_EM_CONTA
+                        + " where c.situacao in ('PAGA', 'PARCIAL') union all " + PAGAS_GDASH + ") p join associado a"
+                        + " on a.id = p.associado_id where p.data >= :diaInicio and p.data < :diaFim";
             case ATENDIMENTOS_ENCERRADOS ->
-                "select concat('ATD-', lpad(t.id, 6, '0')) ref, coalesce(ct.nome_perfil, 'Contato') descricao,"
-                        + " t.responsavel_id pessoa, 1 valor, t.encerrado_em data from atd_atendimento t join"
-                        + " atd_conversa v on v.id = t.conversa_id join atd_contato ct on ct.id = v.contato_id"
-                        + " where t.situacao = 'ENCERRADO' and t.encerrado_em >= :inicio and t.encerrado_em < :fim";
+                "select concat('ATD-', lpad(t.id, 6, '0')) ref, null cobranca_id, coalesce(ct.nome_perfil,"
+                        + " 'Contato') descricao, t.responsavel_id pessoa, 1 valor, t.encerrado_em data, 'EM_CONTA'"
+                        + " origem, null associado from atd_atendimento t join atd_conversa v on v.id ="
+                        + " t.conversa_id join atd_contato ct on ct.id = v.contato_id where t.situacao = 'ENCERRADO'"
+                        + " and t.encerrado_em >= :inicio and t.encerrado_em < :fim";
         };
-        return jdbc.sql("select * from (" + sql + ") r" + (pessoa == null ? "" : " where r.pessoa = :pessoa")
-                        + " order by r.data, r.ref")
+        StringBuilder where = new StringBuilder(" where 1 = 1");
+        Map<String, Object> params = new java.util.HashMap<>();
+        if (pessoa != null) {
+            where.append(" and r.pessoa = :pessoa");
+            params.put("pessoa", pessoa);
+        }
+        if (f.origem() != null) {
+            where.append(" and r.origem = :origem");
+            params.put("origem", f.origem().name());
+        }
+        if (f.instituicaoId() != null) {
+            where.append(" and r.associado in (select i.id from associado i where i.instituicao_id = :instituicao)");
+            params.put("instituicao", f.instituicaoId());
+        }
+        return jdbc.sql("select * from (" + sql + ") r" + where + " order by r.data, r.ref")
                 .param("inicio", inicio)
                 .param("fim", fim)
                 .param("diaInicio", mes.atDay(1))
                 .param("diaFim", mes.plusMonths(1).atDay(1))
-                .params(pessoa == null ? Map.of() : Map.of("pessoa", pessoa))
-                .query((rs, n) -> new Registro(
-                        rs.getString("ref") != null
-                                ? rs.getString("ref")
-                                : referenciaCobranca(null, rs.getLong("cobranca_id")),
-                        rs.getString("descricao"),
-                        rs.getObject("pessoa", Long.class),
-                        rs.getBigDecimal("valor"),
-                        data(rs.getObject("data"))))
+                .params(params)
+                .query((rs, n) -> {
+                    Origem origem = Origem.valueOf(rs.getString("origem"));
+                    String ref = rs.getString("ref");
+                    return new Registro(
+                            origem == Origem.GDASH
+                                            && rs.getObject("cobranca_id") == null
+                                            && ref != null
+                                            && !ref.startsWith("Associado ")
+                                            && !ref.startsWith("Oportunidade ")
+                                    ? "GDASH " + ref
+                                    : ref != null ? ref : referenciaCobranca(null, rs.getLong("cobranca_id")),
+                            rs.getString("descricao"),
+                            rs.getObject("pessoa", Long.class),
+                            rs.getBigDecimal("valor"),
+                            data(rs.getObject("data")),
+                            origem);
+                })
                 .list();
     }
+
+    /** Cobranças da Em Conta baixadas (completar com o filtro de situação): principal pago pela data da baixa. */
+    private static final String PAGAS_EM_CONTA = "select c.associado_id, c.codigo ref, c.id cobranca_id, c.id,"
+            + " 'EM_CONTA' o, c.data_baixa data, " + PRINCIPAL + " valor from cobranca c";
+
+    /**
+     * Cobranças históricas do GDASH pagas: o principal é o pago menos multas e juros (a baixa manual, quando houver,
+     * prevalece), pela data de pagamento.
+     */
+    private static final String PAGAS_GDASH = "select g.associado_id, g.gdash_id ref, null cobranca_id, g.id,"
+            + " 'GDASH' o, coalesce(g.baixa_manual_em, g.pagamento) data, coalesce(g.baixa_manual_valor, g.valor_pago,"
+            + " 0) - coalesce(g.multas_juros, 0) valor from cobranca_gdash g where g.situacao = 'PAGA'"
+            + " and coalesce(g.baixa_manual_em, g.pagamento) is not null";
 
     /**
      * Rótulo de uma cobrança nos detalhes e no histórico: o código dela ou, se a Solução 360 ainda não devolveu um,

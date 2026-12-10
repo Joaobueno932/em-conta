@@ -148,7 +148,10 @@ class MetasComissoesController {
             @Schema(requiredMode = REQUIRED) String descricao,
             PessoaResponse pessoa,
             @Schema(requiredMode = REQUIRED) BigDecimal valor,
-            LocalDate data) {}
+            LocalDate data,
+
+            @Schema(requiredMode = REQUIRED, description = "Em Conta (sistema) ou histórico importado do GDASH")
+            IndicadoresComerciais.Origem origem) {}
 
     @Schema(name = "DetalheIndicador")
     record DetalheIndicadorResponse(
@@ -432,14 +435,18 @@ class MetasComissoesController {
     @GetMapping(path = "/api/v1/metas/indicadores/{indicador}/detalhe", produces = MediaType.APPLICATION_JSON_VALUE)
     @Operation(
             operationId = "detalharIndicadorComercial",
-            summary = "Registros que compõem o total do indicador no mês, da equipe ou de uma pessoa (metas:consultar)")
+            summary = "Registros que compõem o total do indicador no mês, da equipe ou de uma pessoa, com recorte por"
+                    + " origem (Em Conta ou GDASH) e investidor (metas:consultar)")
     DetalheIndicadorResponse detalhe(
             @PathVariable Indicador indicador,
             @RequestParam @Size(min = 7, max = 7) String competencia,
-            @RequestParam(required = false) Long pessoaId) {
+            @RequestParam(required = false) Long pessoaId,
+            @RequestParam(required = false) IndicadoresComerciais.Origem origem,
+            @RequestParam(required = false) Long instituicaoId) {
         YearMonth mes = mes(competencia);
-        IndicadoresComerciais.Resultado r = indicadores.calcular(indicador, mes, pessoaId);
-        List<IndicadoresComerciais.Registro> registros = indicadores.detalhe(indicador, mes, pessoaId);
+        IndicadoresComerciais.Filtro filtro = new IndicadoresComerciais.Filtro(origem, instituicaoId);
+        List<IndicadoresComerciais.Registro> registros = indicadores.detalhe(indicador, mes, pessoaId, filtro);
+        IndicadoresComerciais.Resultado r = indicadores.calcular(indicador, mes, pessoaId, filtro);
         Set<Long> ids = new HashSet<>();
         registros.forEach(x -> {
             if (x.pessoaId() != null) {
@@ -458,7 +465,8 @@ class MetasComissoesController {
                                 x.descricao(),
                                 x.pessoaId() == null ? null : pessoa(x.pessoaId(), nomes),
                                 x.valor(),
-                                x.data()))
+                                x.data(),
+                                x.origem()))
                         .toList());
     }
 
@@ -602,20 +610,25 @@ class MetasComissoesController {
     @Operation(
             operationId = "obterResultadoComercial",
             summary = "Contratos, recebido na 1ª cobrança, meta, rankings e comissões do mês (comissoes:consultar)")
-    ResultadoResponse resultado(@RequestParam(required = false) @Size(min = 7, max = 7) String competencia) {
+    ResultadoResponse resultado(
+            @RequestParam(required = false) @Size(min = 7, max = 7) String competencia,
+            @RequestParam(required = false) IndicadoresComerciais.Origem origem,
+            @RequestParam(required = false) Long instituicaoId) {
         YearMonth mes = competencia == null
                 ? YearMonth.from(LocalDate.ofInstant(clock.instant(), ZoneId.of("America/Campo_Grande")))
                 : mes(competencia);
-        IndicadoresComerciais.Resultado contratos = indicadores.calcular(Indicador.CONTRATOS_ASSINADOS, mes, null);
+        IndicadoresComerciais.Filtro filtro = new IndicadoresComerciais.Filtro(origem, instituicaoId);
+        IndicadoresComerciais.Resultado contratos =
+                indicadores.calcular(Indicador.CONTRATOS_ASSINADOS, mes, null, filtro);
         IndicadoresComerciais.Resultado recebido =
-                indicadores.calcular(Indicador.RECEBIDO_PRIMEIRA_COBRANCA, mes, null);
+                indicadores.calcular(Indicador.RECEBIDO_PRIMEIRA_COBRANCA, mes, null, filtro);
         BigDecimal meta = metas.listar(mes).stream()
                 .filter(m -> m.alvo() == Alvo.EQUIPE && m.indicador() == Indicador.RECEBIDO_PRIMEIRA_COBRANCA)
                 .map(MetasComerciais.Meta::valorAlvo)
                 .findFirst()
                 .orElse(null);
-        Map<Long, BigDecimal> valor = indicadores.porPessoa(Indicador.RECEBIDO_PRIMEIRA_COBRANCA, mes);
-        Map<Long, BigDecimal> quantidade = indicadores.porPessoa(Indicador.CONTRATOS_ASSINADOS, mes);
+        Map<Long, BigDecimal> valor = indicadores.porPessoa(Indicador.RECEBIDO_PRIMEIRA_COBRANCA, mes, filtro);
+        Map<Long, BigDecimal> quantidade = indicadores.porPessoa(Indicador.CONTRATOS_ASSINADOS, mes, filtro);
         Set<Long> ids = new HashSet<>(valor.keySet());
         ids.addAll(quantidade.keySet());
         Map<Long, String> nomes = autoria.nomes(ids);

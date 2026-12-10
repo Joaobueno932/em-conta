@@ -41,7 +41,20 @@ public class ConsultaCobrancas {
             Long associadoId,
             Long ucId,
             YearMonth competencia,
-            String busca) {}
+            String busca,
+            Long instituicaoId) {
+
+        public Filtro(
+                LocalDate inicio,
+                LocalDate fim,
+                List<Situacao> situacoes,
+                Long associadoId,
+                Long ucId,
+                YearMonth competencia,
+                String busca) {
+            this(inicio, fim, situacoes, associadoId, ucId, competencia, busca, null);
+        }
+    }
 
     /** Somas das cobranças do filtro (canceladas fora). Recebido não inclui renegociadas. */
     public record Resumo(BigDecimal emitido, BigDecimal recebido, BigDecimal aberto, BigDecimal vencido) {}
@@ -75,6 +88,10 @@ public class ConsultaCobrancas {
         if (f.competencia() != null) {
             where.append(" and c.competencia = :competencia");
             p.put("competencia", f.competencia().toString());
+        }
+        if (f.instituicaoId() != null) {
+            where.append(" and c.associado_id in (select i.id from associado i where i.instituicao_id = :instituicao)");
+            p.put("instituicao", f.instituicaoId());
         }
         if (f.busca() != null && f.busca().strip().length() >= 2) {
             where.append(" and (c.codigo like :busca escape '!' or c.associado_id in"

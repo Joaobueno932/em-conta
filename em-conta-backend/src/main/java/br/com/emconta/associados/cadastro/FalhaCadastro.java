@@ -68,6 +68,11 @@ public class FalhaCadastro extends RuntimeException {
         return new FalhaCadastro(HttpStatus.CONFLICT, codigo, campo, mensagem, null);
     }
 
+    /** Regra de negócio impede a operação (422), sem campo associado. */
+    public static FalhaCadastro regraViolada(String codigo, String mensagem) {
+        return new FalhaCadastro(HttpStatus.UNPROCESSABLE_CONTENT, codigo, null, mensagem, null);
+    }
+
     public static FalhaCadastro naoEncontrado(String codigo, String mensagem) {
         return new FalhaCadastro(HttpStatus.NOT_FOUND, codigo, null, mensagem, null);
     }

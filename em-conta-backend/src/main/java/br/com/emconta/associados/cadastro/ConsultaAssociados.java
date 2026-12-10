@@ -1,5 +1,6 @@
 package br.com.emconta.associados.cadastro;
 
+import br.com.emconta.associados.SituacaoAssociado;
 import java.time.Instant;
 import java.util.List;
 import java.util.regex.Pattern;
@@ -40,9 +41,27 @@ public class ConsultaAssociados {
         }
     }
 
-    /** {@code responsavelId}: só associados em que o usuário é responsável. */
+    /**
+     * {@code responsavelId}: só associados em que o usuário é responsável. Recortes opcionais: situação, investidor
+     * (instituição), tag (ex.: "Compensação de créditos"), negativados e importados do GDASH.
+     */
     public record Filtro(
-            String busca, TipoPessoa tipo, Long responsavelId, Ordenacao ordenacao, int pagina, int tamanho) {}
+            String busca,
+            TipoPessoa tipo,
+            Long responsavelId,
+            Ordenacao ordenacao,
+            int pagina,
+            int tamanho,
+            SituacaoAssociado situacao,
+            Long instituicaoId,
+            Long tagId,
+            Boolean negativado,
+            Boolean gdash) {
+
+        public Filtro(String busca, TipoPessoa tipo, Long responsavelId, Ordenacao ordenacao, int pagina, int tamanho) {
+            this(busca, tipo, responsavelId, ordenacao, pagina, tamanho, null, null, null, null, null);
+        }
+    }
 
     public record Resumo(
             long id,
@@ -51,11 +70,36 @@ public class ConsultaAssociados {
             String nome,
             String nomeFantasia,
             long quantidadeUcs,
-            Instant criadoEm) {}
+            Instant criadoEm,
+            SituacaoAssociado situacao,
+            Long instituicaoId,
+            String instituicaoNome,
+            boolean negativado,
+            boolean descadastrar,
+            boolean gdash) {}
 
     @Transactional(readOnly = true)
     public Page<Resumo> listar(Filtro filtro) {
         StringBuilder where = new StringBuilder(" where 1 = 1");
+        java.util.Map<String, Object> recortes = new java.util.HashMap<>();
+        if (filtro.situacao() != null) {
+            where.append(" and a.situacao = :situacao");
+            recortes.put("situacao", filtro.situacao().name());
+        }
+        if (filtro.instituicaoId() != null) {
+            where.append(" and a.instituicao_id = :instituicao");
+            recortes.put("instituicao", filtro.instituicaoId());
+        }
+        if (filtro.tagId() != null) {
+            where.append(" and exists (select 1 from associado_tag t where t.associado_id = a.id and t.tag_id = :tag)");
+            recortes.put("tag", filtro.tagId());
+        }
+        if (filtro.negativado() != null) {
+            where.append(filtro.negativado() ? " and a.negativacao is not null" : " and a.negativacao is null");
+        }
+        if (filtro.gdash() != null) {
+            where.append(filtro.gdash() ? " and a.gdash_id is not null" : " and a.gdash_id is null");
+        }
         String termo = Textos.limpar(filtro.busca());
         String documento = termo == null ? "" : Documentos.normalizar(termo);
         boolean buscaDocumento = documento.length() >= MINIMO_PARA_BUSCAR_DOCUMENTO
@@ -74,11 +118,13 @@ public class ConsultaAssociados {
             }
             where.append(")");
         }
-        var contagem = jdbc.sql("select count(*) from associado a" + where);
+        var contagem = jdbc.sql("select count(*) from associado a" + where).params(recortes);
         var pagina = jdbc.sql("select a.id, a.tipo, a.documento, a.nome, a.nome_fantasia, a.criado_em,"
-                + " (select count(*) from unidade_consumidora u where u.associado_id = a.id) as ucs"
-                + " from associado a" + where + " order by " + filtro.ordenacao().sql
-                + " limit :limite offset :deslocamento");
+                        + " a.situacao, a.instituicao_id, i.nome instituicao_nome, a.negativacao, a.descadastrar,"
+                        + " a.gdash_id, (select count(*) from unidade_consumidora u where u.associado_id = a.id) as ucs"
+                        + " from associado a left join instituicao i on i.id = a.instituicao_id" + where + " order by "
+                        + filtro.ordenacao().sql + " limit :limite offset :deslocamento")
+                .params(recortes);
         if (filtro.tipo() != null) {
             contagem = contagem.param("tipo", filtro.tipo().name());
             pagina = pagina.param("tipo", filtro.tipo().name());
@@ -106,7 +152,13 @@ public class ConsultaAssociados {
                         rs.getString("nome"),
                         rs.getString("nome_fantasia"),
                         rs.getLong("ucs"),
-                        rs.getTimestamp("criado_em").toInstant()))
+                        rs.getTimestamp("criado_em").toInstant(),
+                        SituacaoAssociado.valueOf(rs.getString("situacao")),
+                        rs.getObject("instituicao_id", Long.class),
+                        rs.getString("instituicao_nome"),
+                        rs.getString("negativacao") != null,
+                        rs.getBoolean("descadastrar"),
+                        rs.getString("gdash_id") != null))
                 .list();
         return new PageImpl<>(itens, PageRequest.of(filtro.pagina(), filtro.tamanho()), total);
     }

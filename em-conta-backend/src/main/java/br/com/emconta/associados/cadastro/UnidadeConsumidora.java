@@ -70,7 +70,29 @@ public class UnidadeConsumidora {
     @Version
     private long versao;
 
+    /** Dados informativos gravados pela importação do GDASH; a edição da UC não os altera. */
+    @Column(name = "numero_instalacao", insertable = false, updatable = false)
+    private String numeroInstalacao;
+
+    @Column(name = "consumo_medio_kwh", insertable = false, updatable = false)
+    private java.math.BigDecimal consumoMedioKwh;
+
+    @Column(name = "tipo_ligacao", insertable = false, updatable = false)
+    private String tipoLigacao;
+
     protected UnidadeConsumidora() {}
+
+    public String getNumeroInstalacao() {
+        return numeroInstalacao;
+    }
+
+    public java.math.BigDecimal getConsumoMedioKwh() {
+        return consumoMedioKwh;
+    }
+
+    public String getTipoLigacao() {
+        return tipoLigacao;
+    }
 
     static UnidadeConsumidora nova(
             long associadoId,

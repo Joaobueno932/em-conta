@@ -34,7 +34,8 @@ class ModularityTests {
                         "conciliacao",
                         "integracoes",
                         "sistema",
-                        "plataforma");
+                        "plataforma",
+                        "importacao");
     }
 
     @Test

@@ -163,7 +163,9 @@ class SecurityConfiguration {
                             HttpMethod.PUT,
                             "/api/v1/associados/*",
                             "/api/v1/associados/*/contatos/*",
-                            "/api/v1/associados/*/modelo-comercial")
+                            "/api/v1/associados/*/modelo-comercial",
+                            "/api/v1/associados/*/situacao",
+                            "/api/v1/associados/*/dados-comerciais")
                     .hasAuthority(Permissao.ASSOCIADOS_EDITAR.autoridade());
             regras.requestMatchers(
                             HttpMethod.POST, "/api/v1/associados/*/contatos", "/api/v1/associados/*/contatos/*/remocao")
@@ -305,6 +307,16 @@ class SecurityConfiguration {
                     .hasAuthority(Permissao.COBRANCAS_CANCELAR.autoridade());
             regras.requestMatchers(HttpMethod.POST, "/api/v1/cobrancas/*/disponibilizacao")
                     .hasAuthority(Permissao.COBRANCAS_DISPONIBILIZAR.autoridade());
+
+            // Cobranças históricas do GDASH: consulta com as cobranças; baixa manual com permissão própria.
+            regras.requestMatchers(
+                            HttpMethod.GET,
+                            "/api/v1/cobrancas-gdash",
+                            "/api/v1/cobrancas-gdash/exportacao",
+                            "/api/v1/cobrancas-gdash/*")
+                    .hasAuthority(Permissao.COBRANCAS_CONSULTAR.autoridade());
+            regras.requestMatchers(HttpMethod.POST, "/api/v1/cobrancas-gdash/*/baixa-manual")
+                    .hasAuthority(Permissao.COBRANCAS_GDASH_BAIXAR.autoridade());
 
             // Portal do cliente, lado da equipe (M14). A API do cliente (/api/v1/cliente/**) tem cadeia própria.
             regras.requestMatchers(

@@ -76,6 +76,11 @@ public enum Permissao {
     COBRANCAS_CANCELAR("cobrancas:cancelar"),
     /** Disponibilizar a cobrança registrada ao associado. */
     COBRANCAS_DISPONIBILIZAR("cobrancas:disponibilizar"),
+    /**
+     * Registrar a baixa manual de uma cobrança histórica do GDASH em aberto (data, valor e observação), enquanto ela
+     * não migra para a Solução 360 (10/12/2026).
+     */
+    COBRANCAS_GDASH_BAIXAR("cobrancas-gdash:baixar"),
     /** Portal do cliente: convidar pessoas, revogar acessos e ver a trilha da API do cliente no associado (M14). */
     PORTAL_GERENCIAR_ACESSOS("portal:gerenciar-acessos"),
     /** Publicar nova versão dos termos de uso e da política de privacidade do app/portal (M14). */

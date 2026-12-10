@@ -1,5 +1,6 @@
 package br.com.emconta.usinas.cadastro;
 
+import br.com.emconta.associados.CicloAssociados;
 import br.com.emconta.associados.UnidadesConsumidoras;
 import br.com.emconta.associados.UnidadesConsumidoras.ResumoUc;
 import br.com.emconta.usinas.cadastro.HistoricoUsinas.Acao;
@@ -43,6 +44,7 @@ public class VinculosUsina {
     private final HistoricoUsinas historico;
     private final CalendarioNegocio calendario;
     private final Clock clock;
+    private final CicloAssociados ciclo;
 
     VinculosUsina(
             VinculoUcRepository vinculos,
@@ -50,7 +52,9 @@ public class VinculosUsina {
             UnidadesConsumidoras ucs,
             HistoricoUsinas historico,
             CalendarioNegocio calendario,
-            Clock clock) {
+            Clock clock,
+            CicloAssociados ciclo) {
+        this.ciclo = ciclo;
         this.vinculos = vinculos;
         this.usinas = usinas;
         this.ucs = ucs;
@@ -79,6 +83,9 @@ public class VinculosUsina {
         if (vigente.isPresent()) {
             throw ucJaVinculada(vigente.get(), usinaId);
         }
+        ciclo.impedimentoVinculo(uc.associadoId(), usinaId).ifPresent(motivo -> {
+            throw FalhaUsinas.regraViolada("VINCULO_NAO_PERMITIDO", "ucId", motivo);
+        });
         Optional<LocalDate> ultimoFim =
                 atuais.stream().map(LinhaVinculo::getFim).max(Comparator.naturalOrder());
         if (ultimoFim.isPresent() && inicio.isBefore(ultimoFim.get())) {

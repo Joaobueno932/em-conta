@@ -1,0 +1,15 @@
+# Modelo comercial em lote por planilha (CPF/CNPJ; Modelo). Ver docs/importacao-gdash.md.
+#   --spring.profiles.active=local,importar-modelo-comercial
+#   --emconta.importacao.modelos=... --emconta.importacao.saida=... --emconta.importacao.autor=...
+# Simulação por padrão; grava só com --emconta.importacao.gravar=true.
+spring:
+  main:
+    web-application-type: none
+    keep-alive: false
+    banner-mode: "off"
+
+emconta:
+  importacao:
+    comando: modelo-comercial
+  agendamentos:
+    habilitados: false

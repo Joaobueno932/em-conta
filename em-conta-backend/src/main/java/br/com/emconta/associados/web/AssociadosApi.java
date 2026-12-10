@@ -2,6 +2,8 @@ package br.com.emconta.associados.web;
 
 import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
+import br.com.emconta.associados.MarcaNegativacao;
+import br.com.emconta.associados.SituacaoAssociado;
 import br.com.emconta.associados.cadastro.AcaoHistorico;
 import br.com.emconta.associados.cadastro.AcaoHistorico.CategoriaHistorico;
 import br.com.emconta.associados.cadastro.CadastroAssociados.Atribuicoes;
@@ -10,6 +12,7 @@ import br.com.emconta.associados.cadastro.Complemento;
 import br.com.emconta.associados.cadastro.Concessionaria;
 import br.com.emconta.associados.cadastro.ConsultaAssociados;
 import br.com.emconta.associados.cadastro.Contato;
+import br.com.emconta.associados.cadastro.DadosComerciaisAssociado;
 import br.com.emconta.associados.cadastro.DadosContato;
 import br.com.emconta.associados.cadastro.Documentos;
 import br.com.emconta.associados.cadastro.DocumentosAssociado;
@@ -508,7 +511,112 @@ final class AssociadosApi {
             long versao,
 
             @Schema(description = "Ausente: não informado (a cobrança fica bloqueada até informar)")
-            br.com.emconta.associados.ModeloComercial modeloComercial) {}
+            br.com.emconta.associados.ModeloComercial modeloComercial,
+
+            @Schema(requiredMode = REQUIRED, description = "Situação, dados comerciais e o que veio do GDASH")
+            DadosComerciaisResponse comercial) {}
+
+    @Schema(name = "OrigemGdashAssociado", description = "Dados que vieram do GDASH; só referência")
+    record OrigemGdashResponse(
+            @Schema(requiredMode = REQUIRED) String gdashId,
+            Instant importadoEm,
+
+            @Schema(description = "STATUS DO CLIENTE original no GDASH")
+            String situacaoGdash,
+
+            @Schema(description = "E-mail do GDASH para cadastro na concessionária; nunca recebe envio")
+            String emailConcessionaria,
+
+            @Schema(description = "Valor Fatura Locação do GDASH (informativo)")
+            java.math.BigDecimal valorFaturaLocacao) {
+
+        static OrigemGdashResponse de(DadosComerciaisAssociado.OrigemGdash o) {
+            return o == null
+                    ? null
+                    : new OrigemGdashResponse(
+                            o.gdashId(),
+                            o.importadoEm(),
+                            o.situacaoGdash(),
+                            o.emailConcessionaria(),
+                            o.valorFaturaLocacao());
+        }
+    }
+
+    @Schema(name = "DadosComerciaisAssociado")
+    record DadosComerciaisResponse(
+            @Schema(requiredMode = REQUIRED) SituacaoAssociado situacao,
+            Instant situacaoDesde,
+
+            @Schema(description = "Desconto do associado (%); ausente: vale o parâmetro geral da cobrança")
+            java.math.BigDecimal descontoPercentual,
+
+            @Schema(description = "Investidor (instituição) do associado")
+            Long instituicaoId,
+
+            String instituicaoNome,
+            @Schema(requiredMode = REQUIRED) List<MarcaNegativacao> negativacao,
+            LocalDate negativadoEm,
+
+            @Schema(requiredMode = REQUIRED, description = "Pediu cancelamento: o rateio precisa descadastrar")
+            boolean descadastrar,
+
+            String motivoSaida,
+            LocalDate saidaAssinadaEm,
+            String representanteNome,
+
+            @Schema(description = "CPF do representante legal (PJ), mascarado")
+            String representanteCpf,
+
+            LocalDate captadoEm,
+            LocalDate assinadoEm,
+            LocalDate ativadoEm,
+
+            @Schema(description = "Origem do contato por extenso (parceiro, convênio...)")
+            String origemDetalhe,
+
+            OrigemGdashResponse gdash) {
+
+        static DadosComerciaisResponse de(DadosComerciaisAssociado.Dados d) {
+            return new DadosComerciaisResponse(
+                    d.situacao(),
+                    d.situacaoDesde(),
+                    d.descontoPercentual(),
+                    d.instituicaoId(),
+                    d.instituicaoNome(),
+                    d.negativacao(),
+                    d.negativadoEm(),
+                    d.descadastrar(),
+                    d.motivoSaida(),
+                    d.saidaAssinadaEm(),
+                    d.representanteNome(),
+                    d.representanteCpf() == null ? null : Documentos.mascarar(TipoPessoa.PF, d.representanteCpf()),
+                    d.captadoEm(),
+                    d.assinadoEm(),
+                    d.ativadoEm(),
+                    d.origemDetalhe(),
+                    OrigemGdashResponse.de(d.gdash()));
+        }
+    }
+
+    @Schema(name = "SituacaoAssociadoRequest", description = "Troca manual da situação do associado")
+    record SituacaoRequest(
+            @Schema(requiredMode = REQUIRED, description = "Versão da ficha lida") @NotNull
+            Long versao,
+
+            @Schema(requiredMode = REQUIRED) @NotNull SituacaoAssociado situacao) {}
+
+    @Schema(name = "DadosComerciaisRequest", description = "Desconto, investidor, negativação e marca Descadastrar")
+    record DadosComerciaisRequest(
+            @Schema(requiredMode = REQUIRED, description = "Versão da ficha lida") @NotNull
+            Long versao,
+
+            @Schema(description = "0 a 99,99; nulo: usar o parâmetro geral da cobrança")
+            java.math.BigDecimal descontoPercentual,
+
+            Long instituicaoId,
+            @Size(max = 3) List<MarcaNegativacao> negativacao,
+            LocalDate negativadoEm,
+            boolean descadastrar) {}
 
     @Schema(name = "ModeloComercialRequest", description = "Modelo comercial do associado; nulo limpa")
     record ModeloComercialRequest(
@@ -530,7 +638,18 @@ final class AssociadosApi {
             String nomeFantasia,
             @Schema(requiredMode = REQUIRED) long quantidadeUcs,
             @Schema(requiredMode = REQUIRED) List<UsuarioReferenciaResponse> responsaveis,
-            @Schema(requiredMode = REQUIRED) Instant criadoEm) {
+            @Schema(requiredMode = REQUIRED) Instant criadoEm,
+            @Schema(requiredMode = REQUIRED) SituacaoAssociado situacao,
+            Long instituicaoId,
+            String instituicaoNome,
+
+            @Schema(requiredMode = REQUIRED, description = "Tem marca de negativação")
+            boolean negativado,
+
+            @Schema(requiredMode = REQUIRED) boolean descadastrar,
+
+            @Schema(requiredMode = REQUIRED, description = "Importado do GDASH")
+            boolean gdash) {
 
         static AssociadoResumoResponse de(
                 ConsultaAssociados.Resumo resumo, List<UsuarioReferenciaResponse> responsaveis) {
@@ -542,7 +661,13 @@ final class AssociadosApi {
                     resumo.nomeFantasia(),
                     resumo.quantidadeUcs(),
                     responsaveis,
-                    resumo.criadoEm());
+                    resumo.criadoEm(),
+                    resumo.situacao(),
+                    resumo.instituicaoId(),
+                    resumo.instituicaoNome(),
+                    resumo.negativado(),
+                    resumo.descadastrar(),
+                    resumo.gdash());
         }
     }
 
@@ -584,7 +709,15 @@ final class AssociadosApi {
             String endereco,
             @Schema(requiredMode = REQUIRED) Instant criadoEm,
             @Schema(requiredMode = REQUIRED) Instant atualizadoEm,
-            @Schema(requiredMode = REQUIRED) long versao) {
+            @Schema(requiredMode = REQUIRED) long versao,
+
+            @Schema(description = "Nº da instalação na concessionária")
+            String numeroInstalacao,
+
+            java.math.BigDecimal consumoMedioKwh,
+
+            @Schema(description = "Tipo de ligação (monofásica, bifásica, trifásica...)")
+            String tipoLigacao) {
 
         static UcResponse de(UnidadeConsumidora uc) {
             return new UcResponse(
@@ -597,7 +730,10 @@ final class AssociadosApi {
                     uc.getEndereco(),
                     uc.getCriadoEm(),
                     uc.getAtualizadoEm(),
-                    uc.getVersao());
+                    uc.getVersao(),
+                    uc.getNumeroInstalacao(),
+                    uc.getConsumoMedioKwh(),
+                    uc.getTipoLigacao());
         }
     }
 

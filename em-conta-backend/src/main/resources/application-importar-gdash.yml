@@ -1,0 +1,15 @@
+# Comando de importação do GDASH. Ver docs/importacao-gdash.md.
+#   --spring.profiles.active=local,importar-gdash
+#   --emconta.importacao.clientes=... --emconta.importacao.cobrancas=... --emconta.importacao.saida=... --emconta.importacao.autor=...
+# Simulação por padrão; grava só com --emconta.importacao.gravar=true. Sem servidor HTTP e sem agendamentos.
+spring:
+  main:
+    web-application-type: none
+    keep-alive: false
+    banner-mode: "off"
+
+emconta:
+  importacao:
+    comando: gdash
+  agendamentos:
+    habilitados: false

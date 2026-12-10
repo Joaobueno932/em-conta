@@ -24,6 +24,9 @@
     "name" : "Cobranças",
     "description" : "Cobranças emitidas na Solução 360 (boleto híbrido e Pix)"
   }, {
+    "name" : "Cobranças do GDASH",
+    "description" : "Histórico importado do GDASH; não vai à Solução 360"
+  }, {
     "name" : "Configurações",
     "description" : "Dados da empresa, parâmetros do sistema e auditoria"
   }, {
@@ -131,6 +134,44 @@
             "default" : 20,
             "maximum" : 100,
             "minimum" : 1
+          }
+        }, {
+          "name" : "situacao",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "CADASTRADO", "ATIVO", "INATIVO", "BENEMERITO" ]
+          }
+        }, {
+          "name" : "instituicaoId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "tagId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "negativado",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
+          }
+        }, {
+          "name" : "gdash",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
           }
         } ],
         "responses" : {
@@ -2283,6 +2324,91 @@
         "x-permissao" : [ "associados:editar" ]
       }
     },
+    "/api/v1/associados/{id}/dados-comerciais" : {
+      "put" : {
+        "tags" : [ "Associados" ],
+        "summary" : "Desconto do associado, investidor, negativação e marca Descadastrar",
+        "description" : "Altera desconto percentual (vazio usa o parâmetro global), investidor (instituição), marcas de negativação (SCPC, protesto, cobrança judicial) com a data e a marca \"Descadastrar\", que abre a pendência do rateio. Controle de versão; entra no histórico.\n\n**Permissão:** `associados:editar`.",
+        "operationId" : "alterarDadosComerciais",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DadosComerciaisRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "409" : {
+            "description" : "CONFLITO_CONCORRENTE: versão desatualizada",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Recurso do caminho inexistente (o `codigo` diz qual)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "sessaoCookie" : [ ],
+          "csrf" : [ ]
+        } ],
+        "x-acesso" : "PERMISSAO",
+        "x-permissao" : [ "associados:editar" ]
+      }
+    },
     "/api/v1/associados/{id}/documentos" : {
       "get" : {
         "tags" : [ "Associados" ],
@@ -3121,6 +3247,101 @@
         } ],
         "x-acesso" : "PERMISSAO",
         "x-permissao" : [ "associados:anotar" ]
+      }
+    },
+    "/api/v1/associados/{id}/situacao" : {
+      "put" : {
+        "tags" : [ "Associados" ],
+        "summary" : "Troca a situação do associado (aguardando ativação, ativo, inativo, benemérito); ao ficar inativo, a marca Descadastrar sai",
+        "description" : "Altera a situação do associado (Aguardando ativação, Ativo, Inativo, Benemérito) com controle de versão. Benemérito exige associado sem usina vinculada e sem cobranças em aberto; ir para Inativo tira a marca \"Descadastrar\" e fecha a pendência do rateio. Entra no histórico.\n\n**Permissão:** `associados:editar`.",
+        "operationId" : "alterarSituacaoAssociado",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SituacaoAssociadoRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "409" : {
+            "description" : "CONFLITO_CONCORRENTE: versão desatualizada",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "422" : {
+            "description" : "BENEMERITO_COM_USINA ou BENEMERITO_COM_COBRANCA",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Recurso do caminho inexistente (o `codigo` diz qual)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "sessaoCookie" : [ ],
+          "csrf" : [ ]
+        } ],
+        "x-acesso" : "PERMISSAO",
+        "x-permissao" : [ "associados:editar" ]
       }
     },
     "/api/v1/associados/{id}/ucs" : {
@@ -7981,6 +8202,14 @@
             "maximum" : 100,
             "minimum" : 1
           }
+        }, {
+          "name" : "instituicaoId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
         } ],
         "responses" : {
           "200" : {
@@ -8117,6 +8346,394 @@
         } ],
         "x-acesso" : "PERMISSAO",
         "x-permissao" : [ "cobrancas:emitir" ]
+      }
+    },
+    "/api/v1/cobrancas-gdash" : {
+      "get" : {
+        "tags" : [ "Cobranças do GDASH" ],
+        "summary" : "Cobranças históricas do GDASH com filtros e somas",
+        "description" : "Cobranças históricas importadas do GDASH, somente leitura: filtro por associado, situação (paga, vencida, aguardando pagamento), competência, investidor, busca e baixa manual, com totais. Não vão à Solução 360, não notificam e não geram comissão.\n\n**Permissão:** `cobrancas:consultar`.",
+        "operationId" : "listarCobrancasGdash",
+        "parameters" : [ {
+          "name" : "associadoId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "situacao",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "PAGA", "VENCIDA", "AGUARDANDO_PAGAMENTO" ]
+            }
+          }
+        }, {
+          "name" : "competencia",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 7,
+            "minLength" : 0
+          }
+        }, {
+          "name" : "instituicaoId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "busca",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          }
+        }, {
+          "name" : "baixaManual",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
+          }
+        }, {
+          "name" : "pagina",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0,
+            "maximum" : 100000,
+            "minimum" : 0
+          }
+        }, {
+          "name" : "tamanho",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20,
+            "maximum" : 100,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaginaCobrancasGdash"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "ACESSO_NEGADO: sem a permissão exigida",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "sessaoCookie" : [ ]
+        } ],
+        "x-acesso" : "PERMISSAO",
+        "x-permissao" : [ "cobrancas:consultar" ]
+      }
+    },
+    "/api/v1/cobrancas-gdash/exportacao" : {
+      "get" : {
+        "tags" : [ "Cobranças do GDASH" ],
+        "summary" : "CSV do filtro",
+        "description" : "Exporta em CSV as cobranças históricas do GDASH com os mesmos filtros da lista.\n\n**Permissão:** `cobrancas:consultar`.",
+        "operationId" : "exportarCobrancasGdash",
+        "parameters" : [ {
+          "name" : "associadoId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "situacao",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "PAGA", "VENCIDA", "AGUARDANDO_PAGAMENTO" ]
+            }
+          }
+        }, {
+          "name" : "competencia",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 7,
+            "minLength" : 0
+          }
+        }, {
+          "name" : "instituicaoId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "busca",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          }
+        }, {
+          "name" : "baixaManual",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "text/csv" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "ACESSO_NEGADO: sem a permissão exigida",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "sessaoCookie" : [ ]
+        } ],
+        "x-acesso" : "PERMISSAO",
+        "x-permissao" : [ "cobrancas:consultar" ]
+      }
+    },
+    "/api/v1/cobrancas-gdash/{id}" : {
+      "get" : {
+        "tags" : [ "Cobranças do GDASH" ],
+        "summary" : "Cobrança do GDASH com a trilha",
+        "description" : "Cobrança histórica do GDASH com os valores, a baixa manual (se houver) e a trilha de eventos (importada, atualizada pela reimportação, baixa manual).\n\n**Permissão:** `cobrancas:consultar`.",
+        "operationId" : "obterCobrancaGdash",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "404" : {
+            "description" : "COBRANCA_GDASH_NAO_ENCONTRADA",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "ACESSO_NEGADO: sem a permissão exigida",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "sessaoCookie" : [ ]
+        } ],
+        "x-acesso" : "PERMISSAO",
+        "x-permissao" : [ "cobrancas:consultar" ]
+      }
+    },
+    "/api/v1/cobrancas-gdash/{id}/baixa-manual" : {
+      "post" : {
+        "tags" : [ "Cobranças do GDASH" ],
+        "summary" : "Registra o pagamento de uma cobrança do GDASH em aberto, recebido fora do GDASH; prevalece sobre reimportações",
+        "description" : "Registra a baixa manual de uma cobrança histórica do GDASH em aberto (vencida ou aguardando pagamento), com data, valor e observação, enquanto ela não migra para a Solução 360. Controle de versão; a reimportação não desfaz a baixa manual e o conflito vai para o relatório da importação.\n\n**Permissão:** `cobrancas-gdash:baixar`.",
+        "operationId" : "registrarBaixaManualGdash",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/BaixaManualGdashRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "409" : {
+            "description" : "CONFLITO_CONCORRENTE ou COBRANCA_JA_PAGA",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Recurso do caminho inexistente (o `codigo` diz qual)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "sessaoCookie" : [ ],
+          "csrf" : [ ]
+        } ],
+        "x-acesso" : "PERMISSAO",
+        "x-permissao" : [ "cobrancas-gdash:baixar" ]
       }
     },
     "/api/v1/cobrancas/contexto" : {
@@ -8266,6 +8883,14 @@
             "type" : "string",
             "maxLength" : 100,
             "minLength" : 0
+          }
+        }, {
+          "name" : "instituicaoId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         } ],
         "responses" : {
@@ -9067,6 +9692,22 @@
             "type" : "string",
             "maxLength" : 7,
             "minLength" : 7
+          }
+        }, {
+          "name" : "origem",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "EM_CONTA", "GDASH" ]
+          }
+        }, {
+          "name" : "instituicaoId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         } ],
         "responses" : {
@@ -12604,7 +13245,7 @@
           "required" : false,
           "schema" : {
             "type" : "string",
-            "enum" : [ "WHATSAPP", "LP", "INDICACAO" ]
+            "enum" : [ "WHATSAPP", "LP", "INDICACAO", "GDASH" ]
           }
         } ],
         "responses" : {
@@ -12687,7 +13328,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "ASSOCIADO_CADASTRADO", "ASSOCIADO_ALTERADO", "CONTATO_ADICIONADO", "CONTATO_ALTERADO", "CONTATO_REMOVIDO", "UC_CADASTRADA", "UC_ALTERADA", "DOCUMENTO_ENVIADO", "DOCUMENTO_REMOVIDO", "DOCUMENTO_VISIBILIDADE_CLIENTE" ]
+              "enum" : [ "ASSOCIADO_CADASTRADO", "ASSOCIADO_ALTERADO", "CONTATO_ADICIONADO", "CONTATO_ALTERADO", "CONTATO_REMOVIDO", "UC_CADASTRADA", "UC_ALTERADA", "DOCUMENTO_ENVIADO", "DOCUMENTO_REMOVIDO", "DOCUMENTO_VISIBILIDADE_CLIENTE", "SITUACAO_ALTERADA", "DADOS_COMERCIAIS_ALTERADOS", "IMPORTADO_GDASH" ]
             },
             "maxItems" : 20,
             "minItems" : 0
@@ -14230,7 +14871,7 @@
     "/api/v1/metas/indicadores/{indicador}/detalhe" : {
       "get" : {
         "tags" : [ "Metas e comissões" ],
-        "summary" : "Registros que compõem o total do indicador no mês, da equipe ou de uma pessoa",
+        "summary" : "Registros que compõem o total do indicador no mês, da equipe ou de uma pessoa, com recorte por origem (Em Conta ou GDASH) e investidor",
         "description" : "Registros que compõem o total do indicador no mês (contrato, oportunidade, cobrança ou atendimento), da equipe ou de uma pessoa, para conferir o número (RN-BI-05).\n\n**Permissão:** `metas:consultar`.",
         "operationId" : "detalharIndicadorComercial",
         "parameters" : [ {
@@ -14252,6 +14893,22 @@
           }
         }, {
           "name" : "pessoaId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "origem",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "EM_CONTA", "GDASH" ]
+          }
+        }, {
+          "name" : "instituicaoId",
           "in" : "query",
           "required" : false,
           "schema" : {
@@ -14841,7 +15498,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "WHATSAPP", "LP", "INDICACAO" ]
+              "enum" : [ "WHATSAPP", "LP", "INDICACAO", "GDASH" ]
             }
           }
         }, {
@@ -15813,7 +16470,7 @@
           "required" : false,
           "schema" : {
             "type" : "string",
-            "enum" : [ "DOCUMENTACAO", "CADASTRO", "CONTATO", "UC", "DUPLICIDADE", "FINANCEIRO" ]
+            "enum" : [ "DOCUMENTACAO", "CADASTRO", "CONTATO", "UC", "DUPLICIDADE", "FINANCEIRO", "RATEIO" ]
           }
         }, {
           "name" : "responsavelId",
@@ -20671,9 +21328,13 @@
             "type" : "string",
             "description" : "Ausente: não informado (a cobrança fica bloqueada até informar)",
             "enum" : [ "ASSOCIACAO", "LOCACAO", "AUTOCONSUMO", "VAREJO" ]
+          },
+          "comercial" : {
+            "$ref" : "#/components/schemas/DadosComerciaisAssociado",
+            "description" : "Situação, dados comerciais e o que veio do GDASH"
           }
         },
-        "required" : [ "atualizadoEm", "atualizadoPor", "camposPersonalizados", "compartilhadoCom", "comunicacao", "contatos", "criadoEm", "criadoPor", "documento", "endereco", "id", "nome", "quantidadeUcs", "responsaveis", "tags", "tipo", "versao" ]
+        "required" : [ "atualizadoEm", "atualizadoPor", "camposPersonalizados", "comercial", "compartilhadoCom", "comunicacao", "contatos", "criadoEm", "criadoPor", "documento", "endereco", "id", "nome", "quantidadeUcs", "responsaveis", "tags", "tipo", "versao" ]
       },
       "Autor" : {
         "type" : "object",
@@ -20712,6 +21373,106 @@
           }
         },
         "required" : [ "id", "nome", "versao" ]
+      },
+      "DadosComerciaisAssociado" : {
+        "type" : "object",
+        "properties" : {
+          "situacao" : {
+            "type" : "string",
+            "enum" : [ "CADASTRADO", "ATIVO", "INATIVO", "BENEMERITO" ]
+          },
+          "situacaoDesde" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "descontoPercentual" : {
+            "type" : "number",
+            "description" : "Desconto do associado (%); ausente: vale o parâmetro geral da cobrança"
+          },
+          "instituicaoId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Investidor (instituição) do associado"
+          },
+          "instituicaoNome" : {
+            "type" : "string"
+          },
+          "negativacao" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "SCPC", "PROTESTO", "COBRANCA_JUDICIAL" ]
+            }
+          },
+          "negativadoEm" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "descadastrar" : {
+            "type" : "boolean",
+            "description" : "Pediu cancelamento: o rateio precisa descadastrar"
+          },
+          "motivoSaida" : {
+            "type" : "string"
+          },
+          "saidaAssinadaEm" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "representanteNome" : {
+            "type" : "string"
+          },
+          "representanteCpf" : {
+            "type" : "string",
+            "description" : "CPF do representante legal (PJ), mascarado"
+          },
+          "captadoEm" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "assinadoEm" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "ativadoEm" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "origemDetalhe" : {
+            "type" : "string",
+            "description" : "Origem do contato por extenso (parceiro, convênio...)"
+          },
+          "gdash" : {
+            "$ref" : "#/components/schemas/OrigemGdashAssociado"
+          }
+        },
+        "required" : [ "descadastrar", "negativacao", "situacao" ]
+      },
+      "OrigemGdashAssociado" : {
+        "type" : "object",
+        "description" : "Dados que vieram do GDASH; só referência",
+        "properties" : {
+          "gdashId" : {
+            "type" : "string"
+          },
+          "importadoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "situacaoGdash" : {
+            "type" : "string",
+            "description" : "STATUS DO CLIENTE original no GDASH"
+          },
+          "emailConcessionaria" : {
+            "type" : "string",
+            "description" : "E-mail do GDASH para cadastro na concessionária; nunca recebe envio"
+          },
+          "valorFaturaLocacao" : {
+            "type" : "number",
+            "description" : "Valor Fatura Locação do GDASH (informativo)"
+          }
+        },
+        "required" : [ "gdashId" ]
       },
       "TagAssociado" : {
         "type" : "object",
@@ -20826,9 +21587,36 @@
           "versao" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "numeroInstalacao" : {
+            "type" : "string",
+            "description" : "Nº da instalação na concessionária"
+          },
+          "consumoMedioKwh" : {
+            "type" : "number"
+          },
+          "tipoLigacao" : {
+            "type" : "string",
+            "description" : "Tipo de ligação (monofásica, bifásica, trifásica...)"
           }
         },
         "required" : [ "associadoId", "atualizadoEm", "concessionaria", "concessionariaNome", "criadoEm", "id", "numero", "versao" ]
+      },
+      "SituacaoAssociadoRequest" : {
+        "type" : "object",
+        "description" : "Troca manual da situação do associado",
+        "properties" : {
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Versão da ficha lida"
+          },
+          "situacao" : {
+            "type" : "string",
+            "enum" : [ "CADASTRADO", "ATIVO", "INATIVO", "BENEMERITO" ]
+          }
+        },
+        "required" : [ "situacao", "versao" ]
       },
       "ModeloComercialRequest" : {
         "type" : "object",
@@ -20854,6 +21642,42 @@
           }
         },
         "required" : [ "visivel" ]
+      },
+      "DadosComerciaisRequest" : {
+        "type" : "object",
+        "description" : "Desconto, investidor, negativação e marca Descadastrar",
+        "properties" : {
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Versão da ficha lida"
+          },
+          "descontoPercentual" : {
+            "type" : "number",
+            "description" : "0 a 99,99; nulo: usar o parâmetro geral da cobrança"
+          },
+          "instituicaoId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "negativacao" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "SCPC", "PROTESTO", "COBRANCA_JUDICIAL" ]
+            },
+            "maxItems" : 3,
+            "minItems" : 0
+          },
+          "negativadoEm" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "descadastrar" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "versao" ]
       },
       "EdicaoContatoRequest" : {
         "type" : "object",
@@ -21302,7 +22126,7 @@
           },
           "categoria" : {
             "type" : "string",
-            "enum" : [ "DOCUMENTACAO", "CADASTRO", "CONTATO", "UC", "DUPLICIDADE", "FINANCEIRO" ]
+            "enum" : [ "DOCUMENTACAO", "CADASTRO", "CONTATO", "UC", "DUPLICIDADE", "FINANCEIRO", "RATEIO" ]
           },
           "descricao" : {
             "type" : "string",
@@ -21413,7 +22237,7 @@
           },
           "categoria" : {
             "type" : "string",
-            "enum" : [ "DOCUMENTACAO", "CADASTRO", "CONTATO", "UC", "DUPLICIDADE", "FINANCEIRO" ]
+            "enum" : [ "DOCUMENTACAO", "CADASTRO", "CONTATO", "UC", "DUPLICIDADE", "FINANCEIRO", "RATEIO" ]
           },
           "descricao" : {
             "type" : "string"
@@ -21549,7 +22373,7 @@
           },
           "origem" : {
             "type" : "string",
-            "enum" : [ "WHATSAPP", "LP", "INDICACAO" ]
+            "enum" : [ "WHATSAPP", "LP", "INDICACAO", "GDASH" ]
           },
           "responsavelId" : {
             "type" : "integer",
@@ -21624,7 +22448,7 @@
           },
           "origem" : {
             "type" : "string",
-            "enum" : [ "WHATSAPP", "LP", "INDICACAO" ]
+            "enum" : [ "WHATSAPP", "LP", "INDICACAO", "GDASH" ]
           },
           "responsavel" : {
             "$ref" : "#/components/schemas/AutorOportunidade"
@@ -22878,8 +23702,8 @@
             "enum" : [ "FATURA", "INFORMADA" ]
           },
           "descontoPercentual" : {
-            "type" : "integer",
-            "format" : "int32"
+            "type" : "number",
+            "description" : "Desconto aplicado (%), até duas casas decimais"
           },
           "linhaDigitavel" : {
             "type" : "string"
@@ -23226,8 +24050,8 @@
             "description" : "Última tarifa usada na UC, para pré-preencher"
           },
           "descontoPercentual" : {
-            "type" : "integer",
-            "format" : "int32"
+            "type" : "number",
+            "description" : "Desconto do associado ou, sem ele, o parâmetro geral (%)"
           },
           "valor" : {
             "type" : "number"
@@ -23245,6 +24069,193 @@
           }
         },
         "required" : [ "aptidao", "associadoId", "associadoNome", "competencia", "motivos", "ucId", "ucNumero" ]
+      },
+      "BaixaManualGdashRequest" : {
+        "type" : "object",
+        "properties" : {
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "data" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "valor" : {
+            "type" : "number"
+          },
+          "observacao" : {
+            "type" : "string",
+            "maxLength" : 300,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "data", "observacao", "valor", "versao" ]
+      },
+      "AutorCobrancaGdash" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "nome" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "nome" ]
+      },
+      "BaixaManualGdash" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "valor" : {
+            "type" : "number"
+          },
+          "observacao" : {
+            "type" : "string"
+          },
+          "autor" : {
+            "$ref" : "#/components/schemas/AutorCobrancaGdash"
+          }
+        },
+        "required" : [ "data", "observacao", "valor" ]
+      },
+      "CobrancaGdash" : {
+        "type" : "object",
+        "description" : "Cobrança histórica do GDASH (somente leitura)",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "gdashId" : {
+            "type" : "string",
+            "description" : "Id da cobrança no GDASH"
+          },
+          "associadoId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "associadoNome" : {
+            "type" : "string"
+          },
+          "ucId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "ucNumero" : {
+            "type" : "string"
+          },
+          "competencia" : {
+            "type" : "string",
+            "description" : "AAAA-MM"
+          },
+          "vencimento" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "pagamento" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "situacao" : {
+            "type" : "string",
+            "enum" : [ "PAGA", "VENCIDA", "AGUARDANDO_PAGAMENTO" ]
+          },
+          "situacaoGdash" : {
+            "type" : "string",
+            "description" : "Status original no GDASH"
+          },
+          "codigoBarras" : {
+            "type" : "string"
+          },
+          "valorTotal" : {
+            "type" : "number"
+          },
+          "valorPago" : {
+            "type" : "number"
+          },
+          "multasJuros" : {
+            "type" : "number"
+          },
+          "desconto" : {
+            "type" : "number"
+          },
+          "valorFaturaConcessionaria" : {
+            "type" : "number"
+          },
+          "outrosValoresSpe" : {
+            "type" : "number"
+          },
+          "consumoCompensadoKwh" : {
+            "type" : "number"
+          },
+          "usinaNome" : {
+            "type" : "string"
+          },
+          "usinaId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "url" : {
+            "type" : "string",
+            "description" : "Endereço da cobrança no GDASH"
+          },
+          "baixaManual" : {
+            "$ref" : "#/components/schemas/BaixaManualGdash"
+          },
+          "importadaEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "atualizadaEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "associadoId", "associadoNome", "atualizadaEm", "gdashId", "id", "importadaEm", "situacao", "versao" ]
+      },
+      "DetalheCobrancaGdash" : {
+        "type" : "object",
+        "properties" : {
+          "cobranca" : {
+            "$ref" : "#/components/schemas/CobrancaGdash"
+          },
+          "eventos" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EventoCobrancaGdash"
+            }
+          }
+        },
+        "required" : [ "cobranca", "eventos" ]
+      },
+      "EventoCobrancaGdash" : {
+        "type" : "object",
+        "properties" : {
+          "tipo" : {
+            "type" : "string"
+          },
+          "detalhe" : {
+            "type" : "string"
+          },
+          "autor" : {
+            "$ref" : "#/components/schemas/AutorCobrancaGdash"
+          },
+          "ocorridoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "ocorridoEm", "tipo" ]
       },
       "ValidacaoTokenRequest" : {
         "type" : "object",
@@ -24821,9 +25832,14 @@
           "data" : {
             "type" : "string",
             "format" : "date"
+          },
+          "origem" : {
+            "type" : "string",
+            "description" : "Em Conta (sistema) ou histórico importado do GDASH",
+            "enum" : [ "EM_CONTA", "GDASH" ]
           }
         },
-        "required" : [ "descricao", "referencia", "valor" ]
+        "required" : [ "descricao", "origem", "referencia", "valor" ]
       },
       "ApuracaoMetas" : {
         "type" : "object",
@@ -25076,7 +26092,7 @@
           },
           "acao" : {
             "type" : "string",
-            "enum" : [ "ASSOCIADO_CADASTRADO", "ASSOCIADO_ALTERADO", "CONTATO_ADICIONADO", "CONTATO_ALTERADO", "CONTATO_REMOVIDO", "UC_CADASTRADA", "UC_ALTERADA", "DOCUMENTO_ENVIADO", "DOCUMENTO_REMOVIDO", "DOCUMENTO_VISIBILIDADE_CLIENTE" ]
+            "enum" : [ "ASSOCIADO_CADASTRADO", "ASSOCIADO_ALTERADO", "CONTATO_ADICIONADO", "CONTATO_ALTERADO", "CONTATO_REMOVIDO", "UC_CADASTRADA", "UC_ALTERADA", "DOCUMENTO_ENVIADO", "DOCUMENTO_REMOVIDO", "DOCUMENTO_VISIBILIDADE_CLIENTE", "SITUACAO_ALTERADA", "DADOS_COMERCIAIS_ALTERADOS", "IMPORTADO_GDASH" ]
           },
           "categoria" : {
             "type" : "string",
@@ -25737,6 +26753,43 @@
           }
         },
         "required" : [ "associadoId", "associadoNome", "faturaId", "ucId", "ucNumero" ]
+      },
+      "PaginaCobrancasGdash" : {
+        "type" : "object",
+        "properties" : {
+          "itens" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CobrancaGdash"
+            }
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totais" : {
+            "$ref" : "#/components/schemas/TotaisCobrancasGdash"
+          }
+        },
+        "required" : [ "itens", "totais", "total" ]
+      },
+      "TotaisCobrancasGdash" : {
+        "type" : "object",
+        "properties" : {
+          "total" : {
+            "type" : "number"
+          },
+          "pago" : {
+            "type" : "number"
+          },
+          "aberto" : {
+            "type" : "number"
+          },
+          "vencido" : {
+            "type" : "number"
+          }
+        },
+        "required" : [ "aberto", "pago", "total", "vencido" ]
       },
       "Csrf" : {
         "type" : "object",
@@ -26508,9 +27561,31 @@
           "criadoEm" : {
             "type" : "string",
             "format" : "date-time"
+          },
+          "situacao" : {
+            "type" : "string",
+            "enum" : [ "CADASTRADO", "ATIVO", "INATIVO", "BENEMERITO" ]
+          },
+          "instituicaoId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "instituicaoNome" : {
+            "type" : "string"
+          },
+          "negativado" : {
+            "type" : "boolean",
+            "description" : "Tem marca de negativação"
+          },
+          "descadastrar" : {
+            "type" : "boolean"
+          },
+          "gdash" : {
+            "type" : "boolean",
+            "description" : "Importado do GDASH"
           }
         },
-        "required" : [ "criadoEm", "documentoMascarado", "id", "nome", "quantidadeUcs", "responsaveis", "tipo" ]
+        "required" : [ "criadoEm", "descadastrar", "documentoMascarado", "gdash", "id", "negativado", "nome", "quantidadeUcs", "responsaveis", "situacao", "tipo" ]
       },
       "PaginaAssociados" : {
         "type" : "object",
@@ -26609,7 +27684,7 @@
           },
           "acao" : {
             "type" : "string",
-            "enum" : [ "ASSOCIADO_CADASTRADO", "ASSOCIADO_ALTERADO", "CONTATO_ADICIONADO", "CONTATO_ALTERADO", "CONTATO_REMOVIDO", "UC_CADASTRADA", "UC_ALTERADA", "DOCUMENTO_ENVIADO", "DOCUMENTO_REMOVIDO", "DOCUMENTO_VISIBILIDADE_CLIENTE" ]
+            "enum" : [ "ASSOCIADO_CADASTRADO", "ASSOCIADO_ALTERADO", "CONTATO_ADICIONADO", "CONTATO_ALTERADO", "CONTATO_REMOVIDO", "UC_CADASTRADA", "UC_ALTERADA", "DOCUMENTO_ENVIADO", "DOCUMENTO_REMOVIDO", "DOCUMENTO_VISIBILIDADE_CLIENTE", "SITUACAO_ALTERADA", "DADOS_COMERCIAIS_ALTERADOS", "IMPORTADO_GDASH" ]
           },
           "categoria" : {
             "type" : "string",

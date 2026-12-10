@@ -122,6 +122,14 @@ editarAssociado: >-
 definirModeloComercial: >-
   Define o modelo comercial do associado, necessário para emitir cobranças. Sem modelo, a emissão fica
   bloqueada. Entra no histórico.
+alterarSituacaoAssociado: >-
+  Altera a situação do associado (Aguardando ativação, Ativo, Inativo, Benemérito) com controle de versão. Benemérito
+  exige associado sem usina vinculada e sem cobranças em aberto; ir para Inativo tira a marca "Descadastrar" e fecha a
+  pendência do rateio. Entra no histórico.
+alterarDadosComerciais: >-
+  Altera desconto percentual (vazio usa o parâmetro global), investidor (instituição), marcas de negativação (SCPC,
+  protesto, cobrança judicial) com a data e a marca "Descadastrar", que abre a pendência do rateio. Controle de versão;
+  entra no histórico.
 adicionarContato: >-
   Adiciona contato com nome e e-mail e/ou telefone (pelo menos um). Entra no histórico e reavalia a
   pendência de meio de contato.
@@ -570,3 +578,18 @@ listarEventosDevex: >-
   Eventos recebidos no webhook da Devex (sem o corpo), com situação de processamento.
 reprocessarEventoDevex: >-
   Processa de novo um evento guardado do webhook da Devex (consulta a Solução 360 de novo).
+
+# ------------------------------------------------------------------ cobranças históricas do GDASH
+listarCobrancasGdash: >-
+  Cobranças históricas importadas do GDASH, somente leitura: filtro por associado, situação (paga, vencida,
+  aguardando pagamento), competência, investidor, busca e baixa manual, com totais. Não vão à Solução 360, não
+  notificam e não geram comissão.
+exportarCobrancasGdash: >-
+  Exporta em CSV as cobranças históricas do GDASH com os mesmos filtros da lista.
+obterCobrancaGdash: >-
+  Cobrança histórica do GDASH com os valores, a baixa manual (se houver) e a trilha de eventos (importada,
+  atualizada pela reimportação, baixa manual).
+registrarBaixaManualGdash: >-
+  Registra a baixa manual de uma cobrança histórica do GDASH em aberto (vencida ou aguardando pagamento), com data,
+  valor e observação, enquanto ela não migra para a Solução 360. Controle de versão; a reimportação não desfaz a baixa
+  manual e o conflito vai para o relatório da importação.

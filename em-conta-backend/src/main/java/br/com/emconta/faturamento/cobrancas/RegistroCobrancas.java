@@ -136,7 +136,7 @@ class RegistroCobrancas {
                 rs.getBigDecimal("energia_kwh"),
                 rs.getBigDecimal("tarifa_kwh"),
                 OrigemTarifa.valueOf(rs.getString("tarifa_origem")),
-                rs.getInt("desconto_percentual"),
+                rs.getBigDecimal("desconto_percentual"),
                 rs.getBigDecimal("valor"),
                 rs.getObject("vencimento", LocalDate.class),
                 rs.getString("titulo_id_externo"),

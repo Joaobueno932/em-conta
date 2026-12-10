@@ -37,6 +37,9 @@ public class ModeloComercialAssociado {
                 .optional()
                 .orElseThrow(
                         () -> FalhaCadastro.naoEncontrado("ASSOCIADO_NAO_ENCONTRADO", "Associado não encontrado."));
+        if (modelo == ModeloComercial.LOCACAO) {
+            exigirUsinasExclusivas(associadoId);
+        }
         Instant agora = clock.instant();
         int alterados = jdbc.sql("update associado set modelo_comercial = :modelo, atualizado_em = :agora,"
                         + " atualizado_por = :autor, versao = versao + 1 where id = :id and versao = :versao")
@@ -55,6 +58,44 @@ public class ModeloComercialAssociado {
                 new HistoricoCadastro.Diferencas().comparar("modeloComercial", antes, depois);
         if (!diferencas.vazia()) {
             historico.registrar(associadoId, null, null, null, AcaoHistorico.ASSOCIADO_ALTERADO, autor, diferencas);
+        }
+    }
+
+    /** Lote por planilha e importação: sem conferência de versão. @return true se mudou */
+    @Transactional
+    public boolean definirSemVersao(long autor, long associadoId, ModeloComercial modelo) {
+        long versao = jdbc.sql("select versao from associado where id = :id for update")
+                .param("id", associadoId)
+                .query(Long.class)
+                .optional()
+                .orElseThrow(
+                        () -> FalhaCadastro.naoEncontrado("ASSOCIADO_NAO_ENCONTRADO", "Associado não encontrado."));
+        String atual = jdbc.sql("select coalesce(modelo_comercial, '') from associado where id = :id")
+                .param("id", associadoId)
+                .query(String.class)
+                .single();
+        if (atual.equals(modelo == null ? "" : modelo.name())) {
+            return false;
+        }
+        definir(autor, associadoId, versao, modelo);
+        return true;
+    }
+
+    /**
+     * Locação: o cliente aluga uma ou mais usinas inteiras e exclusivas. Pode ter várias usinas, mas cada usina locada
+     * tem um só associado, então as usinas em que ele tem UC vigente não podem ter UC vigente de outro associado.
+     */
+    void exigirUsinasExclusivas(long associadoId) {
+        long compartilhadas = jdbc.sql("select count(distinct v.usina_id) from vinculo_uc_usina v where v.fim is null"
+                        + " and v.associado_id = :a and exists (select 1 from vinculo_uc_usina o where o.fim is null"
+                        + " and o.usina_id = v.usina_id and o.associado_id <> :a)")
+                .param("a", associadoId)
+                .query(Long.class)
+                .single();
+        if (compartilhadas > 0) {
+            throw FalhaCadastro.regraViolada(
+                    "USINA_LOCADA_COMPARTILHADA",
+                    "Locação exige usinas exclusivas: há usina do associado com UC de outro associado.");
         }
     }
 }

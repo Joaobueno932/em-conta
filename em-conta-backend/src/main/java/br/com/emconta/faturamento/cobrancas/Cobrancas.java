@@ -91,7 +91,7 @@ public final class Cobrancas {
             BigDecimal energiaKwh,
             BigDecimal tarifaKwh,
             OrigemTarifa tarifaOrigem,
-            int descontoPercentual,
+            BigDecimal descontoPercentual,
             BigDecimal valor,
             LocalDate vencimento,
             String tituloIdExterno,

@@ -89,6 +89,9 @@ public class Comissoes {
 
     private static final Set<String> SEM_EFEITO = Set.of("CANCELADA", "RENEGOCIADA", "FALHA");
 
+    static final String PRIMEIRA_NO_GDASH =
+            "A primeira fatura paga do cliente foi no GDASH: o cliente não gera comissão.";
+
     private final JdbcClient jdbc;
     private final ParametrosSistema parametros;
     private final PendenciasAssociados pendencias;
@@ -172,7 +175,16 @@ public class Comissoes {
         switch (situacao) {
             case PREVISTA -> {
                 Optional<Map<String, Object>> paga = primeiraPaga(associado);
-                if (paga.isPresent()) {
+                if (primeiraPagaNoGdash(associado)) {
+                    // A cobrança histórica do GDASH chegou depois da prevista: a primeira fatura paga foi no GDASH.
+                    jdbc.sql("update comissao set situacao = 'DESCARTADA', motivo = :m, atualizada_em = :agora,"
+                                    + " versao = versao + 1 where id = :id")
+                            .param("m", PRIMEIRA_NO_GDASH)
+                            .param("agora", Timestamp.from(agora))
+                            .param("id", id)
+                            .update();
+                    evento(id, "DESCARTADA", PRIMEIRA_NO_GDASH, null, agora);
+                } else if (paga.isPresent()) {
                     apurar(id, cobranca, paga.get(), agora);
                 } else if (SEM_EFEITO.contains(situacaoCobranca)) {
                     jdbc.sql("update comissao set situacao = 'DESCARTADA', motivo = :m, atualizada_em = :agora,"
@@ -211,7 +223,7 @@ public class Comissoes {
                 .param("a", associado)
                 .query(Long.class)
                 .optional();
-        if (cobranca.isEmpty()) {
+        if (cobranca.isEmpty() || primeiraPagaNoGdash(associado)) {
             return;
         }
         Optional<Long> vendedor = jdbc.sql("select usuario_id from associado_equipe where associado_id = :a"
@@ -304,6 +316,33 @@ public class Comissoes {
                 .listOfRows()
                 .stream()
                 .findFirst();
+    }
+
+    /**
+     * A comissão é paga só sobre a primeira fatura paga do cliente, pela data de pagamento (resposta de 10/12/2026). Se
+     * ela foi uma cobrança histórica do GDASH (paga antes ou no mesmo dia da primeira paga da Em Conta), o cliente nunca
+     * gera comissão. As cobranças do GDASH em si nunca geram comissão nem contam como "primeira cobrança paga".
+     */
+    boolean primeiraPagaNoGdash(long associado) {
+        Optional<LocalDate> gdash = jdbc.sql("select coalesce(baixa_manual_em, pagamento) from cobranca_gdash"
+                        + " where associado_id = :a and situacao = 'PAGA' and coalesce(baixa_manual_em, pagamento)"
+                        + " is not null order by 1 limit 1")
+                .param("a", associado)
+                .query((rs, n) -> rs.getObject(1, LocalDate.class))
+                .optional();
+        if (gdash.isEmpty()) {
+            // Paga no GDASH sem data de pagamento: é histórico, anterior a qualquer cobrança da Em Conta.
+            return jdbc.sql("select count(*) from cobranca_gdash where associado_id = :a and situacao = 'PAGA'")
+                            .param("a", associado)
+                            .query(Long.class)
+                            .single()
+                    > 0;
+        }
+        Optional<LocalDate> emConta = primeiraPaga(associado).map(p -> {
+            Object data = p.get("data_baixa");
+            return data instanceof java.sql.Date d ? d.toLocalDate() : (LocalDate) data;
+        });
+        return emConta.isEmpty() || !gdash.get().isAfter(emConta.get());
     }
 
     private String situacaoCobranca(long cobranca) {
