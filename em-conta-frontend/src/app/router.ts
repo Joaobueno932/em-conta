@@ -54,6 +54,7 @@ import LinksPage from '@/features/financeiro/cobrancas/LinksPage.vue'
 import CobrancasGdashPage from '@/features/financeiro/cobrancas/CobrancasGdashPage.vue'
 import RenegociacaoPage from '@/features/financeiro/cobrancas/RenegociacaoPage.vue'
 import FaturasPage from '@/features/financeiro/faturas/FaturasPage.vue'
+import InadimplenciaPage from '@/features/financeiro/inadimplencia/InadimplenciaPage.vue'
 import DocumentosPage from '@/features/documentos/DocumentosPage.vue'
 import EditorModeloPage from '@/features/documentos/EditorModeloPage.vue'
 import PreviaModeloPage from '@/features/documentos/PreviaModeloPage.vue'
@@ -398,6 +399,13 @@ export const routes: RouteRecordRaw[] = [
         name: 'cobrancas-gdash',
         component: CobrancasGdashPage,
         meta: { permissao: 'cobrancas:consultar' },
+      },
+      // Acompanhamento de inadimplência pela régua (11/12/2026).
+      {
+        path: 'financeiro/inadimplencia',
+        name: 'inadimplencia',
+        component: InadimplenciaPage,
+        meta: { permissao: 'inadimplencia:consultar' },
       },
       {
         path: 'financeiro/links/renegociar',

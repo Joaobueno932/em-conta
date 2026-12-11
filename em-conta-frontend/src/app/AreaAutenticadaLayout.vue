@@ -201,7 +201,12 @@ const ITENS: Item[] = [
   },
 ]
 /** Submenus de Associados e Financeiro (NavSubitem das pranchas, lido pelo MCP figma), abertos no módulo. */
-type Subitem = { rotulo: string; para: RouteLocationRaw; ativo: (caminho: string) => boolean }
+type Subitem = {
+  rotulo: string
+  para: RouteLocationRaw
+  ativo: (caminho: string) => boolean
+  permissao?: string
+}
 const SUBMENUS: Record<string, Subitem[]> = {
   funil: [
     {
@@ -269,6 +274,12 @@ const SUBMENUS: Record<string, Subitem[]> = {
       rotulo: 'Links de renegociação',
       para: { name: 'links' },
       ativo: (c) => c.startsWith('/financeiro/links'),
+    },
+    {
+      rotulo: 'Inadimplência',
+      para: { name: 'inadimplencia' },
+      ativo: (c) => c.startsWith('/financeiro/inadimplencia'),
+      permissao: 'inadimplencia:consultar',
     },
   ],
 }
@@ -466,7 +477,10 @@ async function encerrar() {
                 class="submenu"
                 :aria-label="i.rotulo"
               >
-                <li v-for="s in SUBMENUS[i.chave]" :key="s.rotulo">
+                <li
+                  v-for="s in SUBMENUS[i.chave]!.filter((x) => !x.permissao || pode(x.permissao))"
+                  :key="s.rotulo"
+                >
                   <RouterLink
                     :to="s.para"
                     class="subitem"

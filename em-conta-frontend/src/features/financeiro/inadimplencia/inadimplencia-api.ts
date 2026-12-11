@@ -1,0 +1,240 @@
+import type { components } from '@/shared/api/contract/schema'
+import type { HttpClient } from '@/shared/api/http-client'
+
+/**
+ * Acompanhamento de inadimplência (/inadimplencia): um caso por associado com cobrança vencida, nas colunas da régua
+ * (D+n em dias corridos). Consulta com `inadimplencia:consultar`; mover, contato, ação, parcela e responsável com
+ * `inadimplencia:tratar`. Regras em docs/inadimplencia.md do backend.
+ */
+export type Cartao = components['schemas']['CartaoInadimplencia']
+export type DetalheCaso = components['schemas']['DetalheCasoInadimplencia']
+export type Quadro = components['schemas']['QuadroInadimplencia']
+export type EventoCaso = components['schemas']['EventoCasoInadimplencia']
+export type Coluna = Cartao['coluna']
+export type Canal = NonNullable<EventoCaso['canal']>
+export type TipoContato = NonNullable<EventoCaso['tipoContato']>
+export type Resultado = NonNullable<EventoCaso['resultado']>
+export type TipoAcao = NonNullable<EventoCaso['acao']>
+export type Origem = components['schemas']['CobrancaVencidaInadimplencia']['origem']
+
+/** Ordem da régua (1 a 9). */
+export const COLUNAS: Coluna[] = [
+  'EM_COBRANCA',
+  'AVISO_PROTESTO',
+  'PROTESTADO',
+  'AVISO_NEGATIVACAO',
+  'NEGATIVADO',
+  'AVISO_JUDICIAL',
+  'COBRANCA_JUDICIAL',
+  'EM_ACORDO',
+  'PRESCRITO',
+]
+
+export const ROTULO_COLUNA: Record<Coluna, string> = {
+  EM_COBRANCA: 'Em cobrança',
+  AVISO_PROTESTO: 'Aviso de protesto',
+  PROTESTADO: 'Protestado',
+  AVISO_NEGATIVACAO: 'Aviso de negativação/rescisão',
+  NEGATIVADO: 'Negativado e excluído da usina',
+  AVISO_JUDICIAL: 'Aviso de judicialização',
+  COBRANCA_JUDICIAL: 'Cobrança judicial',
+  EM_ACORDO: 'Em acordo',
+  PRESCRITO: 'Prescrito',
+}
+
+/** Colunas em que entrar (avançando) exige registrar a ação. */
+export const COLUNAS_DE_ACAO: Coluna[] = [
+  'PROTESTADO',
+  'NEGATIVADO',
+  'COBRANCA_JUDICIAL',
+  'EM_ACORDO',
+]
+
+/** Ação registrada junto ao entrar na coluna de ação. */
+export const ACAO_DA_COLUNA: Partial<Record<Coluna, string>> = {
+  PROTESTADO: 'Protesto em cartório',
+  NEGATIVADO: 'Negativação no SCPC e exclusão da usina (marca Descadastrar por inadimplência)',
+  COBRANCA_JUDICIAL: 'Ajuizamento',
+  EM_ACORDO: 'Acordo, com as parcelas',
+}
+
+export const ordemColuna = (c: Coluna) => COLUNAS.indexOf(c) + 1
+
+export const ROTULO_CANAL: Record<Canal, string> = {
+  EMAIL: 'E-mail',
+  WHATSAPP: 'WhatsApp',
+  TELEFONE: 'Telefone',
+  CARTA_AR: 'Carta com AR',
+  PRESENCIAL: 'Presencial',
+}
+
+export const ROTULO_TIPO_CONTATO: Record<TipoContato, string> = {
+  COBRANCA_DIARIA: 'Cobrança diária',
+  AVISO_PROTESTO: 'Aviso de protesto',
+  AVISO_NEGATIVACAO: 'Aviso de negativação',
+  AVISO_RESCISAO: 'Aviso de rescisão',
+  AVISO_JUDICIALIZACAO: 'Aviso de judicialização',
+}
+
+export const ROTULO_RESULTADO: Record<Resultado, string> = {
+  SEM_RESPOSTA: 'Sem resposta',
+  PROMESSA_PAGAMENTO: 'Promessa de pagamento',
+  RECUSOU: 'Recusou',
+  CONTATO_INVALIDO: 'Contato inválido',
+  PAGOU: 'Pagou',
+  OUTRO: 'Outro',
+}
+
+export const ROTULO_ACAO: Record<TipoAcao, string> = {
+  PROTESTO: 'Protesto',
+  RETIRADA_PROTESTO: 'Retirada de protesto',
+  NEGATIVACAO_SCPC: 'Negativação no SCPC',
+  RETIRADA_NEGATIVACAO: 'Retirada de negativação',
+  EXCLUSAO_USINA: 'Exclusão da usina',
+  RESCISAO_CONTRATO: 'Rescisão de contrato',
+  AJUIZAMENTO: 'Ajuizamento',
+  ACORDO: 'Acordo',
+  PRESCRICAO: 'Prescrição',
+  OUTRO: 'Outra ação',
+}
+
+/** Ações registradas sem mover o caso (acordo e prescrição só pelo movimento). */
+export const ACOES_AVULSAS: TipoAcao[] = [
+  'PROTESTO',
+  'RETIRADA_PROTESTO',
+  'NEGATIVACAO_SCPC',
+  'RETIRADA_NEGATIVACAO',
+  'EXCLUSAO_USINA',
+  'RESCISAO_CONTRATO',
+  'AJUIZAMENTO',
+  'OUTRO',
+]
+
+export const ROTULO_ORIGEM: Record<Origem, string> = { EM_CONTA: 'Em Conta', GDASH: 'GDASH' }
+
+export const ROTULO_MARCA: Record<Cartao['marcas'][number], string> = {
+  SCPC: 'Negativado (SCPC)',
+  PROTESTO: 'Protestado',
+  COBRANCA_JUDICIAL: 'Cobrança judicial',
+}
+
+/** Descrição de um evento do histórico do caso. */
+export function descreverEvento(e: EventoCaso): string {
+  switch (e.tipo) {
+    case 'ENTRADA':
+      return `Entrou no quadro em ${e.colunaPara ? ROTULO_COLUNA[e.colunaPara] : '—'}`
+    case 'REGULARIZADO':
+      return 'Regularizado: sem cobrança vencida'
+    case 'MOVIMENTO':
+      return `${e.retrocesso ? 'Voltou' : 'Moveu'} de ${e.colunaDe ? ROTULO_COLUNA[e.colunaDe] : '—'} para ${
+        e.colunaPara ? ROTULO_COLUNA[e.colunaPara] : '—'
+      }`
+    case 'CONTATO':
+      return [
+        'Contato',
+        e.canal && ROTULO_CANAL[e.canal],
+        e.tipoContato && ROTULO_TIPO_CONTATO[e.tipoContato],
+        e.resultado && ROTULO_RESULTADO[e.resultado],
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    case 'ACAO':
+      return `Ação: ${e.acao ? ROTULO_ACAO[e.acao] : '—'}`
+    case 'RESPONSAVEL':
+      return 'Responsável'
+    case 'PARCELA_PAGA':
+      return 'Parcela do acordo paga'
+  }
+}
+
+export const chavesInadimplencia = {
+  todas: ['inadimplencia'] as const,
+  quadro: (f: object) => ['inadimplencia', 'quadro', f] as const,
+  caso: (id: number) => ['inadimplencia', 'caso', id] as const,
+}
+
+export const obterQuadro = (http: HttpClient, params = new URLSearchParams()) =>
+  http.get<Quadro>(`/v1/inadimplencia/quadro${params.size ? `?${params}` : ''}`)
+
+export const obterCaso = (http: HttpClient, id: number) =>
+  http.get<DetalheCaso>(`/v1/inadimplencia/casos/${id}`)
+
+export interface AcaoInformada {
+  data: string
+  protocolo?: string
+  custo?: number
+  observacao?: string
+}
+
+export interface ParcelaInformada {
+  vencimento: string
+  valor: number
+}
+
+export interface Movimento {
+  destino: Coluna
+  justificativa?: string
+  acao?: AcaoInformada
+  parcelas?: ParcelaInformada[]
+  confirmarPrescricao?: boolean
+}
+
+export const moverCaso = (http: HttpClient, c: Cartao, m: Movimento) =>
+  http.request<DetalheCaso>('POST', `/v1/inadimplencia/casos/${c.id}/movimento`, {
+    body: { versao: c.versao, ...m },
+  })
+
+export interface ContatoInformado {
+  ocorridoEm?: string
+  canal: Canal
+  tipo: TipoContato
+  resultado: Resultado
+  promessaData?: string
+  promessaValor?: number
+  observacao?: string
+}
+
+export const registrarContato = (http: HttpClient, id: number, c: ContatoInformado) =>
+  http.request<DetalheCaso>('POST', `/v1/inadimplencia/casos/${id}/contatos`, { body: c })
+
+export const registrarAcao = (http: HttpClient, id: number, tipo: TipoAcao, a: AcaoInformada) =>
+  http.request<DetalheCaso>('POST', `/v1/inadimplencia/casos/${id}/acoes`, { body: { tipo, ...a } })
+
+export const registrarPagamentoParcela = (
+  http: HttpClient,
+  id: number,
+  parcelaId: number,
+  data: string,
+) =>
+  http.request<DetalheCaso>(
+    'POST',
+    `/v1/inadimplencia/casos/${id}/parcelas/${parcelaId}/pagamento`,
+    {
+      body: { data },
+    },
+  )
+
+export const atribuirCaso = (http: HttpClient, c: Cartao, responsavelId: number | null) =>
+  http.request<DetalheCaso>('POST', `/v1/inadimplencia/casos/${c.id}/responsavel`, {
+    body: { versao: c.versao, responsavelId },
+  })
+
+/** "1.234,56" ou "1234.56" → número; vazio ou inválido → null. */
+export function valorDigitado(texto: string): number | null {
+  const t = texto.trim()
+  if (!t) return null
+  const n = Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t)
+  return Number.isFinite(n) ? n : null
+}
+
+export const moeda = (v?: number | null) =>
+  v === undefined || v === null
+    ? '—'
+    : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+
+export const dataTela = (d?: string | null) => (d ? d.split('-').reverse().join('/') : '—')
+
+export const hojeIso = () => {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
