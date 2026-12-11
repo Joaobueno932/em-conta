@@ -1,6 +1,7 @@
 package br.com.emconta.associados.cadastro;
 
 import br.com.emconta.associados.MarcaNegativacao;
+import br.com.emconta.associados.MotivoDescadastrar;
 import br.com.emconta.associados.SituacaoAssociado;
 import br.com.emconta.associados.cadastro.PendenciasCadastro.Categoria;
 import br.com.emconta.associados.cadastro.PendenciasCadastro.Regra;
@@ -65,6 +66,7 @@ public class DadosComerciaisAssociado {
             List<MarcaNegativacao> negativacao,
             LocalDate negativadoEm,
             boolean descadastrar,
+            MotivoDescadastrar motivoDescadastrar,
             String motivoSaida,
             LocalDate saidaAssinadaEm,
             String representanteNome,
@@ -78,7 +80,8 @@ public class DadosComerciaisAssociado {
     @Transactional(readOnly = true)
     public Dados obter(long associadoId) {
         return jdbc.sql("select a.situacao, a.situacao_desde, a.desconto_percentual, a.instituicao_id, i.nome inome,"
-                        + " a.negativacao, a.negativado_em, a.descadastrar, a.motivo_saida, a.saida_assinada_em,"
+                        + " a.negativacao, a.negativado_em, a.descadastrar, a.descadastrar_motivo, a.motivo_saida,"
+                        + " a.saida_assinada_em,"
                         + " a.representante_nome, a.representante_cpf, a.captado_em, a.assinado_em, a.ativado_em,"
                         + " a.origem_detalhe, a.gdash_id, a.importado_gdash_em, a.situacao_gdash,"
                         + " a.email_concessionaria, a.valor_fatura_locacao from associado a left join instituicao i"
@@ -102,6 +105,9 @@ public class DadosComerciaisAssociado {
                 marcas(rs.getString("negativacao")),
                 data(rs.getDate("negativado_em")),
                 rs.getBoolean("descadastrar"),
+                rs.getString("descadastrar_motivo") == null
+                        ? null
+                        : MotivoDescadastrar.valueOf(rs.getString("descadastrar_motivo")),
                 rs.getString("motivo_saida"),
                 data(rs.getDate("saida_assinada_em")),
                 rs.getString("representante_nome"),
@@ -161,7 +167,8 @@ public class DadosComerciaisAssociado {
         Instant agora = clock.instant();
         boolean tiraDescadastrar = nova == SituacaoAssociado.INATIVO && atual.descadastrar();
         int alterados = jdbc.sql("update associado set situacao = :s, situacao_desde = :agora,"
-                        + " descadastrar = if(:tira, false, descadastrar), atualizado_em = :agora,"
+                        + " descadastrar = if(:tira, false, descadastrar),"
+                        + " descadastrar_motivo = if(:tira, null, descadastrar_motivo), atualizado_em = :agora,"
                         + " atualizado_por = :autor, versao = versao + 1 where id = :id"
                         + (versao == null ? "" : " and versao = :versao"))
                 .param("s", nova.name())
@@ -281,7 +288,9 @@ public class DadosComerciaisAssociado {
         }
         Instant agora = clock.instant();
         int alterados = jdbc.sql("update associado set desconto_percentual = :d, instituicao_id = :i,"
-                        + " negativacao = :n, negativado_em = :ne, descadastrar = :dc, atualizado_em = :agora,"
+                        + " negativacao = :n, negativado_em = :ne, descadastrar = :dc,"
+                        + " descadastrar_motivo = if(:dc, coalesce(descadastrar_motivo, 'CANCELAMENTO'), null),"
+                        + " atualizado_em = :agora,"
                         + " atualizado_por = :autor, versao = versao + 1 where id = :id"
                         + (versao == null ? "" : " and versao = :versao"))
                 .param("d", desconto)
@@ -309,6 +318,99 @@ public class DadosComerciaisAssociado {
         } else if (!descadastrar && atual.descadastrar()) {
             pendencias.fecharAutomatica(associadoId, Regra.DESCADASTRAR, "Marca \"Descadastrar\" retirada.");
         }
+    }
+
+    // ------------------------------------------------------------------ inadimplência
+
+    /**
+     * Exclusão da usina pela régua de cobrança: aplica a marca "Descadastrar" com o motivo INADIMPLENCIA e abre a
+     * pendência do rateio (a mesma do cancelamento, com a referência INADIMPLENCIA). Nada muda se o associado já está
+     * inativo ou já marcado (o motivo existente fica). Devolve se a marca foi aplicada agora.
+     */
+    @Transactional
+    public boolean descadastrarPorInadimplencia(long autor, long associadoId, String detalhe) {
+        Dados atual = travar(associadoId);
+        if (atual.descadastrar() || atual.situacao() == SituacaoAssociado.INATIVO) {
+            return false;
+        }
+        Instant agora = clock.instant();
+        jdbc.sql("update associado set descadastrar = true, descadastrar_motivo = 'INADIMPLENCIA',"
+                        + " atualizado_em = :agora, atualizado_por = :autor, versao = versao + 1 where id = :id")
+                .param("agora", Timestamp.from(agora))
+                .param("autor", autor)
+                .param("id", associadoId)
+                .update();
+        historico.registrar(
+                associadoId,
+                null,
+                null,
+                detalhe == null ? null : limitar(detalhe, 200),
+                AcaoHistorico.DADOS_COMERCIAIS_ALTERADOS,
+                autor,
+                new HistoricoCadastro.Diferencas()
+                        .comparar("descadastrar", "Não", "Sim")
+                        .comparar("motivoDescadastrar", null, MotivoDescadastrar.INADIMPLENCIA.rotulo()));
+        pendencias.abrirAutomatica(
+                associadoId,
+                Categoria.RATEIO,
+                Regra.DESCADASTRAR,
+                MotivoDescadastrar.INADIMPLENCIA.name(),
+                "Descadastrar por inadimplência: notificar a Energisa e parar a compensação (exclusão da usina pela"
+                        + " régua de cobrança)");
+        return true;
+    }
+
+    /**
+     * Marcas de negativação ajustadas por uma ação registrada no caso de inadimplência (protesto, SCPC, ajuizamento e
+     * as retiradas). A data de negativação passa a ser a da ação quando entra uma marca, e sai quando não resta
+     * nenhuma. Entra no histórico; nada muda se as marcas ficam iguais.
+     */
+    @Transactional
+    public void ajustarMarcas(
+            long autor,
+            long associadoId,
+            Set<MarcaNegativacao> incluir,
+            Set<MarcaNegativacao> retirar,
+            LocalDate data,
+            String detalhe) {
+        Dados atual = travar(associadoId);
+        Set<MarcaNegativacao> marcas = atual.negativacao().isEmpty()
+                ? EnumSet.noneOf(MarcaNegativacao.class)
+                : EnumSet.copyOf(atual.negativacao());
+        marcas.addAll(incluir);
+        marcas.removeAll(retirar);
+        if (marcas.equals(Set.copyOf(atual.negativacao()))) {
+            return;
+        }
+        LocalDate negativadoEm = marcas.isEmpty() ? null : incluir.isEmpty() ? atual.negativadoEm() : data;
+        Instant agora = clock.instant();
+        jdbc.sql("update associado set negativacao = :n, negativado_em = :ne, atualizado_em = :agora,"
+                        + " atualizado_por = :autor, versao = versao + 1 where id = :id")
+                .param("n", texto(marcas))
+                .param("ne", negativadoEm)
+                .param("agora", Timestamp.from(agora))
+                .param("autor", autor)
+                .param("id", associadoId)
+                .update();
+        historico.registrar(
+                associadoId,
+                null,
+                null,
+                detalhe == null ? null : limitar(detalhe, 200),
+                AcaoHistorico.DADOS_COMERCIAIS_ALTERADOS,
+                autor,
+                new HistoricoCadastro.Diferencas()
+                        .comparar("negativacao", rotulos(atual.negativacao()), rotulos(marcas))
+                        .comparar(
+                                "negativadoEm",
+                                atual.negativadoEm() == null
+                                        ? null
+                                        : atual.negativadoEm().toString(),
+                                negativadoEm == null ? null : negativadoEm.toString()));
+    }
+
+    private static String limitar(String texto, int maximo) {
+        return texto.length() <= maximo ? texto : texto.substring(0, maximo - 1) + "…";
     }
 
     static BigDecimal validarDesconto(BigDecimal desconto) {

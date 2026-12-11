@@ -1,6 +1,7 @@
 package br.com.emconta.associados.web;
 
 import br.com.emconta.acesso.Autoria;
+import br.com.emconta.associados.MotivoDescadastrar;
 import br.com.emconta.associados.SituacaoAssociado;
 import br.com.emconta.associados.cadastro.AcaoHistorico.CategoriaHistorico;
 import br.com.emconta.associados.cadastro.CadastroAssociados;
@@ -36,6 +37,7 @@ import br.com.emconta.associados.web.AssociadosApi.UsuarioReferenciaResponse;
 import br.com.emconta.associados.web.AssociadosApi.ValorCampoResponse;
 import br.com.emconta.associados.web.AssociadosApi.VersaoRequest;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -110,7 +112,10 @@ class AssociadosController {
             @RequestParam(required = false) Long instituicaoId,
             @RequestParam(required = false) Long tagId,
             @RequestParam(required = false) Boolean negativado,
-            @RequestParam(required = false) Boolean gdash) {
+            @RequestParam(required = false) Boolean gdash,
+            @Parameter(description = "Só os marcados \"Descadastrar\" pelo motivo (cancelamento ou inadimplência)")
+                    @RequestParam(required = false)
+                    MotivoDescadastrar descadastrar) {
         Page<ConsultaAssociados.Resumo> resumos = consulta.listar(new ConsultaAssociados.Filtro(
                 busca,
                 tipo,
@@ -122,7 +127,8 @@ class AssociadosController {
                 instituicaoId,
                 tagId,
                 negativado,
-                gdash));
+                gdash,
+                descadastrar));
         Map<Long, Equipe> equipesDaPagina = equipes.deAssociados(
                 resumos.getContent().stream().map(ConsultaAssociados.Resumo::id).toList());
         Set<Long> responsaveis = new HashSet<>();

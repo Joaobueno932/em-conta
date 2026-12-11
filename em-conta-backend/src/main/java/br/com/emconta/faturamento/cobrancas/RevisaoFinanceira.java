@@ -14,8 +14,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Relatório de revisão do administrador ({@code auditoria:consultar-financeiro}): as ações financeiras feitas por
- * pessoas que pedem uma segunda olhada — cancelamento de cobrança, mudança de vencimento e baixa manual de cobrança do
- * GDASH — com autor, data, valor e motivo. Lê as trilhas que já existem (somente inclusão); não grava nada.
+ * pessoas que pedem uma segunda olhada — cancelamento de cobrança, mudança de vencimento, baixa manual de cobrança do
+ * GDASH e, na inadimplência, retrocesso no quadro, exclusão da usina, acordo, retirada de protesto/negativação e
+ * prescrição — com autor, data, valor e motivo. Lê as trilhas que já existem (somente inclusão); não grava nada.
  */
 @Service
 @Transactional(readOnly = true)
@@ -27,7 +28,17 @@ public class RevisaoFinanceira {
     public enum Tipo {
         CANCELAMENTO_COBRANCA,
         VENCIMENTO_ALTERADO,
-        BAIXA_MANUAL_GDASH
+        BAIXA_MANUAL_GDASH,
+        /** Caso de inadimplência movido para trás no quadro (com justificativa). */
+        RETROCESSO_INADIMPLENCIA,
+        /** Exclusão da usina por inadimplência (marca "Descadastrar" com o motivo inadimplência). */
+        EXCLUSAO_USINA,
+        /** Acordo registrado no caso de inadimplência (valor: total das parcelas). */
+        ACORDO_INADIMPLENCIA,
+        /** Retirada de protesto ou de negativação registrada no caso. */
+        RETIRADA_PROTESTO_NEGATIVACAO,
+        /** Mudança confirmada para "Prescrito". */
+        PRESCRICAO
     }
 
     /** Período em datas locais (Campo Grande), inclusive; usuário opcional. */
@@ -61,6 +72,17 @@ public class RevisaoFinanceira {
             + " from cobranca_gdash_evento e join cobranca_gdash g on g.id = e.cobranca_gdash_id"
             + " join associado a on a.id = g.associado_id"
             + " where e.tipo = 'BAIXA_MANUAL' and e.autor_usuario_id is not null"
+            + " union all"
+            + " select case when e.tipo = 'MOVIMENTO' then 'RETROCESSO_INADIMPLENCIA'"
+            + "  when e.acao = 'EXCLUSAO_USINA' then 'EXCLUSAO_USINA' when e.acao = 'ACORDO' then 'ACORDO_INADIMPLENCIA'"
+            + "  when e.acao = 'PRESCRICAO' then 'PRESCRICAO' else 'RETIRADA_PROTESTO_NEGATIVACAO' end,"
+            + "  e.ocorrido_em, e.autor_usuario_id, k.associado_id, a.nome, concat('CASO-', k.id), e.valor,"
+            + "  case when e.tipo = 'MOVIMENTO' then concat(e.coluna_de, '>', e.coluna_para, '>', coalesce(e.detalhe, ''))"
+            + "  else e.detalhe end, e.id"
+            + " from inad_evento e join inad_caso k on k.id = e.caso_id join associado a on a.id = k.associado_id"
+            + " where e.autor_usuario_id is not null and ((e.tipo = 'MOVIMENTO' and e.retrocesso)"
+            + "  or (e.tipo = 'ACAO' and e.acao in ('EXCLUSAO_USINA', 'ACORDO', 'PRESCRICAO', 'RETIRADA_PROTESTO',"
+            + "  'RETIRADA_NEGATIVACAO')))"
             + ") r where r.ocorrido_em >= :inicio and r.ocorrido_em < :fim";
 
     private final JdbcClient jdbc;
@@ -121,15 +143,33 @@ public class RevisaoFinanceira {
     }
 
     private static Registro registro(java.sql.ResultSet rs, int linha) throws java.sql.SQLException {
+        Tipo tipo = Tipo.valueOf(rs.getString("tipo"));
+        String motivo = rs.getString("motivo");
+        if (tipo == Tipo.RETROCESSO_INADIMPLENCIA && motivo != null) {
+            // "DE>PARA>justificativa" → "De → Para: justificativa", com os rótulos das colunas.
+            String[] partes = motivo.split(">", 3);
+            if (partes.length == 3) {
+                motivo = rotulo(partes[0]) + " → " + rotulo(partes[1]) + ": " + partes[2];
+            }
+        }
         return new Registro(
-                Tipo.valueOf(rs.getString("tipo")),
+                tipo,
                 rs.getTimestamp("ocorrido_em").toInstant(),
                 rs.getLong("autor"),
                 rs.getLong("associado_id"),
                 rs.getString("associado_nome"),
                 rs.getString("referencia"),
                 rs.getBigDecimal("valor"),
-                rs.getString("motivo"));
+                motivo);
+    }
+
+    private static String rotulo(String coluna) {
+        try {
+            return br.com.emconta.faturamento.inadimplencia.Coluna.valueOf(coluna)
+                    .rotulo();
+        } catch (IllegalArgumentException e) {
+            return coluna;
+        }
     }
 
     /** CSV com BOM e ";" (abre direto no Excel), protegido contra fórmula. */

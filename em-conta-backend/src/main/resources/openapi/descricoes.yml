@@ -607,7 +607,38 @@ registrarBaixaManualGdash: >-
   manual e o conflito vai para o relatório da importação.
 listarRevisaoFinanceira: >-
   Relatório de revisão do administrador: cancelamentos de cobrança, mudanças de vencimento e baixas manuais do GDASH
-  feitos por pessoas no período (datas de Campo Grande, inclusive), com autor, associado, cobrança, valor e motivo.
+  e, na inadimplência, retrocessos no quadro, exclusões da usina, acordos, retiradas de protesto/negativação e
+  prescrições, feitos por pessoas no período (datas de Campo Grande, inclusive), com autor, associado, cobrança, valor e motivo.
   Filtra por usuário e tipo; paginado, do mais recente ao mais antigo.
 exportarRevisaoFinanceira: >-
   CSV (UTF-8 com BOM, separador ";", protegido contra fórmula) do relatório de revisão no mesmo filtro, sem paginação.
+
+# ------------------------------------------------------------------ inadimplência
+obterQuadroInadimplencia: >-
+  Quadro de inadimplência: um cartão por associado com cobrança vencida (Em Conta e GDASH), na coluna da régua, com o
+  total vencido, os dias desde o vencimento mais antigo (D+n, corridos), a coluna sugerida pelos dias e o selo
+  "atrasado na régua", o último contato, o próximo lembrete e os selos de promessa e acordo em atraso. "Contatar
+  hoje" só em dia útil, nas colunas 1 a 6, sem contato registrado no dia. Totais por coluna sobre o recorte.
+obterCasoInadimplencia: >-
+  Caso de inadimplência com as cobranças vencidas, o histórico (entrada, movimentos, contatos, ações, parcelas
+  pagas, regularização), as parcelas do acordo e os lembretes pendentes.
+sincronizarInadimplencia: >-
+  Confere na hora o que a sincronização periódica faz: abre o caso de quem passou a ter cobrança vencida (na coluna
+  da marca de negativação ou na sugerida pelos dias), atualiza o vencimento de referência e regulariza quem não tem
+  mais cobrança vencida (com a pendência de retirar protesto/negativação em 5 dias úteis). Não move caso nenhum.
+moverCasoInadimplencia: >-
+  Move o caso para outra coluna com controle de versão. Voltar exige justificativa (vai para o relatório de
+  revisão). Avançar para Protestado, Negativado, Cobrança judicial ou Em acordo exige registrar a ação; Negativado
+  também aplica a marca Descadastrar com o motivo inadimplência; Em acordo registra as parcelas, com um lembrete por
+  parcela. Prescrito exige confirmação e, com protesto ou negativação, abre a pendência de retirada.
+registrarContatoInadimplencia: >-
+  Registra um contato (canal, tipo, resultado e observação); os avisos são registrados, não enviados. Promessa de
+  pagamento cria o lembrete na data prometida; "pagou" encerra as promessas pendentes.
+registrarAcaoInadimplencia: >-
+  Registra uma ação sem mover o caso e atualiza as marcas de negativação do associado (protesto, SCPC, cobrança
+  judicial e as retiradas). As retiradas valem também no caso regularizado e fecham a pendência de retirada quando
+  não resta protesto nem SCPC. Acordo e prescrição só pelo movimento.
+registrarPagamentoParcelaInadimplencia: >-
+  Registra que uma parcela do acordo foi paga; encerra o lembrete dela e o selo "acordo em atraso".
+atribuirCasoInadimplencia: >-
+  Atribui (ou tira) a pessoa responsável pelo caso, com controle de versão; entra no histórico do caso.

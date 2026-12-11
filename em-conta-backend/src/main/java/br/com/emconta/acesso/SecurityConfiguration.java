@@ -328,6 +328,12 @@ class SecurityConfiguration {
             regras.requestMatchers(HttpMethod.POST, "/api/v1/cobrancas-gdash/*/baixa-manual")
                     .hasAuthority(Permissao.COBRANCAS_GDASH_BAIXAR.autoridade());
 
+            // Acompanhamento de inadimplência: consulta do quadro e dos casos; tratamento (mover, contato, ação...).
+            regras.requestMatchers(HttpMethod.GET, "/api/v1/inadimplencia/**")
+                    .hasAuthority(Permissao.INADIMPLENCIA_CONSULTAR.autoridade());
+            regras.requestMatchers(HttpMethod.POST, "/api/v1/inadimplencia/**")
+                    .hasAuthority(Permissao.INADIMPLENCIA_TRATAR.autoridade());
+
             // Portal do cliente, lado da equipe (M14). A API do cliente (/api/v1/cliente/**) tem cadeia própria.
             regras.requestMatchers(
                             HttpMethod.GET, "/api/v1/portal/associados/*/acessos", "/api/v1/portal/associados/*/trilha")

@@ -56,7 +56,9 @@ class PerfilTests {
                         "cobrancas:emitir",
                         "cobrancas:cancelar",
                         "cobrancas:disponibilizar",
-                        "cobrancas-gdash:baixar"));
+                        "cobrancas-gdash:baixar",
+                        "inadimplencia:consultar",
+                        "inadimplencia:tratar"));
     }
 
     @Test

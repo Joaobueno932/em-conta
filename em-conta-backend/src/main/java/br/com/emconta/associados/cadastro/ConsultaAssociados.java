@@ -1,5 +1,6 @@
 package br.com.emconta.associados.cadastro;
 
+import br.com.emconta.associados.MotivoDescadastrar;
 import br.com.emconta.associados.SituacaoAssociado;
 import java.time.Instant;
 import java.util.List;
@@ -56,10 +57,11 @@ public class ConsultaAssociados {
             Long instituicaoId,
             Long tagId,
             Boolean negativado,
-            Boolean gdash) {
+            Boolean gdash,
+            MotivoDescadastrar descadastrar) {
 
         public Filtro(String busca, TipoPessoa tipo, Long responsavelId, Ordenacao ordenacao, int pagina, int tamanho) {
-            this(busca, tipo, responsavelId, ordenacao, pagina, tamanho, null, null, null, null, null);
+            this(busca, tipo, responsavelId, ordenacao, pagina, tamanho, null, null, null, null, null, null);
         }
     }
 
@@ -76,6 +78,7 @@ public class ConsultaAssociados {
             String instituicaoNome,
             boolean negativado,
             boolean descadastrar,
+            MotivoDescadastrar motivoDescadastrar,
             boolean gdash) {}
 
     @Transactional(readOnly = true)
@@ -100,6 +103,10 @@ public class ConsultaAssociados {
         if (filtro.gdash() != null) {
             where.append(filtro.gdash() ? " and a.gdash_id is not null" : " and a.gdash_id is null");
         }
+        if (filtro.descadastrar() != null) {
+            where.append(" and a.descadastrar_motivo = :motivoDescadastrar");
+            recortes.put("motivoDescadastrar", filtro.descadastrar().name());
+        }
         String termo = Textos.limpar(filtro.busca());
         String documento = termo == null ? "" : Documentos.normalizar(termo);
         boolean buscaDocumento = documento.length() >= MINIMO_PARA_BUSCAR_DOCUMENTO
@@ -121,6 +128,7 @@ public class ConsultaAssociados {
         var contagem = jdbc.sql("select count(*) from associado a" + where).params(recortes);
         var pagina = jdbc.sql("select a.id, a.tipo, a.documento, a.nome, a.nome_fantasia, a.criado_em,"
                         + " a.situacao, a.instituicao_id, i.nome instituicao_nome, a.negativacao, a.descadastrar,"
+                        + " a.descadastrar_motivo,"
                         + " a.gdash_id, (select count(*) from unidade_consumidora u where u.associado_id = a.id) as ucs"
                         + " from associado a left join instituicao i on i.id = a.instituicao_id" + where + " order by "
                         + filtro.ordenacao().sql + " limit :limite offset :deslocamento")
@@ -158,6 +166,9 @@ public class ConsultaAssociados {
                         rs.getString("instituicao_nome"),
                         rs.getString("negativacao") != null,
                         rs.getBoolean("descadastrar"),
+                        rs.getString("descadastrar_motivo") == null
+                                ? null
+                                : MotivoDescadastrar.valueOf(rs.getString("descadastrar_motivo")),
                         rs.getString("gdash_id") != null))
                 .list();
         return new PageImpl<>(itens, PageRequest.of(filtro.pagina(), filtro.tamanho()), total);

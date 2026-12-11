@@ -76,9 +76,15 @@ public class PendenciasCadastro {
         SEM_VENDEDOR,
         /**
          * Associado marcado "Descadastrar" (pediu cancelamento e assinou o termo): o rateio notifica a Energisa e para a
-         * compensação. Fecha sozinha quando a marca sai (a saída foi concluída e o associado ficou inativo).
+         * compensação. Fecha sozinha quando a marca sai (a saída foi concluída e o associado ficou inativo). A referência
+         * {@code INADIMPLENCIA} marca a exclusão da usina pela régua de cobrança.
          */
-        DESCADASTRAR
+        DESCADASTRAR,
+        /**
+         * Retirar o protesto e a negativação do associado: abre quando o caso de inadimplência é regularizado (prazo de 5
+         * dias úteis) ou prescreve. Resolvida por uma pessoa, com o registro da retirada.
+         */
+        RETIRAR_PROTESTO_NEGATIVACAO
     }
 
     /** Regras conferidas a cada mudança do cadastro; as da cobrança só abrem pela cobrança. */
@@ -443,7 +449,8 @@ public class PendenciasCadastro {
         if (p.automatica()
                 && p.regra() != Regra.DOCUMENTO_DUPLICADO
                 && p.regra() != Regra.REVISAO_COBRANCA
-                && p.regra() != Regra.ALTERACAO_CLIENTE) {
+                && p.regra() != Regra.ALTERACAO_CLIENTE
+                && p.regra() != Regra.RETIRAR_PROTESTO_NEGATIVACAO) {
             throw FalhaCadastro.conflito(
                     "PENDENCIA_AUTOMATICA",
                     null,

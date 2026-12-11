@@ -3,6 +3,7 @@ package br.com.emconta.associados.web;
 import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
 import br.com.emconta.associados.MarcaNegativacao;
+import br.com.emconta.associados.MotivoDescadastrar;
 import br.com.emconta.associados.SituacaoAssociado;
 import br.com.emconta.associados.cadastro.AcaoHistorico;
 import br.com.emconta.associados.cadastro.AcaoHistorico.CategoriaHistorico;
@@ -557,8 +558,11 @@ final class AssociadosApi {
             @Schema(requiredMode = REQUIRED) List<MarcaNegativacao> negativacao,
             LocalDate negativadoEm,
 
-            @Schema(requiredMode = REQUIRED, description = "Pediu cancelamento: o rateio precisa descadastrar")
+            @Schema(requiredMode = REQUIRED, description = "Sai da usina: o rateio precisa descadastrar")
             boolean descadastrar,
+
+            @Schema(description = "Por que está marcado \"Descadastrar\" (cancelamento ou inadimplência)")
+            MotivoDescadastrar motivoDescadastrar,
 
             String motivoSaida,
             LocalDate saidaAssinadaEm,
@@ -586,6 +590,7 @@ final class AssociadosApi {
                     d.negativacao(),
                     d.negativadoEm(),
                     d.descadastrar(),
+                    d.motivoDescadastrar(),
                     d.motivoSaida(),
                     d.saidaAssinadaEm(),
                     d.representanteNome(),
@@ -648,6 +653,9 @@ final class AssociadosApi {
 
             @Schema(requiredMode = REQUIRED) boolean descadastrar,
 
+            @Schema(description = "Por que está marcado \"Descadastrar\" (cancelamento ou inadimplência)")
+            MotivoDescadastrar motivoDescadastrar,
+
             @Schema(requiredMode = REQUIRED, description = "Importado do GDASH")
             boolean gdash) {
 
@@ -667,6 +675,7 @@ final class AssociadosApi {
                     resumo.instituicaoNome(),
                     resumo.negativado(),
                     resumo.descadastrar(),
+                    resumo.motivoDescadastrar(),
                     resumo.gdash());
         }
     }
