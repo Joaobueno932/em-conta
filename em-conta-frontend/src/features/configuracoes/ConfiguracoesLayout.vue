@@ -63,6 +63,13 @@ const SECOES: Secao[] = [
     permissao: 'configuracoes:consultar',
   },
   {
+    nome: 'feriados',
+    rotulo: 'Feriados',
+    icone: 'engrenagem',
+    rotas: ['feriados'],
+    permissao: 'configuracoes:consultar',
+  },
+  {
     nome: 'termos-app',
     rotulo: 'Termos do app do cliente',
     icone: 'chave',

@@ -154,6 +154,54 @@ describe('Configurações (CF-06..CF-13, CF-XX)', () => {
     )
   })
 
+  it('feriados: lista o ano e inclui com justificativa (configuracoes:editar)', async () => {
+    const corpos: Record<string, unknown>[] = []
+    const { fetchFn } = api([...ADMIN, 'configuracoes:consultar', 'configuracoes:editar'], {
+      'GET /api/v1/feriados': () =>
+        jsonResponse([
+          {
+            id: 1,
+            data: '2027-08-26',
+            nome: 'Aniversário de Campo Grande',
+            abrangencia: 'CAMPO_GRANDE',
+            abrangenciaRotulo: 'Municipal (Campo Grande)',
+            atualizadoEm: '2026-12-11T10:00:00Z',
+            versao: 0,
+          },
+        ]),
+      'POST /api/v1/feriados': (init) => {
+        const corpo = JSON.parse(String(init?.body))
+        corpos.push(corpo)
+        return jsonResponse({ ...corpo, id: 2, abrangenciaRotulo: 'Nacional', versao: 0 }, 201)
+      },
+    })
+    await montarApp(fetchFn, '/configuracoes/feriados')
+
+    const linha = (await screen.findByText('Aniversário de Campo Grande')).closest('tr')!
+    expect(within(linha).getByText('Municipal (Campo Grande)')).toBeInTheDocument()
+    expect(within(linha).getByText(/26\/08\/2027/)).toBeInTheDocument()
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Incluir feriado' }))
+    const janela = await screen.findByRole('dialog', { name: 'Incluir feriado' })
+    await fireEvent.update(within(janela).getByLabelText(/^Data/), '2027-02-09')
+    await fireEvent.update(within(janela).getByLabelText(/^Nome/), 'Carnaval')
+    const salvar = within(janela).getByRole('button', { name: 'Salvar' })
+    await fireEvent.update(within(janela).getByLabelText(/^Justificativa/), 'curta')
+    expect(salvar).toBeDisabled()
+    await fireEvent.update(
+      within(janela).getByLabelText(/^Justificativa/),
+      'Decreto municipal de 2027',
+    )
+    await fireEvent.click(salvar)
+    await waitFor(() => expect(corpos).toHaveLength(1))
+    expect(corpos[0]).toMatchObject({
+      data: '2027-02-09',
+      nome: 'Carnaval',
+      abrangencia: 'NACIONAL',
+      justificativa: 'Decreto municipal de 2027',
+    })
+  })
+
   it('revisão financeira não aparece sem auditoria:consultar-financeiro', async () => {
     await montarApp(api().fetchFn, '/configuracoes/conta')
     const nav = await screen.findByRole('navigation', { name: 'Seções de configurações' })

@@ -23,6 +23,7 @@ import AjudaArtigoPage from '@/features/ajuda/AjudaArtigoPage.vue'
 import AjudaPage from '@/features/ajuda/AjudaPage.vue'
 import AtalhosPage from '@/features/configuracoes/AtalhosPage.vue'
 import AuditoriaPage from '@/features/configuracoes/AuditoriaPage.vue'
+import FeriadosPage from '@/features/configuracoes/FeriadosPage.vue'
 import RevisaoFinanceiraPage from '@/features/configuracoes/RevisaoFinanceiraPage.vue'
 import TermosAppPage from '@/features/configuracoes/TermosAppPage.vue'
 import ConfiguracoesLayout from '@/features/configuracoes/ConfiguracoesLayout.vue'
@@ -119,6 +120,12 @@ export const routes: RouteRecordRaw[] = [
             path: 'parametros',
             name: 'parametros',
             component: ParametrosPage,
+            meta: { permissao: 'configuracoes:consultar' },
+          },
+          {
+            path: 'feriados',
+            name: 'feriados',
+            component: FeriadosPage,
             meta: { permissao: 'configuracoes:consultar' },
           },
           {

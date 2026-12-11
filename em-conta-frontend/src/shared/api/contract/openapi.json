@@ -14878,6 +14878,352 @@
         ]
       }
     },
+    "/api/v1/feriados": {
+      "get": {
+        "tags": [
+          "Configurações"
+        ],
+        "summary": "Feriados vigentes do ano",
+        "description": "Feriados vigentes do ano (nacionais, de MS e de Campo Grande), base do calendário de dias úteis: segunda a sexta, fora os feriados da tabela. Data sem feriado cadastrado conta como dia útil.\n\n**Permissão:** `configuracoes:consultar`.",
+        "operationId": "listarFeriados",
+        "parameters": [
+          {
+            "name": "ano",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "maximum": 2100,
+              "minimum": 2000
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Feriado"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO: sem a permissão exigida",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessaoCookie": []
+          }
+        ],
+        "x-acesso": "PERMISSAO",
+        "x-permissao": [
+          "configuracoes:consultar"
+        ]
+      },
+      "post": {
+        "tags": [
+          "Configurações"
+        ],
+        "summary": "Inclui um feriado com justificativa",
+        "description": "Inclui um feriado com justificativa obrigatória (10 a 500 caracteres). Um feriado vigente por data. A inclusão vai para a auditoria de configurações (área FERIADOS).\n\n**Permissão:** `configuracoes:editar`.",
+        "operationId": "incluirFeriado",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeriadoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Feriado"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "FERIADO_JA_CADASTRADO",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessaoCookie": [],
+            "csrf": []
+          }
+        ],
+        "x-acesso": "PERMISSAO",
+        "x-permissao": [
+          "configuracoes:editar"
+        ]
+      }
+    },
+    "/api/v1/feriados/{id}": {
+      "put": {
+        "tags": [
+          "Configurações"
+        ],
+        "summary": "Altera data, nome ou abrangência",
+        "description": "Altera data, nome ou abrangência do feriado, com a versão lida e justificativa obrigatória. Antes e depois vão para a auditoria de configurações.\n\n**Permissão:** `configuracoes:editar`.",
+        "operationId": "alterarFeriado",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeriadoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso do caminho inexistente (o `codigo` diz qual)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CONFLITO_CONCORRENTE ou FERIADO_JA_CADASTRADO",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessaoCookie": [],
+            "csrf": []
+          }
+        ],
+        "x-acesso": "PERMISSAO",
+        "x-permissao": [
+          "configuracoes:editar"
+        ]
+      }
+    },
+    "/api/v1/feriados/{id}/exclusao": {
+      "post": {
+        "tags": [
+          "Configurações"
+        ],
+        "summary": "Exclui o feriado com justificativa",
+        "description": "Exclui o feriado com a versão lida e justificativa obrigatória. A linha não é apagada; a data volta a contar como dia útil e a exclusão vai para a auditoria de configurações.\n\n**Permissão:** `configuracoes:editar`.",
+        "operationId": "excluirFeriado",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExclusaoFeriadoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso do caminho inexistente (o `codigo` diz qual)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CONFLITO_CONCORRENTE",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessaoCookie": [],
+            "csrf": []
+          }
+        ],
+        "x-acesso": "PERMISSAO",
+        "x-permissao": [
+          "configuracoes:editar"
+        ]
+      }
+    },
     "/api/v1/funil/configuracao": {
       "get": {
         "tags": [
@@ -22973,6 +23319,89 @@
           "versao"
         ]
       },
+      "FeriadoRequest": {
+        "type": "object",
+        "properties": {
+          "versao": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Obrigatória na alteração (versão lida)"
+          },
+          "data": {
+            "type": "string",
+            "format": "date"
+          },
+          "nome": {
+            "type": "string"
+          },
+          "abrangencia": {
+            "type": "string",
+            "enum": [
+              "NACIONAL",
+              "MS",
+              "CAMPO_GRANDE"
+            ]
+          },
+          "justificativa": {
+            "type": "string",
+            "description": "10 a 500 caracteres"
+          }
+        },
+        "required": [
+          "abrangencia",
+          "data",
+          "justificativa",
+          "nome"
+        ]
+      },
+      "Feriado": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "data": {
+            "type": "string",
+            "format": "date"
+          },
+          "nome": {
+            "type": "string"
+          },
+          "abrangencia": {
+            "type": "string",
+            "enum": [
+              "NACIONAL",
+              "MS",
+              "CAMPO_GRANDE"
+            ]
+          },
+          "abrangenciaRotulo": {
+            "type": "string"
+          },
+          "atualizadoEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "atualizadoPor": {
+            "$ref": "#/components/schemas/AutorConfiguracao",
+            "description": "Vazio na carga inicial do sistema"
+          },
+          "versao": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "abrangencia",
+          "abrangenciaRotulo",
+          "atualizadoEm",
+          "data",
+          "id",
+          "nome",
+          "versao"
+        ]
+      },
       "EdicaoFazendaRequest": {
         "type": "object",
         "properties": {
@@ -25962,6 +26391,23 @@
           }
         },
         "required": [
+          "versao"
+        ]
+      },
+      "ExclusaoFeriadoRequest": {
+        "type": "object",
+        "properties": {
+          "versao": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "justificativa": {
+            "type": "string",
+            "description": "10 a 500 caracteres"
+          }
+        },
+        "required": [
+          "justificativa",
           "versao"
         ]
       },

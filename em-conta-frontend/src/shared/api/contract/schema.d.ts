@@ -3200,6 +3200,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/feriados": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Feriados vigentes do ano
+         * @description Feriados vigentes do ano (nacionais, de MS e de Campo Grande), base do calendário de dias úteis: segunda a sexta, fora os feriados da tabela. Data sem feriado cadastrado conta como dia útil.
+         *
+         *     **Permissão:** `configuracoes:consultar`.
+         */
+        get: operations["listarFeriados"];
+        put?: never;
+        /**
+         * Inclui um feriado com justificativa
+         * @description Inclui um feriado com justificativa obrigatória (10 a 500 caracteres). Um feriado vigente por data. A inclusão vai para a auditoria de configurações (área FERIADOS).
+         *
+         *     **Permissão:** `configuracoes:editar`.
+         */
+        post: operations["incluirFeriado"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/feriados/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Altera data, nome ou abrangência
+         * @description Altera data, nome ou abrangência do feriado, com a versão lida e justificativa obrigatória. Antes e depois vão para a auditoria de configurações.
+         *
+         *     **Permissão:** `configuracoes:editar`.
+         */
+        put: operations["alterarFeriado"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/feriados/{id}/exclusao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Exclui o feriado com justificativa
+         * @description Exclui o feriado com a versão lida e justificativa obrigatória. A linha não é apagada; a data volta a contar como dia útil e a exclusão vai para a auditoria de configurações.
+         *
+         *     **Permissão:** `configuracoes:editar`.
+         */
+        post: operations["excluirFeriado"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/funil/configuracao": {
         parameters: {
             query?: never;
@@ -5059,6 +5131,36 @@ export interface components {
             /** Format: int64 */
             versao: number;
         };
+        FeriadoRequest: {
+            /**
+             * Format: int64
+             * @description Obrigatória na alteração (versão lida)
+             */
+            versao?: number;
+            /** Format: date */
+            data: string;
+            nome: string;
+            /** @enum {string} */
+            abrangencia: "NACIONAL" | "MS" | "CAMPO_GRANDE";
+            /** @description 10 a 500 caracteres */
+            justificativa: string;
+        };
+        Feriado: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date */
+            data: string;
+            nome: string;
+            /** @enum {string} */
+            abrangencia: "NACIONAL" | "MS" | "CAMPO_GRANDE";
+            abrangenciaRotulo: string;
+            /** Format: date-time */
+            atualizadoEm: string;
+            /** @description Vazio na carga inicial do sistema */
+            atualizadoPor?: components["schemas"]["AutorConfiguracao"];
+            /** Format: int64 */
+            versao: number;
+        };
         EdicaoFazendaRequest: {
             /** Format: int64 */
             versao: number;
@@ -6087,6 +6189,12 @@ export interface components {
         SituacaoInstituicaoRequest: {
             /** Format: int64 */
             versao: number;
+        };
+        ExclusaoFeriadoRequest: {
+            /** Format: int64 */
+            versao: number;
+            /** @description 10 a 500 caracteres */
+            justificativa: string;
         };
         FazendaRequest: {
             nome: string;
@@ -17616,6 +17724,246 @@ export interface operations {
             };
             /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    listarFeriados: {
+        parameters: {
+            query: {
+                ano: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Feriado"][];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    incluirFeriado: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeriadoRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Feriado"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description FERIADO_JA_CADASTRADO */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    alterarFeriado: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeriadoRequest"];
+            };
+        };
+        responses: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description CONFLITO_CONCORRENTE ou FERIADO_JA_CADASTRADO */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    excluirFeriado: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExclusaoFeriadoRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description CONFLITO_CONCORRENTE */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
