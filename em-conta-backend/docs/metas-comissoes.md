@@ -91,7 +91,9 @@ O ciclo de vida de uma comissão:
 
 ## API
 
-Todas as permissões são só do ADMINISTRADOR.
+Pela matriz aprovada em 10/12/2026: `metas:consultar` com Administrador, Financeiro e Vendas; `metas:editar` e as
+três de comissões (`comissoes:consultar`, `aprovar` e `pagar`), só com o Administrador. O vendedor ver as próprias
+comissões depende de `comissoes:consultar-proprias`, ainda pendente ([seguranca.md](seguranca.md)).
 
 | Rota | Permissão |
 | --- | --- |

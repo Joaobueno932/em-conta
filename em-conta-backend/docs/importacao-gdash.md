@@ -183,7 +183,8 @@ Mais de uma cobrança do mesmo cliente no mesmo mês é aceita (a chave é o id)
 
 - **Cobranças em aberto do GDASH** (vencidas ou aguardando pagamento) continuam históricas. O financeiro acompanha
   pela tela Financeiro → Cobranças do GDASH (filtros e exportação) e registra a **baixa manual** quando o
-  pagamento for confirmado (permissão `cobrancas-gdash:baixar`, só administrador por ora). A reimportação atualiza
+  pagamento for confirmado (permissão `cobrancas-gdash:baixar`, do Financeiro e do Administrador; a baixa entra no relatório de revisão do
+  administrador). A reimportação atualiza
   os dados, mas não desfaz a baixa manual; se a planilha disser "não paga" para uma cobrança baixada
   manualmente, a baixa prevalece e o caso aparece no relatório.
 - O sistema **não emite** nova cobrança para a mesma UC e competência de uma cobrança do GDASH.

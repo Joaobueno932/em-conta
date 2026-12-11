@@ -582,8 +582,11 @@ com o protocolo, como no layout aprovado.
 
 **Lacunas (sem regra definida; não implementado):**
 
-- Perfis de negócio: a matriz de permissões ainda não foi aprovada; as permissões novas são do
-  Administrador.
+- ~~Perfis de negócio~~: matriz aprovada em 10/12/2026. Atender (consultar, assumir, responder,
+  transferir, encerrar, vincular associado, classificar e consultar respostas rápidas) fica com
+  Financeiro, Vendas e Gestão de créditos; configuração (setores, etiquetas, triagem, respostas
+  compartilhadas, reprocessamento) e indicadores, só com o Administrador. Um supervisor de
+  atendimento pediria um perfil a mais ([seguranca.md](seguranca.md)).
 - Classificação na fila por um supervisor, sem assumir: o setor na chegada vem da
   [triagem inicial](#triagem-inicial-v17); fora dela, só o responsável classifica.
 - Correção da classificação de um ciclo encerrado (quem pode e com que registro).

@@ -222,7 +222,8 @@ Decisões provisórias de 06/12/2026 (ver decisoes-provisorias.md):
 | `POST /api/v1/faturas` (manual), `POST /api/v1/faturas/lotes`, `POST …/lotes/{id}/arquivos/{arquivoId}/uc` | `faturas-concessionaria:importar` |
 | `POST /api/v1/faturas/{id}/conferencia` | `faturas-concessionaria:conferir` |
 
-Só o administrador técnico recebe as permissões até a matriz de perfis (DP-16) ser aprovada.
+Pela matriz aprovada em 10/12/2026, consultar fica com Administrador, Financeiro e Gestão de créditos; importar e
+conferir, com Administrador e Gestão de créditos ([seguranca.md](seguranca.md#matriz-de-perfis-aprovada-em-10122026)).
 
 ## Pendências e o que depende de uma fatura real
 

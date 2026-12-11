@@ -250,6 +250,7 @@ envia autoridades: o `Ator` de cada operação é montado das permissões calcul
 | `configuracoes:consultar` | `GET /api/v1/empresa`, `GET /api/v1/parametros`, `GET /api/v1/parametros/{chave}/historico` |
 | `configuracoes:editar` | `PUT /api/v1/empresa`, `PUT /api/v1/parametros/{chave}` (exigem `versao`; parâmetro exige justificativa) |
 | `auditoria:consultar` | `GET /api/v1/auditoria`, auditoria unificada de segurança, configurações e cadastro (somente leitura) |
+| `auditoria:consultar-financeiro` | `GET /api/v1/auditoria/financeiro` e `…/exportacao` (CSV): relatório de revisão do administrador com os cancelamentos de cobrança, as mudanças de vencimento e as baixas manuais do GDASH, com autor, data, valor e motivo, filtrável por período (`de`, `ate`), usuário (`usuarioId`) e tipo |
 | `atendimento:consultar-indicadores` | `GET /api/v1/atendimento/indicadores/ao-vivo` e `…/periodo` |
 | `documentos:consultar` | `GET /api/v1/documentos/campos`, `GET …/modelos`, `GET …/modelos/{id}`, as prévias em PDF |
 | `documentos:editar` | `POST …/modelos`, `PUT …/modelos/{id}`, `POST`/`PUT …/modelos/{id}/rascunho` |
@@ -273,7 +274,7 @@ envia autoridades: o `Ator` de cada operação é montado das permissões calcul
 | `cobrancas:cancelar` | `POST /api/v1/cobrancas/{id}/cancelamento` e `/{id}/vencimento` |
 | `cobrancas:disponibilizar` | `POST /api/v1/cobrancas/{id}/disponibilizacao` |
 | `cobrancas:consultar` | também `GET /api/v1/cobrancas-gdash`, `/exportacao` e `/{id}` (cobranças históricas do GDASH, somente leitura) |
-| `cobrancas-gdash:baixar` | `POST /api/v1/cobrancas-gdash/{id}/baixa-manual` (exige `versao`; só administrador) — ver [importacao-gdash.md](importacao-gdash.md) |
+| `cobrancas-gdash:baixar` | `POST /api/v1/cobrancas-gdash/{id}/baixa-manual` (exige `versao`; Financeiro e Administrador) — ver [importacao-gdash.md](importacao-gdash.md) |
 | `pendencias:consultar` | `GET /api/v1/pendencias` e `GET /api/v1/pendencias/{id}` |
 | `pendencias:tratar` | `POST /api/v1/pendencias` (manual), `…/verificacao`, `…/{id}/atribuicao`, `…/{id}/resolucao` e `…/{id}/correcao-documento` (a única forma de corrigir CPF/CNPJ) |
 | `faturas-concessionaria:consultar` | `GET /api/v1/associados/{id}/ucs/{ucId}/faturas`, `GET …/faturas/importacoes/{importacaoId}` e `…/arquivo` (só importação da UC e associado da rota); `GET /api/v1/faturas`, `…/faturas/{id}`, `…/faturas/ucs`, `…/faturas/lotes/{id}` — ver [faturas.md](faturas.md) |
@@ -311,10 +312,73 @@ explícita (e qualquer método HTTP não declarado numa rota existente) é negad
 administrador: 401 sem sessão, 403 com sessão (`AutorizacaoPadraoIntegrationTests`, com um endpoint
 que só existe no contexto de teste).
 
-Perfil técnico inicial: **`ADMINISTRADOR`**, com todas as permissões acima. As permissões de cada
-perfil são listadas explicitamente em `Perfil` (não há `allOf`): permissões novas não são
-concedidas a nenhum perfil sem revisão. Perfis e permissões vivem no código, por isso a concessão
-das permissões de associados ao administrador é feita nessa lista versionada, e não por migration.
+As permissões de cada perfil são listadas explicitamente em `Perfil` (não há `allOf`): permissões
+novas não são concedidas a nenhum perfil sem revisão. Perfis e permissões vivem no código, por isso a
+concessão é feita nessa lista versionada, e não por migration. `PerfilTests` confere a lista exata de
+cada perfil: qualquer mudança na matriz quebra o teste e precisa ser deliberada.
+
+### Matriz de perfis (aprovada em 10/12/2026)
+
+Quatro perfis. O perfil de cobrança proposto não existe: o **Financeiro** recebeu o que seria dele
+(emitir, disponibilizar, cancelar, mudar vencimento, baixa manual do GDASH e atendimento) e o que
+já era do financeiro, menos as comissões (decisão da gerência).
+
+| Perfil | Dia a dia |
+|---|---|
+| `ADMINISTRADOR` | Cuida do sistema (usuários, perfis, parâmetros, modelos, termos, auditoria, configuração e indicadores do atendimento), aprova e paga comissões e pode tudo |
+| `FINANCEIRO` | Emite, disponibiliza, cancela e dá baixa em cobranças, muda vencimentos e atende o associado |
+| `VENDAS` | Cuida do funil, cadastra associados e UCs, envia contratos e atende os leads |
+| `GESTAO_CREDITOS` | Mantém usinas, fazendas, instituições e vínculos, importa e confere as faturas da concessionária e trata as pendências |
+
+✓ = tem; — = não tem. ADM = Administrador, FIN = Financeiro, VEN = Vendas, GC = Gestão de créditos.
+
+| Permissão | ADM | FIN | VEN | GC |
+|---|:-:|:-:|:-:|:-:|
+| `usuarios:*` (5) | ✓ | — | — | — |
+| `equipe:consultar` | ✓ | ✓ | ✓ | ✓ |
+| `associados:consultar`, `associados:consultar-historico`, `associados:anotar` | ✓ | ✓ | ✓ | ✓ |
+| `associados:cadastrar`, `associados:editar`, `associados:enviar-documentos` | ✓ | — | ✓ | — |
+| `associados:consultar-documentos` | ✓ | — | ✓ | ✓ |
+| `associados:configurar-campos` | ✓ | — | — | — |
+| `ucs:consultar` | ✓ | ✓ | ✓ | ✓ |
+| `ucs:cadastrar` | ✓ | — | ✓ | ✓ |
+| `ucs:editar` | ✓ | — | — | ✓ |
+| `usinas:consultar` | ✓ | ✓ | ✓ | ✓ |
+| `usinas:cadastrar`, `usinas:editar`, `usinas:consultar-historico` | ✓ | — | — | ✓ |
+| `instituicoes:consultar` | ✓ | ✓ | — | ✓ |
+| `instituicoes:cadastrar`, `instituicoes:editar`, `instituicoes:alterar-situacao` | ✓ | — | — | ✓ |
+| `vinculos-usina:consultar` | ✓ | — | ✓ | ✓ |
+| `vinculos-usina:criar`, `vinculos-usina:encerrar` | ✓ | — | — | ✓ |
+| `faturas-concessionaria:consultar` | ✓ | ✓ | — | ✓ |
+| `faturas-concessionaria:importar`, `faturas-concessionaria:conferir` | ✓ | — | — | ✓ |
+| `pendencias:consultar` | ✓ | ✓ | ✓ | ✓ |
+| `pendencias:tratar` (inclui corrigir CPF/CNPJ pela pendência) | ✓ | — | — | ✓ |
+| `contratos:consultar` | ✓ | ✓ | ✓ | — |
+| `contratos:enviar`, `contratos:cancelar` | ✓ | — | ✓ | — |
+| `funil:consultar`, `funil:editar` | ✓ | — | ✓ | — |
+| `metas:consultar` | ✓ | ✓ | ✓ | — |
+| `metas:editar` | ✓ | — | — | — |
+| `comissoes:consultar`, `comissoes:aprovar`, `comissoes:pagar` | ✓ | — | — | — |
+| `cobrancas:consultar`, `cobrancas:emitir`, `cobrancas:cancelar`, `cobrancas:disponibilizar` | ✓ | ✓ | — | — |
+| `cobrancas-gdash:baixar` | ✓ | ✓ | — | — |
+| `portal:gerenciar-acessos`, `portal:publicar-termos` | ✓ | — | — | — |
+| `atendimento:` consultar, assumir, responder, transferir, encerrar, vincular-associado, classificar | ✓ | ✓ | ✓ | ✓ |
+| `respostas-rapidas:consultar` | ✓ | ✓ | ✓ | ✓ |
+| `atendimento:reprocessar`, `atendimento:consultar-indicadores`, `atendimento:gerenciar-respostas` | ✓ | — | — | — |
+| `setores:*`, `etiquetas:*`, `triagem:configurar` | ✓ | — | — | — |
+| `configuracoes:consultar`, `configuracoes:editar` | ✓ | — | — | — |
+| `auditoria:consultar`, `auditoria:consultar-financeiro` | ✓ | — | — | — |
+| `documentos:consultar`, `documentos:editar`, `documentos:disponibilizar` | ✓ | — | — | — |
+
+Regras que acompanham a matriz:
+
+- **Comissões só com o administrador** (consultar, aprovar e pagar); a regra "nunca aprovar a própria"
+  continua valendo. O resultado comercial do Dashboard (`GET /api/v1/comercial/resultado`) exige
+  `comissoes:consultar`, então também é só do administrador.
+- **Relatório de revisão**: o que o Financeiro cancela, adia ou baixa à mão aparece em
+  `auditoria:consultar-financeiro`, só do administrador.
+- O administrador acumula ações que a matriz separa (por exemplo, emitir cobrança e pagar comissão):
+  atribua o perfil a pouquíssimas pessoas.
 
 Proteções:
 
@@ -334,9 +398,13 @@ testes registram `PermissoesControladas`, que concede conjuntos exatos a usuári
 específicos; sessão, `SessaoUsuarioFilter` e regras de rota continuam os reais e nenhum perfil
 fictício existe no código de produção (`AutorizacaoParcialIntegrationTests`).
 
-**Pendente (DP-16)**: a matriz dos perfis comercial, atendimento, operação, financeiro e gestão
-não foi aprovada. As permissões de negócio nascem com cada módulo (hoje: associados e UCs) e só o
-administrador técnico as recebe até a matriz ser aprovada.
+**Pendências da matriz** (aprovadas em 10/12/2026 para depois):
+
+- `comissoes:consultar-proprias`: o vendedor ver só as próprias comissões (hoje `comissoes:consultar`
+  não filtra por vendedor e por isso saiu do Vendas).
+- `associados:editar-contatos`, para o Financeiro: editar contatos do associado sem liberar os dados
+  cadastrais (`associados:editar` não foi dado ao Financeiro).
+- A mudança de vencimento não pede motivo: no relatório de revisão aparece a data anterior e a nova.
 
 ## Auditoria
 
@@ -351,6 +419,5 @@ digitado numa tentativa. Não há tela de consulta nesta etapa.
 - Portal do cliente: autenticação própria (escopo restrito aos dados do cliente), em entrega
   separada.
 - MFA, política de senha definitiva, verificação de senhas vazadas e tempos de sessão por perfil.
-- Matriz de permissões por departamento.
-- Alteração de e-mail com confirmação; tela de auditoria; aviso por e-mail de troca de senha.
+- Alteração de e-mail com confirmação; aviso por e-mail de troca de senha.
 - Ajustar `server.tomcat.remoteip.internal-proxies` e o SMTP reais no ambiente de produção.

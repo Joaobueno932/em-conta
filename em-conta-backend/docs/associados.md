@@ -168,7 +168,7 @@ Permissões por rota: [seguranca.md](seguranca.md#autorização).
   está gravado como opcional).
 - **DP-08 / DP-18**: situação cadastral do cliente, etapa comercial, situação contratual e situação
   operacional por UC. Nenhum gatilho automático ("Ativo após 1ª fatura" etc.) foi implementado.
-- **DP-16**: matriz de permissões por departamento.
+- ~~**DP-16**: matriz de permissões por departamento.~~ Aprovada em 10/12/2026 — ver [seguranca.md](seguranca.md#matriz-de-perfis-aprovada-em-10122026).
 - Formato oficial do número da UC por concessionária e lista de concessionárias além da Energisa MS.
 - Transferência de titularidade da UC. (O vínculo com usina foi entregue: ver
   [usinas.md](usinas.md).)

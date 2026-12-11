@@ -32,7 +32,7 @@ exemplo fictício. Um campo fora do catálogo não impede salvar o rascunho, mas
 | `POST /modelos/{id}/disponibilizacao` | `documentos:disponibilizar` | o rascunho vira a versão disponível (nota opcional) |
 | `GET /modelos/{id}/versoes/{n}/previa`, `POST /previa` | `documentos:consultar` | PDF com os valores de exemplo do catálogo |
 
-As três permissões são só do ADMINISTRADOR.
+As três permissões são só do ADMINISTRADOR (matriz aprovada em 10/12/2026).
 
 ## Pendências de negócio
 

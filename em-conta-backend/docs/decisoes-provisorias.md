@@ -134,4 +134,17 @@ Regras de ciclo de vida, mapeamento de status, comissão, investidor, indicadore
 | Importação | Falha do cadastro ao criar a UC ou definir o modelo recusa a linha inteira (o cliente não entra), porque a transação da linha fica marcada para desfazer. | `ImportacaoGdashCadastro` |
 | Importação | Na simulação, vendedores que não existem não são criados; a linha segue sem vendedor e o resumo conta quantos seriam criados. | `ImportadorGdash` |
 | Importação | Reimportação acrescenta contatos e tags que faltam, nunca remove; mantém responsáveis, compartilhados e campos personalizados; troca o vendedor pelo da planilha. | `ImportacaoGdashCadastro` |
-| Faturamento | Cobranças em aberto do GDASH: baixa manual pela tela (permissão nova `cobrancas-gdash:baixar`, só ADMINISTRADOR), com data, valor e observação; a reimportação não desfaz a baixa manual. | `CobrancasGdash` |
+| Faturamento | Cobranças em aberto do GDASH: baixa manual pela tela (permissão nova `cobrancas-gdash:baixar`; pela matriz de 10/12/2026, Financeiro e Administrador), com data, valor e observação; a reimportação não desfaz a baixa manual. | `CobrancasGdash` |
+
+## 10/12/2026 — Matriz de perfis
+
+Matriz aprovada pelo responsável em 10/12/2026 (ver `docs/seguranca.md`): quatro perfis (Administrador, Financeiro, Vendas, Gestão de créditos), sem o perfil de cobrança; o Financeiro recebeu o que seria dele, sem as comissões. Abaixo, o que é interpretação ou detalhe de implementação.
+
+| Módulo | Decisão | Onde |
+| ------ | ------- | ---- |
+| Acesso | O Financeiro herda de cobrança e de financeiro tudo o que não é comissão: inclui `pendencias:consultar` (era só do perfil de cobrança), `contratos:consultar`, `metas:consultar`, `instituicoes:consultar`, `usinas:consultar` e `faturas-concessionaria:consultar`. | `Perfil.FINANCEIRO` |
+| Acesso | O resultado comercial do Dashboard exige `comissoes:consultar` (mostra comissões e rankings), então fica só com o Administrador. | `MetasComissoesController.resultado` |
+| Acesso | A tela "Perfis e permissões" deixou de mostrar os perfis propostos de demonstração: só os quatro perfis reais, com a descrição do dia a dia de cada um. | `PerfisPermissoesPage.vue` |
+| Auditoria | Relatório de revisão (`auditoria:consultar-financeiro`) lê as trilhas que já existem: eventos `CANCELADA` e `VENCIMENTO_ALTERADO` da cobrança e `BAIXA_MANUAL` da cobrança do GDASH, só os feitos por pessoa. Período em datas de Campo Grande, inclusive. O valor é o da cobrança (cancelamento e vencimento) ou o da baixa. | `RevisaoFinanceira` |
+| Auditoria | A mudança de vencimento não pede motivo; o relatório mostra a data anterior e a nova no lugar do motivo. | `EmissaoCobrancas.alterarVencimento` |
+| Auditoria | A tela do relatório fica em Configurações, ao lado de Auditoria; o período padrão vai do dia 1º do mês até hoje. | `RevisaoFinanceiraPage.vue` |
