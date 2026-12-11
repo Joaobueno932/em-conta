@@ -275,6 +275,8 @@ envia autoridades: o `Ator` de cada operação é montado das permissões calcul
 | `cobrancas:disponibilizar` | `POST /api/v1/cobrancas/{id}/disponibilizacao` |
 | `cobrancas:consultar` | também `GET /api/v1/cobrancas-gdash`, `/exportacao` e `/{id}` (cobranças históricas do GDASH, somente leitura) |
 | `cobrancas-gdash:baixar` | `POST /api/v1/cobrancas-gdash/{id}/baixa-manual` (exige `versao`; Financeiro e Administrador) — ver [importacao-gdash.md](importacao-gdash.md) |
+| `inadimplencia:consultar` | `GET /api/v1/inadimplencia/**` (quadro e casos) — ver [inadimplencia.md](inadimplencia.md) |
+| `inadimplencia:tratar` | `POST /api/v1/inadimplencia/**` (sincronizar, mover, contato, ação, parcela paga, responsável) |
 | `pendencias:consultar` | `GET /api/v1/pendencias` e `GET /api/v1/pendencias/{id}` |
 | `pendencias:tratar` | `POST /api/v1/pendencias` (manual), `…/verificacao`, `…/{id}/atribuicao`, `…/{id}/resolucao` e `…/{id}/correcao-documento` (a única forma de corrigir CPF/CNPJ) |
 | `faturas-concessionaria:consultar` | `GET /api/v1/associados/{id}/ucs/{ucId}/faturas`, `GET …/faturas/importacoes/{importacaoId}` e `…/arquivo` (só importação da UC e associado da rota); `GET /api/v1/faturas`, `…/faturas/{id}`, `…/faturas/ucs`, `…/faturas/lotes/{id}` — ver [faturas.md](faturas.md) |
@@ -361,6 +363,8 @@ já era do financeiro, menos as comissões (decisão da gerência).
 | `comissoes:consultar`, `comissoes:aprovar`, `comissoes:pagar` | ✓ | — | — | — |
 | `cobrancas:consultar`, `cobrancas:emitir`, `cobrancas:cancelar`, `cobrancas:disponibilizar` | ✓ | ✓ | — | — |
 | `cobrancas-gdash:baixar` | ✓ | ✓ | — | — |
+| `inadimplencia:consultar` | ✓ | ✓ | — | — |
+| `inadimplencia:tratar` | ✓ | ✓ | — | — |
 | `portal:gerenciar-acessos`, `portal:publicar-termos` | ✓ | — | — | — |
 | `atendimento:` consultar, assumir, responder, transferir, encerrar, vincular-associado, classificar | ✓ | ✓ | ✓ | ✓ |
 | `respostas-rapidas:consultar` | ✓ | ✓ | ✓ | ✓ |
