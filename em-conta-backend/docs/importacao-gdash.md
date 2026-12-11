@@ -51,7 +51,9 @@ Com as duas planilhas na mesma execução, os clientes entram primeiro e as cobr
 
 ## Local
 
-Com o Compose do projeto no ar (`docker compose up -d`) e a imagem `em-conta-backend` construída:
+Com o Compose do projeto no ar (`docker compose up -d --wait`, na pasta `infra`) e a imagem `em-conta-backend`
+construída. O projeto do Compose se chama `em-conta`, por isso a rede é `em-conta_default` (confira com
+`docker network ls`). O banco local precisa estar com todas as migrações aplicadas (suba o backend uma vez antes):
 
 ```powershell
 # Simulação (padrão)

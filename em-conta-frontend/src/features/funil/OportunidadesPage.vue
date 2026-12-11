@@ -431,6 +431,7 @@ async function aoConcluirTarefa(id: number) {
             @abrir="abrir(o)"
             @tarefa="abrirJanela('tarefa', o)"
             @mover="mover(o, $event)"
+            @contrato="abrirJanela('contrato', o)"
           />
         </template>
       </section>

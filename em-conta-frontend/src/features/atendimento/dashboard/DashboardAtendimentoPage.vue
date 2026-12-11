@@ -36,7 +36,12 @@ import { iniciais, ROTULO_PRESENCA } from '../atendimento-api'
 import { listarCadastro } from '../classificacoes-api'
 import BarrasVolume from './BarrasVolume.vue'
 import CartaoEstatistica from './CartaoEstatistica.vue'
-import { obterResultadoComercial } from '@/features/funil/comercial-api'
+import {
+  obterResultadoComercial,
+  ROTULO_ORIGEM_COMERCIAL,
+  type RecorteComercial,
+} from '@/features/funil/comercial-api'
+import { opcoesInstituicoes } from '@/features/usinas/usinas-api'
 
 import { arredondar, MESES, mesCorrente, porcento, reais } from './dashboard-formatos'
 import {
@@ -235,9 +240,15 @@ const registrosExportacao = computed<Record<Aba, number>>(() => ({
 
 // ------------------------------------------------------------------ comercial (M13)
 const competencia = computed(() => `${ano.value}-${String(mes.value + 1).padStart(2, '0')}`)
+// Recorte por origem (Em Conta ou histórico do GDASH) e investidor, aceitos por /comercial/resultado.
+const recorte = ref<RecorteComercial>({ origem: '', instituicaoId: '' })
+const investidores = useQuery({
+  queryKey: ['instituicoes', 'opcoes', true],
+  queryFn: () => opcoesInstituicoes(http, true),
+})
 const resultado = useQuery({
-  queryKey: computed(() => ['comercial', 'resultado', competencia.value]),
-  queryFn: () => obterResultadoComercial(http, competencia.value),
+  queryKey: computed(() => ['comercial', 'resultado', competencia.value, { ...recorte.value }]),
+  queryFn: () => obterResultadoComercial(http, competencia.value, recorte.value),
   placeholderData: keepPreviousData,
 })
 const comercial = computed(() => {
@@ -525,6 +536,24 @@ const totalQuantidade = computed(() =>
               </div>
             </template>
           </PainelFlutuante>
+          <select
+            v-model="recorte.origem"
+            class="seletor-dash filtro-comercial"
+            aria-label="Origem do resultado comercial"
+          >
+            <option value="">Todas as origens</option>
+            <option v-for="(r, v) in ROTULO_ORIGEM_COMERCIAL" :key="v" :value="v">{{ r }}</option>
+          </select>
+          <select
+            v-model="recorte.instituicaoId"
+            class="seletor-dash filtro-comercial"
+            aria-label="Investidor do resultado comercial"
+          >
+            <option value="">Todos os investidores</option>
+            <option v-for="i in investidores.data.value ?? []" :key="i.id" :value="String(i.id)">
+              {{ i.nome }}
+            </option>
+          </select>
         </div>
         <div class="indicadores">
           <CartaoEstatistica
@@ -906,6 +935,24 @@ const totalQuantidade = computed(() =>
           </button>
           <span class="espaco" />
           <span class="nota">Contratos assinados, metas e comissões da equipe.</span>
+          <select
+            v-model="recorte.origem"
+            class="seletor-dash filtro-comercial"
+            aria-label="Origem do resultado comercial"
+          >
+            <option value="">Todas as origens</option>
+            <option v-for="(r, v) in ROTULO_ORIGEM_COMERCIAL" :key="v" :value="v">{{ r }}</option>
+          </select>
+          <select
+            v-model="recorte.instituicaoId"
+            class="seletor-dash filtro-comercial"
+            aria-label="Investidor do resultado comercial"
+          >
+            <option value="">Todos os investidores</option>
+            <option v-for="i in investidores.data.value ?? []" :key="i.id" :value="String(i.id)">
+              {{ i.nome }}
+            </option>
+          </select>
         </div>
         <div class="indicadores">
           <CartaoEstatistica
@@ -1475,5 +1522,11 @@ h3 {
   .largura-fila {
     flex: 1 1 100%;
   }
+}
+
+.filtro-comercial {
+  max-width: 200px;
+  font: inherit;
+  font-size: 13px;
 }
 </style>

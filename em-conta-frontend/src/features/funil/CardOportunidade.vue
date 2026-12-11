@@ -34,7 +34,7 @@ import {
  * ver detalhes, nova tarefa e "Mover para" com o que cada destino exige.
  */
 const props = defineProps<{ oportunidade: Oportunidade }>()
-const emit = defineEmits<{ abrir: []; tarefa: []; mover: [destino: Etapa] }>()
+const emit = defineEmits<{ abrir: []; tarefa: []; mover: [destino: Etapa]; contrato: [] }>()
 const menuAberto = ref(false)
 
 const o = computed(() => props.oportunidade)
@@ -64,6 +64,10 @@ const tempo = computed(() => {
   return `Encerrado em ${x.resultado?.data}`
 })
 const tarefa = computed(() => tarefaAberta(o.value))
+// Quem estava "PENDENTE ASSINATURA" no GDASH chega em Pendente sem contrato ligado no sistema.
+const gdashSemContrato = computed(
+  () => o.value.origem === 'GDASH' && o.value.etapa === 'PENDENTE' && !o.value.contrato,
+)
 const DESTINOS: Record<Etapa, string> = {
   OPORTUNIDADE: 'Retrocesso de etapa: não permitido',
   NEGOCIACAO: 'Exige responsável → Atribuir e iniciar negociação',
@@ -154,6 +158,13 @@ function arrastar(e: DragEvent) {
       {{ vencida(tarefa) ? 'Vencida' : 'Próxima:' }}{{ vencida(tarefa) ? ' ·' : '' }}
       {{ tarefa.titulo }} · {{ tarefa.prazo.slice(0, 5) }}
     </span>
+    <div v-if="gdashSemContrato" class="gdash">
+      <span class="pendencia">
+        <img :src="alerta13" alt="" width="13.2" height="13.2" />
+        Importado do GDASH, sem contrato no sistema
+      </span>
+      <button type="button" class="gerar" @click.stop="emit('contrato')">Gerar contrato</button>
+    </div>
     <span v-if="o.pendencia" class="pendencia">
       <img :src="alerta13" alt="" width="13.2" height="13.2" />
       {{ o.pendencia }}
@@ -219,6 +230,26 @@ function arrastar(e: DragEvent) {
 .tempo {
   color: var(--cor-texto-2);
   font-size: 11px;
+}
+
+.gdash {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  align-self: stretch;
+}
+
+.gerar {
+  padding: 4px 10px;
+  border: 1px solid var(--cor-destaque);
+  border-radius: 6px;
+  background: var(--cor-superficie);
+  color: var(--cor-destaque-forte);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .menu {

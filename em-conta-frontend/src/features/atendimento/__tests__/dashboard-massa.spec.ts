@@ -102,6 +102,38 @@ describe('Dashboard de atendimento (DA-01..DA-04)', () => {
     expect(total.textContent).toMatch(/R\$\s2\.465,00/)
   })
 
+  it('resultado comercial filtra por origem e investidor na API', async () => {
+    const falsa = api()
+    const { fetchFn, chamadas } = apiFalsa({
+      'GET /api/v1/instituicoes/opcoes': () => jsonResponse([{ id: 3, nome: 'SEMAPA' }]),
+    })
+    const juntas: typeof fetch = (entrada, init) => {
+      const url = String(entrada)
+      return url.includes('/instituicoes/opcoes')
+        ? fetchFn(entrada, init)
+        : falsa.fetchFn(entrada, init)
+    }
+    await montarApp(juntas, '/atendimento/dashboard')
+
+    const origem = await screen.findByLabelText('Origem do resultado comercial')
+    await fireEvent.update(origem, 'GDASH')
+    const investidor = screen.getByLabelText('Investidor do resultado comercial')
+    await waitFor(() => expect(within(investidor).getByText('SEMAPA')).toBeTruthy())
+    await fireEvent.update(investidor, '3')
+
+    await waitFor(() =>
+      expect(
+        falsa.chamadas.some(
+          (c) =>
+            c.includes('/comercial/resultado') &&
+            c.includes('origem=GDASH') &&
+            c.includes('instituicaoId=3'),
+        ),
+      ).toBe(true),
+    )
+    expect(chamadas.length).toBeGreaterThan(0)
+  })
+
   it('ao vivo mostra a equipe, a maior espera e filtra a busca (DA-02)', async () => {
     await montarApp(api().fetchFn, '/atendimento/dashboard?aba=ao-vivo')
 

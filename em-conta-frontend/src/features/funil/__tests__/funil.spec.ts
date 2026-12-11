@@ -124,6 +124,32 @@ describe('Funil de vendas — Oportunidades (OP, DO, OV-V)', () => {
     expect(await screen.findByText('Nenhuma oportunidade encontrada')).toBeInTheDocument()
   })
 
+  it('pendente vinda do GDASH sem contrato mostra o rótulo e abre "Ligar contrato"', async () => {
+    const gdash = oportunidade({
+      id: 4,
+      codigo: 'OP-0004',
+      nome: 'Helena Prado Souza',
+      origem: 'GDASH',
+      etapa: 'PENDENTE',
+      responsavel: pedro,
+    })
+    await montarApp(
+      api({ 'GET /api/v1/oportunidades': () => jsonResponse([...LISTA, gdash]) }).fetchFn,
+      '/funil/oportunidades',
+    )
+
+    const card = (await screen.findByText('Helena Prado Souza')).closest('article')!
+    expect(
+      within(card as HTMLElement).getByText('Importado do GDASH, sem contrato no sistema'),
+    ).toBeInTheDocument()
+    expect(screen.getAllByText('Importado do GDASH, sem contrato no sistema')).toHaveLength(1)
+
+    await fireEvent.click(
+      within(card as HTMLElement).getByRole('button', { name: 'Gerar contrato' }),
+    )
+    expect(await screen.findByRole('dialog', { name: 'Ligar contrato' })).toBeInTheDocument()
+  })
+
   it('nova oportunidade: duplicidade recusada pela API e depois criada (OV-V01 a OV-V03)', async () => {
     let tentativas = 0
     const falsa = api({

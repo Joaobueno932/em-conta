@@ -166,5 +166,23 @@ export const estornar = (http: HttpClient, c: Comissao, motivo: string) =>
 
 // ------------------------------------------------------------------ Dashboard
 
-export const obterResultadoComercial = (http: HttpClient, mes?: string) =>
-  http.get<ResultadoComercial>(`/v1/comercial/resultado${mes ? `?competencia=${mes}` : ''}`)
+/** Recorte do resultado comercial: origem do registro (Em Conta ou histórico do GDASH) e investidor. */
+export interface RecorteComercial {
+  origem: 'EM_CONTA' | 'GDASH' | ''
+  instituicaoId: string
+}
+
+export const ROTULO_ORIGEM_COMERCIAL = { EM_CONTA: 'Em Conta', GDASH: 'GDASH' } as const
+
+export function obterResultadoComercial(
+  http: HttpClient,
+  mes?: string,
+  recorte?: RecorteComercial,
+) {
+  const p = new URLSearchParams()
+  if (mes) p.set('competencia', mes)
+  if (recorte?.origem) p.set('origem', recorte.origem)
+  if (recorte?.instituicaoId) p.set('instituicaoId', recorte.instituicaoId)
+  const q = p.toString()
+  return http.get<ResultadoComercial>(`/v1/comercial/resultado${q ? `?${q}` : ''}`)
+}
