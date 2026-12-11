@@ -593,3 +593,9 @@ registrarBaixaManualGdash: >-
   Registra a baixa manual de uma cobrança histórica do GDASH em aberto (vencida ou aguardando pagamento), com data,
   valor e observação, enquanto ela não migra para a Solução 360. Controle de versão; a reimportação não desfaz a baixa
   manual e o conflito vai para o relatório da importação.
+listarRevisaoFinanceira: >-
+  Relatório de revisão do administrador: cancelamentos de cobrança, mudanças de vencimento e baixas manuais do GDASH
+  feitos por pessoas no período (datas de Campo Grande, inclusive), com autor, associado, cobrança, valor e motivo.
+  Filtra por usuário e tipo; paginado, do mais recente ao mais antigo.
+exportarRevisaoFinanceira: >-
+  CSV (UTF-8 com BOM, separador ";", protegido contra fórmula) do relatório de revisão no mesmo filtro, sem paginação.

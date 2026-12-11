@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.emconta.ApiIntegracao;
 import br.com.emconta.acesso.Navegador;
+import br.com.emconta.acesso.usuarios.Perfil;
 import br.com.emconta.acesso.usuarios.Permissao;
 import br.com.emconta.faturamento.cobrancas.ConsultaPeriodicaCobrancas;
 import br.com.emconta.integracoes.PagamentosS360.SituacaoTitulo;
@@ -326,6 +327,121 @@ class CobrancasIntegrationTests extends ApiIntegracao {
                 BASE, Map.of("ucId", g.ucId(), "competencia", g.competencia().toString()));
         assertThat(gdash.getStatus()).isEqualTo(422);
         assertThat(corpo(gdash).get("motivos").toString()).contains("GDASH");
+    }
+
+    /**
+     * Relatório de revisão do administrador: cancelamento, mudança de vencimento e baixa manual do GDASH feitos por
+     * quem tem o perfil Financeiro, filtrados por período e usuário, com CSV; o próprio Financeiro não vê o relatório.
+     */
+    @Test
+    void relatorioDeRevisaoFinanceiraMostraCancelamentoVencimentoEBaixaGdashSoAoAdministrador() throws Exception {
+        String email = emailUnico("financeiro");
+        long autor = criarAtivo(email, Perfil.FINANCEIRO).getId();
+        Navegador financeiro = logado(email);
+
+        JsonNode cancelar = emitir(cenario("ASSOCIACAO", true, TARIFA));
+        assertThat(financeiro
+                        .post(
+                                BASE + "/" + id(cancelar) + "/cancelamento",
+                                Map.of("versao", cancelar.get("versao").asLong(), "motivo", "Duplicada no lote"))
+                        .getStatus())
+                .isEqualTo(200);
+        JsonNode adiar = emitir(cenario("ASSOCIACAO", true, TARIFA));
+        String novo = LocalDate.now().plusDays(15).toString();
+        assertThat(financeiro
+                        .post(
+                                BASE + "/" + id(adiar) + "/vencimento",
+                                Map.of("versao", adiar.get("versao").asLong(), "vencimento", novo))
+                        .getStatus())
+                .isEqualTo(200);
+
+        Cenario g = cenario("ASSOCIACAO", true, TARIFA);
+        String gdashId = "SINT-" + UUID.randomUUID().toString().substring(0, 18);
+        historicas.gravar(autor, historicaEmAberto(gdashId, g));
+        long gdash = jdbc.sql("select id from cobranca_gdash where gdash_id = :g")
+                .param("g", gdashId)
+                .query(Long.class)
+                .single();
+        assertThat(financeiro
+                        .post(
+                                "/api/v1/cobrancas-gdash/" + gdash + "/baixa-manual",
+                                Map.of(
+                                        "versao",
+                                        0,
+                                        "data",
+                                        LocalDate.now().toString(),
+                                        "valor",
+                                        "100.00",
+                                        "observacao",
+                                        "Pix recebido na conta"))
+                        .getStatus())
+                .isEqualTo(200);
+
+        String hoje = LocalDate.now().toString();
+        String url = "/api/v1/auditoria/financeiro?de=" + hoje + "&ate=" + hoje + "&usuarioId=" + autor;
+        JsonNode pagina = corpo(admin.get(url));
+        assertThat(pagina.get("total").asLong()).isEqualTo(3);
+        Map<String, JsonNode> porTipo = new HashMap<>();
+        pagina.get("itens").forEach(i -> porTipo.put(i.get("tipo").asString(), i));
+        assertThat(porTipo).containsOnlyKeys("CANCELAMENTO_COBRANCA", "VENCIMENTO_ALTERADO", "BAIXA_MANUAL_GDASH");
+        assertThat(porTipo.get("CANCELAMENTO_COBRANCA").get("motivo").asString())
+                .isEqualTo("Duplicada no lote");
+        assertThat(porTipo.get("CANCELAMENTO_COBRANCA").at("/autor/id").asLong())
+                .isEqualTo(autor);
+        assertThat(porTipo.get("VENCIMENTO_ALTERADO").get("motivo").asString()).endsWith(novo);
+        assertThat(porTipo.get("BAIXA_MANUAL_GDASH").get("referencia").asString())
+                .isEqualTo(gdashId);
+        assertThat(porTipo.get("BAIXA_MANUAL_GDASH").get("valor").decimalValue())
+                .isEqualByComparingTo("100.00");
+
+        JsonNode soBaixas = corpo(admin.get(url + "&tipo=BAIXA_MANUAL_GDASH"));
+        assertThat(soBaixas.get("total").asLong()).isEqualTo(1);
+        String ontem = LocalDate.now().minusDays(1).toString();
+        assertThat(corpo(admin.get(
+                                "/api/v1/auditoria/financeiro?de=" + ontem + "&ate=" + ontem + "&usuarioId=" + autor))
+                        .get("total")
+                        .asLong())
+                .isZero();
+
+        MockHttpServletResponse csv = admin.get(
+                "/api/v1/auditoria/financeiro/exportacao?de=" + hoje + "&ate=" + hoje + "&usuarioId=" + autor);
+        assertThat(csv.getStatus()).isEqualTo(200);
+        String texto = csv.getContentAsString(StandardCharsets.UTF_8);
+        assertThat(texto).startsWith("﻿tipo;data_hora;autor;associado;referencia;valor;motivo");
+        assertThat(texto).contains("Duplicada no lote", "Pix recebido na conta", "100,00");
+
+        assertThat(financeiro.get(url).getStatus()).isEqualTo(403);
+        assertThat(admin.get("/api/v1/auditoria/financeiro?de=" + hoje + "&ate=" + ontem)
+                        .getStatus())
+                .isEqualTo(400);
+    }
+
+    private static CobrancasHistoricasGdash.Historica historicaEmAberto(String gdashId, Cenario g) {
+        return new CobrancasHistoricasGdash.Historica(
+                gdashId,
+                "CLI-SINT",
+                g.associadoId(),
+                g.ucId(),
+                g.competencia(),
+                g.competencia().plusMonths(1).atDay(10),
+                null,
+                CobrancasHistoricasGdash.Situacao.AGUARDANDO_PAGAMENTO,
+                "Aguardando pagamento",
+                null,
+                new BigDecimal("100.00"),
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                "Empresa sintética",
+                null,
+                null,
+                null,
+                null);
     }
 
     private String situacao(long associadoId) {

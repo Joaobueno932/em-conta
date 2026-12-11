@@ -121,6 +121,10 @@ class SecurityConfiguration {
                     .hasAuthority(Permissao.CONFIGURACOES_EDITAR.autoridade());
             regras.requestMatchers(HttpMethod.GET, "/api/v1/auditoria")
                     .hasAuthority(Permissao.AUDITORIA_CONSULTAR.autoridade());
+            // Relatório de revisão do administrador (cancelamentos, vencimentos e baixas manuais do GDASH).
+            regras.requestMatchers(
+                            HttpMethod.GET, "/api/v1/auditoria/financeiro", "/api/v1/auditoria/financeiro/exportacao")
+                    .hasAuthority(Permissao.AUDITORIA_CONSULTAR_FINANCEIRO.autoridade());
 
             // Administração de usuários: uma permissão por ação.
             regras.requestMatchers(HttpMethod.GET, "/api/v1/usuarios", "/api/v1/usuarios/*", "/api/v1/perfis")

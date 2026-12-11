@@ -60,6 +60,9 @@
     "name" : "Portal do cliente (equipe)",
     "description" : "Convites, acessos, trilha e termos do app/portal do cliente"
   }, {
+    "name" : "Revisão financeira",
+    "description" : "Ações financeiras feitas por pessoas, para revisão do administrador"
+  }, {
     "name" : "Sistema",
     "description" : "Verificações técnicas"
   }, {
@@ -7687,6 +7690,211 @@
         } ],
         "x-acesso" : "PERMISSAO",
         "x-permissao" : [ "auditoria:consultar" ]
+      }
+    },
+    "/api/v1/auditoria/financeiro" : {
+      "get" : {
+        "tags" : [ "Revisão financeira" ],
+        "summary" : "Cancelamentos, mudanças de vencimento e baixas manuais do GDASH no período, por usuário",
+        "description" : "Relatório de revisão do administrador: cancelamentos de cobrança, mudanças de vencimento e baixas manuais do GDASH feitos por pessoas no período (datas de Campo Grande, inclusive), com autor, associado, cobrança, valor e motivo. Filtra por usuário e tipo; paginado, do mais recente ao mais antigo.\n\n**Permissão:** `auditoria:consultar-financeiro`.",
+        "operationId" : "listarRevisaoFinanceira",
+        "parameters" : [ {
+          "name" : "de",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "ate",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "usuarioId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "tipo",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "CANCELAMENTO_COBRANCA", "VENCIMENTO_ALTERADO", "BAIXA_MANUAL_GDASH" ]
+            }
+          }
+        }, {
+          "name" : "pagina",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0,
+            "maximum" : 100000,
+            "minimum" : 0
+          }
+        }, {
+          "name" : "tamanho",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 50,
+            "maximum" : 200,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaginaRevisaoFinanceira"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "ACESSO_NEGADO: sem a permissão exigida",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "sessaoCookie" : [ ]
+        } ],
+        "x-acesso" : "PERMISSAO",
+        "x-permissao" : [ "auditoria:consultar-financeiro" ]
+      }
+    },
+    "/api/v1/auditoria/financeiro/exportacao" : {
+      "get" : {
+        "tags" : [ "Revisão financeira" ],
+        "summary" : "CSV do relatório de revisão no filtro",
+        "description" : "CSV (UTF-8 com BOM, separador \";\", protegido contra fórmula) do relatório de revisão no mesmo filtro, sem paginação.\n\n**Permissão:** `auditoria:consultar-financeiro`.",
+        "operationId" : "exportarRevisaoFinanceira",
+        "parameters" : [ {
+          "name" : "de",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "ate",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "usuarioId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "tipo",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "CANCELAMENTO_COBRANCA", "VENCIMENTO_ALTERADO", "BAIXA_MANUAL_GDASH" ]
+            }
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "text/csv" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "ACESSO_NEGADO: sem a permissão exigida",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "sessaoCookie" : [ ]
+        } ],
+        "x-acesso" : "PERMISSAO",
+        "x-permissao" : [ "auditoria:consultar-financeiro" ]
       }
     },
     "/api/v1/auth/convites/aceitacao" : {
@@ -19726,7 +19934,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "ADMINISTRADOR" ]
+              "enum" : [ "ADMINISTRADOR", "FINANCEIRO", "VENDAS", "GESTAO_CREDITOS" ]
             },
             "uniqueItems" : true
           }
@@ -19755,7 +19963,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "ADMINISTRADOR" ]
+              "enum" : [ "ADMINISTRADOR", "FINANCEIRO", "VENDAS", "GESTAO_CREDITOS" ]
             }
           },
           "criadoEm" : {
@@ -21786,7 +21994,7 @@
             "description" : "Perfis iniciais; exige usuarios:atribuir-perfis",
             "items" : {
               "type" : "string",
-              "enum" : [ "ADMINISTRADOR" ]
+              "enum" : [ "ADMINISTRADOR", "FINANCEIRO", "VENDAS", "GESTAO_CREDITOS" ]
             },
             "uniqueItems" : true
           }
@@ -24376,7 +24584,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "ADMINISTRADOR" ]
+              "enum" : [ "ADMINISTRADOR", "FINANCEIRO", "VENDAS", "GESTAO_CREDITOS" ]
             }
           },
           "permissoes" : {
@@ -25524,7 +25732,7 @@
         "properties" : {
           "codigo" : {
             "type" : "string",
-            "enum" : [ "ADMINISTRADOR" ]
+            "enum" : [ "ADMINISTRADOR", "FINANCEIRO", "VENDAS", "GESTAO_CREDITOS" ]
           },
           "nome" : {
             "type" : "string"
@@ -26800,6 +27008,71 @@
           }
         },
         "required" : [ "cabecalho" ]
+      },
+      "AutorRevisaoFinanceira" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "nome" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "nome" ]
+      },
+      "PaginaRevisaoFinanceira" : {
+        "type" : "object",
+        "properties" : {
+          "itens" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RegistroRevisaoFinanceira"
+            }
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "itens", "total" ]
+      },
+      "RegistroRevisaoFinanceira" : {
+        "type" : "object",
+        "properties" : {
+          "tipo" : {
+            "type" : "string",
+            "enum" : [ "CANCELAMENTO_COBRANCA", "VENCIMENTO_ALTERADO", "BAIXA_MANUAL_GDASH" ]
+          },
+          "ocorridoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "autor" : {
+            "$ref" : "#/components/schemas/AutorRevisaoFinanceira"
+          },
+          "associadoId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "associadoNome" : {
+            "type" : "string"
+          },
+          "referencia" : {
+            "type" : "string",
+            "description" : "Código da cobrança do Em Conta ou id da cobrança no GDASH"
+          },
+          "valor" : {
+            "type" : "number",
+            "description" : "Valor da cobrança (cancelamento e vencimento) ou valor da baixa manual"
+          },
+          "motivo" : {
+            "type" : "string",
+            "description" : "Motivo informado; na mudança de vencimento, a data anterior e a nova"
+          }
+        },
+        "required" : [ "associadoId", "associadoNome", "autor", "ocorridoEm", "referencia", "tipo" ]
       },
       "FalhaWebhook" : {
         "type" : "object",

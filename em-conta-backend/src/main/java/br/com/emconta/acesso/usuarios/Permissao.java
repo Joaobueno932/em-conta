@@ -47,7 +47,6 @@ public enum Permissao {
     VINCULOS_USINA_CONSULTAR("vinculos-usina:consultar"),
     VINCULOS_USINA_CRIAR("vinculos-usina:criar"),
     VINCULOS_USINA_ENCERRAR("vinculos-usina:encerrar"),
-    /** Faturas da concessionária de uma UC: consultar as registradas, as importações e o arquivo original. */
     /** Contratos: lista, detalhe, documento e trilha. */
     CONTRATOS_CONSULTAR("contratos:consultar"),
     /** Gerar, enviar e reenviar contratos para assinatura (e a prévia com os dados reais). */
@@ -92,6 +91,7 @@ public enum Permissao {
      * provisória de 06/12/2026).
      */
     PENDENCIAS_TRATAR("pendencias:tratar"),
+    /** Faturas da concessionária de uma UC: consultar as registradas, as importações e o arquivo original. */
     FATURAS_CONCESSIONARIA_CONSULTAR("faturas-concessionaria:consultar"),
     /** Importar o arquivo da fatura para a UC, conferir e registrar, ou descartar a importação. */
     FATURAS_CONCESSIONARIA_IMPORTAR("faturas-concessionaria:importar"),
@@ -139,6 +139,11 @@ public enum Permissao {
     CONFIGURACOES_EDITAR("configuracoes:editar"),
     /** Registro de auditoria das configurações, somente leitura. */
     AUDITORIA_CONSULTAR("auditoria:consultar"),
+    /**
+     * Relatório de revisão do administrador: cancelamentos de cobrança, mudanças de vencimento e baixas manuais do
+     * GDASH, com autor, data, valor e motivo, filtrável por período e usuário, com exportação CSV (10/12/2026).
+     */
+    AUDITORIA_CONSULTAR_FINANCEIRO("auditoria:consultar-financeiro"),
     /** Modelos de documento: lista, versões, campos disponíveis e prévia. */
     DOCUMENTOS_CONSULTAR("documentos:consultar"),
     /** Criar e renomear modelos e editar o rascunho. */
