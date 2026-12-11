@@ -1747,7 +1747,7 @@ export interface paths {
         };
         /**
          * Cancelamentos, mudanças de vencimento e baixas manuais do GDASH no período, por usuário
-         * @description Relatório de revisão do administrador: cancelamentos de cobrança, mudanças de vencimento e baixas manuais do GDASH feitos por pessoas no período (datas de Campo Grande, inclusive), com autor, associado, cobrança, valor e motivo. Filtra por usuário e tipo; paginado, do mais recente ao mais antigo.
+         * @description Relatório de revisão do administrador: cancelamentos de cobrança, mudanças de vencimento e baixas manuais do GDASH e, na inadimplência, retrocessos no quadro, exclusões da usina, acordos, retiradas de protesto/negativação e prescrições, feitos por pessoas no período (datas de Campo Grande, inclusive), com autor, associado, cobrança, valor e motivo. Filtra por usuário e tipo; paginado, do mais recente ao mais antigo.
          *
          *     **Permissão:** `auditoria:consultar-financeiro`.
          */
@@ -3354,6 +3354,182 @@ export interface paths {
         get: operations["obterRegistroHistorico"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inadimplencia/casos/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Caso com as cobranças vencidas, o histórico, as parcelas e os lembretes
+         * @description Caso de inadimplência com as cobranças vencidas, o histórico (entrada, movimentos, contatos, ações, parcelas pagas, regularização), as parcelas do acordo e os lembretes pendentes.
+         *
+         *     **Permissão:** `inadimplencia:consultar`.
+         */
+        get: operations["obterCasoInadimplencia"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inadimplencia/casos/{id}/acoes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Registra uma ação sem mover o caso; atualiza as marcas de negativação
+         * @description Registra uma ação sem mover o caso e atualiza as marcas de negativação do associado (protesto, SCPC, cobrança judicial e as retiradas). As retiradas valem também no caso regularizado e fecham a pendência de retirada quando não resta protesto nem SCPC. Acordo e prescrição só pelo movimento.
+         *
+         *     **Permissão:** `inadimplencia:tratar`.
+         */
+        post: operations["registrarAcaoInadimplencia"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inadimplencia/casos/{id}/contatos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Registra um contato; promessa de pagamento cria o lembrete
+         * @description Registra um contato (canal, tipo, resultado e observação); os avisos são registrados, não enviados. Promessa de pagamento cria o lembrete na data prometida; "pagou" encerra as promessas pendentes.
+         *
+         *     **Permissão:** `inadimplencia:tratar`.
+         */
+        post: operations["registrarContatoInadimplencia"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inadimplencia/casos/{id}/movimento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move o caso de coluna: voltar pede justificativa; coluna de ação pede a ação; Prescrito pede confirmação
+         * @description Move o caso para outra coluna com controle de versão. Voltar exige justificativa (vai para o relatório de revisão). Avançar para Protestado, Negativado, Cobrança judicial ou Em acordo exige registrar a ação; Negativado também aplica a marca Descadastrar com o motivo inadimplência; Em acordo registra as parcelas, com um lembrete por parcela. Prescrito exige confirmação e, com protesto ou negativação, abre a pendência de retirada.
+         *
+         *     **Permissão:** `inadimplencia:tratar`.
+         */
+        post: operations["moverCasoInadimplencia"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inadimplencia/casos/{id}/parcelas/{parcelaId}/pagamento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Registra que a parcela do acordo foi paga
+         * @description Registra que uma parcela do acordo foi paga; encerra o lembrete dela e o selo "acordo em atraso".
+         *
+         *     **Permissão:** `inadimplencia:tratar`.
+         */
+        post: operations["registrarPagamentoParcelaInadimplencia"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inadimplencia/casos/{id}/responsavel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Atribui ou tira o responsável pelo caso
+         * @description Atribui (ou tira) a pessoa responsável pelo caso, com controle de versão; entra no histórico do caso.
+         *
+         *     **Permissão:** `inadimplencia:tratar`.
+         */
+        post: operations["atribuirCasoInadimplencia"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inadimplencia/quadro": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Casos abertos por coluna, com totais e recortes
+         * @description Quadro de inadimplência: um cartão por associado com cobrança vencida (Em Conta e GDASH), na coluna da régua, com o total vencido, os dias desde o vencimento mais antigo (D+n, corridos), a coluna sugerida pelos dias e o selo "atrasado na régua", o último contato, o próximo lembrete e os selos de promessa e acordo em atraso. "Contatar hoje" só em dia útil, nas colunas 1 a 6, sem contato registrado no dia. Totais por coluna sobre o recorte.
+         *
+         *     **Permissão:** `inadimplencia:consultar`.
+         */
+        get: operations["obterQuadroInadimplencia"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inadimplencia/sincronizacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confere agora as entradas e as regularizações
+         * @description Confere na hora o que a sincronização periódica faz: abre o caso de quem passou a ter cobrança vencida (na coluna da marca de negativação ou na sugerida pelos dias), atualiza o vencimento de referência e regulariza quem não tem mais cobrança vencida (com a pendência de retirar protesto/negativação em 5 dias úteis). Não move caso nenhum.
+         *
+         *     **Permissão:** `inadimplencia:tratar`.
+         */
+        post: operations["sincronizarInadimplencia"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5619,8 +5795,13 @@ export interface components {
             negativacao: ("SCPC" | "PROTESTO" | "COBRANCA_JUDICIAL")[];
             /** Format: date */
             negativadoEm?: string;
-            /** @description Pediu cancelamento: o rateio precisa descadastrar */
+            /** @description Sai da usina: o rateio precisa descadastrar */
             descadastrar: boolean;
+            /**
+             * @description Por que está marcado "Descadastrar" (cancelamento ou inadimplência)
+             * @enum {string}
+             */
+            motivoDescadastrar?: "CANCELAMENTO" | "INADIMPLENCIA";
             motivoSaida?: string;
             /** Format: date */
             saidaAssinadaEm?: string;
@@ -6189,6 +6370,238 @@ export interface components {
         SituacaoInstituicaoRequest: {
             /** Format: int64 */
             versao: number;
+        };
+        SincronizacaoInadimplencia: {
+            /** Format: int32 */
+            abertos: number;
+            /** Format: int32 */
+            atualizados: number;
+            /** Format: int32 */
+            regularizados: number;
+        };
+        ResponsavelInadimplenciaRequest: {
+            /**
+             * Format: int64
+             * @description Versão do caso lida
+             */
+            versao: number;
+            /**
+             * Format: int64
+             * @description Ausente: tira o responsável
+             */
+            responsavelId?: number;
+        };
+        /** @description Um associado com cobrança vencida (caso) no quadro */
+        CartaoInadimplencia: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            associadoId: number;
+            associadoNome: string;
+            ucs: string[];
+            /** Format: int64 */
+            instituicaoId?: number;
+            instituicaoNome?: string;
+            usinas: components["schemas"]["UsinaCasoInadimplencia"][];
+            /** @enum {string} */
+            situacao: "ABERTO" | "REGULARIZADO";
+            /** @enum {string} */
+            coluna: "EM_COBRANCA" | "AVISO_PROTESTO" | "PROTESTADO" | "AVISO_NEGATIVACAO" | "NEGATIVADO" | "AVISO_JUDICIAL" | "COBRANCA_JUDICIAL" | "EM_ACORDO" | "PRESCRITO";
+            /** Format: date-time */
+            colunaDesde: string;
+            /**
+             * @description Coluna da régua pelos dias desde o vencimento mais antigo
+             * @enum {string}
+             */
+            colunaSugerida: "EM_COBRANCA" | "AVISO_PROTESTO" | "PROTESTADO" | "AVISO_NEGATIVACAO" | "NEGATIVADO" | "AVISO_JUDICIAL" | "COBRANCA_JUDICIAL" | "EM_ACORDO" | "PRESCRITO";
+            /** @description Numa coluna da régua anterior à sugerida */
+            atrasadoNaRegua: boolean;
+            /**
+             * Format: date
+             * @description Vencimento mais antigo em aberto (o D da régua)
+             */
+            vencimentoReferencia: string;
+            /**
+             * Format: int64
+             * @description Dias corridos desde o vencimento mais antigo (D+n)
+             */
+            dias: number;
+            totalVencido: number;
+            totalEmConta: number;
+            totalGdash: number;
+            /** Format: int32 */
+            quantidadeCobrancas: number;
+            responsavel?: components["schemas"]["ReferenciaUsuarioInadimplencia"];
+            /** Format: date-time */
+            ultimoContatoEm?: string;
+            /** @enum {string} */
+            ultimoContatoCanal?: "EMAIL" | "WHATSAPP" | "TELEFONE" | "CARTA_AR" | "PRESENCIAL";
+            /** Format: date */
+            proximoLembrete?: string;
+            /** @enum {string} */
+            proximoLembreteTipo?: "PROMESSA" | "PARCELA";
+            /** @description Dia útil, colunas 1 a 6 e sem contato registrado hoje */
+            contatarHoje: boolean;
+            promessaPendente: boolean;
+            promessaVencida: boolean;
+            /** @description Em acordo, com parcela vencida sem o registro "pagou" */
+            acordoEmAtraso: boolean;
+            marcas: ("SCPC" | "PROTESTO" | "COBRANCA_JUDICIAL")[];
+            /** Format: int64 */
+            versao: number;
+        };
+        CobrancaVencidaInadimplencia: {
+            /** @enum {string} */
+            origem: "EM_CONTA" | "GDASH";
+            /** Format: int64 */
+            id: number;
+            /** @description Código da cobrança do Em Conta ou id da cobrança no GDASH */
+            referencia?: string;
+            competencia?: string;
+            /** Format: date */
+            vencimento: string;
+            valor: number;
+            /** Format: int64 */
+            dias: number;
+        };
+        DetalheCasoInadimplencia: {
+            cartao: components["schemas"]["CartaoInadimplencia"];
+            cobrancas: components["schemas"]["CobrancaVencidaInadimplencia"][];
+            eventos: components["schemas"]["EventoCasoInadimplencia"][];
+            parcelas: components["schemas"]["ParcelaAcordoInadimplencia"][];
+            /** @description Lembretes pendentes (promessas e parcelas) */
+            lembretes: components["schemas"]["LembreteInadimplencia"][];
+        };
+        EventoCasoInadimplencia: {
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            tipo: "ENTRADA" | "REGULARIZADO" | "MOVIMENTO" | "CONTATO" | "ACAO" | "RESPONSAVEL" | "PARCELA_PAGA";
+            /** @enum {string} */
+            colunaDe?: "EM_COBRANCA" | "AVISO_PROTESTO" | "PROTESTADO" | "AVISO_NEGATIVACAO" | "NEGATIVADO" | "AVISO_JUDICIAL" | "COBRANCA_JUDICIAL" | "EM_ACORDO" | "PRESCRITO";
+            /** @enum {string} */
+            colunaPara?: "EM_COBRANCA" | "AVISO_PROTESTO" | "PROTESTADO" | "AVISO_NEGATIVACAO" | "NEGATIVADO" | "AVISO_JUDICIAL" | "COBRANCA_JUDICIAL" | "EM_ACORDO" | "PRESCRITO";
+            retrocesso: boolean;
+            /** @enum {string} */
+            canal?: "EMAIL" | "WHATSAPP" | "TELEFONE" | "CARTA_AR" | "PRESENCIAL";
+            /** @enum {string} */
+            tipoContato?: "COBRANCA_DIARIA" | "AVISO_PROTESTO" | "AVISO_NEGATIVACAO" | "AVISO_RESCISAO" | "AVISO_JUDICIALIZACAO";
+            /** @enum {string} */
+            resultado?: "SEM_RESPOSTA" | "PROMESSA_PAGAMENTO" | "RECUSOU" | "CONTATO_INVALIDO" | "PAGOU" | "OUTRO";
+            /** @enum {string} */
+            acao?: "PROTESTO" | "RETIRADA_PROTESTO" | "NEGATIVACAO_SCPC" | "RETIRADA_NEGATIVACAO" | "EXCLUSAO_USINA" | "RESCISAO_CONTRATO" | "AJUIZAMENTO" | "ACORDO" | "PRESCRICAO" | "OUTRO";
+            /**
+             * Format: date
+             * @description Data da ação, data prometida ou data do pagamento da parcela
+             */
+            dataReferencia?: string;
+            protocolo?: string;
+            /** @description Custo da ação, valor prometido, total do acordo ou valor da parcela paga */
+            valor?: number;
+            detalhe?: string;
+            /** @description Ausente: registrado pelo sistema */
+            autor?: components["schemas"]["ReferenciaUsuarioInadimplencia"];
+            /** Format: date-time */
+            ocorridoEm: string;
+        };
+        LembreteInadimplencia: {
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            tipo: "PROMESSA" | "PARCELA";
+            /** Format: date */
+            data: string;
+            valor?: number;
+            /** Format: int64 */
+            parcelaId?: number;
+        };
+        ParcelaAcordoInadimplencia: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            numero: number;
+            /** Format: date */
+            vencimento: string;
+            valor: number;
+            /** Format: date */
+            pagaEm?: string;
+        };
+        ReferenciaUsuarioInadimplencia: {
+            /** Format: int64 */
+            id: number;
+            nome: string;
+        };
+        UsinaCasoInadimplencia: {
+            /** Format: int64 */
+            id: number;
+            nome: string;
+        };
+        PagamentoParcelaRequest: {
+            /**
+             * Format: date
+             * @description Data do pagamento; ausente: hoje
+             */
+            data?: string;
+        };
+        /** @description Ação registrada (data obrigatória) */
+        AcaoInadimplenciaRequest: {
+            /** Format: date */
+            data: string;
+            protocolo?: string;
+            /** @description Custo (cartório, custas) */
+            custo?: number;
+            observacao?: string;
+        };
+        MovimentoInadimplenciaRequest: {
+            /**
+             * Format: int64
+             * @description Versão do caso lida
+             */
+            versao: number;
+            /** @enum {string} */
+            destino: "EM_COBRANCA" | "AVISO_PROTESTO" | "PROTESTADO" | "AVISO_NEGATIVACAO" | "NEGATIVADO" | "AVISO_JUDICIAL" | "COBRANCA_JUDICIAL" | "EM_ACORDO" | "PRESCRITO";
+            /** @description Obrigatória ao voltar uma coluna (10 a 500 caracteres) */
+            justificativa?: string;
+            /** @description Obrigatória ao avançar para Protestado, Negativado, Cobrança judicial ou Em acordo */
+            acao?: components["schemas"]["AcaoInadimplenciaRequest"];
+            /** @description Parcelas do acordo (obrigatórias ao entrar em "Em acordo") */
+            parcelas?: components["schemas"]["ParcelaAcordoRequest"][];
+            /** @description Confirmação obrigatória para mover para Prescrito */
+            confirmarPrescricao?: boolean;
+        };
+        ParcelaAcordoRequest: {
+            /** Format: date */
+            vencimento: string;
+            valor: number;
+        };
+        ContatoInadimplenciaRequest: {
+            /**
+             * Format: date-time
+             * @description Data e hora do contato; ausente: agora
+             */
+            ocorridoEm?: string;
+            /** @enum {string} */
+            canal: "EMAIL" | "WHATSAPP" | "TELEFONE" | "CARTA_AR" | "PRESENCIAL";
+            /** @enum {string} */
+            tipo: "COBRANCA_DIARIA" | "AVISO_PROTESTO" | "AVISO_NEGATIVACAO" | "AVISO_RESCISAO" | "AVISO_JUDICIALIZACAO";
+            /** @enum {string} */
+            resultado: "SEM_RESPOSTA" | "PROMESSA_PAGAMENTO" | "RECUSOU" | "CONTATO_INVALIDO" | "PAGOU" | "OUTRO";
+            /**
+             * Format: date
+             * @description Data prometida (obrigatória na promessa de pagamento)
+             */
+            promessaData?: string;
+            promessaValor?: number;
+            observacao?: string;
+        };
+        AcaoAvulsaInadimplenciaRequest: {
+            /** @enum {string} */
+            tipo: "PROTESTO" | "RETIRADA_PROTESTO" | "NEGATIVACAO_SCPC" | "RETIRADA_NEGATIVACAO" | "EXCLUSAO_USINA" | "RESCISAO_CONTRATO" | "AJUIZAMENTO" | "ACORDO" | "PRESCRICAO" | "OUTRO";
+            /** Format: date */
+            data: string;
+            protocolo?: string;
+            custo?: number;
+            observacao?: string;
         };
         ExclusaoFeriadoRequest: {
             /** Format: int64 */
@@ -7522,6 +7935,22 @@ export interface components {
             nome: string;
             ativa: boolean;
         };
+        QuadroInadimplencia: {
+            /** Format: date */
+            hoje: string;
+            /** @description Hoje é dia útil (a cobrança diária só corre em dia útil) */
+            diaUtil: boolean;
+            cartoes: components["schemas"]["CartaoInadimplencia"][];
+            totais: components["schemas"]["TotalColunaInadimplencia"][];
+        };
+        TotalColunaInadimplencia: {
+            /** @enum {string} */
+            coluna: "EM_COBRANCA" | "AVISO_PROTESTO" | "PROTESTADO" | "AVISO_NEGATIVACAO" | "NEGATIVADO" | "AVISO_JUDICIAL" | "COBRANCA_JUDICIAL" | "EM_ACORDO" | "PRESCRITO";
+            rotulo: string;
+            /** Format: int64 */
+            quantidade: number;
+            valor: number;
+        };
         /** @description Valores nulos: vazio ou não exibido (dado pessoal) */
         AlteracaoHistorico: {
             campo: string;
@@ -7853,7 +8282,7 @@ export interface components {
         };
         RegistroRevisaoFinanceira: {
             /** @enum {string} */
-            tipo: "CANCELAMENTO_COBRANCA" | "VENCIMENTO_ALTERADO" | "BAIXA_MANUAL_GDASH";
+            tipo: "CANCELAMENTO_COBRANCA" | "VENCIMENTO_ALTERADO" | "BAIXA_MANUAL_GDASH" | "RETROCESSO_INADIMPLENCIA" | "EXCLUSAO_USINA" | "ACORDO_INADIMPLENCIA" | "RETIRADA_PROTESTO_NEGATIVACAO" | "PRESCRICAO";
             /** Format: date-time */
             ocorridoEm: string;
             autor: components["schemas"]["AutorRevisaoFinanceira"];
@@ -8219,6 +8648,11 @@ export interface components {
             /** @description Tem marca de negativação */
             negativado: boolean;
             descadastrar: boolean;
+            /**
+             * @description Por que está marcado "Descadastrar" (cancelamento ou inadimplência)
+             * @enum {string}
+             */
+            motivoDescadastrar?: "CANCELAMENTO" | "INADIMPLENCIA";
             /** @description Importado do GDASH */
             gdash: boolean;
         };
@@ -8325,6 +8759,8 @@ export interface operations {
                 tagId?: number;
                 negativado?: boolean;
                 gdash?: boolean;
+                /** @description Só os marcados "Descadastrar" pelo motivo (cancelamento ou inadimplência) */
+                descadastrar?: "CANCELAMENTO" | "INADIMPLENCIA";
             };
             header?: never;
             path?: never;
@@ -13740,7 +14176,7 @@ export interface operations {
                 de: string;
                 ate: string;
                 usuarioId?: number;
-                tipo?: ("CANCELAMENTO_COBRANCA" | "VENCIMENTO_ALTERADO" | "BAIXA_MANUAL_GDASH")[];
+                tipo?: ("CANCELAMENTO_COBRANCA" | "VENCIMENTO_ALTERADO" | "BAIXA_MANUAL_GDASH" | "RETROCESSO_INADIMPLENCIA" | "EXCLUSAO_USINA" | "ACORDO_INADIMPLENCIA" | "RETIRADA_PROTESTO_NEGATIVACAO" | "PRESCRICAO")[];
                 pagina?: number;
                 tamanho?: number;
             };
@@ -13794,7 +14230,7 @@ export interface operations {
                 de: string;
                 ate: string;
                 usuarioId?: number;
-                tipo?: ("CANCELAMENTO_COBRANCA" | "VENCIMENTO_ALTERADO" | "BAIXA_MANUAL_GDASH")[];
+                tipo?: ("CANCELAMENTO_COBRANCA" | "VENCIMENTO_ALTERADO" | "BAIXA_MANUAL_GDASH" | "RETROCESSO_INADIMPLENCIA" | "EXCLUSAO_USINA" | "ACORDO_INADIMPLENCIA" | "RETIRADA_PROTESTO_NEGATIVACAO" | "PRESCRICAO")[];
             };
             header?: never;
             path?: never;
@@ -18161,6 +18597,475 @@ export interface operations {
             };
             /** @description REGISTRO_NAO_ENCONTRADO */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    obterCasoInadimplencia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetalheCasoInadimplencia"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    registrarAcaoInadimplencia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcaoAvulsaInadimplenciaRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetalheCasoInadimplencia"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    registrarContatoInadimplencia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContatoInadimplenciaRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetalheCasoInadimplencia"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    moverCasoInadimplencia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MovimentoInadimplenciaRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetalheCasoInadimplencia"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    registrarPagamentoParcelaInadimplencia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                parcelaId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PagamentoParcelaRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetalheCasoInadimplencia"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    atribuirCasoInadimplencia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResponsavelInadimplenciaRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetalheCasoInadimplencia"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    obterQuadroInadimplencia: {
+        parameters: {
+            query?: {
+                busca?: string;
+                instituicaoId?: number;
+                usinaId?: number;
+                responsavelId?: number;
+                semResponsavel?: boolean;
+                diasMinimo?: number;
+                diasMaximo?: number;
+                valorMinimo?: number;
+                valorMaximo?: number;
+                contatarHoje?: boolean;
+                promessaVencida?: boolean;
+                atrasadosNaRegua?: boolean;
+                acordoEmAtraso?: boolean;
+                origem?: "EM_CONTA" | "GDASH";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuadroInadimplencia"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    sincronizarInadimplencia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SincronizacaoInadimplencia"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

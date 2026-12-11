@@ -56,6 +56,10 @@
       "description": "Funil de vendas: oportunidades, etapas, resultado e visão geral"
     },
     {
+      "name": "Inadimplência",
+      "description": "Quadro de acompanhamento de inadimplência e a régua de cobrança"
+    },
+    {
       "name": "Integração Devex",
       "description": "Eventos recebidos da Solução 360"
     },
@@ -224,6 +228,19 @@
             "required": false,
             "schema": {
               "type": "boolean"
+            }
+          },
+          {
+            "name": "descadastrar",
+            "in": "query",
+            "description": "Só os marcados \"Descadastrar\" pelo motivo (cancelamento ou inadimplência)",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "CANCELAMENTO",
+                "INADIMPLENCIA"
+              ]
             }
           }
         ],
@@ -8550,7 +8567,7 @@
           "Revisão financeira"
         ],
         "summary": "Cancelamentos, mudanças de vencimento e baixas manuais do GDASH no período, por usuário",
-        "description": "Relatório de revisão do administrador: cancelamentos de cobrança, mudanças de vencimento e baixas manuais do GDASH feitos por pessoas no período (datas de Campo Grande, inclusive), com autor, associado, cobrança, valor e motivo. Filtra por usuário e tipo; paginado, do mais recente ao mais antigo.\n\n**Permissão:** `auditoria:consultar-financeiro`.",
+        "description": "Relatório de revisão do administrador: cancelamentos de cobrança, mudanças de vencimento e baixas manuais do GDASH e, na inadimplência, retrocessos no quadro, exclusões da usina, acordos, retiradas de protesto/negativação e prescrições, feitos por pessoas no período (datas de Campo Grande, inclusive), com autor, associado, cobrança, valor e motivo. Filtra por usuário e tipo; paginado, do mais recente ao mais antigo.\n\n**Permissão:** `auditoria:consultar-financeiro`.",
         "operationId": "listarRevisaoFinanceira",
         "parameters": [
           {
@@ -8591,7 +8608,12 @@
                 "enum": [
                   "CANCELAMENTO_COBRANCA",
                   "VENCIMENTO_ALTERADO",
-                  "BAIXA_MANUAL_GDASH"
+                  "BAIXA_MANUAL_GDASH",
+                  "RETROCESSO_INADIMPLENCIA",
+                  "EXCLUSAO_USINA",
+                  "ACORDO_INADIMPLENCIA",
+                  "RETIRADA_PROTESTO_NEGATIVACAO",
+                  "PRESCRICAO"
                 ]
               }
             }
@@ -8721,7 +8743,12 @@
                 "enum": [
                   "CANCELAMENTO_COBRANCA",
                   "VENCIMENTO_ALTERADO",
-                  "BAIXA_MANUAL_GDASH"
+                  "BAIXA_MANUAL_GDASH",
+                  "RETROCESSO_INADIMPLENCIA",
+                  "EXCLUSAO_USINA",
+                  "ACORDO_INADIMPLENCIA",
+                  "RETIRADA_PROTESTO_NEGATIVACAO",
+                  "PRESCRICAO"
                 ]
               }
             }
@@ -15636,6 +15663,804 @@
         "x-acesso": "PERMISSAO",
         "x-permissao": [
           "associados:consultar-historico"
+        ]
+      }
+    },
+    "/api/v1/inadimplencia/casos/{id}": {
+      "get": {
+        "tags": [
+          "Inadimplência"
+        ],
+        "summary": "Caso com as cobranças vencidas, o histórico, as parcelas e os lembretes",
+        "description": "Caso de inadimplência com as cobranças vencidas, o histórico (entrada, movimentos, contatos, ações, parcelas pagas, regularização), as parcelas do acordo e os lembretes pendentes.\n\n**Permissão:** `inadimplencia:consultar`.",
+        "operationId": "obterCasoInadimplencia",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetalheCasoInadimplencia"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO: sem a permissão exigida",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso do caminho inexistente (o `codigo` diz qual)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessaoCookie": []
+          }
+        ],
+        "x-acesso": "PERMISSAO",
+        "x-permissao": [
+          "inadimplencia:consultar"
+        ]
+      }
+    },
+    "/api/v1/inadimplencia/casos/{id}/acoes": {
+      "post": {
+        "tags": [
+          "Inadimplência"
+        ],
+        "summary": "Registra uma ação sem mover o caso; atualiza as marcas de negativação",
+        "description": "Registra uma ação sem mover o caso e atualiza as marcas de negativação do associado (protesto, SCPC, cobrança judicial e as retiradas). As retiradas valem também no caso regularizado e fecham a pendência de retirada quando não resta protesto nem SCPC. Acordo e prescrição só pelo movimento.\n\n**Permissão:** `inadimplencia:tratar`.",
+        "operationId": "registrarAcaoInadimplencia",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcaoAvulsaInadimplenciaRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetalheCasoInadimplencia"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso do caminho inexistente (o `codigo` diz qual)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessaoCookie": [],
+            "csrf": []
+          }
+        ],
+        "x-acesso": "PERMISSAO",
+        "x-permissao": [
+          "inadimplencia:tratar"
+        ]
+      }
+    },
+    "/api/v1/inadimplencia/casos/{id}/contatos": {
+      "post": {
+        "tags": [
+          "Inadimplência"
+        ],
+        "summary": "Registra um contato; promessa de pagamento cria o lembrete",
+        "description": "Registra um contato (canal, tipo, resultado e observação); os avisos são registrados, não enviados. Promessa de pagamento cria o lembrete na data prometida; \"pagou\" encerra as promessas pendentes.\n\n**Permissão:** `inadimplencia:tratar`.",
+        "operationId": "registrarContatoInadimplencia",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContatoInadimplenciaRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetalheCasoInadimplencia"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso do caminho inexistente (o `codigo` diz qual)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessaoCookie": [],
+            "csrf": []
+          }
+        ],
+        "x-acesso": "PERMISSAO",
+        "x-permissao": [
+          "inadimplencia:tratar"
+        ]
+      }
+    },
+    "/api/v1/inadimplencia/casos/{id}/movimento": {
+      "post": {
+        "tags": [
+          "Inadimplência"
+        ],
+        "summary": "Move o caso de coluna: voltar pede justificativa; coluna de ação pede a ação; Prescrito pede confirmação",
+        "description": "Move o caso para outra coluna com controle de versão. Voltar exige justificativa (vai para o relatório de revisão). Avançar para Protestado, Negativado, Cobrança judicial ou Em acordo exige registrar a ação; Negativado também aplica a marca Descadastrar com o motivo inadimplência; Em acordo registra as parcelas, com um lembrete por parcela. Prescrito exige confirmação e, com protesto ou negativação, abre a pendência de retirada.\n\n**Permissão:** `inadimplencia:tratar`.",
+        "operationId": "moverCasoInadimplencia",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MovimentoInadimplenciaRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetalheCasoInadimplencia"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso do caminho inexistente (o `codigo` diz qual)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessaoCookie": [],
+            "csrf": []
+          }
+        ],
+        "x-acesso": "PERMISSAO",
+        "x-permissao": [
+          "inadimplencia:tratar"
+        ]
+      }
+    },
+    "/api/v1/inadimplencia/casos/{id}/parcelas/{parcelaId}/pagamento": {
+      "post": {
+        "tags": [
+          "Inadimplência"
+        ],
+        "summary": "Registra que a parcela do acordo foi paga",
+        "description": "Registra que uma parcela do acordo foi paga; encerra o lembrete dela e o selo \"acordo em atraso\".\n\n**Permissão:** `inadimplencia:tratar`.",
+        "operationId": "registrarPagamentoParcelaInadimplencia",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "parcelaId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PagamentoParcelaRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetalheCasoInadimplencia"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso do caminho inexistente (o `codigo` diz qual)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessaoCookie": [],
+            "csrf": []
+          }
+        ],
+        "x-acesso": "PERMISSAO",
+        "x-permissao": [
+          "inadimplencia:tratar"
+        ]
+      }
+    },
+    "/api/v1/inadimplencia/casos/{id}/responsavel": {
+      "post": {
+        "tags": [
+          "Inadimplência"
+        ],
+        "summary": "Atribui ou tira o responsável pelo caso",
+        "description": "Atribui (ou tira) a pessoa responsável pelo caso, com controle de versão; entra no histórico do caso.\n\n**Permissão:** `inadimplencia:tratar`.",
+        "operationId": "atribuirCasoInadimplencia",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResponsavelInadimplenciaRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetalheCasoInadimplencia"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso do caminho inexistente (o `codigo` diz qual)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessaoCookie": [],
+            "csrf": []
+          }
+        ],
+        "x-acesso": "PERMISSAO",
+        "x-permissao": [
+          "inadimplencia:tratar"
+        ]
+      }
+    },
+    "/api/v1/inadimplencia/quadro": {
+      "get": {
+        "tags": [
+          "Inadimplência"
+        ],
+        "summary": "Casos abertos por coluna, com totais e recortes",
+        "description": "Quadro de inadimplência: um cartão por associado com cobrança vencida (Em Conta e GDASH), na coluna da régua, com o total vencido, os dias desde o vencimento mais antigo (D+n, corridos), a coluna sugerida pelos dias e o selo \"atrasado na régua\", o último contato, o próximo lembrete e os selos de promessa e acordo em atraso. \"Contatar hoje\" só em dia útil, nas colunas 1 a 6, sem contato registrado no dia. Totais por coluna sobre o recorte.\n\n**Permissão:** `inadimplencia:consultar`.",
+        "operationId": "obterQuadroInadimplencia",
+        "parameters": [
+          {
+            "name": "busca",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "minLength": 0
+            }
+          },
+          {
+            "name": "instituicaoId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "usinaId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "responsavelId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "semResponsavel",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "diasMinimo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "diasMaximo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "valorMinimo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "valorMaximo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "contatarHoje",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "promessaVencida",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "atrasadosNaRegua",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "acordoEmAtraso",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "origem",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "EM_CONTA",
+                "GDASH"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuadroInadimplencia"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO: sem a permissão exigida",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessaoCookie": []
+          }
+        ],
+        "x-acesso": "PERMISSAO",
+        "x-permissao": [
+          "inadimplencia:consultar"
+        ]
+      }
+    },
+    "/api/v1/inadimplencia/sincronizacao": {
+      "post": {
+        "tags": [
+          "Inadimplência"
+        ],
+        "summary": "Confere agora as entradas e as regularizações",
+        "description": "Confere na hora o que a sincronização periódica faz: abre o caso de quem passou a ter cobrança vencida (na coluna da marca de negativação ou na sugerida pelos dias), atualiza o vencimento de referência e regulariza quem não tem mais cobrança vencida (com a pendência de retirar protesto/negativação em 5 dias úteis). Não move caso nenhum.\n\n**Permissão:** `inadimplencia:tratar`.",
+        "operationId": "sincronizarInadimplencia",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SincronizacaoInadimplencia"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessaoCookie": [],
+            "csrf": []
+          }
+        ],
+        "x-acesso": "PERMISSAO",
+        "x-permissao": [
+          "inadimplencia:tratar"
         ]
       }
     },
@@ -24688,7 +25513,15 @@
           },
           "descadastrar": {
             "type": "boolean",
-            "description": "Pediu cancelamento: o rateio precisa descadastrar"
+            "description": "Sai da usina: o rateio precisa descadastrar"
+          },
+          "motivoDescadastrar": {
+            "type": "string",
+            "description": "Por que está marcado \"Descadastrar\" (cancelamento ou inadimplência)",
+            "enum": [
+              "CANCELAMENTO",
+              "INADIMPLENCIA"
+            ]
           },
           "motivoSaida": {
             "type": "string"
@@ -26392,6 +27225,736 @@
         },
         "required": [
           "versao"
+        ]
+      },
+      "SincronizacaoInadimplencia": {
+        "type": "object",
+        "properties": {
+          "abertos": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "atualizados": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "regularizados": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "required": [
+          "abertos",
+          "atualizados",
+          "regularizados"
+        ]
+      },
+      "ResponsavelInadimplenciaRequest": {
+        "type": "object",
+        "properties": {
+          "versao": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Versão do caso lida"
+          },
+          "responsavelId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Ausente: tira o responsável"
+          }
+        },
+        "required": [
+          "versao"
+        ]
+      },
+      "CartaoInadimplencia": {
+        "type": "object",
+        "description": "Um associado com cobrança vencida (caso) no quadro",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "associadoId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "associadoNome": {
+            "type": "string"
+          },
+          "ucs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "instituicaoId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "instituicaoNome": {
+            "type": "string"
+          },
+          "usinas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UsinaCasoInadimplencia"
+            }
+          },
+          "situacao": {
+            "type": "string",
+            "enum": [
+              "ABERTO",
+              "REGULARIZADO"
+            ]
+          },
+          "coluna": {
+            "type": "string",
+            "enum": [
+              "EM_COBRANCA",
+              "AVISO_PROTESTO",
+              "PROTESTADO",
+              "AVISO_NEGATIVACAO",
+              "NEGATIVADO",
+              "AVISO_JUDICIAL",
+              "COBRANCA_JUDICIAL",
+              "EM_ACORDO",
+              "PRESCRITO"
+            ]
+          },
+          "colunaDesde": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "colunaSugerida": {
+            "type": "string",
+            "description": "Coluna da régua pelos dias desde o vencimento mais antigo",
+            "enum": [
+              "EM_COBRANCA",
+              "AVISO_PROTESTO",
+              "PROTESTADO",
+              "AVISO_NEGATIVACAO",
+              "NEGATIVADO",
+              "AVISO_JUDICIAL",
+              "COBRANCA_JUDICIAL",
+              "EM_ACORDO",
+              "PRESCRITO"
+            ]
+          },
+          "atrasadoNaRegua": {
+            "type": "boolean",
+            "description": "Numa coluna da régua anterior à sugerida"
+          },
+          "vencimentoReferencia": {
+            "type": "string",
+            "format": "date",
+            "description": "Vencimento mais antigo em aberto (o D da régua)"
+          },
+          "dias": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Dias corridos desde o vencimento mais antigo (D+n)"
+          },
+          "totalVencido": {
+            "type": "number"
+          },
+          "totalEmConta": {
+            "type": "number"
+          },
+          "totalGdash": {
+            "type": "number"
+          },
+          "quantidadeCobrancas": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "responsavel": {
+            "$ref": "#/components/schemas/ReferenciaUsuarioInadimplencia"
+          },
+          "ultimoContatoEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ultimoContatoCanal": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "WHATSAPP",
+              "TELEFONE",
+              "CARTA_AR",
+              "PRESENCIAL"
+            ]
+          },
+          "proximoLembrete": {
+            "type": "string",
+            "format": "date"
+          },
+          "proximoLembreteTipo": {
+            "type": "string",
+            "enum": [
+              "PROMESSA",
+              "PARCELA"
+            ]
+          },
+          "contatarHoje": {
+            "type": "boolean",
+            "description": "Dia útil, colunas 1 a 6 e sem contato registrado hoje"
+          },
+          "promessaPendente": {
+            "type": "boolean"
+          },
+          "promessaVencida": {
+            "type": "boolean"
+          },
+          "acordoEmAtraso": {
+            "type": "boolean",
+            "description": "Em acordo, com parcela vencida sem o registro \"pagou\""
+          },
+          "marcas": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "SCPC",
+                "PROTESTO",
+                "COBRANCA_JUDICIAL"
+              ]
+            }
+          },
+          "versao": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "acordoEmAtraso",
+          "associadoId",
+          "associadoNome",
+          "atrasadoNaRegua",
+          "coluna",
+          "colunaDesde",
+          "colunaSugerida",
+          "contatarHoje",
+          "dias",
+          "id",
+          "marcas",
+          "promessaPendente",
+          "promessaVencida",
+          "quantidadeCobrancas",
+          "situacao",
+          "totalEmConta",
+          "totalGdash",
+          "totalVencido",
+          "ucs",
+          "usinas",
+          "vencimentoReferencia",
+          "versao"
+        ]
+      },
+      "CobrancaVencidaInadimplencia": {
+        "type": "object",
+        "properties": {
+          "origem": {
+            "type": "string",
+            "enum": [
+              "EM_CONTA",
+              "GDASH"
+            ]
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "referencia": {
+            "type": "string",
+            "description": "Código da cobrança do Em Conta ou id da cobrança no GDASH"
+          },
+          "competencia": {
+            "type": "string"
+          },
+          "vencimento": {
+            "type": "string",
+            "format": "date"
+          },
+          "valor": {
+            "type": "number"
+          },
+          "dias": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "dias",
+          "id",
+          "origem",
+          "valor",
+          "vencimento"
+        ]
+      },
+      "DetalheCasoInadimplencia": {
+        "type": "object",
+        "properties": {
+          "cartao": {
+            "$ref": "#/components/schemas/CartaoInadimplencia"
+          },
+          "cobrancas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CobrancaVencidaInadimplencia"
+            }
+          },
+          "eventos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EventoCasoInadimplencia"
+            }
+          },
+          "parcelas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ParcelaAcordoInadimplencia"
+            }
+          },
+          "lembretes": {
+            "type": "array",
+            "description": "Lembretes pendentes (promessas e parcelas)",
+            "items": {
+              "$ref": "#/components/schemas/LembreteInadimplencia"
+            }
+          }
+        },
+        "required": [
+          "cartao",
+          "cobrancas",
+          "eventos",
+          "lembretes",
+          "parcelas"
+        ]
+      },
+      "EventoCasoInadimplencia": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "ENTRADA",
+              "REGULARIZADO",
+              "MOVIMENTO",
+              "CONTATO",
+              "ACAO",
+              "RESPONSAVEL",
+              "PARCELA_PAGA"
+            ]
+          },
+          "colunaDe": {
+            "type": "string",
+            "enum": [
+              "EM_COBRANCA",
+              "AVISO_PROTESTO",
+              "PROTESTADO",
+              "AVISO_NEGATIVACAO",
+              "NEGATIVADO",
+              "AVISO_JUDICIAL",
+              "COBRANCA_JUDICIAL",
+              "EM_ACORDO",
+              "PRESCRITO"
+            ]
+          },
+          "colunaPara": {
+            "type": "string",
+            "enum": [
+              "EM_COBRANCA",
+              "AVISO_PROTESTO",
+              "PROTESTADO",
+              "AVISO_NEGATIVACAO",
+              "NEGATIVADO",
+              "AVISO_JUDICIAL",
+              "COBRANCA_JUDICIAL",
+              "EM_ACORDO",
+              "PRESCRITO"
+            ]
+          },
+          "retrocesso": {
+            "type": "boolean"
+          },
+          "canal": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "WHATSAPP",
+              "TELEFONE",
+              "CARTA_AR",
+              "PRESENCIAL"
+            ]
+          },
+          "tipoContato": {
+            "type": "string",
+            "enum": [
+              "COBRANCA_DIARIA",
+              "AVISO_PROTESTO",
+              "AVISO_NEGATIVACAO",
+              "AVISO_RESCISAO",
+              "AVISO_JUDICIALIZACAO"
+            ]
+          },
+          "resultado": {
+            "type": "string",
+            "enum": [
+              "SEM_RESPOSTA",
+              "PROMESSA_PAGAMENTO",
+              "RECUSOU",
+              "CONTATO_INVALIDO",
+              "PAGOU",
+              "OUTRO"
+            ]
+          },
+          "acao": {
+            "type": "string",
+            "enum": [
+              "PROTESTO",
+              "RETIRADA_PROTESTO",
+              "NEGATIVACAO_SCPC",
+              "RETIRADA_NEGATIVACAO",
+              "EXCLUSAO_USINA",
+              "RESCISAO_CONTRATO",
+              "AJUIZAMENTO",
+              "ACORDO",
+              "PRESCRICAO",
+              "OUTRO"
+            ]
+          },
+          "dataReferencia": {
+            "type": "string",
+            "format": "date",
+            "description": "Data da ação, data prometida ou data do pagamento da parcela"
+          },
+          "protocolo": {
+            "type": "string"
+          },
+          "valor": {
+            "type": "number",
+            "description": "Custo da ação, valor prometido, total do acordo ou valor da parcela paga"
+          },
+          "detalhe": {
+            "type": "string"
+          },
+          "autor": {
+            "$ref": "#/components/schemas/ReferenciaUsuarioInadimplencia",
+            "description": "Ausente: registrado pelo sistema"
+          },
+          "ocorridoEm": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "ocorridoEm",
+          "retrocesso",
+          "tipo"
+        ]
+      },
+      "LembreteInadimplencia": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "PROMESSA",
+              "PARCELA"
+            ]
+          },
+          "data": {
+            "type": "string",
+            "format": "date"
+          },
+          "valor": {
+            "type": "number"
+          },
+          "parcelaId": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "data",
+          "id",
+          "tipo"
+        ]
+      },
+      "ParcelaAcordoInadimplencia": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "numero": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "vencimento": {
+            "type": "string",
+            "format": "date"
+          },
+          "valor": {
+            "type": "number"
+          },
+          "pagaEm": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": [
+          "id",
+          "numero",
+          "valor",
+          "vencimento"
+        ]
+      },
+      "ReferenciaUsuarioInadimplencia": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nome": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "nome"
+        ]
+      },
+      "UsinaCasoInadimplencia": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nome": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "nome"
+        ]
+      },
+      "PagamentoParcelaRequest": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "string",
+            "format": "date",
+            "description": "Data do pagamento; ausente: hoje"
+          }
+        }
+      },
+      "AcaoInadimplenciaRequest": {
+        "type": "object",
+        "description": "Ação registrada (data obrigatória)",
+        "properties": {
+          "data": {
+            "type": "string",
+            "format": "date"
+          },
+          "protocolo": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 0
+          },
+          "custo": {
+            "type": "number",
+            "description": "Custo (cartório, custas)"
+          },
+          "observacao": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "MovimentoInadimplenciaRequest": {
+        "type": "object",
+        "properties": {
+          "versao": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Versão do caso lida"
+          },
+          "destino": {
+            "type": "string",
+            "enum": [
+              "EM_COBRANCA",
+              "AVISO_PROTESTO",
+              "PROTESTADO",
+              "AVISO_NEGATIVACAO",
+              "NEGATIVADO",
+              "AVISO_JUDICIAL",
+              "COBRANCA_JUDICIAL",
+              "EM_ACORDO",
+              "PRESCRITO"
+            ]
+          },
+          "justificativa": {
+            "type": "string",
+            "description": "Obrigatória ao voltar uma coluna (10 a 500 caracteres)",
+            "maxLength": 500,
+            "minLength": 0
+          },
+          "acao": {
+            "$ref": "#/components/schemas/AcaoInadimplenciaRequest",
+            "description": "Obrigatória ao avançar para Protestado, Negativado, Cobrança judicial ou Em acordo"
+          },
+          "parcelas": {
+            "type": "array",
+            "description": "Parcelas do acordo (obrigatórias ao entrar em \"Em acordo\")",
+            "items": {
+              "$ref": "#/components/schemas/ParcelaAcordoRequest"
+            },
+            "maxItems": 60,
+            "minItems": 0
+          },
+          "confirmarPrescricao": {
+            "type": "boolean",
+            "description": "Confirmação obrigatória para mover para Prescrito"
+          }
+        },
+        "required": [
+          "destino",
+          "versao"
+        ]
+      },
+      "ParcelaAcordoRequest": {
+        "type": "object",
+        "properties": {
+          "vencimento": {
+            "type": "string",
+            "format": "date"
+          },
+          "valor": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "valor",
+          "vencimento"
+        ]
+      },
+      "ContatoInadimplenciaRequest": {
+        "type": "object",
+        "properties": {
+          "ocorridoEm": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Data e hora do contato; ausente: agora"
+          },
+          "canal": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "WHATSAPP",
+              "TELEFONE",
+              "CARTA_AR",
+              "PRESENCIAL"
+            ]
+          },
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "COBRANCA_DIARIA",
+              "AVISO_PROTESTO",
+              "AVISO_NEGATIVACAO",
+              "AVISO_RESCISAO",
+              "AVISO_JUDICIALIZACAO"
+            ]
+          },
+          "resultado": {
+            "type": "string",
+            "enum": [
+              "SEM_RESPOSTA",
+              "PROMESSA_PAGAMENTO",
+              "RECUSOU",
+              "CONTATO_INVALIDO",
+              "PAGOU",
+              "OUTRO"
+            ]
+          },
+          "promessaData": {
+            "type": "string",
+            "format": "date",
+            "description": "Data prometida (obrigatória na promessa de pagamento)"
+          },
+          "promessaValor": {
+            "type": "number"
+          },
+          "observacao": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "canal",
+          "resultado",
+          "tipo"
+        ]
+      },
+      "AcaoAvulsaInadimplenciaRequest": {
+        "type": "object",
+        "properties": {
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "PROTESTO",
+              "RETIRADA_PROTESTO",
+              "NEGATIVACAO_SCPC",
+              "RETIRADA_NEGATIVACAO",
+              "EXCLUSAO_USINA",
+              "RESCISAO_CONTRATO",
+              "AJUIZAMENTO",
+              "ACORDO",
+              "PRESCRICAO",
+              "OUTRO"
+            ]
+          },
+          "data": {
+            "type": "string",
+            "format": "date"
+          },
+          "protocolo": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 0
+          },
+          "custo": {
+            "type": "number"
+          },
+          "observacao": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "data",
+          "tipo"
         ]
       },
       "ExclusaoFeriadoRequest": {
@@ -30387,6 +31950,72 @@
           "nome"
         ]
       },
+      "QuadroInadimplencia": {
+        "type": "object",
+        "properties": {
+          "hoje": {
+            "type": "string",
+            "format": "date"
+          },
+          "diaUtil": {
+            "type": "boolean",
+            "description": "Hoje é dia útil (a cobrança diária só corre em dia útil)"
+          },
+          "cartoes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CartaoInadimplencia"
+            }
+          },
+          "totais": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TotalColunaInadimplencia"
+            }
+          }
+        },
+        "required": [
+          "cartoes",
+          "diaUtil",
+          "hoje",
+          "totais"
+        ]
+      },
+      "TotalColunaInadimplencia": {
+        "type": "object",
+        "properties": {
+          "coluna": {
+            "type": "string",
+            "enum": [
+              "EM_COBRANCA",
+              "AVISO_PROTESTO",
+              "PROTESTADO",
+              "AVISO_NEGATIVACAO",
+              "NEGATIVADO",
+              "AVISO_JUDICIAL",
+              "COBRANCA_JUDICIAL",
+              "EM_ACORDO",
+              "PRESCRITO"
+            ]
+          },
+          "rotulo": {
+            "type": "string"
+          },
+          "quantidade": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "valor": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "coluna",
+          "quantidade",
+          "rotulo",
+          "valor"
+        ]
+      },
       "AlteracaoHistorico": {
         "type": "object",
         "description": "Valores nulos: vazio ou não exibido (dado pessoal)",
@@ -31411,7 +33040,12 @@
             "enum": [
               "CANCELAMENTO_COBRANCA",
               "VENCIMENTO_ALTERADO",
-              "BAIXA_MANUAL_GDASH"
+              "BAIXA_MANUAL_GDASH",
+              "RETROCESSO_INADIMPLENCIA",
+              "EXCLUSAO_USINA",
+              "ACORDO_INADIMPLENCIA",
+              "RETIRADA_PROTESTO_NEGATIVACAO",
+              "PRESCRICAO"
             ]
           },
           "ocorridoEm": {
@@ -32409,6 +34043,14 @@
           },
           "descadastrar": {
             "type": "boolean"
+          },
+          "motivoDescadastrar": {
+            "type": "string",
+            "description": "Por que está marcado \"Descadastrar\" (cancelamento ou inadimplência)",
+            "enum": [
+              "CANCELAMENTO",
+              "INADIMPLENCIA"
+            ]
           },
           "gdash": {
             "type": "boolean",

@@ -13,6 +13,11 @@ export const ROTULO_TIPO_REVISAO: Record<TipoRevisao, string> = {
   CANCELAMENTO_COBRANCA: 'Cancelamento de cobrança',
   VENCIMENTO_ALTERADO: 'Mudança de vencimento',
   BAIXA_MANUAL_GDASH: 'Baixa manual do GDASH',
+  RETROCESSO_INADIMPLENCIA: 'Retrocesso no quadro de inadimplência',
+  EXCLUSAO_USINA: 'Exclusão da usina por inadimplência',
+  ACORDO_INADIMPLENCIA: 'Acordo de inadimplência',
+  RETIRADA_PROTESTO_NEGATIVACAO: 'Retirada de protesto/negativação',
+  PRESCRICAO: 'Prescrição',
 }
 
 export interface FiltroRevisao {
