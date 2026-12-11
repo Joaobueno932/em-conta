@@ -161,3 +161,13 @@ demais modelos (ou sem modelo), uma usina por vez. Decisões de implementação:
 | Troca de modelo | Sair da locação com alguma UC em mais de uma usina vigente é recusado (`UC_COM_VARIAS_USINAS`): encerrar antes os vínculos a mais. | `ModeloComercialAssociado.exigirUmaUsinaPorUc` |
 | Importador | "Número do Cliente" válido é só dígitos com `. - /` e espaço; números com letras (ex.: `12A34`) também vão para o relatório, sem adivinhar. | `Normalizacao.formatoUc` |
 | Importador | A célula "Usina" é separada por `,` `;` `/` `+` e " e " (as mesmas regras do CSV de conferência das 49 usinas). | `Normalizacao.usinas` |
+
+## 11/12/2026 — Feriados e dias úteis (etapa 1 do quadro de inadimplência)
+
+| Tema | Decisão | Onde |
+|---|---|---|
+| Acesso | A tabela de feriados usa as permissões que já existem em Configurações: `configuracoes:consultar` para ver e `configuracoes:editar` para incluir, alterar e excluir (hoje só o Administrador). Nenhuma permissão nova. | `SecurityConfiguration` |
+| Carga de 2027 | Só os feriados confirmados: nacionais de lei, Criação do Estado de MS (11/10) e aniversário de Campo Grande (26/08). Carnaval e Corpus Christi dependem de decreto (ponto facultativo) e ficam para o administrador incluir pela tela. | `V46__feriados.sql` |
+| Abrangência | As três abrangências (nacional, MS, Campo Grande) contam igualmente como dia não útil: o calendário é o da empresa, em Campo Grande. | `CalendarioDiasUteis` |
+| Data ausente | Data sem feriado cadastrado conta como dia útil (inclusive anos ainda não carregados). | `CalendarioDiasUteis` |
+| Justificativa | Incluir, alterar e excluir feriado pedem justificativa de 10 a 500 caracteres, como os parâmetros. | `Feriados` |

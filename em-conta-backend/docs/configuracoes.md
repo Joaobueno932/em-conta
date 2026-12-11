@@ -12,6 +12,10 @@ Módulo `configuracoes`: dados da empresa, parâmetros do sistema (US-POR-05) e 
 | `GET /api/v1/parametros` | `configuracoes:consultar` | parâmetros do catálogo com o valor vigente |
 | `PUT /api/v1/parametros/{chave}` | `configuracoes:editar` | altera o valor; exige `versao` e justificativa (10 a 500 caracteres) |
 | `GET /api/v1/parametros/{chave}/historico` | `configuracoes:consultar` | alterações do parâmetro, da mais recente |
+| `GET /api/v1/feriados?ano=` | `configuracoes:consultar` | feriados vigentes do ano |
+| `POST /api/v1/feriados` | `configuracoes:editar` | inclui; justificativa (10 a 500 caracteres); 409 `FERIADO_JA_CADASTRADO` |
+| `PUT /api/v1/feriados/{id}` | `configuracoes:editar` | altera data, nome ou abrangência; exige `versao` e justificativa |
+| `POST /api/v1/feriados/{id}/exclusao` | `configuracoes:editar` | exclui (só marca a linha); exige `versao` e justificativa |
 | `GET /api/v1/auditoria` | `auditoria:consultar` | auditoria unificada, somente leitura; filtros `tipo`, `area`, `autorId`, `desde`, `ate` (`[desde, ate)`), paginada |
 | `GET`/`PATCH /api/v1/usuarios/eu` | sessão válida | dados da própria conta; `PATCH` altera só o telefone |
 | `PUT`/`GET`/`DELETE /api/v1/usuarios/eu/foto` | sessão válida | foto JPG ou PNG até 2 MB, no armazenamento de objetos |
@@ -34,6 +38,21 @@ guarda só o valor vigente (`parametro_sistema`). Os valores iniciais vêm da Es
 Parâmetro sem valor aparece como pendente e a tela pede que o administrador o preencha; depois de preenchido,
 não volta a vazio. `ParametrosSistema.valor(...)` devolve vazio enquanto isso: quem usar o parâmetro não deve
 supor um padrão. Nenhum módulo usa os parâmetros ainda (contratos, cobrança e rateio não existem).
+
+## Feriados e dias úteis
+
+Tela Configurações › Feriados. Dia útil é de segunda a sexta, fora os feriados vigentes da tabela `feriado`
+(abrangência nacional, MS ou Campo Grande; todas contam como dia não útil). Uma data sem feriado cadastrado conta
+como útil: o calendário não supõe feriados que não estão na tabela. Um feriado vigente por data; a exclusão só marca
+a linha. Incluir, alterar e excluir vão para a auditoria (área `FERIADOS`).
+
+API pública do módulo: `CalendarioDiasUteis` (`diaUtil`, `somarDiasUteis`, `diasUteisEntre`), usada pela
+inadimplência ("Contatar hoje" e prazos em dias úteis, como os 5 dias para retirar protesto ou negativação).
+
+Carga inicial (V46), 2027: os feriados nacionais de lei (01/01, Sexta-feira Santa em 26/03, 21/04, 01/05, 07/09,
+12/10, 02/11, 15/11, 20/11 e 25/12), a Criação do Estado de MS (11/10) e o aniversário de Campo Grande (26/08).
+Carnaval e Corpus Christi dependem de decreto (ponto facultativo) e não entram na carga: o administrador inclui
+pela tela quando o decreto sair. Os anos seguintes também são cadastrados pela tela.
 
 ## Auditoria
 
