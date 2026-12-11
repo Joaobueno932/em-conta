@@ -148,3 +148,16 @@ Matriz aprovada pelo responsável em 10/12/2026 (ver `docs/seguranca.md`): quatr
 | Auditoria | Relatório de revisão (`auditoria:consultar-financeiro`) lê as trilhas que já existem: eventos `CANCELADA` e `VENCIMENTO_ALTERADO` da cobrança e `BAIXA_MANUAL` da cobrança do GDASH, só os feitos por pessoa. Período em datas de Campo Grande, inclusive. O valor é o da cobrança (cancelamento e vencimento) ou o da baixa. | `RevisaoFinanceira` |
 | Auditoria | A mudança de vencimento não pede motivo; o relatório mostra a data anterior e a nova no lugar do motivo. | `EmissaoCobrancas.alterarVencimento` |
 | Auditoria | A tela do relatório fica em Configurações, ao lado de Auditoria; o período padrão vai do dia 1º do mês até hoje. | `RevisaoFinanceiraPage.vue` |
+
+## 11/12/2026 — Vínculo UC → usina por modelo comercial
+
+Regra definida pelo João: na **locação** a UC pode ter várias usinas vigentes, cada uma exclusiva do associado; nos
+demais modelos (ou sem modelo), uma usina por vez. Decisões de implementação:
+
+| Tema | Decisão | Onde |
+|---|---|---|
+| Banco | O índice único por UC (`vinculo_uc_vigente_uk`) virou índice comum; o banco garante só um vínculo vigente por UC **e usina** (`vinculo_uc_usina_vigente_uk`). A cardinalidade por modelo é checada no cadastro, com a linha da UC travada. | `V45`, `VinculosUsina.criar` |
+| Vigências | Na locação, a sobreposição de datas é comparada por usina; nos demais modelos, por UC (como antes). | `VinculosUsina.criar` |
+| Troca de modelo | Sair da locação com alguma UC em mais de uma usina vigente é recusado (`UC_COM_VARIAS_USINAS`): encerrar antes os vínculos a mais. | `ModeloComercialAssociado.exigirUmaUsinaPorUc` |
+| Importador | "Número do Cliente" válido é só dígitos com `. - /` e espaço; números com letras (ex.: `12A34`) também vão para o relatório, sem adivinhar. | `Normalizacao.formatoUc` |
+| Importador | A célula "Usina" é separada por `,` `;` `/` `+` e " e " (as mesmas regras do CSV de conferência das 49 usinas). | `Normalizacao.usinas` |

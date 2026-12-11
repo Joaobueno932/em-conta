@@ -144,9 +144,9 @@ docker run --rm --network em-conta_default `
 | CNPJ/CPF | Só dígitos, validado; PF/PJ pelo tamanho. Inválido, repetido na planilha (todas as linhas) ou já cadastrado em associado não importado → relatório |
 | Nome/Razão Social | Nome |
 | Email, E-mails secundários, Telefone | Contatos (e-mail ou telefone inválido é descartado com aviso). Na reimportação só acrescenta, nunca remove |
-| Número do Cliente | Número da UC (ENERGISA MS). UC repetida na planilha ou de outro associado → relatório, cliente sem a UC |
+| Número do Cliente | Número da UC (ENERGISA MS). UC repetida na planilha ou de outro associado → relatório, cliente sem a UC. Sem adivinhar: número que não seja só dígitos com `. - /` e espaço (ex.: `RRX`) ou várias UCs na célula (separadas por `*`, `;`, `,`, `\|`, quebra de linha ou " e ") → relatório, cliente sem a UC |
 | Nº da Instalação, Consumo médio (kWh), Ligação | Campos da UC |
-| Usina | Vínculo da UC com a usina pelo nome (sem acento/maiúscula). Inexistente ou com nome repetido no sistema → relatório. Início do vínculo: data de ativação, senão assinatura, senão captação |
+| Usina | Vínculo da UC com a usina pelo nome (sem acento/maiúscula). Inexistente ou com nome repetido no sistema → relatório. Início do vínculo: data de ativação, senão assinatura, senão captação. Várias usinas na célula (separadas por `,` `;` `/` `+` ou " e "): **LOCAÇÃO** vincula a UC a todas; a usina que já tiver outro associado vai para o relatório e só ela fica sem vínculo. **Outro status**: nenhum vínculo, relatório "Várias usinas: informar a UC de cada usina" |
 | Investidor | `associado.instituicao_id` pelo nome; inexistente → relatório, campo vazio |
 | Desconto Percentual (%) | `associado.desconto_percentual` (usado no cálculo do M12; vazio usa o parâmetro global) |
 | FINANCEIRO, DATA DE NEGATIVAÇÃO | Marcas de negativação (SCPC, PROTESTO, COBRANÇA JUDICIAL) e data, com histórico |
