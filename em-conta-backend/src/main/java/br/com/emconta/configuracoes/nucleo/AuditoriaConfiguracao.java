@@ -24,12 +24,15 @@ public class AuditoriaConfiguracao implements FonteAuditoria {
 
     public enum Area {
         EMPRESA,
-        PARAMETROS
+        PARAMETROS,
+        FERIADOS
     }
 
     public enum Acao {
         VALOR_INICIAL,
-        ALTERACAO
+        ALTERACAO,
+        INCLUSAO,
+        EXCLUSAO
     }
 
     public record Registro(
@@ -61,12 +64,26 @@ public class AuditoriaConfiguracao implements FonteAuditoria {
             String antes,
             String depois,
             String justificativa) {
+        registrar(quando, autor, area, Acao.ALTERACAO, referencia, campo, antes, depois, justificativa);
+    }
+
+    void registrar(
+            Instant quando,
+            long autor,
+            Area area,
+            Acao acao,
+            String referencia,
+            String campo,
+            String antes,
+            String depois,
+            String justificativa) {
         jdbc.sql("insert into auditoria_configuracao (ocorrido_em, autor_id, area, acao, referencia, campo, antes,"
-                        + " depois, justificativa) values (:quando, :autor, :area, 'ALTERACAO', :referencia, :campo,"
+                        + " depois, justificativa) values (:quando, :autor, :area, :acao, :referencia, :campo,"
                         + " :antes, :depois, :justificativa)")
                 .param("quando", Timestamp.from(quando))
                 .param("autor", autor)
                 .param("area", area.name())
+                .param("acao", acao.name())
                 .param("referencia", referencia)
                 .param("campo", campo)
                 .param("antes", antes)
@@ -114,7 +131,10 @@ public class AuditoriaConfiguracao implements FonteAuditoria {
     }
 
     private static boolean areaReconhecida(FonteAuditoria.Filtro f) {
-        return f.area() == null || f.area().equals("EMPRESA") || f.area().equals("PARAMETROS");
+        return f.area() == null
+                || f.area().equals("EMPRESA")
+                || f.area().equals("PARAMETROS")
+                || f.area().equals("FERIADOS");
     }
 
     private static Filtro comum(FonteAuditoria.Filtro f) {

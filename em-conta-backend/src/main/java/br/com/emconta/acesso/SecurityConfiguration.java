@@ -115,9 +115,15 @@ class SecurityConfiguration {
 
             // Configurações: empresa e parâmetros; auditoria somente leitura.
             regras.requestMatchers(
-                            HttpMethod.GET, "/api/v1/empresa", "/api/v1/parametros", "/api/v1/parametros/*/historico")
+                            HttpMethod.GET,
+                            "/api/v1/empresa",
+                            "/api/v1/parametros",
+                            "/api/v1/parametros/*/historico",
+                            "/api/v1/feriados")
                     .hasAuthority(Permissao.CONFIGURACOES_CONSULTAR.autoridade());
-            regras.requestMatchers(HttpMethod.PUT, "/api/v1/empresa", "/api/v1/parametros/*")
+            regras.requestMatchers(HttpMethod.PUT, "/api/v1/empresa", "/api/v1/parametros/*", "/api/v1/feriados/*")
+                    .hasAuthority(Permissao.CONFIGURACOES_EDITAR.autoridade());
+            regras.requestMatchers(HttpMethod.POST, "/api/v1/feriados", "/api/v1/feriados/*/exclusao")
                     .hasAuthority(Permissao.CONFIGURACOES_EDITAR.autoridade());
             regras.requestMatchers(HttpMethod.GET, "/api/v1/auditoria")
                     .hasAuthority(Permissao.AUDITORIA_CONSULTAR.autoridade());

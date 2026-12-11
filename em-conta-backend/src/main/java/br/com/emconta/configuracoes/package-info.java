@@ -5,8 +5,9 @@
  * somente leitura. Cada alteração guarda autor, instante, valor anterior e novo; os parâmetros exigem
  * justificativa.
  *
- * <p>API pública: {@link br.com.emconta.configuracoes.ParametroSistema} (o catálogo) e
- * {@link br.com.emconta.configuracoes.ParametrosSistema} (valor vigente de cada parâmetro), para os módulos que
+ * <p>API pública: {@link br.com.emconta.configuracoes.ParametroSistema} (o catálogo),
+ * {@link br.com.emconta.configuracoes.ParametrosSistema} (valor vigente de cada parâmetro) e
+ * {@link br.com.emconta.configuracoes.CalendarioDiasUteis} (dias úteis pela tabela de feriados), para os módulos que
  * forem usá-los. Depende de {@code acesso} ({@code Autoria}).
  */
 @ApplicationModule(displayName = "Configurações")

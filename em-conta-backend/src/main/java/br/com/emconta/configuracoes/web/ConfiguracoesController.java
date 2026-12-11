@@ -146,8 +146,9 @@ class ConfiguracoesController {
             @RequestParam(required = false) Instant ate,
             @RequestParam(defaultValue = "0") @Min(0) @Max(100_000) int pagina,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int tamanho) {
-        Tipo efetivo =
-                tipo == null && ("EMPRESA".equals(area) || "PARAMETROS".equals(area)) ? Tipo.CONFIGURACOES : tipo;
+        Tipo efetivo = tipo == null && ("EMPRESA".equals(area) || "PARAMETROS".equals(area) || "FERIADOS".equals(area))
+                ? Tipo.CONFIGURACOES
+                : tipo;
         Page<FonteAuditoria.Registro> page =
                 unificada.listar(efetivo, new FonteAuditoria.Filtro(area, autorId, desde, ate), pagina, tamanho);
         Set<Long> autores = new HashSet<>();

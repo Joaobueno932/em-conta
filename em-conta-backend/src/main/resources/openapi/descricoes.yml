@@ -82,6 +82,18 @@ alterarParametro: >-
   controle de versão. Antes e depois vão para a auditoria e para o histórico do parâmetro.
 historicoParametro: >-
   Alterações do parâmetro com valor anterior, novo valor, autor, data e justificativa.
+listarFeriados: >-
+  Feriados vigentes do ano (nacionais, de MS e de Campo Grande), base do calendário de dias úteis: segunda a
+  sexta, fora os feriados da tabela. Data sem feriado cadastrado conta como dia útil.
+incluirFeriado: >-
+  Inclui um feriado com justificativa obrigatória (10 a 500 caracteres). Um feriado vigente por data. A inclusão
+  vai para a auditoria de configurações (área FERIADOS).
+alterarFeriado: >-
+  Altera data, nome ou abrangência do feriado, com a versão lida e justificativa obrigatória. Antes e depois vão
+  para a auditoria de configurações.
+excluirFeriado: >-
+  Exclui o feriado com a versão lida e justificativa obrigatória. A linha não é apagada; a data volta a contar
+  como dia útil e a exclusão vai para a auditoria de configurações.
 listarAuditoria: >-
   Auditoria unificada e somente leitura: eventos de segurança, de configurações e o resumo do cadastro,
   paginada, com filtros por tipo, área, autor e período.
