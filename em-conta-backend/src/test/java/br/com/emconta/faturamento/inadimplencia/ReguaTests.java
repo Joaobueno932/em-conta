@@ -32,7 +32,14 @@ class ReguaTests {
         assertThat(Regua.entrada(List.of(MarcaNegativacao.PROTESTO, MarcaNegativacao.COBRANCA_JUDICIAL), 3))
                 .isEqualTo(Coluna.COBRANCA_JUDICIAL);
         assertThat(Regua.entrada(List.of(), 41)).isEqualTo(Coluna.AVISO_PROTESTO);
-        assertThat(Regua.entrada(List.of(), 2_000)).isEqualTo(Coluna.COBRANCA_JUDICIAL);
+        // Sem marca, nunca numa coluna de ação: a de aviso mais avançada que os dias permitem.
+        assertThat(Regua.entrada(List.of(), 50)).isEqualTo(Coluna.AVISO_PROTESTO);
+        assertThat(Regua.entrada(List.of(), 70)).isEqualTo(Coluna.AVISO_NEGATIVACAO);
+        assertThat(Regua.entrada(List.of(), 200)).isEqualTo(Coluna.AVISO_JUDICIAL);
+        assertThat(Regua.entrada(List.of(), 2_000)).isEqualTo(Coluna.AVISO_JUDICIAL);
+        for (long dias = 0; dias <= 2_000; dias++) {
+            assertThat(Regua.entrada(List.of(), dias).acao()).isFalse();
+        }
     }
 
     @Test

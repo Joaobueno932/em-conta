@@ -27,8 +27,7 @@ public final class Regua {
 
     /**
      * Coluna de entrada de um caso novo: a da marca de negativação mais avançada (SCPC → Negativado, protesto →
-     * Protestado, cobrança judicial → Cobrança judicial); sem marca, a sugerida pelos dias, nunca Prescrito (que pede
-     * confirmação de uma pessoa).
+     * Protestado, cobrança judicial → Cobrança judicial); sem marca, {@link #avisoPelosDias}.
      */
     public static Coluna entrada(Collection<MarcaNegativacao> marcas, long dias) {
         Coluna pelaMarca = null;
@@ -45,8 +44,22 @@ public final class Regua {
         if (pelaMarca != null) {
             return pelaMarca;
         }
-        Coluna pelosDias = sugerida(dias);
-        return pelosDias == Coluna.PRESCRITO ? Coluna.COBRANCA_JUDICIAL : pelosDias;
+        return avisoPelosDias(dias);
+    }
+
+    /**
+     * Entrada sem marca: a coluna sem ação (régua de cobrança ou aviso) mais avançada que os dias permitem. Nunca
+     * uma coluna de ação nem Prescrito: a coluna mostra o que foi feito; o selo "atrasado na régua" mostra a ação
+     * que falta.
+     */
+    public static Coluna avisoPelosDias(long dias) {
+        Coluna aviso = Coluna.EM_COBRANCA;
+        for (Coluna c : Coluna.values()) {
+            if (c.regua() && !c.acao() && dias >= c.aPartirDe() && c.ordem() > aviso.ordem()) {
+                aviso = c;
+            }
+        }
+        return aviso;
     }
 
     /** O caso está numa coluna da régua anterior à sugerida pelos dias. */

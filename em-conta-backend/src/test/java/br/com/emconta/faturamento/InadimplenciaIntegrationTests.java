@@ -123,17 +123,20 @@ class InadimplenciaIntegrationTests extends ApiIntegracao {
         sincronizar(admin);
         JsonNode cartao = cartao(admin, associado);
         long caso = cartao.get("id").asLong();
-        // Sem marca: entra na sugerida pelos dias (D+61 → Negativado), sem efeito colateral.
-        assertThat(cartao.get("coluna").asString()).isEqualTo("NEGATIVADO");
+        // Sem marca: nunca numa coluna de ação. D+61 entra no aviso de negativação; o selo aponta Negativado.
+        assertThat(cartao.get("coluna").asString()).isEqualTo("AVISO_NEGATIVACAO");
+        assertThat(cartao.get("colunaSugerida").asString()).isEqualTo("NEGATIVADO");
+        assertThat(cartao.get("atrasadoNaRegua").asBoolean()).isTrue();
+        assertThat(cartao.get("marcas")).isEmpty();
 
-        MockHttpServletResponse semJustificativa = mover(admin, caso, cartao, Map.of("destino", "AVISO_NEGATIVACAO"));
+        MockHttpServletResponse semJustificativa = mover(admin, caso, cartao, Map.of("destino", "AVISO_PROTESTO"));
         assertThat(semJustificativa.getStatus()).isEqualTo(400);
         assertThat(corpo(semJustificativa).get("campos").has("justificativa")).isTrue();
         MockHttpServletResponse voltou = mover(
                 admin,
                 caso,
                 cartao,
-                Map.of("destino", "AVISO_NEGATIVACAO", "justificativa", "Negativação ainda não foi feita no SCPC"));
+                Map.of("destino", "AVISO_PROTESTO", "justificativa", "Aviso de negativação ainda não foi enviado"));
         assertThat(voltou.getStatus()).isEqualTo(200);
         cartao = corpo(voltou).get("cartao");
         assertThat(cartao.get("atrasadoNaRegua").asBoolean()).isTrue();
@@ -182,8 +185,8 @@ class InadimplenciaIntegrationTests extends ApiIntegracao {
         revisao.get("itens").forEach(i -> porTipo.put(i.get("tipo").asString(), i));
         assertThat(porTipo).containsOnlyKeys("RETROCESSO_INADIMPLENCIA", "EXCLUSAO_USINA");
         assertThat(porTipo.get("RETROCESSO_INADIMPLENCIA").get("motivo").asString())
-                .isEqualTo("Negativado e excluído da usina → Aviso de negativação/rescisão:"
-                        + " Negativação ainda não foi feita no SCPC");
+                .isEqualTo("Aviso de negativação/rescisão → Aviso de protesto:"
+                        + " Aviso de negativação ainda não foi enviado");
         assertThat(porTipo.get("EXCLUSAO_USINA").get("referencia").asString()).isEqualTo("CASO-" + caso);
     }
 
@@ -357,6 +360,65 @@ class InadimplenciaIntegrationTests extends ApiIntegracao {
                 .doesNotContain(associado);
         assertThat(ids(corpo(admin.get("/api/v1/inadimplencia/quadro?responsavelId=" + financeiro))))
                 .containsExactly(associado);
+    }
+
+    // ------------------------------------------------------------------ correção da entrada (11/12/2026)
+
+    @Test
+    void casoQueEntrouSozinhoNumaColunaDeAcaoVoltaParaOAvisoComRegistroOComAcaoFica() {
+        Navegador admin = administrador();
+        long sozinho = associadoComUc(admin)[0];
+        long comAcao = associadoComUc(admin)[0];
+        vencidaGdash(sozinho, hoje.minusDays(200), "60.00");
+        vencidaGdash(comAcao, hoje.minusDays(70), "60.00");
+        // Casos criados pela regra anterior: entrada sozinha, sem marca, direto na coluna de ação.
+        long casoSozinho = casoAntigo(sozinho, "COBRANCA_JUDICIAL", hoje.minusDays(200));
+        long casoComAcao = casoAntigo(comAcao, "NEGATIVADO", hoje.minusDays(70));
+        jdbc.sql("insert into inad_evento (caso_id, tipo, acao, data_referencia, autor_usuario_id, ocorrido_em)"
+                        + " values (:c, 'ACAO', 'NEGATIVACAO_SCPC', :d, null, now(6))")
+                .param("c", casoComAcao)
+                .param("d", hoje)
+                .update();
+
+        sincronizar(admin);
+        JsonNode corrigido = corpo(admin.get("/api/v1/inadimplencia/casos/" + casoSozinho));
+        assertThat(corrigido.at("/cartao/coluna").asString()).isEqualTo("AVISO_JUDICIAL");
+        assertThat(corrigido.at("/cartao/colunaSugerida").asString()).isEqualTo("COBRANCA_JUDICIAL");
+        assertThat(corrigido.at("/cartao/atrasadoNaRegua").asBoolean()).isTrue();
+        assertThat(tipos(corrigido)).containsExactly("ENTRADA", "MOVIMENTO");
+        JsonNode movimento = corrigido.at("/eventos/1");
+        assertThat(movimento.get("colunaDe").asString()).isEqualTo("COBRANCA_JUDICIAL");
+        assertThat(movimento.get("colunaPara").asString()).isEqualTo("AVISO_JUDICIAL");
+        assertThat(movimento.get("retrocesso").asBoolean()).isFalse();
+        assertThat(movimento.has("autor") && !movimento.get("autor").isNull()).isFalse();
+        assertThat(movimento.get("detalhe").asString()).startsWith("Correção da entrada automática");
+        assertThat(corpo(admin.get("/api/v1/inadimplencia/casos/" + casoComAcao))
+                        .at("/cartao/coluna")
+                        .asString())
+                .isEqualTo("NEGATIVADO");
+
+        // Idempotente: a próxima sincronização não registra de novo.
+        sincronizar(admin);
+        assertThat(tipos(corpo(admin.get("/api/v1/inadimplencia/casos/" + casoSozinho))))
+                .containsExactly("ENTRADA", "MOVIMENTO");
+    }
+
+    private long casoAntigo(long associado, String coluna, LocalDate referencia) {
+        jdbc.sql(
+                        "insert into inad_caso (associado_id, coluna, situacao, vencimento_referencia, coluna_desde, aberto_em)"
+                                + " values (:a, :c, 'ABERTO', :d, now(6), now(6))")
+                .param("a", associado)
+                .param("c", coluna)
+                .param("d", referencia)
+                .update();
+        long caso = caso(associado);
+        jdbc.sql("insert into inad_evento (caso_id, tipo, coluna_para, detalhe, ocorrido_em)"
+                        + " values (:c, 'ENTRADA', :col, :d, now(6))")
+                .param("c", caso)
+                .param("col", coluna)
+                .param("d", "Cobrança vencida desde " + referencia + " (D+0)")
+                .update();
+        return caso;
     }
 
     // ------------------------------------------------------------------ permissões

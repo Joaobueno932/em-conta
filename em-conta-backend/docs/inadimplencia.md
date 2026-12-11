@@ -23,8 +23,11 @@ provisórias em [decisoes-provisorias.md](decisoes-provisorias.md).
 ## Entrada e saída automáticas
 
 - A sincronização (a cada 30 min, ou `POST /api/v1/inadimplencia/sincronizacao`) abre o caso de quem passou a ter
-  cobrança vencida: na coluna da marca de negativação (SCPC → 5, protesto → 3, cobrança judicial → 7) ou na sugerida
-  pelos dias (nunca Prescrito). Com o caso aberto — inclusive "Em acordo" — ela só atualiza o D; não cria outro nem
+  cobrança vencida: na coluna da marca de negativação (SCPC → 5, protesto → 3, cobrança judicial → 7) ou, sem marca,
+  na coluna de aviso mais avançada que os dias permitem (ex.: 70 dias → Aviso de negativação; 200 dias → Aviso de
+  judicialização). Sem marca, nunca numa coluna de ação: a coluna mostra o que foi feito e o selo "atrasado na
+  régua" aponta a ação que falta. Casos antigos que entraram sozinhos numa coluna de ação são corrigidos pela
+  sincronização, com registro no histórico. Com o caso aberto — inclusive "Em acordo" — ela só atualiza o D; não cria outro nem
   move.
 - Sem cobrança vencida, o caso fica **Regularizado**. Com protesto ou SCPC no associado, abre a pendência
   **retirar protesto/negativação** com prazo de 5 dias úteis (calendário de feriados de Configurações).

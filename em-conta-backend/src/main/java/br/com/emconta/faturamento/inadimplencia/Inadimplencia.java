@@ -319,7 +319,59 @@ public class Inadimplencia {
                 regularizados++;
             }
         }
+        corrigirEntradasSemMarca(hoje, agora);
         return new Sincronizacao(novos, atualizados, regularizados);
+    }
+
+    /**
+     * Correção de 11/12/2026: casos que entraram sozinhos, sem marca, numa coluna de ação (regra anterior) voltam para
+     * a coluna de aviso que os dias permitem, com o registro no histórico. Só os que não tiveram movimento nem ação
+     * registrada por uma pessoa; os demais ficam como estão. Idempotente.
+     */
+    private int corrigirEntradasSemMarca(LocalDate hoje, Instant agora) {
+        List<Object[]> casos = jdbc.sql("select c.id, c.coluna, c.vencimento_referencia from inad_caso c"
+                        + " where c.situacao = 'ABERTO' and c.coluna in ('PROTESTADO', 'NEGATIVADO', 'COBRANCA_JUDICIAL')"
+                        + " and exists (select 1 from inad_evento e where e.caso_id = c.id and e.tipo = 'ENTRADA'"
+                        + "  and e.detalhe like 'Cobrança vencida desde%')"
+                        + " and not exists (select 1 from inad_evento e where e.caso_id = c.id"
+                        + "  and e.tipo in ('MOVIMENTO', 'ACAO'))")
+                .query((rs, n) -> new Object[] {
+                    rs.getLong(1),
+                    Coluna.valueOf(rs.getString(2)),
+                    rs.getDate(3).toLocalDate()
+                })
+                .list();
+        for (Object[] c : casos) {
+            long id = (Long) c[0];
+            Coluna de = (Coluna) c[1];
+            long dias = ChronoUnit.DAYS.between((LocalDate) c[2], hoje);
+            Coluna para = Regua.avisoPelosDias(dias);
+            jdbc.sql("update inad_caso set coluna = :c, coluna_desde = :agora, versao = versao + 1 where id = :id")
+                    .param("c", para.name())
+                    .param("agora", Timestamp.from(agora))
+                    .param("id", id)
+                    .update();
+            evento(
+                    id,
+                    TipoEvento.MOVIMENTO,
+                    de,
+                    para,
+                    false,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    "Correção da entrada automática: sem marca do GDASH e sem ação registrada, o caso não fica numa"
+                            + " coluna de ação; o selo \"atrasado na régua\" aponta "
+                            + Regua.sugerida(dias).rotulo()
+                            + ".",
+                    null,
+                    agora);
+        }
+        return casos.size();
     }
 
     private boolean abrir(long associado, LocalDate vencimento, LocalDate hoje, Instant agora) {
