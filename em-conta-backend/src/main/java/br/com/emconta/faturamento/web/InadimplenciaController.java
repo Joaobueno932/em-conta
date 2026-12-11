@@ -78,6 +78,9 @@ class InadimplenciaController {
             @Schema(requiredMode = REQUIRED) Coluna coluna,
             @Schema(requiredMode = REQUIRED) Instant colunaDesde,
 
+            @Schema(requiredMode = REQUIRED, description = "Abertura do caso (o contato não pode ser anterior)")
+            Instant abertoEm,
+
             @Schema(requiredMode = REQUIRED, description = "Coluna da régua pelos dias desde o vencimento mais antigo")
             Coluna colunaSugerida,
 
@@ -126,6 +129,7 @@ class InadimplenciaController {
                     c.situacao(),
                     c.coluna(),
                     c.colunaDesde(),
+                    c.abertoEm(),
                     c.colunaSugerida(),
                     c.atrasadoNaRegua(),
                     c.vencimentoReferencia(),
@@ -203,7 +207,11 @@ class InadimplenciaController {
             @Schema(description = "Ausente: registrado pelo sistema")
             UsuarioResponse autor,
 
-            @Schema(requiredMode = REQUIRED) Instant ocorridoEm) {}
+            @Schema(requiredMode = REQUIRED, description = "Momento do fato (no contato, o informado)")
+            Instant ocorridoEm,
+
+            @Schema(requiredMode = REQUIRED, description = "Quando o registro foi feito no sistema")
+            Instant registradoEm) {}
 
     @Schema(name = "ParcelaAcordoInadimplencia")
     record ParcelaResponse(
@@ -506,7 +514,8 @@ class InadimplenciaController {
                                 e.valor(),
                                 e.detalhe(),
                                 usuario(e.autorId(), nomes),
-                                e.ocorridoEm()))
+                                e.ocorridoEm(),
+                                e.registradoEm()))
                         .toList(),
                 d.parcelas().stream()
                         .map(p -> new ParcelaResponse(p.id(), p.numero(), p.vencimento(), p.valor(), p.pagaEm()))

@@ -24186,6 +24186,11 @@
             "type" : "string",
             "format" : "date-time"
           },
+          "abertoEm" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "Abertura do caso (o contato não pode ser anterior)"
+          },
           "colunaSugerida" : {
             "type" : "string",
             "description" : "Coluna da régua pelos dias desde o vencimento mais antigo",
@@ -24263,7 +24268,7 @@
             "format" : "int64"
           }
         },
-        "required" : [ "acordoEmAtraso", "associadoId", "associadoNome", "atrasadoNaRegua", "coluna", "colunaDesde", "colunaSugerida", "contatarHoje", "dias", "id", "marcas", "promessaPendente", "promessaVencida", "quantidadeCobrancas", "situacao", "totalEmConta", "totalGdash", "totalVencido", "ucs", "usinas", "vencimentoReferencia", "versao" ]
+        "required" : [ "abertoEm", "acordoEmAtraso", "associadoId", "associadoNome", "atrasadoNaRegua", "coluna", "colunaDesde", "colunaSugerida", "contatarHoje", "dias", "id", "marcas", "promessaPendente", "promessaVencida", "quantidadeCobrancas", "situacao", "totalEmConta", "totalGdash", "totalVencido", "ucs", "usinas", "vencimentoReferencia", "versao" ]
       },
       "CobrancaVencidaInadimplencia" : {
         "type" : "object",
@@ -24390,10 +24395,16 @@
           },
           "ocorridoEm" : {
             "type" : "string",
-            "format" : "date-time"
+            "format" : "date-time",
+            "description" : "Momento do fato (no contato, o informado)"
+          },
+          "registradoEm" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "Quando o registro foi feito no sistema"
           }
         },
-        "required" : [ "id", "ocorridoEm", "retrocesso", "tipo" ]
+        "required" : [ "id", "ocorridoEm", "registradoEm", "retrocesso", "tipo" ]
       },
       "LembreteInadimplencia" : {
         "type" : "object",

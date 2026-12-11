@@ -147,6 +147,7 @@ public class Inadimplencia {
             Situacao situacao,
             Coluna coluna,
             Instant colunaDesde,
+            Instant abertoEm,
             Coluna colunaSugerida,
             boolean atrasadoNaRegua,
             LocalDate vencimentoReferencia,
@@ -213,7 +214,8 @@ public class Inadimplencia {
             BigDecimal valor,
             String detalhe,
             Long autorId,
-            Instant ocorridoEm) {}
+            Instant ocorridoEm,
+            Instant registradoEm) {}
 
     public record Parcela(long id, int numero, LocalDate vencimento, BigDecimal valor, LocalDate pagaEm) {}
 
@@ -693,6 +695,7 @@ public class Inadimplencia {
                             situacao,
                             coluna,
                             rs.getTimestamp("coluna_desde").toInstant(),
+                            rs.getTimestamp("aberto_em").toInstant(),
                             Regua.sugerida(dias),
                             aberto && Regua.atrasado(coluna, dias),
                             referencia,
@@ -1048,6 +1051,13 @@ public class Inadimplencia {
         if (quando.isAfter(agora.plusSeconds(60))) {
             throw campo("ocorridoEm", "A data do contato não pode ser futura.");
         }
+        Instant abertoEm = jdbc.sql("select aberto_em from inad_caso where id = :id")
+                .param("id", casoId)
+                .query((rs, n) -> rs.getTimestamp(1).toInstant())
+                .single();
+        if (quando.isBefore(abertoEm.truncatedTo(ChronoUnit.MINUTES))) {
+            throw campo("ocorridoEm", "A data do contato não pode ser anterior à abertura do caso.");
+        }
         if (c.canal() == null) {
             throw campo("canal", "Escolha o canal.");
         }
@@ -1233,11 +1243,12 @@ public class Inadimplencia {
         p.put("detalhe", limitar(detalhe));
         p.put("autor", autor);
         p.put("quando", Timestamp.from(quando));
+        p.put("registrado", Timestamp.from(clock.instant()));
         GeneratedKeyHolder chave = new GeneratedKeyHolder();
         jdbc.sql("insert into inad_evento (caso_id, tipo, coluna_de, coluna_para, retrocesso, canal, tipo_contato,"
-                        + " resultado, acao, data_referencia, protocolo, valor, detalhe, autor_usuario_id, ocorrido_em)"
-                        + " values (:caso, :tipo, :de, :para, :retrocesso, :canal, :tipoContato, :resultado, :acao,"
-                        + " :data, :protocolo, :valor, :detalhe, :autor, :quando)")
+                        + " resultado, acao, data_referencia, protocolo, valor, detalhe, autor_usuario_id, ocorrido_em,"
+                        + " registrado_em) values (:caso, :tipo, :de, :para, :retrocesso, :canal, :tipoContato,"
+                        + " :resultado, :acao, :data, :protocolo, :valor, :detalhe, :autor, :quando, :registrado)")
                 .params(p)
                 .update(chave);
         return chave.getKey().longValue();
@@ -1259,7 +1270,8 @@ public class Inadimplencia {
                 rs.getBigDecimal("valor"),
                 rs.getString("detalhe"),
                 rs.getObject("autor_usuario_id", Long.class),
-                rs.getTimestamp("ocorrido_em").toInstant());
+                rs.getTimestamp("ocorrido_em").toInstant(),
+                rs.getTimestamp("registrado_em").toInstant());
     }
 
     private static <E extends Enum<E>> E enumOuNulo(Class<E> tipo, String valor) {

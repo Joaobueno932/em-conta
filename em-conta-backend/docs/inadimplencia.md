@@ -65,7 +65,14 @@ O modal do caso mostra os selos (atrasado na régua com a coluna sugerida, conta
 marcas do GDASH), as cobranças vencidas, as parcelas do acordo com o botão "Pagou", os lembretes e o histórico. Com
 `inadimplencia:tratar`, ele também permite:
 
-- registrar um contato. Uma promessa de pagamento pede a data prometida;
+- registrar um contato:
+  - o campo "Quando" (data e hora) vem preenchido com o momento atual;
+  - não aceita data futura nem anterior à abertura do caso. O backend também valida, com folga de um minuto
+    para o futuro;
+  - o "Contatar hoje" e o histórico usam a data informada;
+  - o sistema guarda também quando o registro foi feito (`registrado_em`, para a auditoria). O histórico mostra
+    "registrado em …" quando o registro veio mais de um minuto depois da data informada;
+  - uma promessa de pagamento pede a data prometida;
 - registrar uma ação avulsa. Num caso regularizado, só as retiradas de protesto e de negativação;
 - mover o caso:
   - voltar na régua pede uma justificativa de 10 a 500 caracteres;

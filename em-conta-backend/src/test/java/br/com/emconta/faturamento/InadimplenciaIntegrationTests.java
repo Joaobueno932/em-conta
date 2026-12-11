@@ -362,6 +362,67 @@ class InadimplenciaIntegrationTests extends ApiIntegracao {
                 .containsExactly(associado);
     }
 
+    // ------------------------------------------------------------------ data informada do contato (11/12/2026)
+
+    @Test
+    void contatoComDataInformadaValeParaOContatarHojeEGuardaQuandoFoiRegistrado() {
+        Navegador admin = administrador();
+        long associado = associadoComUc(admin)[0];
+        vencidaGdash(associado, hoje.minusDays(10), "30.00");
+        sincronizar(admin);
+        long caso = caso(associado);
+        jdbc.sql("update inad_caso set aberto_em = :a where id = :c")
+                .param("a", java.sql.Timestamp.from(java.time.Instant.now().minus(java.time.Duration.ofDays(3))))
+                .param("c", caso)
+                .update();
+        boolean util = calendario.diaUtil(hoje);
+        String url = "/api/v1/inadimplencia/casos/" + caso + "/contatos";
+        java.time.Instant agora = java.time.Instant.now();
+
+        MockHttpServletResponse futuro = admin.post(
+                url,
+                Map.of(
+                        "canal", "TELEFONE",
+                        "tipo", "COBRANCA_DIARIA",
+                        "resultado", "SEM_RESPOSTA",
+                        "ocorridoEm", agora.plus(java.time.Duration.ofHours(2)).toString()));
+        assertThat(futuro.getStatus()).isEqualTo(400);
+        MockHttpServletResponse antesDaAbertura = admin.post(
+                url,
+                Map.of(
+                        "canal", "TELEFONE",
+                        "tipo", "COBRANCA_DIARIA",
+                        "resultado", "SEM_RESPOSTA",
+                        "ocorridoEm", agora.minus(java.time.Duration.ofDays(5)).toString()));
+        assertThat(antesDaAbertura.getStatus()).isEqualTo(400);
+        assertThat(corpo(antesDaAbertura).get("campos").has("ocorridoEm")).isTrue();
+
+        // Contato de dois dias atrás: não conta como contato de hoje.
+        java.time.Instant anteontem = agora.minus(java.time.Duration.ofDays(2));
+        MockHttpServletResponse passado = admin.post(
+                url,
+                Map.of(
+                        "canal", "TELEFONE",
+                        "tipo", "COBRANCA_DIARIA",
+                        "resultado", "SEM_RESPOSTA",
+                        "ocorridoEm", anteontem.toString()));
+        assertThat(passado.getStatus()).isEqualTo(200);
+        JsonNode detalhe = corpo(passado);
+        assertThat(detalhe.at("/cartao/contatarHoje").asBoolean()).isEqualTo(util);
+        // O histórico segue o momento informado: o contato de anteontem vem antes da entrada.
+        assertThat(tipos(detalhe)).containsExactly("CONTATO", "ENTRADA");
+        JsonNode contato = detalhe.at("/eventos/0");
+        assertThat(java.time.Instant.parse(contato.get("ocorridoEm").asString()))
+                .isBetween(anteontem.minusSeconds(1), anteontem.plusSeconds(1));
+        assertThat(java.time.Instant.parse(contato.get("registradoEm").asString()))
+                .isAfterOrEqualTo(agora.minusSeconds(5));
+
+        // Sem data: agora, e o caso sai do "contatar hoje".
+        MockHttpServletResponse hojeMesmo =
+                admin.post(url, Map.of("canal", "TELEFONE", "tipo", "COBRANCA_DIARIA", "resultado", "SEM_RESPOSTA"));
+        assertThat(corpo(hojeMesmo).at("/cartao/contatarHoje").asBoolean()).isFalse();
+    }
+
     // ------------------------------------------------------------------ correção da entrada (11/12/2026)
 
     @Test
