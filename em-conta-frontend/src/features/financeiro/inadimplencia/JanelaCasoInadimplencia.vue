@@ -24,6 +24,8 @@ import {
   COLUNAS_DE_ACAO,
   dataTela,
   descreverEvento,
+  dataHoraLocal,
+  erroQuandoContato,
   hojeIso,
   moeda,
   moverCaso,
@@ -43,6 +45,7 @@ import {
   type Canal,
   type Coluna,
   type DetalheCaso,
+  type EventoCaso,
   type Resultado,
   type TipoAcao,
   type TipoContato,
@@ -149,6 +152,7 @@ watch(responsavel, (v) => {
 
 // Contato
 const contato = ref({
+  quando: '',
   canal: 'TELEFONE' as Canal,
   tipo: 'COBRANCA_DIARIA' as TipoContato,
   resultado: 'SEM_RESPOSTA' as Resultado,
@@ -158,6 +162,7 @@ const contato = ref({
 })
 function abrirContato() {
   contato.value = {
+    quando: dataHoraLocal(new Date()),
     canal: 'TELEFONE',
     tipo: 'COBRANCA_DIARIA',
     resultado: 'SEM_RESPOSTA',
@@ -174,6 +179,7 @@ const mutContato = useMutation({
     const k = contato.value
     const promessa = k.resultado === 'PROMESSA_PAGAMENTO'
     return registrarContato(http, c.value!.id, {
+      ocorridoEm: new Date(k.quando).toISOString(),
       canal: k.canal,
       tipo: k.tipo,
       resultado: k.resultado,
@@ -186,7 +192,10 @@ const mutContato = useMutation({
 })
 function confirmarContato() {
   const k = contato.value
-  if (k.resultado === 'PROMESSA_PAGAMENTO' && !k.promessaData) {
+  const erroQuando = erroQuandoContato(k.quando, c.value!.abertoEm)
+  if (erroQuando) {
+    erro.value = erroQuando
+  } else if (k.resultado === 'PROMESSA_PAGAMENTO' && !k.promessaData) {
     erro.value = 'Informe a data prometida.'
   } else if (k.promessaValor.trim() && (valorDigitado(k.promessaValor) ?? 0) <= 0) {
     erro.value = 'Informe um valor prometido válido.'
@@ -340,6 +349,9 @@ function confirmar() {
   else if (modo.value === 'acao') confirmarAcao()
   else confirmarMover()
 }
+/** Contato informado com data anterior ao registro (mais de um minuto): mostra quando foi registrado. */
+const registradoDepois = (e: EventoCaso) =>
+  new Date(e.registradoEm).getTime() - new Date(e.ocorridoEm).getTime() > 60_000
 const opcoesAcao = computed(() =>
   acoesPermitidas.value.map((t) => ({ valor: t as string, rotulo: ROTULO_ACAO[t] })),
 )
@@ -485,7 +497,10 @@ const erroAvulso = computed(() =>
                 }}<template v-if="e.dataReferencia"> · {{ dataTela(e.dataReferencia) }}</template
                 ><template v-if="e.protocolo"> · protocolo {{ e.protocolo }}</template
                 ><template v-if="e.valor != null"> · {{ moeda(e.valor) }}</template
-                ><template v-if="e.detalhe"> · {{ e.detalhe }}</template>
+                ><template v-if="e.detalhe"> · {{ e.detalhe }}</template
+                ><template v-if="registradoDepois(e)">
+                  · registrado em {{ new Date(e.registradoEm).toLocaleString('pt-BR') }}</template
+                >
               </span>
             </li>
           </ol>
@@ -493,6 +508,15 @@ const erroAvulso = computed(() =>
       </template>
 
       <section v-else-if="modo === 'contato'" class="formulario" aria-label="Registrar contato">
+        <CampoEntrada
+          v-model="contato.quando"
+          tipo="datetime-local"
+          rotulo="Quando"
+          :minimo="dataHoraLocal(new Date(c.abertoEm))"
+          :limite="dataHoraLocal(new Date())"
+          ajuda="Entre a abertura do caso e agora. Vale para o “Contatar hoje”."
+          obrigatorio
+        />
         <CampoSelecao v-model="contato.canal" rotulo="Canal" :opcoes="opcoesDe(ROTULO_CANAL)" />
         <CampoSelecao
           v-model="contato.tipo"

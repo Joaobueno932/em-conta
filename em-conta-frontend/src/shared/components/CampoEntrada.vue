@@ -18,7 +18,10 @@ const props = defineProps<{
   obrigatorio?: boolean
   ajuda?: string
   erro?: string | null
-  tipo?: 'text' | 'tel' | 'email' | 'date'
+  tipo?: 'text' | 'tel' | 'email' | 'date' | 'datetime-local'
+  /** Limites de `date` e `datetime-local`, no formato do input ("2026-12-11" ou "2026-12-11T09:30"). */
+  minimo?: string
+  limite?: string
   autofoco?: boolean
   maximo?: number
   placeholder?: string
@@ -65,6 +68,8 @@ const mensagem = computed(() => props.erro || props.ajuda)
         :aria-invalid="erro ? 'true' : undefined"
         :aria-describedby="mensagem ? `${id}-ajuda` : undefined"
         :autofocus="autofoco"
+        :min="minimo"
+        :max="limite"
         :maxlength="maximo"
         :placeholder
         :disabled="desabilitado"

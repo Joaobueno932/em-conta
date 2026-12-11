@@ -6410,6 +6410,11 @@ export interface components {
             /** Format: date-time */
             colunaDesde: string;
             /**
+             * Format: date-time
+             * @description Abertura do caso (o contato não pode ser anterior)
+             */
+            abertoEm: string;
+            /**
              * @description Coluna da régua pelos dias desde o vencimento mais antigo
              * @enum {string}
              */
@@ -6501,8 +6506,16 @@ export interface components {
             detalhe?: string;
             /** @description Ausente: registrado pelo sistema */
             autor?: components["schemas"]["ReferenciaUsuarioInadimplencia"];
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description Momento do fato (no contato, o informado)
+             */
             ocorridoEm: string;
+            /**
+             * Format: date-time
+             * @description Quando o registro foi feito no sistema
+             */
+            registradoEm: string;
         };
         LembreteInadimplencia: {
             /** Format: int64 */

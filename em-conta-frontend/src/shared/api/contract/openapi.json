@@ -27326,6 +27326,11 @@
             "type": "string",
             "format": "date-time"
           },
+          "abertoEm": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Abertura do caso (o contato não pode ser anterior)"
+          },
           "colunaSugerida": {
             "type": "string",
             "description": "Coluna da régua pelos dias desde o vencimento mais antigo",
@@ -27427,6 +27432,7 @@
           }
         },
         "required": [
+          "abertoEm",
           "acordoEmAtraso",
           "associadoId",
           "associadoNome",
@@ -27649,12 +27655,19 @@
           },
           "ocorridoEm": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "description": "Momento do fato (no contato, o informado)"
+          },
+          "registradoEm": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Quando o registro foi feito no sistema"
           }
         },
         "required": [
           "id",
           "ocorridoEm",
+          "registradoEm",
           "retrocesso",
           "tipo"
         ]

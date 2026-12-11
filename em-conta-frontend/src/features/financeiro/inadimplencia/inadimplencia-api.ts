@@ -234,6 +234,31 @@ export const moeda = (v?: number | null) =>
 
 export const dataTela = (d?: string | null) => (d ? d.split('-').reverse().join('/') : '—')
 
+/** Instante → valor de um input datetime-local, no horário local ("2026-12-11T09:30"). */
+export function dataHoraLocal(d: Date): string {
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`
+}
+
+/**
+ * Valida o "Quando" do contato: não pode ser futuro nem anterior à abertura do caso (comparado no minuto,
+ * como o campo). Devolve a mensagem de erro ou null.
+ */
+export function erroQuandoContato(
+  valor: string,
+  abertoEm: string,
+  agora = new Date(),
+): string | null {
+  if (!valor) return 'Informe quando o contato foi feito.'
+  const quando = new Date(valor)
+  if (Number.isNaN(quando.getTime())) return 'Informe uma data e hora válidas.'
+  if (quando.getTime() > agora.getTime() + 60_000) return 'A data do contato não pode ser futura.'
+  const abertura = new Date(abertoEm)
+  abertura.setSeconds(0, 0)
+  if (quando < abertura) return 'A data do contato não pode ser anterior à abertura do caso.'
+  return null
+}
+
 export const hojeIso = () => {
   const d = new Date()
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`

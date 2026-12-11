@@ -4,7 +4,11 @@ import { describe, expect, it } from 'vitest'
 import { apiFalsa, csrf, montarApp, usuarioAtual } from '@/test/api-falsa'
 import { jsonResponse } from '@/test/render-with-providers'
 
-/** Dados sintéticos. */
+import { dataHoraLocal } from '../inadimplencia-api'
+
+/** Dados sintéticos. O caso foi aberto há três dias. */
+const ABERTO_EM = new Date(Date.now() - 3 * 86_400_000).toISOString()
+
 const cartao = (s: Record<string, unknown> = {}) => ({
   id: 5,
   associadoId: 7,
@@ -14,6 +18,7 @@ const cartao = (s: Record<string, unknown> = {}) => ({
   situacao: 'ABERTO',
   coluna: 'AVISO_NEGATIVACAO',
   colunaDesde: '2026-12-01T12:00:00Z',
+  abertoEm: ABERTO_EM,
   colunaSugerida: 'NEGATIVADO',
   atrasadoNaRegua: true,
   vencimentoReferencia: '2026-10-01',
@@ -51,6 +56,7 @@ const detalhe = (s: Record<string, unknown> = {}) => ({
       retrocesso: false,
       detalhe: 'Cobrança vencida desde 01/10/2026',
       ocorridoEm: '2026-12-01T12:00:00Z',
+      registradoEm: '2026-12-01T12:00:00Z',
     },
   ],
   parcelas: [],
@@ -152,5 +158,74 @@ describe('Financeiro — Inadimplência (etapa 3)', () => {
     await waitFor(() => expect(corpo).toBeDefined())
     expect(corpo).toMatchObject({ destino: 'NEGATIVADO', acao: { protocolo: 'SCPC-123' } })
     expect((corpo!.acao as { data: string }).data).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+  })
+
+  it('contato: "Quando" vem com agora, recusa futuro e antes da abertura e envia a data informada', async () => {
+    let corpo: Record<string, unknown> | undefined
+    const falsa = api(TRATAR, {
+      'POST /api/v1/inadimplencia/casos/5/contatos': (init) => {
+        corpo = JSON.parse(String(init?.body))
+        return jsonResponse(detalhe({ contatarHoje: false }))
+      },
+    })
+    await montarApp(falsa.fetchFn, '/financeiro/inadimplencia')
+    await fireEvent.click(await screen.findByRole('button', { name: 'Associado Sintético' }))
+    const modal = await screen.findByRole('dialog')
+    await fireEvent.click(await within(modal).findByRole('button', { name: 'Registrar contato' }))
+
+    const quando = within(modal).getByLabelText(/Quando/) as HTMLInputElement
+    expect(quando.type).toBe('datetime-local')
+    expect(quando.value).toBe(dataHoraLocal(new Date()))
+    expect(quando.min).toBe(dataHoraLocal(new Date(ABERTO_EM)))
+
+    const enviar = () =>
+      fireEvent.click(within(modal).getByRole('button', { name: 'Registrar contato' }))
+    await fireEvent.update(quando, dataHoraLocal(new Date(Date.now() + 2 * 3_600_000)))
+    await enviar()
+    expect(
+      await within(modal).findByText('A data do contato não pode ser futura.'),
+    ).toBeInTheDocument()
+    await fireEvent.update(quando, dataHoraLocal(new Date(Date.now() - 5 * 86_400_000)))
+    await enviar()
+    expect(
+      await within(modal).findByText('A data do contato não pode ser anterior à abertura do caso.'),
+    ).toBeInTheDocument()
+    expect(corpo).toBeUndefined()
+
+    const ontem = new Date(Date.now() - 86_400_000)
+    ontem.setSeconds(0, 0)
+    await fireEvent.update(quando, dataHoraLocal(ontem))
+    await enviar()
+    await waitFor(() => expect(corpo).toBeDefined())
+    expect(corpo).toMatchObject({ ocorridoEm: ontem.toISOString(), canal: 'TELEFONE' })
+  })
+
+  it('histórico mostra quando o contato foi registrado, se depois do informado', async () => {
+    const comContato = {
+      ...detalhe(),
+      eventos: [
+        {
+          id: 2,
+          tipo: 'CONTATO',
+          retrocesso: false,
+          canal: 'TELEFONE',
+          tipoContato: 'COBRANCA_DIARIA',
+          resultado: 'SEM_RESPOSTA',
+          ocorridoEm: '2026-12-09T13:00:00Z',
+          registradoEm: '2026-12-10T15:30:00Z',
+        },
+      ],
+    }
+    await montarApp(
+      api(TRATAR, { 'GET /api/v1/inadimplencia/casos/5': () => jsonResponse(comContato) }).fetchFn,
+      '/financeiro/inadimplencia',
+    )
+    await fireEvent.click(await screen.findByRole('button', { name: 'Associado Sintético' }))
+    const modal = await screen.findByRole('dialog')
+    expect(
+      await within(modal).findByText(
+        new RegExp(`registrado em ${new Date('2026-12-10T15:30:00Z').toLocaleString('pt-BR')}`),
+      ),
+    ).toBeInTheDocument()
   })
 })
