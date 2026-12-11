@@ -68,6 +68,11 @@ const api = (permissoes = ADMIN, extras: Parameters<typeof apiFalsa>[0] = {}) =>
           nome: 'Administrador',
           permissoes: ['usuarios:consultar', 'atendimento:consultar', 'usinas:editar'],
         },
+        {
+          codigo: 'FINANCEIRO',
+          nome: 'Financeiro',
+          permissoes: ['cobrancas:consultar', 'cobrancas:cancelar'],
+        },
       ]),
   })
 
@@ -83,7 +88,7 @@ describe('Configurações (CF-06..CF-13, CF-XX)', () => {
     expect(screen.getByText(/Seções administrativas não aparecem/)).toBeInTheDocument()
   })
 
-  it('perfis do backend com permissões e telas reais; propostos marcados (CF-XX)', async () => {
+  it('perfis do backend com descrição, permissões e telas reais, sem propostos (CF-XX)', async () => {
     const { fetchFn, chamadas } = api()
     await montarApp(fetchFn, '/configuracoes/perfis')
 
@@ -100,11 +105,59 @@ describe('Configurações (CF-06..CF-13, CF-XX)', () => {
 
     const fechar = within(janela).getAllByRole('button', { name: 'Fechar' })
     await fireEvent.click(fechar[fechar.length - 1]!)
-    const comercial = screen.getByText('Comercial').closest('tr')!
-    expect(within(comercial).getByText('Proposta')).toBeInTheDocument()
-    await fireEvent.click(within(comercial).getByRole('button', { name: 'Ver permissões' }))
-    expect(await screen.findByText(/Matriz em validação/)).toBeInTheDocument()
-    expect(screen.getByText('Consultar e editar oportunidades atribuídas')).toBeInTheDocument()
+    const financeiro = screen.getByRole('row', { name: /Emite, disponibiliza, cancela/ })
+    expect(within(financeiro).getByText(/Emite, disponibiliza, cancela/)).toBeInTheDocument()
+    expect(within(financeiro).getByText(/2 permissões/)).toBeInTheDocument()
+    expect(screen.queryByText('Proposta')).toBeNull()
+    expect(screen.queryByText('Comercial')).toBeNull()
+  })
+
+  it('revisão financeira filtra por período, usuário e tipo e exporta (auditoria:consultar-financeiro)', async () => {
+    const { fetchFn, chamadas } = api(
+      [...ADMIN, 'auditoria:consultar-financeiro', 'equipe:consultar'],
+      {
+        'GET /api/v1/equipe': () =>
+          jsonResponse([{ id: 9, nome: 'Fernanda Lima', perfis: ['Financeiro'] }]),
+        'GET /api/v1/auditoria/financeiro': () =>
+          jsonResponse({
+            itens: [
+              {
+                tipo: 'CANCELAMENTO_COBRANCA',
+                ocorridoEm: '2026-12-10T13:00:00Z',
+                autor: { id: 9, nome: 'Fernanda Lima' },
+                associadoId: 7,
+                associadoNome: 'Agropecuária Aurora Ltda.',
+                referencia: 'EC-000123',
+                valor: 412.3,
+                motivo: 'Duplicada no lote',
+              },
+            ],
+            total: 1,
+          }),
+      },
+    )
+    await montarApp(fetchFn, '/configuracoes/revisao-financeira')
+
+    const linha = (await screen.findByText('Duplicada no lote')).closest('tr')!
+    expect(within(linha).getByText('Cancelamento de cobrança')).toBeInTheDocument()
+    expect(within(linha).getByText('Fernanda Lima')).toBeInTheDocument()
+    const nav = screen.getByRole('navigation', { name: 'Seções de configurações' })
+    expect(within(nav).getByRole('link', { name: /Revisão financeira/ })).toBeInTheDocument()
+
+    await waitFor(() => expect(screen.getByRole('option', { name: 'Fernanda Lima' })).toBeTruthy())
+    await fireEvent.update(screen.getByLabelText('Usuário'), '9')
+    await fireEvent.update(screen.getByLabelText('Tipo'), 'BAIXA_MANUAL_GDASH')
+    await waitFor(() =>
+      expect(
+        chamadas.some((c) => c.includes('usuarioId=9') && c.includes('tipo=BAIXA_MANUAL_GDASH')),
+      ).toBe(true),
+    )
+  })
+
+  it('revisão financeira não aparece sem auditoria:consultar-financeiro', async () => {
+    await montarApp(api().fetchFn, '/configuracoes/conta')
+    const nav = await screen.findByRole('navigation', { name: 'Seções de configurações' })
+    expect(within(nav).queryByRole('link', { name: /Revisão financeira/ })).toBeNull()
   })
 
   it('parâmetro exige valor nos limites e justificativa e entra na auditoria (CF-11, ST-08, CF-12)', async () => {

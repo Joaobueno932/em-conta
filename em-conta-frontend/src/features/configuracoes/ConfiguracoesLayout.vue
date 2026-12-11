@@ -77,6 +77,13 @@ const SECOES: Secao[] = [
     permissao: 'auditoria:consultar',
   },
   {
+    nome: 'revisao-financeira',
+    rotulo: 'Revisão financeira',
+    icone: 'historico',
+    rotas: ['revisao-financeira'],
+    permissao: 'auditoria:consultar-financeiro',
+  },
+  {
     nome: 'atalhos',
     rotulo: 'Atalhos',
     icone: 'externo',

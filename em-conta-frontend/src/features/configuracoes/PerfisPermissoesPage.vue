@@ -16,15 +16,13 @@ import JanelaFigma from '@/shared/components/JanelaFigma.vue'
 
 import AvisoConfiguracao from './AvisoConfiguracao.vue'
 import CartaoConfiguracao from './CartaoConfiguracao.vue'
-import { MATRIZ_COMERCIAL, PERFIS_PROPOSTOS } from './configuracoes.mock'
 import { acaoDaPermissao, agruparPorArea, telasPorPermissao } from './permissoes'
 
 /**
- * Perfis e permissões (CF-XX, proposta 603:62081, lida pelo MCP figma). Os perfis do sistema vêm do
- * backend (GET /v1/perfis): hoje só Administrador, com as permissões reais e as telas que cada uma
- * libera (meta.permissao das rotas, conferida pelos guardas). Os seis perfis do quadro (Comercial …
- * Administração) aparecem como proposta: descrições ilustrativas e matriz em validação (RN-POR-03),
- * sem criação, edição ou exclusão enquanto o backend não tiver perfis configuráveis.
+ * Perfis e permissões (CF-XX, lida pelo MCP figma). Os perfis vêm do backend (GET /v1/perfis), conforme a
+ * matriz aprovada em 10/12/2026: Administrador, Financeiro, Vendas e Gestão de créditos, com as permissões
+ * reais e as telas que cada uma libera (meta.permissao das rotas, conferida pelos guardas). Perfis ficam no
+ * código do servidor: não há criação, edição ou exclusão pela tela.
  */
 const http = useHttpClient()
 const router = useRouter()
@@ -36,24 +34,26 @@ const telas = computed(() => telasPorPermissao(router.getRoutes()))
 const busca = ref('')
 const contem = (texto: string) => normalizar(texto).includes(normalizar(busca.value.trim()))
 const doSistema = computed(() => (perfis.data.value ?? []).filter((p) => contem(p.nome)))
-const propostos = computed(() => PERFIS_PROPOSTOS.filter((p) => contem(p.nome)))
-const existentes = computed(() =>
-  [...(perfis.data.value ?? []).map((p) => p.nome), ...PERFIS_PROPOSTOS.map((p) => p.nome)].join(
-    ', ',
-  ),
-)
+const existentes = computed(() => (perfis.data.value ?? []).map((p) => p.nome).join(', '))
 
-type Aberto = { tipo: 'sistema'; perfil: PerfilDisponivel } | { tipo: 'proposta'; nome: string }
-const aberto = ref<Aberto | null>(null)
-const grupos = computed(() =>
-  aberto.value?.tipo === 'sistema' ? agruparPorArea(aberto.value.perfil.permissoes) : [],
-)
+/** O dia a dia de cada perfil, como na matriz aprovada (docs/seguranca.md do backend). */
+const DESCRICAO: Record<string, string> = {
+  ADMINISTRADOR:
+    'Cuida do sistema (usuários, parâmetros, modelos, termos, auditoria e configuração do atendimento), aprova e paga comissões e pode tudo.',
+  FINANCEIRO:
+    'Emite, disponibiliza, cancela e dá baixa em cobranças, muda vencimentos e atende o associado sobre pagamento.',
+  VENDAS:
+    'Cuida do funil, cadastra associados e UCs, envia contratos para assinatura e atende os leads.',
+  GESTAO_CREDITOS:
+    'Mantém usinas, fazendas, instituições e vínculos, importa e confere as faturas da concessionária e trata as pendências.',
+}
+const descricao = (p: PerfilDisponivel) =>
+  `${DESCRICAO[p.codigo] ?? 'Perfil do sistema.'} (${p.permissoes.length} permissões)`
+
+const aberto = ref<PerfilDisponivel | null>(null)
+const grupos = computed(() => (aberto.value ? agruparPorArea(aberto.value.permissoes) : []))
 const tituloJanela = computed(() =>
-  !aberto.value
-    ? ''
-    : aberto.value.tipo === 'sistema'
-      ? `Perfil ${aberto.value.perfil.nome} · permissões`
-      : `Perfil ${aberto.value.nome} · permissões`,
+  aberto.value ? `Perfil ${aberto.value.nome} · permissões` : '',
 )
 const tenho = (codigo: string) => temPermissao(sessao.value, codigo)
 </script>
@@ -69,7 +69,7 @@ const tenho = (codigo: string) => temPermissao(sessao.value, codigo)
           variante="primario"
           :icone="mais19"
           desabilitado
-          title="Criar perfis depende da matriz de permissões (RN-POR-03) e de perfis configuráveis no servidor."
+          title="Os perfis ficam no servidor, conforme a matriz aprovada; não são criados pela tela."
         >
           Novo Perfil
         </BotaoAcao>
@@ -96,53 +96,34 @@ const tenho = (codigo: string) => temPermissao(sessao.value, codigo)
               {{ p.nome }}
               <span class="selo-perfil">No sistema</span>
             </td>
-            <td>Acesso completo às áreas já disponíveis ({{ p.permissoes.length }} permissões).</td>
+            <td>{{ descricao(p) }}</td>
             <td>
-              <button type="button" class="ver" @click="aberto = { tipo: 'sistema', perfil: p }">
-                Ver permissões
-              </button>
+              <button type="button" class="ver" @click="aberto = p">Ver permissões</button>
             </td>
           </tr>
           <tr v-if="perfis.isPending.value">
             <td colspan="3" class="nota">Carregando perfis do sistema…</td>
           </tr>
-          <tr v-for="p in propostos" :key="p.nome">
-            <td>
-              {{ p.nome }}
-              <span class="selo-perfil proposta">Proposta</span>
-            </td>
-            <td>{{ p.descricao }}</td>
-            <td>
-              <button
-                type="button"
-                class="ver"
-                @click="aberto = { tipo: 'proposta', nome: p.nome }"
-              >
-                Ver permissões
-              </button>
-            </td>
-          </tr>
-          <tr v-if="!doSistema.length && !propostos.length && !perfis.isPending.value">
+          <tr v-if="!doSistema.length && !perfis.isPending.value">
             <td colspan="3" class="nota">Nenhum perfil encontrado.</td>
           </tr>
         </tbody>
       </table>
     </CartaoConfiguracao>
     <AvisoConfiguracao tom="info">
-      Descrições dos perfis propostos são ilustrativas, ainda não validadas. A autorização é sempre
-      conferida no servidor; esconder opções na tela não é barreira de segurança (RN-POR-01).
+      Matriz aprovada em 10/12/2026. A autorização é sempre conferida no servidor; esconder opções
+      na tela não é barreira de segurança (RN-POR-01).
     </AvisoConfiguracao>
 
-    <!-- ST-06 "Perfil Comercial · permissões" para a proposta; para o perfil do sistema, as
-         permissões reais com as telas que liberam e se a sua sessão as tem. -->
+    <!-- ST-06: as permissões reais do perfil, com as telas que liberam e se a sua sessão as tem. -->
     <JanelaFigma
       :aberta="!!aberto"
       :titulo="tituloJanela"
-      :largura="aberto?.tipo === 'sistema' ? 720 : 600"
+      :largura="720"
       :espaco="14"
       @fechar="aberto = null"
     >
-      <template v-if="aberto?.tipo === 'sistema'">
+      <template v-if="aberto">
         <p class="nota">
           Permissões do backend (GET /v1/perfis). As telas listadas exigem a permissão para abrir.
         </p>
@@ -157,22 +138,6 @@ const tenho = (codigo: string) => temPermissao(sessao.value, codigo)
             </li>
           </ul>
         </section>
-      </template>
-      <template v-else-if="aberto">
-        <AvisoConfiguracao tom="alerta">
-          Matriz em validação (RN-POR-03). Itens abaixo são referência demonstrativa, não regra
-          aprovada.
-        </AvisoConfiguracao>
-        <dl v-if="aberto.nome === 'Comercial'" class="matriz">
-          <div v-for="m in MATRIZ_COMERCIAL" :key="m.area">
-            <dt>{{ m.area }}</dt>
-            <dd>{{ m.acesso }}</dd>
-          </div>
-        </dl>
-        <p v-else class="nota">
-          Sem matriz de referência para este perfil nos quadros. Depende da definição da matriz de
-          permissões por perfil.
-        </p>
       </template>
       <template #rodape>
         <span class="espaco" />
@@ -249,11 +214,6 @@ const tenho = (codigo: string) => temPermissao(sessao.value, codigo)
   font-weight: 500;
 }
 
-.selo-perfil.proposta {
-  background: var(--cor-superficie-2);
-  color: var(--cor-texto-2);
-}
-
 .ver {
   padding: 0;
   border: none;
@@ -311,26 +271,6 @@ const tenho = (codigo: string) => temPermissao(sessao.value, codigo)
 .sua.sim {
   color: var(--cor-destaque-forte);
   font-weight: 600;
-}
-
-.matriz {
-  margin: 0;
-}
-
-.matriz div {
-  display: grid;
-  grid-template-columns: 172px minmax(0, 1fr);
-  padding: 11px 0;
-  border-bottom: 1px solid var(--cor-borda);
-  font-size: 13px;
-}
-
-.matriz dt {
-  font-weight: 500;
-}
-
-.matriz dd {
-  margin: 0;
 }
 
 .espaco {

@@ -1738,6 +1738,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auditoria/financeiro": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cancelamentos, mudanças de vencimento e baixas manuais do GDASH no período, por usuário
+         * @description Relatório de revisão do administrador: cancelamentos de cobrança, mudanças de vencimento e baixas manuais do GDASH feitos por pessoas no período (datas de Campo Grande, inclusive), com autor, associado, cobrança, valor e motivo. Filtra por usuário e tipo; paginado, do mais recente ao mais antigo.
+         *
+         *     **Permissão:** `auditoria:consultar-financeiro`.
+         */
+        get: operations["listarRevisaoFinanceira"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auditoria/financeiro/exportacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * CSV do relatório de revisão no filtro
+         * @description CSV (UTF-8 com BOM, separador ";", protegido contra fórmula) do relatório de revisão no mesmo filtro, sem paginação.
+         *
+         *     **Permissão:** `auditoria:consultar-financeiro`.
+         */
+        get: operations["exportarRevisaoFinanceira"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/convites/aceitacao": {
         parameters: {
             query?: never;
@@ -4759,7 +4803,7 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         PerfisRequest: {
-            perfis: "ADMINISTRADOR"[];
+            perfis: ("ADMINISTRADOR" | "FINANCEIRO" | "VENDAS" | "GESTAO_CREDITOS")[];
         };
         /** @description Dados administrativos de um usuário */
         Usuario: {
@@ -4769,7 +4813,7 @@ export interface components {
             email: string;
             /** @enum {string} */
             situacao: "CONVIDADO" | "ATIVO" | "DESATIVADO";
-            perfis: "ADMINISTRADOR"[];
+            perfis: ("ADMINISTRADOR" | "FINANCEIRO" | "VENDAS" | "GESTAO_CREDITOS")[];
             /** Format: date-time */
             criadoEm: string;
             /** Format: date-time */
@@ -5633,7 +5677,7 @@ export interface components {
             nome: string;
             email: string;
             /** @description Perfis iniciais; exige usuarios:atribuir-perfis */
-            perfis?: "ADMINISTRADOR"[];
+            perfis?: ("ADMINISTRADOR" | "FINANCEIRO" | "VENDAS" | "GESTAO_CREDITOS")[];
         };
         ConviteCriado: {
             usuario: components["schemas"]["Usuario"];
@@ -6685,7 +6729,7 @@ export interface components {
             id: number;
             nome: string;
             email: string;
-            perfis: "ADMINISTRADOR"[];
+            perfis: ("ADMINISTRADOR" | "FINANCEIRO" | "VENDAS" | "GESTAO_CREDITOS")[];
             /**
              * @example [
              *       "usuarios:consultar"
@@ -7162,7 +7206,7 @@ export interface components {
         };
         PerfilDisponivel: {
             /** @enum {string} */
-            codigo: "ADMINISTRADOR";
+            codigo: "ADMINISTRADOR" | "FINANCEIRO" | "VENDAS" | "GESTAO_CREDITOS";
             nome: string;
             permissoes: string[];
         };
@@ -7688,6 +7732,32 @@ export interface components {
         Csrf: {
             /** @example X-XSRF-TOKEN */
             cabecalho: string;
+        };
+        AutorRevisaoFinanceira: {
+            /** Format: int64 */
+            id: number;
+            nome: string;
+        };
+        PaginaRevisaoFinanceira: {
+            itens: components["schemas"]["RegistroRevisaoFinanceira"][];
+            /** Format: int64 */
+            total: number;
+        };
+        RegistroRevisaoFinanceira: {
+            /** @enum {string} */
+            tipo: "CANCELAMENTO_COBRANCA" | "VENCIMENTO_ALTERADO" | "BAIXA_MANUAL_GDASH";
+            /** Format: date-time */
+            ocorridoEm: string;
+            autor: components["schemas"]["AutorRevisaoFinanceira"];
+            /** Format: int64 */
+            associadoId: number;
+            associadoNome: string;
+            /** @description Código da cobrança do Em Conta ou id da cobrança no GDASH */
+            referencia: string;
+            /** @description Valor da cobrança (cancelamento e vencimento) ou valor da baixa manual */
+            valor?: number;
+            /** @description Motivo informado; na mudança de vencimento, a data anterior e a nova */
+            motivo?: string;
         };
         FalhaWebhook: {
             /** Format: int64 */
@@ -13525,6 +13595,112 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaginaAuditoria"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    listarRevisaoFinanceira: {
+        parameters: {
+            query: {
+                de: string;
+                ate: string;
+                usuarioId?: number;
+                tipo?: ("CANCELAMENTO_COBRANCA" | "VENCIMENTO_ALTERADO" | "BAIXA_MANUAL_GDASH")[];
+                pagina?: number;
+                tamanho?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaRevisaoFinanceira"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    exportarRevisaoFinanceira: {
+        parameters: {
+            query: {
+                de: string;
+                ate: string;
+                usuarioId?: number;
+                tipo?: ("CANCELAMENTO_COBRANCA" | "VENCIMENTO_ALTERADO" | "BAIXA_MANUAL_GDASH")[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
                 };
             };
             /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */

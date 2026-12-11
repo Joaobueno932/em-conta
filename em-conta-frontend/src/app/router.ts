@@ -23,6 +23,7 @@ import AjudaArtigoPage from '@/features/ajuda/AjudaArtigoPage.vue'
 import AjudaPage from '@/features/ajuda/AjudaPage.vue'
 import AtalhosPage from '@/features/configuracoes/AtalhosPage.vue'
 import AuditoriaPage from '@/features/configuracoes/AuditoriaPage.vue'
+import RevisaoFinanceiraPage from '@/features/configuracoes/RevisaoFinanceiraPage.vue'
 import TermosAppPage from '@/features/configuracoes/TermosAppPage.vue'
 import ConfiguracoesLayout from '@/features/configuracoes/ConfiguracoesLayout.vue'
 import EmpresaPage from '@/features/configuracoes/EmpresaPage.vue'
@@ -131,6 +132,12 @@ export const routes: RouteRecordRaw[] = [
             name: 'auditoria',
             component: AuditoriaPage,
             meta: { permissao: 'auditoria:consultar' },
+          },
+          {
+            path: 'revisao-financeira',
+            name: 'revisao-financeira',
+            component: RevisaoFinanceiraPage,
+            meta: { permissao: 'auditoria:consultar-financeiro' },
           },
           { path: 'atalhos', name: 'atalhos', component: AtalhosPage },
         ],

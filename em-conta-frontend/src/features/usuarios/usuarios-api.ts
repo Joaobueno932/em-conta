@@ -16,6 +16,9 @@ export const ROTULO_SITUACAO: Record<Usuario['situacao'], string> = {
 
 export const ROTULO_PERFIL: Record<Perfil, string> = {
   ADMINISTRADOR: 'Administrador',
+  FINANCEIRO: 'Financeiro',
+  VENDAS: 'Vendas',
+  GESTAO_CREDITOS: 'Gestão de créditos',
 }
 
 export function listarUsuarios(http: HttpClient, pagina: number, tamanho = 20) {
