@@ -56,3 +56,19 @@ prescrições.
 
 `GET /api/v1/inadimplencia/quadro`, `GET /api/v1/inadimplencia/casos/{id}`, e os `POST` em
 `/casos/{id}/movimento`, `/contatos`, `/acoes`, `/parcelas/{parcelaId}/pagamento` e `/responsavel`.
+
+## Tela (frontend)
+
+Financeiro → Inadimplência (`/financeiro/inadimplencia`, item do submenu só com `inadimplencia:consultar`). Por ora é
+uma lista dos casos abertos na ordem da régua; o quadro em colunas, os filtros, os totais e a exportação vêm na etapa 4.
+O modal do caso mostra os selos (atrasado na régua com a coluna sugerida, contatar hoje, promessa, acordo em atraso,
+marcas do GDASH), as cobranças vencidas, as parcelas do acordo com o botão "Pagou", os lembretes e o histórico. Com
+`inadimplencia:tratar`, ele também permite:
+
+- registrar um contato. Uma promessa de pagamento pede a data prometida;
+- registrar uma ação avulsa. Num caso regularizado, só as retiradas de protesto e de negativação;
+- mover o caso:
+  - voltar na régua pede uma justificativa de 10 a 500 caracteres;
+  - avançar para uma coluna de ação pede a data da ação, e para Em acordo também as parcelas;
+  - Prescrito pede confirmação;
+- atribuir o responsável.
