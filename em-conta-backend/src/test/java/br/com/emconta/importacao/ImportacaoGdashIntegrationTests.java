@@ -341,6 +341,74 @@ class ImportacaoGdashIntegrationTests extends ApiIntegracao {
         assertThat(denovo.contagens()).containsEntry("modelos.sem_mudanca", 1L);
     }
 
+    /** Regra de 11/12/2026: várias usinas na célula só para LOCAÇÃO; Número do Cliente inválido ou múltiplo. */
+    @Test
+    void variasUsinasSoNaLocacaoEUcInvalidaVaiParaORelatorio() throws Exception {
+        String segunda = novaUsina("Usina Sint2 " + marca);
+        String ocupada = novaUsina("Usina Sint3 " + marca);
+        // Uma usina já com UC de outro associado no sistema.
+        Map<String, String> dono = cliente("OC-" + marca, "ATIVO");
+        dono.put("Usina", ocupada);
+        importador.executar(opcoes(clientes(List.of(dono)), null, true));
+
+        Map<String, String> locacao = cliente("LV-" + marca, "LOCAÇÃO");
+        locacao.put("Usina", usina + " / " + segunda + " e " + ocupada);
+        Map<String, String> invalida = cliente("RX-" + marca, "ATIVO");
+        invalida.put("Número do Cliente", "RRX");
+        invalida.put("Usina", "");
+        Map<String, String> varias = cliente("MU-" + marca, "ATIVO");
+        varias.put("Número do Cliente", "1234567 * 7654321");
+        varias.put("Usina", "");
+        ImportadorGdash.Execucao e =
+                importador.executar(opcoes(clientes(List.of(locacao, invalida, varias)), null, true));
+
+        assertThat(usinasVigentes("LV-" + marca))
+                .as("relatório da importação: %s", e.relatorio().ocorrencias())
+                .containsExactlyInAnyOrder(usina, segunda);
+        assertThat(avisos(e, "LV-" + marca)).anyMatch(m -> m.contains(ocupada) && m.contains("não criado"));
+        assertThat(usinasVigentes("OC-" + marca)).containsExactly(ocupada);
+        assertThat(avisos(e, "RX-" + marca)).anyMatch(m -> m.contains("Número do Cliente inválido"));
+        assertThat(avisos(e, "MU-" + marca)).anyMatch(m -> m.contains("Várias UCs"));
+        assertThat(jdbc.sql("select count(*) from unidade_consumidora u join associado a on a.id = u.associado_id"
+                                + " where a.gdash_id in (:g)")
+                        .param("g", List.of("RX-" + marca, "MU-" + marca))
+                        .query(Long.class)
+                        .single())
+                .isZero();
+
+        // Fora da locação, várias usinas na célula: nenhum vínculo.
+        Map<String, String> comum = cliente("NL-" + marca, "ATIVO");
+        comum.put("Usina", novaUsina("Usina Sint4 " + marca) + ", " + novaUsina("Usina Sint5 " + marca));
+        ImportadorGdash.Execucao f = importador.executar(opcoes(clientes(List.of(comum)), null, true));
+        assertThat(usinasVigentes("NL-" + marca)).isEmpty();
+        assertThat(avisos(f, "NL-" + marca)).anyMatch(m -> m.contains("Várias usinas: informar a UC de cada usina"));
+    }
+
+    private String novaUsina(String nome) {
+        long inst = jdbc.sql("select id from instituicao where nome = :n")
+                .param("n", instituicao)
+                .query(Long.class)
+                .single();
+        MockHttpServletResponse u = administrador().post("/api/v1/usinas", Map.of("nome", nome, "instituicaoId", inst));
+        assertThat(u.getStatus()).isEqualTo(201);
+        return nome;
+    }
+
+    private List<String> usinasVigentes(String gdashId) {
+        return jdbc.sql("select u.nome from vinculo_uc_usina v join associado a on a.id = v.associado_id"
+                        + " join usina u on u.id = v.usina_id where a.gdash_id = :g and v.fim is null")
+                .param("g", gdashId)
+                .query(String.class)
+                .list();
+    }
+
+    private List<String> avisos(ImportadorGdash.Execucao e, String gdashId) {
+        return e.relatorio().ocorrencias().stream()
+                .filter(o -> gdashId.equals(o.gdashId()) && o.resultado() == Resultado.AVISO)
+                .map(Relatorio.Ocorrencia::motivo)
+                .toList();
+    }
+
     // ---------------------------------------------------------------- apoio
 
     private ImportadorGdash.Opcoes opcoes(Path clientes, Path cobrancas, boolean gravar) {

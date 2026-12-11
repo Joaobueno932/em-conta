@@ -245,6 +245,69 @@ class UsinasIntegrationTests extends ApiIntegracao {
                 .isZero();
     }
 
+    /** Regra de 11/12/2026: na locação a UC pode ter várias usinas, cada uma exclusiva do associado. */
+    @Test
+    void locacaoVinculaAMesmaUcAVariasUsinasExclusivas() {
+        Navegador admin = administrador();
+        long usina = novaUsina(admin);
+        long outraUsina = novaUsina(admin);
+        long[] locatario = associadoComUc(admin);
+        assertThat(definirModelo(admin, locatario[0], "LOCACAO").getStatus()).isEqualTo(200);
+
+        assertThat(vincular(admin, usina, locatario[1], HOJE).getStatus()).isEqualTo(201);
+        assertThat(vincular(admin, outraUsina, locatario[1], HOJE).getStatus()).isEqualTo(201);
+        MockHttpServletResponse repetido = vincular(admin, usina, locatario[1], HOJE);
+        assertThat(repetido.getStatus()).isEqualTo(409);
+        assertThat(codigo(repetido)).isEqualTo("VINCULO_JA_EXISTE");
+        assertThat(jdbc.sql("select count(*) from vinculo_uc_usina where uc_id = :uc and fim is null")
+                        .param("uc", locatario[1])
+                        .query(Long.class)
+                        .single())
+                .isEqualTo(2);
+
+        // Usina locada: UC de outro associado não entra.
+        long[] outro = associadoComUc(admin);
+        MockHttpServletResponse invasor = vincular(admin, outraUsina, outro[1], HOJE);
+        assertThat(codigo(invasor)).isEqualTo("VINCULO_NAO_PERMITIDO");
+
+        // Vice-versa: UC de locação não entra em usina que já tem UC de outro associado.
+        long compartilhada = novaUsina(admin);
+        assertThat(vincular(admin, compartilhada, outro[1], HOJE).getStatus()).isEqualTo(201);
+        long[] outroLocatario = associadoComUc(admin);
+        assertThat(definirModelo(admin, outroLocatario[0], "LOCACAO").getStatus())
+                .isEqualTo(200);
+        MockHttpServletResponse entrada = vincular(admin, compartilhada, outroLocatario[1], HOJE);
+        assertThat(codigo(entrada)).isEqualTo("VINCULO_NAO_PERMITIDO");
+
+        // Sair da locação com a UC em duas usinas é recusado.
+        MockHttpServletResponse troca = definirModelo(admin, locatario[0], "ASSOCIACAO");
+        assertThat(troca.getStatus()).isGreaterThanOrEqualTo(400);
+        assertThat(codigo(troca)).isEqualTo("UC_COM_VARIAS_USINAS");
+    }
+
+    /** Fora da locação (modelo definido, não só vazio), a UC fica em uma usina por vez. */
+    @Test
+    void ucDeAssociadoNaoLocacaoRecusaSegundaUsinaVigente() {
+        Navegador admin = administrador();
+        long usina = novaUsina(admin);
+        long outraUsina = novaUsina(admin);
+        long[] associado = associadoComUc(admin);
+        assertThat(definirModelo(admin, associado[0], "ASSOCIACAO").getStatus()).isEqualTo(200);
+
+        assertThat(vincular(admin, usina, associado[1], HOJE).getStatus()).isEqualTo(201);
+        MockHttpServletResponse segunda = vincular(admin, outraUsina, associado[1], HOJE);
+        assertThat(segunda.getStatus()).isEqualTo(409);
+        assertThat(codigo(segunda)).isEqualTo("UC_VINCULADA_A_OUTRA_USINA");
+    }
+
+    private MockHttpServletResponse definirModelo(Navegador admin, long associadoId, String modelo) {
+        long versao = corpo(admin.get("/api/v1/associados/" + associadoId))
+                .get("versao")
+                .asLong();
+        return admin.put(
+                "/api/v1/associados/" + associadoId + "/modelo-comercial", Map.of("versao", versao, "modelo", modelo));
+    }
+
     @Test
     void vinculosSimultaneosDaMesmaUcAceitamApenasUm() throws Exception {
         Navegador admin = administrador();

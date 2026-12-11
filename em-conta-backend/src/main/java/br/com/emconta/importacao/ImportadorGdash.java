@@ -152,17 +152,20 @@ class ImportadorGdash {
                     documentos.merge(doc, 1, Integer::sum);
                 }
                 String uc = Normalizacao.chaveUc(l.get("Número do Cliente"));
-                if (!uc.isEmpty()) {
+                if (!uc.isEmpty()
+                        && Normalizacao.formatoUc(l.get("Número do Cliente")) == Normalizacao.FormatoUc.VALIDO) {
                     ucs.merge(uc, 1, Integer::sum);
                 }
                 Optional<StatusGdash> status = StatusGdash.de(l.get("STATUS DO CLIENTE"));
-                String usina = Normalizacao.chave(l.get("Usina"));
-                if (status.isPresent() && status.get().destino() == StatusGdash.Destino.ASSOCIADO && !usina.isEmpty()) {
-                    clientesPorUsina
-                            .computeIfAbsent(usina, k -> new HashSet<>())
-                            .add(valor(l.get("GDASH_ID")));
-                    if (status.get().modelo() == ModeloComercial.LOCACAO) {
-                        usinasComLocacao.add(usina);
+                if (status.isPresent() && status.get().destino() == StatusGdash.Destino.ASSOCIADO) {
+                    for (String nome : Normalizacao.usinas(l.get("Usina"))) {
+                        String usina = Normalizacao.chave(nome);
+                        clientesPorUsina
+                                .computeIfAbsent(usina, k -> new HashSet<>())
+                                .add(valor(l.get("GDASH_ID")));
+                        if (status.get().modelo() == ModeloComercial.LOCACAO) {
+                            usinasComLocacao.add(usina);
+                        }
                     }
                 }
             }
@@ -281,6 +284,26 @@ class ImportadorGdash {
                 avisos.add("Benemérito: UC não vinculada à usina (benemérito não entra no rateio)");
                 return;
             }
+            List<String> nomes = Normalizacao.usinas(usinaNome);
+            // Regra de 11/12/2026: só a locação põe a mesma UC em várias usinas; nos demais modelos, uma UC por usina.
+            if (nomes.size() > 1 && cliente.modeloComercial() != ModeloComercial.LOCACAO) {
+                avisos.add("Várias usinas: informar a UC de cada usina (vínculo não criado): " + usinaNome);
+                relatorio.contar("vinculos.varias_usinas_sem_locacao");
+                return;
+            }
+            LocalDate hoje = LocalDate.ofInstant(clock.instant(), Normalizacao.FUSO);
+            LocalDate inicio = primeira(cliente.ativadoEm(), cliente.assinadoEm(), cliente.captadoEm());
+            if (inicio == null || inicio.isAfter(hoje)) {
+                inicio = hoje;
+            }
+            // Na locação, cada usina é tratada sozinha: a que falhar vai para o relatório e as outras seguem.
+            for (String nome : nomes) {
+                vincularUmaUsina(importado.ucId(), nome, inicio, usinasEmConflito, avisos);
+            }
+        }
+
+        private void vincularUmaUsina(
+                long ucId, String usinaNome, LocalDate inicio, Set<String> usinasEmConflito, List<String> avisos) {
             if (usinasEmConflito.contains(Normalizacao.chave(usinaNome))) {
                 avisos.add("Usina de locação com mais de um cliente na planilha: vínculo não criado: " + usinaNome);
                 return;
@@ -294,20 +317,14 @@ class ImportadorGdash {
                 avisos.add("Mais de uma usina com o nome no sistema: vínculo não criado: " + usinaNome);
                 return;
             }
-            LocalDate hoje = LocalDate.ofInstant(clock.instant(), Normalizacao.FUSO);
-            LocalDate inicio = primeira(cliente.ativadoEm(), cliente.assinadoEm(), cliente.captadoEm());
-            if (inicio == null || inicio.isAfter(hoje)) {
-                inicio = hoje;
-            }
             try {
-                VinculosImportados.Acao acao =
-                        usinas.vincular(opcoes.autor(), encontradas.get(0), importado.ucId(), inicio);
+                VinculosImportados.Acao acao = usinas.vincular(opcoes.autor(), encontradas.get(0), ucId, inicio);
                 relatorio.contar("vinculos." + acao.name().toLowerCase());
                 if (acao == VinculosImportados.Acao.VINCULADA_A_OUTRA) {
                     avisos.add("UC já vinculada a outra usina no sistema: vínculo mantido");
                 }
             } catch (VinculosImportados.Recusa e) {
-                avisos.add("Vínculo com a usina não criado: " + e.getMessage());
+                avisos.add("Vínculo com a usina " + usinaNome + " não criado: " + e.getMessage());
             }
         }
 
@@ -436,7 +453,12 @@ class ImportadorGdash {
 
             Uc uc = null;
             String numeroUc = l.get("Número do Cliente");
-            if (numeroUc != null) {
+            Normalizacao.FormatoUc formatoUc = Normalizacao.formatoUc(numeroUc);
+            if (numeroUc != null && formatoUc == Normalizacao.FormatoUc.VARIAS) {
+                avisos.add("Várias UCs no Número do Cliente: UC não cadastrada (informar uma UC por cliente)");
+            } else if (numeroUc != null && formatoUc == Normalizacao.FormatoUc.INVALIDO) {
+                avisos.add("Número do Cliente inválido (não é número de UC): UC não cadastrada");
+            } else if (numeroUc != null) {
                 if (ucs.getOrDefault(Normalizacao.chaveUc(numeroUc), 0) > 1) {
                     avisos.add("UC repetida na planilha: não cadastrada neste cliente");
                 } else {

@@ -71,11 +71,12 @@ class MigracaoV4IntegrationTests extends ApiIntegracao {
             db.sql("insert into vinculo_uc_usina (usina_id, uc_id, associado_id, inicio, criado_em, criado_por)"
                             + " values (1, 1, 1, '2026-10-01', now(6), 1)")
                     .update();
-            // Segundo vínculo vigente para a mesma UC é recusado pelo banco.
+            // Segundo vínculo vigente da mesma UC na mesma usina é recusado pelo banco (V45: a cardinalidade por
+            // modelo comercial fica no cadastro de vínculos).
             assertThatThrownBy(() -> db.sql("insert into vinculo_uc_usina (usina_id, uc_id, associado_id, inicio,"
-                                    + " criado_em, criado_por) values (2, 1, 1, '2026-10-02', now(6), 1)")
+                                    + " criado_em, criado_por) values (1, 1, 1, '2026-10-02', now(6), 1)")
                             .update())
-                    .hasMessageContaining("vinculo_uc_vigente_uk");
+                    .hasMessageContaining("vinculo_uc_usina_vigente_uk");
             // Encerrado, libera um novo vínculo.
             db.sql("update vinculo_uc_usina set fim = '2026-10-05', motivo_encerramento = 'Troca',"
                             + " encerrado_em = now(6), encerrado_por = 1 where uc_id = 1")

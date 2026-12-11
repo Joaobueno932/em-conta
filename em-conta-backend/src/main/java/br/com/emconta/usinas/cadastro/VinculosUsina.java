@@ -12,6 +12,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -21,7 +22,9 @@ import org.springframework.transaction.annotation.Transactional;
  * Vínculos cadastrais UC → usina (US-CLI-04). Regras aprovadas em 29/10/2026:
  *
  * <ul>
- *   <li>no máximo uma usina vigente por UC (índice único {@code vinculo_uc_vigente_uk});
+ *   <li>no máximo uma usina vigente por UC, exceto na locação (regra de 11/12/2026): aí a UC pode ter várias usinas
+ *       vigentes, cada uma exclusiva do associado. O banco garante um vínculo vigente por UC e usina
+ *       ({@code vinculo_uc_usina_vigente_uk}); a cardinalidade por modelo é checada aqui, com a UC travada;
  *   <li>o vínculo do associado com a usina é derivado das UCs vinculadas;
  *   <li>início informado, não futuro, retroativo permitido; vigências da mesma UC não se sobrepõem;
  *   <li>encerramento com data (≥ início, não futura) e motivo obrigatório; trocar de usina ou corrigir
@@ -78,16 +81,24 @@ public class VinculosUsina {
             throw FalhaUsinas.vigenciaInvalida("inicio", "A data de início não pode ser futura.");
         }
         List<LinhaVinculo> atuais = vinculos.travarDaUc(ucId);
-        Optional<LinhaVinculo> vigente =
-                atuais.stream().filter(v -> v.getFim() == null).findFirst();
+        boolean locacao = ciclo.locacao(uc.associadoId());
+        // Mesma usina já vigente: sempre recusado. Outra usina vigente: só a locação aceita.
+        Optional<LinhaVinculo> vigente = atuais.stream()
+                .filter(v -> v.getFim() == null)
+                .filter(v -> !locacao || v.getUsinaId() == usinaId)
+                .findFirst();
         if (vigente.isPresent()) {
             throw ucJaVinculada(vigente.get(), usinaId);
         }
         ciclo.impedimentoVinculo(uc.associadoId(), usinaId).ifPresent(motivo -> {
             throw FalhaUsinas.regraViolada("VINCULO_NAO_PERMITIDO", "ucId", motivo);
         });
-        Optional<LocalDate> ultimoFim =
-                atuais.stream().map(LinhaVinculo::getFim).max(Comparator.naturalOrder());
+        // Na locação as vigências se comparam por usina; nos demais modelos, por UC.
+        Optional<LocalDate> ultimoFim = atuais.stream()
+                .filter(v -> !locacao || v.getUsinaId() == usinaId)
+                .map(LinhaVinculo::getFim)
+                .filter(Objects::nonNull)
+                .max(Comparator.naturalOrder());
         if (ultimoFim.isPresent() && inicio.isBefore(ultimoFim.get())) {
             throw FalhaUsinas.vigenciaInvalida(
                     "inicio", "O início sobrepõe um vínculo anterior desta UC, encerrado em " + ultimoFim.get() + ".");

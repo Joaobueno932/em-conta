@@ -46,6 +46,19 @@ public class CicloAssociados {
     }
 
     /**
+     * Se o associado é de locação: só nesse modelo a mesma UC pode ter várias usinas vigentes ao mesmo tempo. Nos
+     * demais (ou sem modelo), uma usina por vez.
+     */
+    @Transactional(readOnly = true)
+    public boolean locacao(long associadoId) {
+        return jdbc.sql("select count(*) from associado where id = :id and modelo_comercial = 'LOCACAO'")
+                        .param("id", associadoId)
+                        .query(Long.class)
+                        .single()
+                > 0;
+    }
+
+    /**
      * Motivo para não vincular uma UC do associado à usina (rateio), ou vazio se pode: benemérito não entra no rateio;
      * usina locada tem um só associado, e o associado de locação só usa usinas exclusivas.
      */

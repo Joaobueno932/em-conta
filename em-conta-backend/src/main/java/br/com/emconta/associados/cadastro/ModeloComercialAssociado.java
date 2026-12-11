@@ -39,6 +39,8 @@ public class ModeloComercialAssociado {
                         () -> FalhaCadastro.naoEncontrado("ASSOCIADO_NAO_ENCONTRADO", "Associado não encontrado."));
         if (modelo == ModeloComercial.LOCACAO) {
             exigirUsinasExclusivas(associadoId);
+        } else {
+            exigirUmaUsinaPorUc(associadoId);
         }
         Instant agora = clock.instant();
         int alterados = jdbc.sql("update associado set modelo_comercial = :modelo, atualizado_em = :agora,"
@@ -85,6 +87,21 @@ public class ModeloComercialAssociado {
      * Locação: o cliente aluga uma ou mais usinas inteiras e exclusivas. Pode ter várias usinas, mas cada usina locada
      * tem um só associado, então as usinas em que ele tem UC vigente não podem ter UC vigente de outro associado.
      */
+    /** Fora da locação a UC fica em uma usina por vez: sair da locação exige encerrar antes os vínculos a mais. */
+    void exigirUmaUsinaPorUc(long associadoId) {
+        long ucs = jdbc.sql("select count(*) from (select uc_id from vinculo_uc_usina where fim is null"
+                        + " and associado_id = :a group by uc_id having count(*) > 1) x")
+                .param("a", associadoId)
+                .query(Long.class)
+                .single();
+        if (ucs > 0) {
+            throw FalhaCadastro.regraViolada(
+                    "UC_COM_VARIAS_USINAS",
+                    "Só a locação permite várias usinas na mesma UC: encerre os vínculos a mais antes de trocar o"
+                            + " modelo.");
+        }
+    }
+
     void exigirUsinasExclusivas(long associadoId) {
         long compartilhadas = jdbc.sql("select count(distinct v.usina_id) from vinculo_uc_usina v where v.fim is null"
                         + " and v.associado_id = :a and exists (select 1 from vinculo_uc_usina o where o.fim is null"

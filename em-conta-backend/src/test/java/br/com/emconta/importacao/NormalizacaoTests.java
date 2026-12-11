@@ -17,6 +17,21 @@ import org.junit.jupiter.api.Test;
 class NormalizacaoTests {
 
     @Test
+    void formatoDoNumeroDoClienteEUsinasDaCelula() {
+        assertThat(Normalizacao.formatoUc("6/1234567-8")).isEqualTo(Normalizacao.FormatoUc.VALIDO);
+        assertThat(Normalizacao.formatoUc("0012.345")).isEqualTo(Normalizacao.FormatoUc.VALIDO);
+        assertThat(Normalizacao.formatoUc("RRX")).isEqualTo(Normalizacao.FormatoUc.INVALIDO);
+        assertThat(Normalizacao.formatoUc("12A34")).isEqualTo(Normalizacao.FormatoUc.INVALIDO);
+        assertThat(Normalizacao.formatoUc("111 * 222")).isEqualTo(Normalizacao.FormatoUc.VARIAS);
+        assertThat(Normalizacao.formatoUc("111; 222")).isEqualTo(Normalizacao.FormatoUc.VARIAS);
+
+        assertThat(Normalizacao.usinas("Usina A / Usina B e Usina C + usina a"))
+                .containsExactly("Usina A", "Usina B", "Usina C");
+        assertThat(Normalizacao.usinas("Usina Única")).containsExactly("Usina Única");
+        assertThat(Normalizacao.usinas("  ")).isEmpty();
+    }
+
+    @Test
     void datasNumerosECompetencia() {
         assertThat(Normalizacao.data("2026-03-05")).contains(LocalDate.of(2026, 3, 5));
         assertThat(Normalizacao.data("5/3/2026")).contains(LocalDate.of(2026, 3, 5));

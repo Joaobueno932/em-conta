@@ -101,6 +101,47 @@ final class Normalizacao {
         return Optional.empty();
     }
 
+    enum FormatoUc {
+        VALIDO,
+        INVALIDO,
+        VARIAS
+    }
+
+    /**
+     * Formato do "Número do Cliente", sem adivinhar (regra de 11/12/2026): várias UCs na célula (separadas por
+     * {@code *}, {@code ;}, {@code ,}, {@code |}, quebra de linha ou " e ") ou número que não seja só dígitos com
+     * pontuação ({@code . - /} e espaço) vão para o relatório.
+     */
+    static FormatoUc formatoUc(String numero) {
+        String texto = numero == null ? "" : numero.strip();
+        if (VARIAS_UCS.matcher(texto).find()) {
+            return FormatoUc.VARIAS;
+        }
+        return UC_VALIDA.matcher(texto).matches() ? FormatoUc.VALIDO : FormatoUc.INVALIDO;
+    }
+
+    private static final java.util.regex.Pattern VARIAS_UCS = java.util.regex.Pattern.compile("[*;,|\\n]|\\s+e\\s+");
+    private static final java.util.regex.Pattern UC_VALIDA = java.util.regex.Pattern.compile("[0-9][0-9./ -]*");
+    private static final java.util.regex.Pattern SEPARADOR_USINAS = java.util.regex.Pattern.compile("[,;/+]|\\s+e\\s+");
+
+    /**
+     * Usinas citadas na célula "Usina": separadas por {@code , ; / +} ou " e ", sem repetição (pela {@link #chave}),
+     * na ordem da célula.
+     */
+    static List<String> usinas(String celula) {
+        if (celula == null || celula.isBlank()) {
+            return List.of();
+        }
+        java.util.LinkedHashMap<String, String> porChave = new java.util.LinkedHashMap<>();
+        for (String parte : SEPARADOR_USINAS.split(celula)) {
+            String nome = parte.strip();
+            if (!nome.isEmpty()) {
+                porChave.putIfAbsent(chave(nome), nome);
+            }
+        }
+        return List.copyOf(porChave.values());
+    }
+
     /** Número de UC/instalação para comparar: só letras e dígitos, sem zeros à esquerda. */
     static String chaveUc(String numero) {
         if (numero == null) {

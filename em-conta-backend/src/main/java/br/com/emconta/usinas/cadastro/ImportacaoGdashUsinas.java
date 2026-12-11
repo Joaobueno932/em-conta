@@ -49,32 +49,42 @@ class ImportacaoGdashUsinas implements VinculosImportados {
                 .optional();
     }
 
+    /**
+     * A recusa é conferida antes de gravar: não desfaz a transação da linha, para as outras usinas da mesma UC (locação)
+     * e o próprio associado seguirem.
+     */
     @Override
-    @Transactional
+    @Transactional(noRollbackFor = Recusa.class)
     public Acao vincular(long autor, long usinaId, long ucId, LocalDate inicio) {
         List<Long> vigente = jdbc.sql("select usina_id from vinculo_uc_usina where uc_id = :uc and fim is null")
                 .param("uc", ucId)
                 .query(Long.class)
                 .list();
-        if (!vigente.isEmpty()) {
-            return vigente.get(0) == usinaId ? Acao.JA_VINCULADA : Acao.VINCULADA_A_OUTRA;
-        }
-        // Confere antes: uma recusa dentro do cadastro de vínculos marcaria a transação da linha para desfazer.
-        if (inicio == null || inicio.isAfter(calendario.hoje())) {
-            throw new Recusa("Data de início do vínculo ausente ou futura");
+        if (vigente.contains(usinaId)) {
+            return Acao.JA_VINCULADA;
         }
         Long associadoId = jdbc.sql("select associado_id from unidade_consumidora where id = :uc")
                 .param("uc", ucId)
                 .query(Long.class)
                 .single();
+        // Fora da locação, uma usina por vez na UC (regra de 11/12/2026).
+        boolean locacao = ciclo.locacao(associadoId);
+        if (!vigente.isEmpty() && !locacao) {
+            return Acao.VINCULADA_A_OUTRA;
+        }
+        // Confere antes: uma recusa dentro do cadastro de vínculos marcaria a transação da linha para desfazer.
+        if (inicio == null || inicio.isAfter(calendario.hoje())) {
+            throw new Recusa("Data de início do vínculo ausente ou futura");
+        }
         Optional<String> impedimento = ciclo.impedimentoVinculo(associadoId, usinaId);
         if (impedimento.isPresent()) {
             throw new Recusa(impedimento.get());
         }
-        Optional<java.time.LocalDate> ultimoFim = jdbc.sql(
-                        "select max(fim) from vinculo_uc_usina where uc_id = :uc having max(fim) is not null")
+        Optional<LocalDate> ultimoFim = jdbc.sql("select max(fim) from vinculo_uc_usina where uc_id = :uc"
+                        + (locacao ? " and usina_id = :u" : " and :u = :u") + " having max(fim) is not null")
                 .param("uc", ucId)
-                .query(java.time.LocalDate.class)
+                .param("u", usinaId)
+                .query(LocalDate.class)
                 .optional();
         if (ultimoFim.isPresent() && inicio.isBefore(ultimoFim.get())) {
             throw new Recusa("Início do vínculo sobrepõe um vínculo anterior da UC");
