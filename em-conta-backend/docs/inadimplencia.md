@@ -97,7 +97,7 @@ Os avisos são conferidos a cada sincronização (a cada 30 minutos e no botão 
 | Promessa de pagamento vencida | O lembrete da promessa continua pendente depois da data prometida (sem "Pagou"). |
 | Parcela do acordo vencida | O caso está "Em acordo" e a parcela passou do vencimento sem o registro "Pagou". |
 | Caso atrasado na régua | O caso ficou atrasado na régua e a coluna sugerida pelos dias é de ação (Protestado, Negativado, Cobrança judicial); um aviso por coluna sugerida. |
-| Retirada de protesto/negativação | A 1 dia útil do prazo e de novo quando o prazo vence, enquanto a pendência estiver aberta. Vale para o prazo de 5 dias úteis da regularização; a retirada aberta pela prescrição não tem prazo e não avisa. |
+| Retirada de protesto/negativação | A 1 dia útil do prazo e de novo quando o prazo vence, enquanto a pendência estiver aberta. Vale para o prazo de 5 dias úteis da retirada aberta pela regularização e pela prescrição. |
 
 **Destinatário.** O aviso vai ao responsável do caso. Sem responsável, vai a todos os usuários ativos com
 `inadimplencia:tratar`.
@@ -107,6 +107,55 @@ promessa, a parcela, a coluna sugerida ou a pendência), e a conferência do dia
 
 **Preferências e abertura.** Cada pessoa pode desligar os quatro tipos nas preferências de notificação, na área
 "Inadimplência". Clicar na notificação abre o caso no quadro (`/financeiro/inadimplencia?caso=ID`).
+
+## Indicadores (etapa 6)
+
+Financeiro → Inadimplência → aba **Indicadores** (`/financeiro/inadimplencia/indicadores`, `inadimplencia:consultar`).
+
+**Uso.** O período (de/até) e os filtros ficam na URL. Os filtros são os mesmos do quadro, e a aba leva os parâmetros
+de um lado para o outro. "Exportar" baixa o CSV (`GET /api/v1/inadimplencia/indicadores/exportacao`), com uma linha
+por valor.
+
+**Metadados.** Cada indicador traz período, fórmula, fonte, filtros aplicados e data de atualização (RN-BI-02).
+
+**Filtros por indicador (RN-BI-03).** Cada indicador aplica os filtros que fazem sentido para ele:
+
+- a carteira atual e a visão por responsável usam todos os filtros do quadro;
+- os indicadores do período usam busca, investidor, usina e responsável (os casos do filtro). A origem vale para os
+  valores recebidos;
+- a taxa de recuperação e a evolução mensal usam a foto diária, que só separa investidor e origem.
+
+| # | Indicador | Fórmula |
+|---|---|---|
+| 1 | Carteira em atraso | Casos abertos e valor vencido, por coluna e por faixa de D+n (0–30, 31–60, 61–180, 181+), no momento da consulta. |
+| 2 | Regularizados | Casos que saíram por pagamento no período; valor = recebido no período desses casos; tempo médio = encerramento − abertura. |
+| 3 | Promessas | Feitas no período; cumprida = "Pagou" ou regularização até o fim do dia prometido; % = cumpridas ÷ (cumpridas + descumpridas); pendentes = data ainda não chegou. |
+| 4 | Acordos | Acordos feitos e valor acordado; parcelas com vencimento no período pagas no prazo, com atraso e em atraso; recuperado = parcelas com "Pagou" no período. |
+| 5 | Ações | Ações registradas no período por tipo, com o custo informado (o valor do acordo não é custo). |
+| 6 | Contatos | Por canal e por resultado; cobertura do "Contatar hoje" = casos contatados no dia ÷ casos que estavam para contatar (colunas 1 a 6, dia útil, pela foto diária). |
+| 7 | Por responsável | Casos e valor de cada responsável hoje, regularizados no período, e a linha "sem responsável". |
+| 8 | Taxa de recuperação | Recebido de casos de inadimplência no período ÷ vencido em aberto no início do período (foto do primeiro dia), em %. |
+| 9 | Evolução mensal | Por mês: total vencido e casos abertos da última foto do mês, recebido no mês e taxa (recebido ÷ foto do primeiro dia do mês). |
+
+**"Recebido de casos de inadimplência".** É o pagamento de uma cobrança vencida feito por um associado que tinha caso
+aberto no dia do pagamento:
+
+- **Em Conta:** o valor pago, na data de compensação (senão, na data de baixa);
+- **GDASH:** a baixa manual (senão, o valor pago ou o total), na data de pagamento.
+
+**Foto diária da carteira.** Fica em `inad_foto` e `inad_foto_contatar` (V51) e guarda, por data, coluna, investidor e
+origem, a quantidade de casos e o valor vencido, além dos casos para contatar no dia. O job confere de hora em hora e
+tira a foto do dia se ela ainda não existir.
+
+**A série começa na implantação.** Nada é preenchido para trás. Meses e inícios de período sem foto mostram "sem dado",
+e a taxa fica sem valor. Os eventos registrados não bastam para reconstruir o passado com segurança:
+
+- **Valor vencido:** a reimportação do GDASH sobrescreve vencimento e valor, e não há histórico do valor em aberto
+  dia a dia.
+- **Recebido:** é calculado para qualquer período, porque os pagamentos têm data. Só que a taxa precisa do
+  denominador, que vem da foto.
+- **Casos abertos:** os dias desde 11/12/2026 poderiam ser contados por `inad_caso.aberto_em` e `encerrado_em`. Ficaram
+  de fora para não misturar duas fontes numa mesma série de três dias.
 
 ## Permissões e auditoria
 

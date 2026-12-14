@@ -202,7 +202,20 @@ demais modelos (ou sem modelo), uma usina por vez. Decisões de implementação:
 |---|---|---|
 | Modelo sem aviso da régua | Os modelos "Aviso de inadimplência" criados antes do ajuste ficam sem aviso e não enviam até alguém informar o aviso (ao renomear). | `ModelosDocumento.renomear`, `EmailInadimplencia.enviar` |
 | Sugestão de modelo | Coluna → aviso: Em cobrança → cobrança diária; Aviso de protesto → protesto; Aviso de negativação/rescisão → negativação e rescisão; Aviso de judicialização → judicialização. Nas colunas de ação não há sugestão. | `AVISOS_DA_COLUNA` (frontend) |
-| Atrasado na régua | Avisa só quando a coluna sugerida é de ação (o caso passou do prazo daquela coluna), uma vez por coluna sugerida. | `AvisosInadimplencia` |
-| Prazo da retirada | Só a retirada aberta pela regularização tem prazo (5 dias úteis) e avisa. A aberta pela prescrição não tem prazo definido e não avisa. "A 1 dia útil" é quando falta 1 dia útil ou menos até o prazo. | `AvisosInadimplencia`, `V50` |
+| Atrasado na régua | **Aprovada em 14/12/2026.** Avisa só quando a coluna sugerida é de ação (o caso passou do prazo daquela coluna), uma vez por coluna sugerida. | `AvisosInadimplencia` |
+| Prazo da retirada | **Regra do João (14/12/2026):** a retirada aberta pela regularização e a aberta pela prescrição têm prazo de 5 dias úteis e geram os mesmos avisos. "A 1 dia útil" é quando falta 1 dia útil ou menos até o prazo. | `AvisosInadimplencia`, `Inadimplencia.mover`, `V50` |
+
+## 14/12/2026 — Indicadores da inadimplência (etapa 6)
+
+| Tema | Decisão | Onde |
+|---|---|---|
+| Recebido | Pagamento de cobrança vencida de associado com caso aberto no dia do pagamento. Em Conta: valor pago na data de compensação (senão, de baixa). GDASH: baixa manual, senão valor pago, senão total, na data de pagamento. Pagamento parcial conta pelo que foi pago. | `IndicadoresInadimplencia.recebido` |
+| Promessa cumprida | "Pagou" registrado ou caso regularizado entre a promessa e o fim do dia prometido. Pendente: a data ainda não passou. | `IndicadoresInadimplencia.promessas` |
+| Tempo até regularizar | Média de (encerramento − abertura do caso), em dias corridos. | `IndicadoresInadimplencia.regularizados` |
+| Filtros | Carteira e responsável: todos os filtros do quadro. Período: busca, investidor, usina e responsável; a origem vale para o recebido. Foto: só investidor e origem. Cada indicador diz quais filtros aplicou. | `Meta.filtros` |
+| Foto diária | Job de hora em hora tira a foto do dia se faltar (um dia parado logo cedo não se perde). A foto zerada também é gravada (dia sem caso). | `FotoCarteira` |
+| Cobertura do "Contatar hoje" | Os casos previstos são os das colunas 1 a 6 no momento da foto, em dia útil (mesmo os já contatados naquele momento). | `FotoCarteira`, `IndicadoresInadimplencia.contatos` |
+| Passado | Não reconstruído: o valor vencido não tem histórico seguro (a reimportação do GDASH sobrescreve). O recebido é calculado para qualquer período. | `docs/inadimplencia.md` |
+
 | Quem recebe sem responsável | Todos os usuários ativos com `inadimplencia:tratar`. | `AvisosDeInadimplencia` |
 | Frequência | A conferência roda com a sincronização (30 min e o botão "Conferir agora"); cada evento avisa uma vez (`inad_aviso`). | `SincronizacaoInadimplencia` |
