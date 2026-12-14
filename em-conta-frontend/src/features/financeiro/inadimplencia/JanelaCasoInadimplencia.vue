@@ -56,7 +56,11 @@ import {
  * Com `inadimplencia:tratar`: registrar contato, registrar ação, mover na régua, registrar parcela paga e atribuir
  * o responsável. Regras em docs/inadimplencia.md do backend.
  */
-const props = defineProps<{ id: number | null }>()
+/**
+ * `destino`: o cartão foi arrastado para essa coluna no quadro. O modal abre direto no movimento, já com o
+ * destino; cancelar fecha o modal (o cartão fica na coluna de origem) e o sucesso também fecha.
+ */
+const props = defineProps<{ id: number | null; destino?: Coluna | null }>()
 const emit = defineEmits<{ fechar: [] }>()
 
 const http = useHttpClient()
@@ -88,8 +92,14 @@ watch(
   () => {
     modo.value = 'resumo'
     erro.value = null
+    veioDoArraste.value = false
   },
 )
+const veioDoArraste = ref(false)
+function cancelar() {
+  if (veioDoArraste.value) emit('fechar')
+  else modo.value = 'resumo'
+}
 
 const itens = computed(() => {
   const x = c.value
@@ -123,6 +133,7 @@ function aplicarResultado(d: DetalheCaso, titulo: string) {
   modo.value = 'resumo'
   erro.value = null
   avisar(titulo, d.cartao.associadoNome, undefined, 'info')
+  if (veioDoArraste.value) emit('fechar')
 }
 
 // Responsável
@@ -271,10 +282,10 @@ const retrocesso = computed(
 const pedeAcao = computed(
   () => !retrocesso.value && COLUNAS_DE_ACAO.includes(movimento.value.destino),
 )
-function abrirMover() {
+function abrirMover(destinoInicial?: Coluna) {
   const sugerida = c.value!.colunaSugerida
   movimento.value = {
-    destino: sugerida !== c.value!.coluna ? sugerida : destinos.value[0]!,
+    destino: destinoInicial ?? (sugerida !== c.value!.coluna ? sugerida : destinos.value[0]!),
     justificativa: '',
     data: hojeIso(),
     protocolo: '',
@@ -349,6 +360,21 @@ function confirmar() {
   else if (modo.value === 'acao') confirmarAcao()
   else confirmarMover()
 }
+// Arraste: quando o caso carrega, abre o movimento com a coluna de destino (uma vez por abertura).
+watch(
+  () => [props.id, props.destino, c.value?.id, podeTratar.value] as const,
+  ([id, destino, carregado, pode]) => {
+    if (id === null || !destino || carregado !== id || !pode || veioDoArraste.value) return
+    if (!aberto.value || destino === c.value!.coluna) {
+      emit('fechar')
+      return
+    }
+    veioDoArraste.value = true
+    abrirMover(destino)
+  },
+  { immediate: true },
+)
+
 /** Contato informado com data anterior ao registro (mais de um minuto): mostra quando foi registrado. */
 const registradoDepois = (e: EventoCaso) =>
   new Date(e.registradoEm).getTime() - new Date(e.ocorridoEm).getTime() > 60_000
@@ -625,7 +651,7 @@ const erroAvulso = computed(() =>
     </div>
     <template #rodape>
       <template v-if="modo !== 'resumo'">
-        <BotaoAcao @click="modo = 'resumo'">Cancelar</BotaoAcao>
+        <BotaoAcao @click="cancelar">Cancelar</BotaoAcao>
         <BotaoAcao
           variante="primario"
           :desabilitado="mutacaoAtual.isPending.value"
@@ -640,7 +666,7 @@ const erroAvulso = computed(() =>
           <BotaoAcao @click="abrirAcao">Registrar ação</BotaoAcao>
           <template v-if="aberto">
             <BotaoAcao @click="abrirContato">Registrar contato</BotaoAcao>
-            <BotaoAcao variante="primario" @click="abrirMover">Mover</BotaoAcao>
+            <BotaoAcao variante="primario" @click="abrirMover()">Mover</BotaoAcao>
           </template>
         </template>
       </template>

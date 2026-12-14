@@ -71,6 +71,17 @@ function api(permissoes: string[], extras: Parameters<typeof apiFalsa>[0] = {}) 
       jsonResponse({ hoje: '2026-12-11', diaUtil: true, cartoes: [cartao()], totais: [] }),
     'GET /api/v1/inadimplencia/casos/5': () => jsonResponse(detalhe()),
     'GET /api/v1/equipe': () => jsonResponse([{ id: 2, nome: 'Pessoa Financeiro', perfis: [] }]),
+    'GET /api/v1/usinas': () =>
+      jsonResponse({
+        itens: [
+          { id: 1, nome: 'Usina Teste' },
+          { id: 9, nome: 'Usina Sem Caso' },
+        ],
+        pagina: 0,
+        tamanho: 100,
+        totalItens: 2,
+        totalPaginas: 1,
+      }),
     ...extras,
   })
 }
@@ -159,6 +170,92 @@ describe('Financeiro — Inadimplência: quadro (etapa 4)', () => {
     await waitFor(() =>
       expect(falsa.chamadas.some((c) => c.includes('atrasadosNaRegua=true'))).toBe(true),
     )
+  })
+})
+
+/** DataTransfer mínimo: o jsdom não tem um. */
+const transferencia = () => ({
+  setData: () => {},
+  getData: () => '',
+  effectAllowed: '',
+  dropEffect: '',
+})
+
+async function arrastarPara(nomeColuna: string) {
+  const cartaoCaso = await screen.findByRole('button', { name: /^Associado Sintético/ })
+  const coluna = screen.getByRole('region', { name: nomeColuna })
+  await fireEvent.dragStart(cartaoCaso, { dataTransfer: transferencia() })
+  await fireEvent.dragOver(coluna, { dataTransfer: transferencia() })
+  await fireEvent.drop(coluna, { dataTransfer: transferencia() })
+  await fireEvent.dragEnd(cartaoCaso, { dataTransfer: transferencia() })
+}
+
+describe('Financeiro — Inadimplência: ajustes da etapa 4', () => {
+  it('o filtro de usina usa a lista completa de usinas', async () => {
+    const falsa = api(TRATAR)
+    await montarApp(falsa.fetchFn, '/financeiro/inadimplencia?usina=9')
+    expect(await screen.findByText('Usina: Usina Sem Caso')).toBeInTheDocument()
+    expect(
+      falsa.chamadas.some((c) => c.includes('/api/v1/usinas?') && c.includes('tamanho=100')),
+    ).toBe(true)
+  })
+
+  it('arrastar para trás abre o movimento com o destino e a justificativa; cancelar não move', async () => {
+    const falsa = api(TRATAR)
+    await montarApp(falsa.fetchFn, '/financeiro/inadimplencia')
+    await arrastarPara('Em cobrança')
+
+    const modal = await screen.findByRole('dialog')
+    expect(await within(modal).findByRole('button', { name: 'Mover caso' })).toBeInTheDocument()
+    expect((within(modal).getByLabelText(/Destino/) as HTMLSelectElement).value).toBe('EM_COBRANCA')
+    expect(within(modal).getByLabelText(/Justificativa/)).toBeInTheDocument()
+
+    await fireEvent.click(within(modal).getByRole('button', { name: 'Cancelar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(falsa.chamadas.some((c) => c.startsWith('POST') && c.includes('/movimento'))).toBe(false)
+    expect(
+      within(screen.getByRole('region', { name: 'Aviso de negativação/rescisão' })).getByRole(
+        'button',
+        {
+          name: /^Associado Sintético/,
+        },
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('arrastar para uma coluna de ação pede a ação e grava o movimento', async () => {
+    let corpo: Record<string, unknown> | undefined
+    const falsa = api(TRATAR, {
+      'POST /api/v1/inadimplencia/casos/5/movimento': (init) => {
+        corpo = JSON.parse(String(init?.body))
+        return jsonResponse(detalhe({ coluna: 'NEGATIVADO', versao: 4 }))
+      },
+    })
+    await montarApp(falsa.fetchFn, '/financeiro/inadimplencia')
+    await arrastarPara('Negativado e excluído da usina')
+
+    const modal = await screen.findByRole('dialog')
+    expect(
+      await within(modal).findByText(/Negativação no SCPC e exclusão da usina/),
+    ).toBeInTheDocument()
+    await fireEvent.click(within(modal).getByRole('button', { name: 'Mover caso' }))
+    await waitFor(() => expect(corpo).toMatchObject({ destino: 'NEGATIVADO', versao: 3 }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('arrastar para Prescrito pede a confirmação', async () => {
+    await montarApp(api(TRATAR).fetchFn, '/financeiro/inadimplencia')
+    await arrastarPara('Prescrito')
+    const modal = await screen.findByRole('dialog')
+    expect(await within(modal).findByLabelText(/Confirmo a prescrição/)).toBeInTheDocument()
+  })
+
+  it('sem inadimplencia:tratar o cartão não arrasta', async () => {
+    await montarApp(api(['inadimplencia:consultar']).fetchFn, '/financeiro/inadimplencia')
+    const cartaoCaso = await screen.findByRole('button', { name: /^Associado Sintético/ })
+    expect(cartaoCaso.getAttribute('draggable')).toBe('false')
+    await arrastarPara('Em cobrança')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })
 

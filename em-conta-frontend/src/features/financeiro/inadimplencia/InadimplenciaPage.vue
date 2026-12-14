@@ -6,7 +6,7 @@ import { useRoute, useRouter, type LocationQuery } from 'vue-router'
 import { useHttpClient } from '@/app/injection'
 import { listarEquipe } from '@/features/associados/cadastro/cadastro-api'
 import { temPermissao, useSessao } from '@/features/auth/auth-api'
-import { opcoesInstituicoes } from '@/features/usinas/usinas-api'
+import { listarUsinas, opcoesInstituicoes } from '@/features/usinas/usinas-api'
 import { describeApiError } from '@/shared/api/errors'
 import planilha19 from '@/shared/assets/figma/planilha-19-texto.svg'
 import AlertaMensagem from '@/shared/components/AlertaMensagem.vue'
@@ -39,6 +39,7 @@ import {
   sincronizarInadimplencia,
   urlExportacaoInadimplencia,
   type Cartao,
+  type Coluna,
   type FiltroQuadro,
   type Origem,
   type Recorte,
@@ -135,11 +136,26 @@ const instituicoes = useQuery({
   retry: false,
 })
 const equipe = useQuery({ queryKey: ['equipe'], queryFn: () => listarEquipe(http), retry: false })
-const usinasConhecidas = computed(() => {
-  const mapa = new Map<number, string>()
-  cartoes.value.forEach((k) => k.usinas.forEach((u) => mapa.set(u.id, u.nome)))
-  return [...mapa].sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'))
+// Lista completa de usinas (consulta de usinas, todas as páginas, por nome).
+const usinas = useQuery({
+  queryKey: ['usinas', 'todas'],
+  queryFn: async () => {
+    const todas: [number, string][] = []
+    for (let pagina = 0; ; pagina++) {
+      const p = await listarUsinas(http, {
+        busca: '',
+        uf: '',
+        ordenacao: 'NOME',
+        pagina,
+        tamanho: 100,
+      })
+      p.itens.forEach((u) => todas.push([u.id, u.nome]))
+      if (pagina + 1 >= p.totalPaginas) return todas
+    }
+  },
+  retry: false,
 })
+const usinasConhecidas = computed(() => usinas.data.value ?? [])
 const nomeDe = (lista: { id: number; nome: string }[] | undefined, id: string) =>
   lista?.find((x) => String(x.id) === id)?.nome ?? `#${id}`
 
@@ -248,6 +264,48 @@ const sincronizacao = useMutation({
 })
 
 const aberto = ref<number | null>(null)
+/** Coluna em que o cartão foi solto: o modal abre no movimento com ela. */
+const destino = ref<Coluna | null>(null)
+function abrir(id: number) {
+  destino.value = null
+  aberto.value = id
+}
+function fechar() {
+  aberto.value = null
+  destino.value = null
+}
+
+// Arrastar e soltar (só com inadimplencia:tratar). O cartão não muda de coluna até o movimento ser gravado:
+// cancelar o modal deixa o cartão na coluna de origem.
+const arrastado = ref<Cartao | null>(null)
+const colunaSobre = ref<Coluna | null>(null)
+function iniciarArraste(e: DragEvent, k: Cartao) {
+  if (!podeTratar.value) return
+  arrastado.value = k
+  e.dataTransfer?.setData('text/plain', String(k.id))
+  if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move'
+}
+function terminarArraste() {
+  arrastado.value = null
+  colunaSobre.value = null
+}
+const aceita = (coluna: Coluna) =>
+  podeTratar.value && !!arrastado.value && arrastado.value.coluna !== coluna
+function sobre(e: DragEvent, coluna: Coluna) {
+  if (!aceita(coluna)) return
+  e.preventDefault()
+  if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'
+  colunaSobre.value = coluna
+}
+function soltar(e: DragEvent, coluna: Coluna) {
+  const k = arrastado.value
+  terminarArraste()
+  if (!k || !podeTratar.value || k.coluna === coluna) return
+  e.preventDefault()
+  destino.value = coluna
+  aberto.value = k.id
+}
+
 const ultimoContato = (k: Cartao) =>
   k.ultimoContatoEm
     ? `${new Date(k.ultimoContatoEm).toLocaleDateString('pt-BR')}${k.ultimoContatoCanal ? ` · ${ROTULO_CANAL[k.ultimoContatoCanal]}` : ''}`
@@ -375,7 +433,11 @@ const ultimoContato = (k: Cartao) =>
           v-for="col in porColuna"
           :key="col.coluna"
           class="coluna"
+          :class="{ 'coluna--alvo': colunaSobre === col.coluna }"
           :aria-label="ROTULO_COLUNA[col.coluna]"
+          @dragover="sobre($event, col.coluna)"
+          @dragleave="colunaSobre === col.coluna && (colunaSobre = null)"
+          @drop="soltar($event, col.coluna)"
         >
           <header class="cabeca-coluna">
             <h2>{{ ordemColuna(col.coluna) }}. {{ ROTULO_COLUNA[col.coluna] }}</h2>
@@ -390,7 +452,11 @@ const ultimoContato = (k: Cartao) =>
             type="button"
             class="cartao-caso"
             :aria-label="`${k.associadoNome}, D+${k.dias}, ${moeda(k.totalVencido)}`"
-            @click="aberto = k.id"
+            :draggable="podeTratar ? 'true' : 'false'"
+            :class="{ 'cartao-caso--arrastado': arrastado?.id === k.id }"
+            @click="abrir(k.id)"
+            @dragstart="iniciarArraste($event, k)"
+            @dragend="terminarArraste"
           >
             <strong class="nome">{{ k.associadoNome }}</strong>
             <span class="linha-valor">
@@ -419,7 +485,7 @@ const ultimoContato = (k: Cartao) =>
         </section>
       </div>
     </section>
-    <JanelaCasoInadimplencia :id="aberto" @fechar="aberto = null" />
+    <JanelaCasoInadimplencia :id="aberto" :destino @fechar="fechar" />
   </main>
 </template>
 
@@ -496,6 +562,13 @@ const ultimoContato = (k: Cartao) =>
   padding: 10px;
   border-radius: 10px;
   background: var(--cor-superficie-2);
+}
+.coluna--alvo {
+  outline: 2px dashed var(--cor-destaque);
+  outline-offset: -2px;
+}
+.cartao-caso--arrastado {
+  opacity: 0.5;
 }
 .cabeca-coluna h2 {
   margin: 0;
