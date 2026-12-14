@@ -286,6 +286,55 @@ class ImportacaoGdashIntegrationTests extends ApiIntegracao {
     }
 
     @Test
+    void simulacaoDaReimportacaoListaAsMudancasSemGravar() throws Exception {
+        String id = "G-" + marca;
+        Path clientes = clientes(List.of(cliente(id, "ATIVO")));
+        String cobrancaId = "CS-" + marca;
+        importador.executar(opcoes(clientes, cobrancas(List.of(cobranca(cobrancaId, id, "Vencido"))), true));
+        Map<String, Object> antes = jdbc.sql("select vencimento, valor_total, valor_pago, situacao, versao"
+                        + " from cobranca_gdash where gdash_id = :g")
+                .param("g", cobrancaId)
+                .query()
+                .singleRow();
+        long eventosAntes = jdbc.sql("select count(*) from cobranca_gdash_evento e join cobranca_gdash g"
+                        + " on g.id = e.cobranca_gdash_id where g.gdash_id = :g")
+                .param("g", cobrancaId)
+                .query(Long.class)
+                .single();
+
+        Map<String, String> mudada = cobranca(cobrancaId, id, "Pago");
+        mudada.put("Data de vencimento", "15/03/2026");
+        mudada.put("Valor total (R$)", "130.00");
+        mudada.put("Valor pago (R$)", "130.00");
+        ImportadorGdash.Execucao simulacao = importador.executar(opcoes(clientes, cobrancas(List.of(mudada)), false));
+
+        // O relatório lista as quatro mudanças.
+        List<String> mudancas = simulacao.relatorio().ocorrencias().stream()
+                .filter(o -> o.resultado() == Resultado.MUDANCA && cobrancaId.equals(o.gdashId()))
+                .map(Relatorio.Ocorrencia::motivo)
+                .toList();
+        assertThat(mudancas).hasSize(4).contains("Vencimento: 2026-03-10 → 2026-03-15", "Situação: VENCIDA → PAGA");
+        assertThat(simulacao.contagens()).containsEntry("cobrancas.mudancas.situacao", 1L);
+        assertThat(Files.readString(simulacao.resumo(), StandardCharsets.UTF_8))
+                .contains("SIMULAÇÃO")
+                .contains("MUDANCA");
+
+        // Nada gravado: a cobrança e a trilha ficam como estavam.
+        assertThat(jdbc.sql("select vencimento, valor_total, valor_pago, situacao, versao"
+                                + " from cobranca_gdash where gdash_id = :g")
+                        .param("g", cobrancaId)
+                        .query()
+                        .singleRow())
+                .isEqualTo(antes);
+        assertThat(jdbc.sql("select count(*) from cobranca_gdash_evento e join cobranca_gdash g"
+                                + " on g.id = e.cobranca_gdash_id where g.gdash_id = :g")
+                        .param("g", cobrancaId)
+                        .query(Long.class)
+                        .single())
+                .isEqualTo(eventosAntes);
+    }
+
+    @Test
     void mapeiaOsStatusDoGdash() throws Exception {
         List<Map<String, String>> linhas = new ArrayList<>();
         linhas.add(cliente("PA-" + marca, "PENDENTE ASSINATURA"));
