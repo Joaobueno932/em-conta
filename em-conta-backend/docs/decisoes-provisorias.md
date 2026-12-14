@@ -184,4 +184,14 @@ demais modelos (ou sem modelo), uma usina por vez. Decisões de implementação:
 | Retirada | A pendência "retirar protesto/negativação" leva o prazo (5 dias úteis) na descrição; fecha sozinha quando a retirada registrada no caso deixa o associado sem protesto e sem SCPC, ou é resolvida por uma pessoa. As retiradas podem ser registradas no caso já regularizado. | `Inadimplencia.registrarAcao` |
 | Motivo do Descadastrar | Aprovada em 11/12/2026. Quem já estava marcado fica com o motivo "Pedido de cancelamento". Se o associado já está marcado (ou inativo), mover para Negativado não troca o motivo. | `V47`, `DadosComerciaisAssociado` |
 | Responsável | Qualquer usuário ativo pode ser atribuído ao caso. | `Inadimplencia.atribuir` |
-| Fica para as próximas etapas | Anexos de contato e ação, contatos do associado no modal, histórico do caso na linha do tempo do associado, exportação CSV, envio de e-mail e indicadores. | — |
+| Fica para as próximas etapas | Anexos de contato e ação, contatos do associado no modal, histórico do caso na linha do tempo do associado, exportação CSV, envio de e-mail e indicadores. (Exportação CSV feita na etapa 4 e e-mail na etapa 5.) | — |
+
+## 14/12/2026 — E-mail de aviso de inadimplência (etapa 5 do quadro)
+
+| Tema | Decisão | Onde |
+|---|---|---|
+| "SMTP real" | Decidido por um sinalizador explícito do ambiente (`EMCONTA_INADIMPLENCIA_EMAIL_HABILITADO=true`) somado a um `JavaMailSender` configurado, e não adivinhado pelo nome do host. Desligado por padrão, inclusive com o Mailpit local. | `EmailInadimplencia.disponivel` |
+| Modelos | Novo tipo de modelo em Documentos: "Aviso de inadimplência". Usa a versão disponível; o primeiro título vira o assunto; o corpo sai em texto simples. Não vira contrato. Nenhum texto oficial vem pronto: a Em Conta cadastra os modelos. | `V49`, `TextoDocumento`, `Contratos.preparar` |
+| Campos | Grupo "Inadimplência" no catálogo: total vencido, vencimento mais antigo, dias em atraso (D+n) e quantidade de cobranças vencidas, além do nome e da tabela de UCs (número da UC). | `CampoDocumento`, `EmailInadimplencia.valores` |
+| Destinatário | Só os e-mails dos contatos ativos do associado, um por envio, escolhido na tela. | `EmailInadimplencia.enviar` |
+| Registro | O envio registra um contato: canal e-mail, tipo escolhido, resultado "sem resposta", detalhe com o modelo e a versão. Se o envio falhar, nada é registrado (502). | `EmailInadimplencia.enviar` |

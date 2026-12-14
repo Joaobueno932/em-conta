@@ -425,3 +425,9 @@ digitado numa tentativa. Não há tela de consulta nesta etapa.
 - MFA, política de senha definitiva, verificação de senhas vazadas e tempos de sessão por perfil.
 - Alteração de e-mail com confirmação; aviso por e-mail de troca de senha.
 - Ajustar `server.tomcat.remoteip.internal-proxies` e o SMTP reais no ambiente de produção.
+- **SMTP real em homologação e em produção** (pendência aberta em 14/12/2026, etapa 5 da inadimplência):
+  - configurar `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`, STARTTLS e
+    `EMCONTA_EMAIL_REMETENTE` com um domínio verificado (SPF, DKIM e DMARC);
+  - em seguida, ligar `EMCONTA_INADIMPLENCIA_EMAIL_HABILITADO=true`. Sem isso, o botão de e-mail do caso de
+    inadimplência não aparece.
+  - Os convites e as redefinições de senha usam o mesmo SMTP.

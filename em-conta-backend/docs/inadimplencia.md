@@ -46,6 +46,38 @@ provisórias em [decisoes-provisorias.md](decisoes-provisorias.md).
   em **promessa vencida**. Os avisos são registrados, não enviados.
 - **Contatar hoje**: só em dia útil, colunas 1 a 6, sem contato registrado no dia.
 
+## E-mail de aviso (etapa 5)
+
+O botão "Enviar e-mail" do modal só aparece quando há SMTP real. Para isso, o backend precisa ter um
+`JavaMailSender` configurado (`spring.mail.host`) **e** o ambiente precisa declarar
+`EMCONTA_INADIMPLENCIA_EMAIL_HABILITADO=true`. Por padrão o envio fica desligado, também com o Mailpit local.
+Desligado, `GET /api/v1/inadimplencia/email` responde `disponivel: false`, e a prévia e o envio respondem 409.
+
+**Texto.** O texto vem de um modelo de Documentos do tipo "Aviso de inadimplência", na versão disponível. Esse tipo
+não vira contrato: a tela de novo contrato não o oferece, e o backend recusa com `MODELO_NAO_E_CONTRATO`. A montagem
+é esta:
+
+- o primeiro título vira o assunto;
+- os demais títulos e os parágrafos viram o corpo, em texto simples;
+- a tabela de UCs vira uma linha por UC.
+
+**Campos do grupo "Inadimplência".** O modelo pode usar `{{nome}}`, a tabela de UCs e estes campos:
+
+- `{{total_vencido}}`;
+- `{{vencimento_mais_antigo}}`;
+- `{{dias_atraso}}`;
+- `{{cobrancas_vencidas}}`.
+
+**Envio.** O destinatário é escolhido entre os e-mails dos contatos ativos do associado; outro endereço é recusado. A
+prévia mostra o assunto e o corpo antes do envio. Um envio bem-sucedido registra um contato no caso: canal e-mail,
+tipo escolhido, resultado "sem resposta" e detalhe "E-mail enviado: modelo (versão n)". O contato vale para o
+"Contatar hoje". Se o servidor de e-mail falhar, a resposta é 502 e nada é registrado. Endereços e textos não vão
+para o log.
+
+**Pendência.** Configurar o SMTP real em homologação e em produção e, depois, ligar
+`EMCONTA_INADIMPLENCIA_EMAIL_HABILITADO`. A pendência também está registrada em `docs/seguranca.md`. Até lá, os avisos
+continuam registrados como contato (canal e-mail ou outro), sem envio pelo sistema.
+
 ## Permissões e auditoria
 
 `inadimplencia:consultar` (GET) e `inadimplencia:tratar` (POST): Financeiro e Administrador. O relatório
