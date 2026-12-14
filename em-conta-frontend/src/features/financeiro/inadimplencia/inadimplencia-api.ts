@@ -204,6 +204,46 @@ export const FILTRO_VAZIO: FiltroQuadro = {
   recortes: [],
 }
 
+const inteiroUrl = (v: string) => (/^\d{1,5}$/.test(v) ? v : '')
+const decimalUrl = (v: string) => (/^\d{1,9}([.,]\d{1,2})?$/.test(v) ? v : '')
+
+/** Filtro a partir da URL (o quadro e a aba Indicadores usam os mesmos parâmetros). */
+export function filtroDaUrl(q: Record<string, unknown>): FiltroQuadro {
+  const t = (v: unknown) => (typeof v === 'string' ? v : '')
+  const origem = t(q.origem)
+  return {
+    busca: t(q.busca).slice(0, 100),
+    instituicaoId: inteiroUrl(t(q.investidor)),
+    usinaId: inteiroUrl(t(q.usina)),
+    responsavel: t(q.responsavel) === 'sem' ? 'sem' : inteiroUrl(t(q.responsavel)),
+    diasMinimo: inteiroUrl(t(q.diasMin)),
+    diasMaximo: inteiroUrl(t(q.diasMax)),
+    valorMinimo: decimalUrl(t(q.valorMin)),
+    valorMaximo: decimalUrl(t(q.valorMax)),
+    origem: origem in ROTULO_ORIGEM ? (origem as Origem) : '',
+    recortes: t(q.recortes)
+      .split(',')
+      .filter((r): r is Recorte => r in ROTULO_RECORTE),
+  }
+}
+
+/** Parâmetros da URL a partir do filtro (vazios saem). */
+export function consultaDoFiltro(f: FiltroQuadro): Record<string, string> {
+  const q: Record<string, string> = {
+    busca: f.busca,
+    investidor: f.instituicaoId,
+    usina: f.usinaId,
+    responsavel: f.responsavel,
+    diasMin: f.diasMinimo,
+    diasMax: f.diasMaximo,
+    valorMin: f.valorMinimo,
+    valorMax: f.valorMaximo,
+    origem: f.origem,
+    recortes: f.recortes.join(','),
+  }
+  return Object.fromEntries(Object.entries(q).filter(([, v]) => v))
+}
+
 /** Parâmetros da API (quadro e exportação) a partir do filtro. */
 export function parametrosQuadro(f: FiltroQuadro): URLSearchParams {
   const p = new URLSearchParams()
@@ -248,6 +288,44 @@ export const enviarEmail = (
   casoId: number,
   e: { modeloId: number; destinatario: string },
 ) => http.request<DetalheCaso>('POST', `/v1/inadimplencia/casos/${casoId}/email`, { body: e })
+
+// ------------------------------------------------------------------ indicadores (etapa 6)
+
+/**
+ * Os registros dos indicadores saem no contrato com todos os campos opcionais; o backend sempre manda as seções, as
+ * listas e os números. Os valores que podem faltar de verdade (taxa, vencido no início, meses sem foto) são tratados
+ * na tela com `== null`.
+ */
+type Completo<T> = T extends (infer E)[]
+  ? Completo<E>[]
+  : T extends object
+    ? { [K in keyof T]-?: Completo<Exclude<T[K], undefined>> }
+    : T
+export type RespostaIndicadores = Completo<
+  components['schemas']['IndicadoresInadimplenciaResposta']
+>
+export type Indicadores = RespostaIndicadores['indicadores']
+export type MetaIndicador = Completo<components['schemas']['MetaIndicadorInadimplencia']>
+
+function parametrosIndicadores(de: string, ate: string, f: FiltroQuadro) {
+  const p = parametrosQuadro(f)
+  p.set('de', de)
+  p.set('ate', ate)
+  return p
+}
+
+export const obterIndicadores = (http: HttpClient, de: string, ate: string, f: FiltroQuadro) =>
+  http.get<RespostaIndicadores>(
+    `/v1/inadimplencia/indicadores?${parametrosIndicadores(de, ate, f)}`,
+  )
+
+export const urlExportacaoIndicadores = (de: string, ate: string, f: FiltroQuadro) =>
+  `/api/v1/inadimplencia/indicadores/exportacao?${parametrosIndicadores(de, ate, f)}`
+
+export const percentualTela = (v?: number | null) =>
+  v === undefined || v === null
+    ? '—'
+    : `${v.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%`
 
 export const sincronizarInadimplencia = (http: HttpClient) =>
   http.request<{ abertos: number; atualizados: number; regularizados: number }>(

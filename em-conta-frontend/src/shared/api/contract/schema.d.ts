@@ -3564,6 +3564,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/inadimplencia/indicadores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Indicadores do período com fórmula, fonte e atualização
+         * @description Indicadores do período (de/até, inclusive) com os filtros do quadro: carteira em atraso por coluna e faixa de dias, regularizados, promessas, acordos, ações, contatos (com a cobertura do "Contatar hoje"), por responsável, taxa de recuperação e evolução mensal. Cada indicador traz período, fórmula, fonte, filtros aplicados e data de atualização (RN-BI-02). A taxa e a evolução usam a foto diária da carteira, que começa na implantação: antes disso ficam sem dado.
+         *
+         *     **Permissão:** `inadimplencia:consultar`.
+         */
+        get: operations["obterIndicadoresInadimplencia"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inadimplencia/indicadores/exportacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * CSV dos indicadores do período, uma linha por valor
+         * @description Os mesmos indicadores em CSV (separador ";"), uma linha por valor, com período, fórmula, fonte, filtros e atualização.
+         *
+         *     **Permissão:** `inadimplencia:consultar`.
+         */
+        get: operations["exportarIndicadoresInadimplencia"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/inadimplencia/quadro": {
         parameters: {
             query?: never;
@@ -8059,6 +8103,144 @@ export interface components {
             /** Format: int64 */
             quantidade: number;
             valor: number;
+        };
+        AcoesIndicadorInadimplencia: {
+            meta?: components["schemas"]["MetaIndicadorInadimplencia"];
+            porAcao?: components["schemas"]["ValorIndicadorInadimplencia"][];
+            custoTotal?: number;
+        };
+        AcordosIndicadorInadimplencia: {
+            meta?: components["schemas"]["MetaIndicadorInadimplencia"];
+            /** Format: int64 */
+            feitos?: number;
+            valorAcordado?: number;
+            /** Format: int64 */
+            parcelasPagasNoPrazo?: number;
+            /** Format: int64 */
+            parcelasPagasComAtraso?: number;
+            /** Format: int64 */
+            parcelasEmAtraso?: number;
+            valorRecuperado?: number;
+        };
+        CarteiraIndicadorInadimplencia: {
+            meta?: components["schemas"]["MetaIndicadorInadimplencia"];
+            porColuna?: components["schemas"]["ValorIndicadorInadimplencia"][];
+            porFaixa?: components["schemas"]["ValorIndicadorInadimplencia"][];
+            /** Format: int64 */
+            casos?: number;
+            total?: number;
+        };
+        ContatosIndicadorInadimplencia: {
+            meta?: components["schemas"]["MetaIndicadorInadimplencia"];
+            porCanal?: components["schemas"]["ValorIndicadorInadimplencia"][];
+            porResultado?: components["schemas"]["ValorIndicadorInadimplencia"][];
+            /** Format: int64 */
+            contatarPrevistos?: number;
+            /** Format: int64 */
+            contatarFeitos?: number;
+            /** Format: double */
+            cobertura?: number;
+        };
+        EvolucaoIndicadorInadimplencia: {
+            meta?: components["schemas"]["MetaIndicadorInadimplencia"];
+            /** Format: date */
+            inicioSerie?: string;
+            meses?: components["schemas"]["MesIndicadorInadimplencia"][];
+        };
+        IndicadoresInadimplenciaResposta: {
+            indicadores: components["schemas"]["IndicadoresIndicadorInadimplencia"];
+            /** @description Nomes dos responsáveis citados */
+            responsaveis: components["schemas"]["NomeResponsavelIndicadorInadimplencia"][];
+        };
+        IndicadoresIndicadorInadimplencia: {
+            /** Format: date */
+            de?: string;
+            /** Format: date */
+            ate?: string;
+            carteira?: components["schemas"]["CarteiraIndicadorInadimplencia"];
+            regularizados?: components["schemas"]["RegularizadosIndicadorInadimplencia"];
+            promessas?: components["schemas"]["PromessasIndicadorInadimplencia"];
+            acordos?: components["schemas"]["AcordosIndicadorInadimplencia"];
+            acoes?: components["schemas"]["AcoesIndicadorInadimplencia"];
+            contatos?: components["schemas"]["ContatosIndicadorInadimplencia"];
+            responsaveis?: components["schemas"]["ResponsaveisIndicadorInadimplencia"];
+            recuperacao?: components["schemas"]["RecuperacaoIndicadorInadimplencia"];
+            evolucao?: components["schemas"]["EvolucaoIndicadorInadimplencia"];
+        };
+        MesIndicadorInadimplencia: {
+            mes?: string;
+            totalVencido?: number;
+            /** Format: int64 */
+            casosAbertos?: number;
+            recebido?: number;
+            vencidoInicio?: number;
+            /** Format: double */
+            taxa?: number;
+        };
+        MetaIndicadorInadimplencia: {
+            titulo?: string;
+            /** Format: date */
+            de?: string;
+            /** Format: date */
+            ate?: string;
+            formula?: string;
+            fonte?: string;
+            filtros?: string;
+            /** Format: date-time */
+            atualizadoEm?: string;
+        };
+        NomeResponsavelIndicadorInadimplencia: {
+            /** Format: int64 */
+            id: number;
+            nome: string;
+        };
+        PromessasIndicadorInadimplencia: {
+            meta?: components["schemas"]["MetaIndicadorInadimplencia"];
+            /** Format: int64 */
+            feitas?: number;
+            /** Format: int64 */
+            cumpridas?: number;
+            /** Format: int64 */
+            descumpridas?: number;
+            /** Format: int64 */
+            pendentes?: number;
+            /** Format: double */
+            percentualCumpridas?: number;
+        };
+        RecuperacaoIndicadorInadimplencia: {
+            meta?: components["schemas"]["MetaIndicadorInadimplencia"];
+            recebido?: number;
+            vencidoInicio?: number;
+            /** Format: double */
+            taxa?: number;
+            observacao?: string;
+        };
+        RegularizadosIndicadorInadimplencia: {
+            meta?: components["schemas"]["MetaIndicadorInadimplencia"];
+            /** Format: int64 */
+            casos?: number;
+            valor?: number;
+            /** Format: double */
+            diasMedios?: number;
+        };
+        ResponsaveisIndicadorInadimplencia: {
+            meta?: components["schemas"]["MetaIndicadorInadimplencia"];
+            linhas?: components["schemas"]["ResponsavelIndicadorInadimplencia"][];
+        };
+        ResponsavelIndicadorInadimplencia: {
+            /** Format: int64 */
+            responsavelId?: number;
+            /** Format: int64 */
+            casos?: number;
+            valor?: number;
+            /** Format: int64 */
+            regularizados?: number;
+        };
+        ValorIndicadorInadimplencia: {
+            rotulo?: string;
+            /** Format: int64 */
+            quantidade?: number;
+            valor?: number;
         };
         ConfiguracaoEmailInadimplencia: {
             /** @description SMTP real configurado e envio habilitado no ambiente; falso: sem botão */
@@ -19275,6 +19457,134 @@ export interface operations {
     exportarInadimplencia: {
         parameters: {
             query?: {
+                busca?: string;
+                instituicaoId?: number;
+                usinaId?: number;
+                responsavelId?: number;
+                semResponsavel?: boolean;
+                diasMinimo?: number;
+                diasMaximo?: number;
+                valorMinimo?: number;
+                valorMaximo?: number;
+                contatarHoje?: boolean;
+                promessaVencida?: boolean;
+                atrasadosNaRegua?: boolean;
+                acordoEmAtraso?: boolean;
+                origem?: "EM_CONTA" | "GDASH";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    obterIndicadoresInadimplencia: {
+        parameters: {
+            query: {
+                de: string;
+                ate: string;
+                busca?: string;
+                instituicaoId?: number;
+                usinaId?: number;
+                responsavelId?: number;
+                semResponsavel?: boolean;
+                diasMinimo?: number;
+                diasMaximo?: number;
+                valorMinimo?: number;
+                valorMaximo?: number;
+                contatarHoje?: boolean;
+                promessaVencida?: boolean;
+                atrasadosNaRegua?: boolean;
+                acordoEmAtraso?: boolean;
+                origem?: "EM_CONTA" | "GDASH";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IndicadoresInadimplenciaResposta"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    exportarIndicadoresInadimplencia: {
+        parameters: {
+            query: {
+                de: string;
+                ate: string;
                 busca?: string;
                 instituicaoId?: number;
                 usinaId?: number;

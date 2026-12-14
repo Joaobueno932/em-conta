@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, ref, watch } from 'vue'
-import { useRoute, useRouter, type LocationQuery } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 import { useHttpClient } from '@/app/injection'
 import { listarEquipe } from '@/features/associados/cadastro/cadastro-api'
@@ -9,6 +9,7 @@ import { temPermissao, useSessao } from '@/features/auth/auth-api'
 import { listarUsinas, opcoesInstituicoes } from '@/features/usinas/usinas-api'
 import { describeApiError } from '@/shared/api/errors'
 import planilha19 from '@/shared/assets/figma/planilha-19-texto.svg'
+import AbasSegmento from '@/shared/components/AbasSegmento.vue'
 import AlertaMensagem from '@/shared/components/AlertaMensagem.vue'
 import BotaoAcao from '@/shared/components/BotaoAcao.vue'
 import CabecalhoPagina from '@/shared/components/CabecalhoPagina.vue'
@@ -25,6 +26,8 @@ import { avisar } from '@/shared/components/use-avisos'
 import {
   chavesInadimplencia,
   COLUNAS,
+  consultaDoFiltro,
+  filtroDaUrl,
   dataTela,
   FILTRO_VAZIO,
   moeda,
@@ -65,24 +68,6 @@ const RECORTES = (Object.keys(ROTULO_RECORTE) as Recorte[]).map((valor) => ({
 const inteiro = (v: string) => (/^\d{1,5}$/.test(v) ? v : '')
 const decimal = (v: string) => (/^\d{1,9}([.,]\d{1,2})?$/.test(v) ? v : '')
 
-function filtroDaUrl(q: LocationQuery): FiltroQuadro {
-  const t = (v: unknown) => (typeof v === 'string' ? v : '')
-  const origem = t(q.origem)
-  return {
-    busca: t(q.busca).slice(0, 100),
-    instituicaoId: inteiro(t(q.investidor)),
-    usinaId: inteiro(t(q.usina)),
-    responsavel: t(q.responsavel) === 'sem' ? 'sem' : inteiro(t(q.responsavel)),
-    diasMinimo: inteiro(t(q.diasMin)),
-    diasMaximo: inteiro(t(q.diasMax)),
-    valorMinimo: decimal(t(q.valorMin)),
-    valorMaximo: decimal(t(q.valorMax)),
-    origem: origem in ROTULO_ORIGEM ? (origem as Origem) : '',
-    recortes: t(q.recortes)
-      .split(',')
-      .filter((r): r is Recorte => r in ROTULO_RECORTE),
-  }
-}
 const filtro = computed(() => filtroDaUrl(route.query))
 const busca = ref(filtro.value.busca)
 watch(
@@ -90,21 +75,7 @@ watch(
   (v) => (busca.value = v),
 )
 
-function consulta(f: FiltroQuadro) {
-  const q: Record<string, string> = {
-    busca: f.busca,
-    investidor: f.instituicaoId,
-    usina: f.usinaId,
-    responsavel: f.responsavel,
-    diasMin: f.diasMinimo,
-    diasMax: f.diasMaximo,
-    valorMin: f.valorMinimo,
-    valorMax: f.valorMaximo,
-    origem: f.origem,
-    recortes: f.recortes.join(','),
-  }
-  return Object.fromEntries(Object.entries(q).filter(([, v]) => v))
-}
+const consulta = consultaDoFiltro
 const aplicar = (m: Partial<FiltroQuadro>) =>
   void router.push({ query: consulta({ ...filtro.value, ...m }) })
 
@@ -342,6 +313,18 @@ const ultimoContato = (k: Cartao) =>
         <BotaoAcao :icone="planilha19" @click="exportar">Exportar</BotaoAcao>
       </template>
     </CabecalhoPagina>
+
+    <AbasSegmento
+      rotulo="Inadimplência"
+      :abas="[
+        { rotulo: 'Quadro', para: { name: 'inadimplencia', query: route.query }, ativa: true },
+        {
+          rotulo: 'Indicadores',
+          para: { name: 'inadimplencia-indicadores', query: consultaDoFiltro(filtro) },
+          ativa: false,
+        },
+      ]"
+    />
 
     <section class="indicadores" aria-label="Totais do filtro">
       <CartaoValor rotulo="Casos abertos" :valor="resumo.casos" legenda="No filtro" />

@@ -54,6 +54,7 @@ import LinksPage from '@/features/financeiro/cobrancas/LinksPage.vue'
 import CobrancasGdashPage from '@/features/financeiro/cobrancas/CobrancasGdashPage.vue'
 import RenegociacaoPage from '@/features/financeiro/cobrancas/RenegociacaoPage.vue'
 import FaturasPage from '@/features/financeiro/faturas/FaturasPage.vue'
+import IndicadoresInadimplenciaPage from '@/features/financeiro/inadimplencia/IndicadoresInadimplenciaPage.vue'
 import InadimplenciaPage from '@/features/financeiro/inadimplencia/InadimplenciaPage.vue'
 import DocumentosPage from '@/features/documentos/DocumentosPage.vue'
 import EditorModeloPage from '@/features/documentos/EditorModeloPage.vue'
@@ -405,6 +406,12 @@ export const routes: RouteRecordRaw[] = [
         path: 'financeiro/inadimplencia',
         name: 'inadimplencia',
         component: InadimplenciaPage,
+        meta: { permissao: 'inadimplencia:consultar' },
+      },
+      {
+        path: 'financeiro/inadimplencia/indicadores',
+        name: 'inadimplencia-indicadores',
+        component: IndicadoresInadimplenciaPage,
         meta: { permissao: 'inadimplencia:consultar' },
       },
       {
