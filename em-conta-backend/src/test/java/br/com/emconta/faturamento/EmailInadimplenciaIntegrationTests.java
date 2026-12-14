@@ -101,13 +101,29 @@ class EmailInadimplenciaIntegrationTests extends ApiIntegracao {
         // Destinatário fora dos contatos: recusado, nada enviado.
         MockHttpServletResponse estranho = admin.post(
                 "/api/v1/inadimplencia/casos/" + caso + "/email",
-                Map.of("modeloId", modelo, "tipo", "AVISO_PROTESTO", "destinatario", "outro@exemplo.com.br"));
+                Map.of("modeloId", modelo, "destinatario", "outro@exemplo.com.br"));
         assertThat(estranho.getStatus()).isEqualTo(400);
+
+        // Modelo sem o aviso da régua (criado antes do ajuste): não envia até informar.
+        jdbc.sql("update modelo_documento set tipo_aviso = null where id = :id")
+                .param("id", modelo)
+                .update();
+        MockHttpServletResponse semAviso = admin.post(
+                "/api/v1/inadimplencia/casos/" + caso + "/email", Map.of("modeloId", modelo, "destinatario", endereco));
+        assertThat(semAviso.getStatus()).isEqualTo(400);
+        assertThat(corpo(semAviso).get("campos").has("modeloId")).isTrue();
+        jdbc.sql("update modelo_documento set tipo_aviso = 'AVISO_PROTESTO' where id = :id")
+                .param("id", modelo)
+                .update();
+        assertThat(corpo(admin.get("/api/v1/inadimplencia/email"))
+                        .get("modelos")
+                        .findValue("tipoAviso")
+                        .asString())
+                .isEqualTo("AVISO_PROTESTO");
 
         Instant antes = Instant.now();
         MockHttpServletResponse enviado = admin.post(
-                "/api/v1/inadimplencia/casos/" + caso + "/email",
-                Map.of("modeloId", modelo, "tipo", "AVISO_PROTESTO", "destinatario", endereco));
+                "/api/v1/inadimplencia/casos/" + caso + "/email", Map.of("modeloId", modelo, "destinatario", endereco));
         assertThat(enviado.getStatus()).isEqualTo(200);
         JsonNode contato = null;
         for (JsonNode e : corpo(enviado).get("eventos")) {
@@ -117,7 +133,9 @@ class EmailInadimplenciaIntegrationTests extends ApiIntegracao {
         }
         assertThat(contato).isNotNull();
         assertThat(contato.get("canal").asString()).isEqualTo("EMAIL");
+        // O tipo vem do modelo; o resultado é "Aviso enviado".
         assertThat(contato.get("tipoContato").asString()).isEqualTo("AVISO_PROTESTO");
+        assertThat(contato.get("resultado").asString()).isEqualTo("AVISO_ENVIADO");
         assertThat(contato.get("detalhe").asString()).startsWith("E-mail enviado: Aviso sintético");
         assertThat(Instant.parse(contato.get("registradoEm").asString())).isAfterOrEqualTo(antes.minusSeconds(5));
 
@@ -144,9 +162,44 @@ class EmailInadimplenciaIntegrationTests extends ApiIntegracao {
         assertThat(logado(ven)
                         .post(
                                 "/api/v1/inadimplencia/casos/" + caso + "/email",
-                                Map.of("modeloId", modelo, "tipo", "AVISO_PROTESTO", "destinatario", endereco))
+                                Map.of("modeloId", modelo, "destinatario", endereco))
                         .getStatus())
                 .isEqualTo(403);
+    }
+
+    @Test
+    void avisoDeInadimplenciaPedeOAvisoDaReguaEOsDemaisTiposNao() {
+        Navegador admin = administrador();
+        MockHttpServletResponse semAviso = admin.post(
+                "/api/v1/documentos/modelos",
+                Map.of("nome", "Aviso " + UUID.randomUUID(), "tipo", "AVISO_INADIMPLENCIA"));
+        assertThat(semAviso.getStatus()).isEqualTo(400);
+        MockHttpServletResponse contratoComAviso = admin.post(
+                "/api/v1/documentos/modelos",
+                Map.of("nome", "Adesão " + UUID.randomUUID(), "tipo", "ADESAO", "tipoAviso", "AVISO_PROTESTO"));
+        assertThat(contratoComAviso.getStatus()).isEqualTo(400);
+        MockHttpServletResponse criado = admin.post(
+                "/api/v1/documentos/modelos",
+                Map.of(
+                        "nome",
+                        "Aviso " + UUID.randomUUID(),
+                        "tipo",
+                        "AVISO_INADIMPLENCIA",
+                        "tipoAviso",
+                        "AVISO_JUDICIALIZACAO"));
+        assertThat(criado.getStatus()).isEqualTo(201);
+        JsonNode modelo = corpo(criado).get("modelo");
+        assertThat(modelo.get("tipoAviso").asString()).isEqualTo("AVISO_JUDICIALIZACAO");
+
+        // Renomear pode trocar o aviso da régua.
+        JsonNode renomeado = corpo(admin.put(
+                        "/api/v1/documentos/modelos/" + modelo.get("id").asLong(),
+                        Map.of(
+                                "versao", modelo.get("versao").asLong(),
+                                "nome", modelo.get("nome").asString(),
+                                "tipoAviso", "AVISO_RESCISAO")))
+                .get("modelo");
+        assertThat(renomeado.get("tipoAviso").asString()).isEqualTo("AVISO_RESCISAO");
     }
 
     @Test
@@ -168,8 +221,11 @@ class EmailInadimplenciaIntegrationTests extends ApiIntegracao {
     // ------------------------------------------------------------------ apoio
 
     private long modeloDeAviso(long autor) {
-        ModelosDocumento.Modelo m =
-                modelos.criar(autor, "Aviso sintético " + UUID.randomUUID(), ModelosDocumento.Tipo.AVISO_INADIMPLENCIA);
+        ModelosDocumento.Modelo m = modelos.criar(
+                autor,
+                "Aviso sintético " + UUID.randomUUID(),
+                ModelosDocumento.Tipo.AVISO_INADIMPLENCIA,
+                ModelosDocumento.TipoAviso.AVISO_PROTESTO);
         long id = m.resumo().id();
         ModelosDocumento.Versao rascunho = m.versoes().stream()
                 .filter(v -> v.situacao() == ModelosDocumento.Situacao.RASCUNHO)

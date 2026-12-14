@@ -102,6 +102,9 @@ class DocumentosController {
             @Schema(requiredMode = REQUIRED) String nome,
             @Schema(requiredMode = REQUIRED) Tipo tipo,
 
+            @Schema(description = "Só no aviso de inadimplência: qual aviso da régua; ausente = não informado")
+            ModelosDocumento.TipoAviso tipoAviso,
+
             @Schema(description = "Número da versão disponível; ausente = nenhuma")
             Integer versaoDisponivel,
 
@@ -148,12 +151,18 @@ class DocumentosController {
     @Schema(name = "NovoModeloDocumentoRequest")
     record NovoModeloRequest(
             @Schema(requiredMode = REQUIRED) String nome,
-            @Schema(requiredMode = REQUIRED) Tipo tipo) {}
+            @Schema(requiredMode = REQUIRED) Tipo tipo,
+
+            @Schema(description = "Obrigatório no aviso de inadimplência (qual aviso da régua); proibido nos demais")
+            ModelosDocumento.TipoAviso tipoAviso) {}
 
     @Schema(name = "RenomearModeloDocumentoRequest")
     record RenomearRequest(
             @Schema(requiredMode = REQUIRED) @NotNull Long versao,
-            @Schema(requiredMode = REQUIRED) String nome) {}
+            @Schema(requiredMode = REQUIRED) String nome,
+
+            @Schema(description = "Só no aviso de inadimplência: troca o aviso da régua; ausente = mantém")
+            ModelosDocumento.TipoAviso tipoAviso) {}
 
     @Schema(name = "RascunhoModeloDocumentoRequest", description = "versao: a do rascunho")
     record RascunhoRequest(
@@ -222,7 +231,7 @@ class DocumentosController {
     @ApiResponse(responseCode = "409", description = "MODELO_JA_CADASTRADO")
     ResponseEntity<ModeloResponse> criar(@RequestBody NovoModeloRequest corpo) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(resposta(modelos.criar(autoria.usuarioAtual(), corpo.nome(), corpo.tipo())));
+                .body(resposta(modelos.criar(autoria.usuarioAtual(), corpo.nome(), corpo.tipo(), corpo.tipoAviso())));
     }
 
     @GetMapping("/modelos/{id}")
@@ -235,7 +244,7 @@ class DocumentosController {
     @Operation(operationId = "renomearModeloDocumento", summary = "Renomeia o modelo (documentos:editar)")
     @ApiResponse(responseCode = "409", description = "CONFLITO_CONCORRENTE ou MODELO_JA_CADASTRADO")
     ModeloResponse renomear(@PathVariable long id, @Valid @RequestBody RenomearRequest corpo) {
-        return resposta(modelos.renomear(autoria.usuarioAtual(), id, corpo.versao(), corpo.nome()));
+        return resposta(modelos.renomear(autoria.usuarioAtual(), id, corpo.versao(), corpo.nome(), corpo.tipoAviso()));
     }
 
     @PostMapping("/modelos/{id}/rascunho")
@@ -338,6 +347,7 @@ class DocumentosController {
                 r.id(),
                 r.nome(),
                 r.tipo(),
+                r.tipoAviso(),
                 r.versaoDisponivel(),
                 r.versaoRascunho(),
                 r.atualizadoEm(),

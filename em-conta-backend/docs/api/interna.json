@@ -16959,7 +16959,7 @@
           "required" : true,
           "schema" : {
             "type" : "string",
-            "enum" : [ "ATENDIMENTO_TRANSFERIDO", "MENCAO_EM_NOTA", "PENDENCIA_ATRIBUIDA", "CONTRATO_ASSINADO", "CONTRATO_RECUSADO", "IMPORTACAO_FATURA_COM_ERRO", "COBRANCA_VENCIDA" ]
+            "enum" : [ "ATENDIMENTO_TRANSFERIDO", "MENCAO_EM_NOTA", "PENDENCIA_ATRIBUIDA", "CONTRATO_ASSINADO", "CONTRATO_RECUSADO", "IMPORTACAO_FATURA_COM_ERRO", "COBRANCA_VENCIDA", "INADIMPLENCIA_PROMESSA_VENCIDA", "INADIMPLENCIA_PARCELA_VENCIDA", "INADIMPLENCIA_ATRASADO_NA_REGUA", "INADIMPLENCIA_RETIRADA_PRAZO" ]
           }
         } ],
         "requestBody" : {
@@ -22225,6 +22225,11 @@
           },
           "nome" : {
             "type" : "string"
+          },
+          "tipoAviso" : {
+            "type" : "string",
+            "description" : "Só no aviso de inadimplência: troca o aviso da régua; ausente = mantém",
+            "enum" : [ "COBRANCA_DIARIA", "AVISO_PROTESTO", "AVISO_NEGATIVACAO", "AVISO_RESCISAO", "AVISO_JUDICIALIZACAO" ]
           }
         },
         "required" : [ "nome", "versao" ]
@@ -22293,6 +22298,11 @@
           "tipo" : {
             "type" : "string",
             "enum" : [ "ADESAO", "ADITIVO", "CANCELAMENTO", "AVISO_INADIMPLENCIA" ]
+          },
+          "tipoAviso" : {
+            "type" : "string",
+            "description" : "Só no aviso de inadimplência: qual aviso da régua; ausente = não informado",
+            "enum" : [ "COBRANCA_DIARIA", "AVISO_PROTESTO", "AVISO_NEGATIVACAO", "AVISO_RESCISAO", "AVISO_JUDICIALIZACAO" ]
           },
           "versaoDisponivel" : {
             "type" : "integer",
@@ -24746,7 +24756,7 @@
           },
           "resultado" : {
             "type" : "string",
-            "enum" : [ "SEM_RESPOSTA", "PROMESSA_PAGAMENTO", "RECUSOU", "CONTATO_INVALIDO", "PAGOU", "OUTRO" ]
+            "enum" : [ "SEM_RESPOSTA", "PROMESSA_PAGAMENTO", "RECUSOU", "CONTATO_INVALIDO", "PAGOU", "OUTRO", "AVISO_ENVIADO" ]
           },
           "acao" : {
             "type" : "string",
@@ -24951,12 +24961,8 @@
         "properties" : {
           "modeloId" : {
             "type" : "integer",
-            "format" : "int64"
-          },
-          "tipo" : {
-            "type" : "string",
-            "description" : "Tipo do contato registrado no caso",
-            "enum" : [ "COBRANCA_DIARIA", "AVISO_PROTESTO", "AVISO_NEGATIVACAO", "AVISO_RESCISAO", "AVISO_JUDICIALIZACAO" ]
+            "format" : "int64",
+            "description" : "O tipo do contato vem do modelo"
           },
           "destinatario" : {
             "type" : "string",
@@ -24965,7 +24971,7 @@
             "minLength" : 0
           }
         },
-        "required" : [ "destinatario", "modeloId", "tipo" ]
+        "required" : [ "destinatario", "modeloId" ]
       },
       "ContatoInadimplenciaRequest" : {
         "type" : "object",
@@ -24985,7 +24991,7 @@
           },
           "resultado" : {
             "type" : "string",
-            "enum" : [ "SEM_RESPOSTA", "PROMESSA_PAGAMENTO", "RECUSOU", "CONTATO_INVALIDO", "PAGOU", "OUTRO" ]
+            "enum" : [ "SEM_RESPOSTA", "PROMESSA_PAGAMENTO", "RECUSOU", "CONTATO_INVALIDO", "PAGOU", "OUTRO", "AVISO_ENVIADO" ]
           },
           "promessaData" : {
             "type" : "string",
@@ -25426,6 +25432,11 @@
           "tipo" : {
             "type" : "string",
             "enum" : [ "ADESAO", "ADITIVO", "CANCELAMENTO", "AVISO_INADIMPLENCIA" ]
+          },
+          "tipoAviso" : {
+            "type" : "string",
+            "description" : "Obrigatório no aviso de inadimplência (qual aviso da régua); proibido nos demais",
+            "enum" : [ "COBRANCA_DIARIA", "AVISO_PROTESTO", "AVISO_NEGATIVACAO", "AVISO_RESCISAO", "AVISO_JUDICIALIZACAO" ]
           }
         },
         "required" : [ "nome", "tipo" ]
@@ -28010,7 +28021,7 @@
         "properties" : {
           "tipo" : {
             "type" : "string",
-            "enum" : [ "ATENDIMENTO_TRANSFERIDO", "MENCAO_EM_NOTA", "PENDENCIA_ATRIBUIDA", "CONTRATO_ASSINADO", "CONTRATO_RECUSADO", "IMPORTACAO_FATURA_COM_ERRO", "COBRANCA_VENCIDA" ]
+            "enum" : [ "ATENDIMENTO_TRANSFERIDO", "MENCAO_EM_NOTA", "PENDENCIA_ATRIBUIDA", "CONTRATO_ASSINADO", "CONTRATO_RECUSADO", "IMPORTACAO_FATURA_COM_ERRO", "COBRANCA_VENCIDA", "INADIMPLENCIA_PROMESSA_VENCIDA", "INADIMPLENCIA_PARCELA_VENCIDA", "INADIMPLENCIA_ATRASADO_NA_REGUA", "INADIMPLENCIA_RETIRADA_PRAZO" ]
           },
           "rotulo" : {
             "type" : "string"
@@ -28347,6 +28358,11 @@
             "type" : "integer",
             "format" : "int32",
             "description" : "Versão disponível usada no envio"
+          },
+          "tipoAviso" : {
+            "type" : "string",
+            "description" : "Aviso da régua do modelo (vira o tipo do contato); ausente = não informado",
+            "enum" : [ "COBRANCA_DIARIA", "AVISO_PROTESTO", "AVISO_NEGATIVACAO", "AVISO_RESCISAO", "AVISO_JUDICIALIZACAO" ]
           }
         },
         "required" : [ "id", "nome", "versao" ]

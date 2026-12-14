@@ -11,7 +11,11 @@ public enum TipoNotificacao {
     CONTRATO_ASSINADO("Contrato assinado", false),
     CONTRATO_RECUSADO("Contrato recusado", false),
     IMPORTACAO_FATURA_COM_ERRO("Importação de fatura com erro", false),
-    COBRANCA_VENCIDA("Cobrança vencida", false);
+    COBRANCA_VENCIDA("Cobrança vencida", false),
+    INADIMPLENCIA_PROMESSA_VENCIDA("Inadimplência: promessa de pagamento vencida", false),
+    INADIMPLENCIA_PARCELA_VENCIDA("Inadimplência: parcela do acordo vencida", false),
+    INADIMPLENCIA_ATRASADO_NA_REGUA("Inadimplência: caso atrasado na régua", false),
+    INADIMPLENCIA_RETIRADA_PRAZO("Inadimplência: prazo da retirada de protesto/negativação", false);
 
     private final String rotulo;
     private final boolean obrigatoria;

@@ -37,6 +37,15 @@ public class ModelosDocumento {
         AVISO_INADIMPLENCIA
     }
 
+    /** Qual aviso da régua de inadimplência o modelo "Aviso de inadimplência" é (o contato registrado leva o tipo). */
+    public enum TipoAviso {
+        COBRANCA_DIARIA,
+        AVISO_PROTESTO,
+        AVISO_NEGATIVACAO,
+        AVISO_RESCISAO,
+        AVISO_JUDICIALIZACAO
+    }
+
     public enum Situacao {
         RASCUNHO,
         DISPONIVEL,
@@ -54,6 +63,7 @@ public class ModelosDocumento {
             long id,
             String nome,
             Tipo tipo,
+            TipoAviso tipoAviso,
             Integer versaoDisponivel,
             Integer versaoRascunho,
             Instant atualizadoEm,
@@ -149,16 +159,25 @@ public class ModelosDocumento {
 
     @Transactional
     public Modelo criar(long autor, String nome, Tipo tipo) {
+        return criar(autor, nome, tipo, null);
+    }
+
+    /** {@code tipoAviso}: obrigatório no "Aviso de inadimplência" e proibido nos demais tipos. */
+    @Transactional
+    public Modelo criar(long autor, String nome, Tipo tipo, TipoAviso tipoAviso) {
         String limpo = nome(nome);
         if (tipo == null) {
             throw FalhaDocumento.campoInvalido("tipo", "Escolha o tipo do documento.");
         }
+        validarTipoAviso(tipo, tipoAviso);
         Timestamp agora = Timestamp.from(clock.instant());
         try {
-            jdbc.sql("insert into modelo_documento (nome, chave_nome, tipo, criado_em, criado_por, atualizado_em,"
-                            + " atualizado_por) values (:nome, :chave, :tipo, :agora, :autor, :agora, :autor)")
+            jdbc.sql("insert into modelo_documento (nome, chave_nome, tipo, tipo_aviso, criado_em, criado_por,"
+                            + " atualizado_em, atualizado_por) values (:nome, :chave, :tipo, :aviso, :agora, :autor,"
+                            + " :agora, :autor)")
                     .param("nome", limpo)
                     .param("chave", chave(limpo))
+                    .param("aviso", tipoAviso == null ? null : tipoAviso.name())
                     .param("tipo", tipo.name())
                     .param("agora", agora)
                     .param("autor", autor)
@@ -176,11 +195,22 @@ public class ModelosDocumento {
 
     @Transactional
     public Modelo renomear(long autor, long id, long versao, String nome) {
+        return renomear(autor, id, versao, nome, null);
+    }
+
+    /** Renomeia; no "Aviso de inadimplência", {@code tipoAviso} (se informado) troca o aviso da régua. */
+    @Transactional
+    public Modelo renomear(long autor, long id, long versao, String nome, TipoAviso tipoAviso) {
         String limpo = nome(nome);
         travarModelo(id, versao);
+        if (tipoAviso != null) {
+            validarTipoAviso(modelo(id).resumo().tipo(), tipoAviso);
+        }
         try {
             jdbc.sql("update modelo_documento set nome = :nome, chave_nome = :chave, atualizado_em = :agora,"
-                            + " atualizado_por = :autor, versao = versao + 1 where id = :id")
+                            + " tipo_aviso = coalesce(:aviso, tipo_aviso), atualizado_por = :autor,"
+                            + " versao = versao + 1 where id = :id")
+                    .param("aviso", tipoAviso == null ? null : tipoAviso.name())
                     .param("nome", limpo)
                     .param("chave", chave(limpo))
                     .param("agora", Timestamp.from(clock.instant()))
@@ -327,11 +357,21 @@ public class ModelosDocumento {
                 .update();
     }
 
+    private static void validarTipoAviso(Tipo tipo, TipoAviso tipoAviso) {
+        if (tipo == Tipo.AVISO_INADIMPLENCIA && tipoAviso == null) {
+            throw FalhaDocumento.campoInvalido("tipoAviso", "Escolha qual aviso da régua este modelo é.");
+        }
+        if (tipo != Tipo.AVISO_INADIMPLENCIA && tipoAviso != null) {
+            throw FalhaDocumento.campoInvalido("tipoAviso", "Só o aviso de inadimplência tem tipo de aviso.");
+        }
+    }
+
     private static Resumo resumo(java.sql.ResultSet rs) throws java.sql.SQLException {
         return new Resumo(
                 rs.getLong("id"),
                 rs.getString("nome"),
                 Tipo.valueOf(rs.getString("tipo")),
+                rs.getString("tipo_aviso") == null ? null : TipoAviso.valueOf(rs.getString("tipo_aviso")),
                 (Integer) rs.getObject("disponivel", Integer.class),
                 (Integer) rs.getObject("rascunho", Integer.class),
                 rs.getTimestamp("atualizado_em").toInstant(),

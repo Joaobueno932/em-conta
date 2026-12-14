@@ -16,15 +16,18 @@ class SincronizacaoInadimplencia {
     private static final Logger log = LoggerFactory.getLogger(SincronizacaoInadimplencia.class);
 
     private final Inadimplencia inadimplencia;
+    private final AvisosInadimplencia avisos;
 
-    SincronizacaoInadimplencia(Inadimplencia inadimplencia) {
+    SincronizacaoInadimplencia(Inadimplencia inadimplencia, AvisosInadimplencia avisos) {
         this.inadimplencia = inadimplencia;
+        this.avisos = avisos;
     }
 
     @Scheduled(initialDelayString = "PT5M", fixedDelayString = "${emconta.inadimplencia.sincronizacao-intervalo:PT30M}")
     void agendada() {
         try {
             Inadimplencia.Sincronizacao s = inadimplencia.sincronizar();
+            avisos.verificar();
             if (s.abertos() + s.regularizados() > 0) {
                 log.info(
                         "Inadimplência sincronizada: {} casos abertos, {} regularizados",

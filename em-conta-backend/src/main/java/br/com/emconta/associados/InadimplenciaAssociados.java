@@ -7,7 +7,9 @@ import br.com.emconta.associados.cadastro.PendenciasCadastro.Regra;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * API pública para o acompanhamento de inadimplência (módulo de faturamento) mexer no associado: marcas de
@@ -19,10 +21,22 @@ public class InadimplenciaAssociados {
 
     private final DadosComerciaisAssociado dados;
     private final PendenciasCadastro pendencias;
+    private final JdbcClient jdbc;
 
-    InadimplenciaAssociados(DadosComerciaisAssociado dados, PendenciasCadastro pendencias) {
+    InadimplenciaAssociados(DadosComerciaisAssociado dados, PendenciasCadastro pendencias, JdbcClient jdbc) {
         this.dados = dados;
         this.pendencias = pendencias;
+        this.jdbc = jdbc;
+    }
+
+    /** A pendência existe e continua aberta (para os avisos de prazo da retirada). */
+    @Transactional(readOnly = true)
+    public boolean pendenciaAberta(long pendenciaId) {
+        return jdbc.sql("select count(*) from pendencia where id = :id and situacao = 'ABERTA'")
+                        .param("id", pendenciaId)
+                        .query(Long.class)
+                        .single()
+                > 0;
     }
 
     /** Marcas de negativação atuais (SCPC, protesto, cobrança judicial). */

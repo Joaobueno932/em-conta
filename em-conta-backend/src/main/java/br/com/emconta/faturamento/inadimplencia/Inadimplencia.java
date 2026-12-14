@@ -100,7 +100,9 @@ public class Inadimplencia {
         RECUSOU,
         CONTATO_INVALIDO,
         PAGOU,
-        OUTRO
+        OUTRO,
+        /** E-mail de aviso enviado pelo sistema (etapa 5). */
+        AVISO_ENVIADO
     }
 
     public enum TipoAcao {
@@ -443,11 +445,17 @@ public class Inadimplencia {
                 agora);
         if (protestadoOuNegativado(associado)) {
             LocalDate prazo = calendario.somarDiasUteis(hoje, PRAZO_RETIRADA_DIAS_UTEIS);
-            associados.retirarProtestoNegativacao(
+            long pendencia = associados.retirarProtestoNegativacao(
                     associado,
                     caso,
                     "Retirar protesto/negativação até " + DATA.format(prazo) + " (" + PRAZO_RETIRADA_DIAS_UTEIS
                             + " dias úteis depois do pagamento): o caso de inadimplência foi regularizado.");
+            // Prazo e pendência guardados para os avisos (1 dia útil antes e vencida).
+            jdbc.sql("update inad_caso set retirada_prazo = :prazo, retirada_pendencia_id = :p where id = :id")
+                    .param("prazo", prazo)
+                    .param("p", pendencia > 0 ? pendencia : null)
+                    .param("id", caso)
+                    .update();
         }
     }
 

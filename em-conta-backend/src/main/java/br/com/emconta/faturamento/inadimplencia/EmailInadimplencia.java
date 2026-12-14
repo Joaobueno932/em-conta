@@ -89,15 +89,18 @@ public class EmailInadimplencia {
      * Envia o e-mail ao destinatário (um dos contatos do associado) e registra o contato no caso. Falha do SMTP: nada
      * é registrado.
      */
-    public void enviar(long autor, long casoId, long modeloId, TipoContato tipo, String destinatario) {
+    public void enviar(long autor, long casoId, long modeloId, String destinatario) {
         Previa p = previa(casoId, modeloId);
         Cartao c = inadimplencia.detalhe(casoId).cartao();
         if (c.situacao() != Situacao.ABERTO) {
             throw FalhaFaturas.conflito("CASO_REGULARIZADO", "Este caso já foi regularizado.", null);
         }
-        if (tipo == null) {
-            throw FalhaFaturas.camposInvalidos(Map.of("tipo", "Escolha o tipo do contato."));
+        // O tipo do contato é o aviso da régua informado no modelo.
+        if (p.modelo().tipoAviso() == null) {
+            throw FalhaFaturas.camposInvalidos(
+                    Map.of("modeloId", "Informe em Documentos qual aviso da régua este modelo é antes de enviar."));
         }
+        TipoContato tipo = TipoContato.valueOf(p.modelo().tipoAviso());
         if (destinatario == null || !p.destinatarios().contains(destinatario.strip())) {
             throw FalhaFaturas.camposInvalidos(Map.of("destinatario", "Escolha um e-mail dos contatos do associado."));
         }
@@ -124,7 +127,7 @@ public class EmailInadimplencia {
                         null,
                         Canal.EMAIL,
                         tipo,
-                        Resultado.SEM_RESPOSTA,
+                        Resultado.AVISO_ENVIADO,
                         null,
                         null,
                         "E-mail enviado: " + p.modelo().nome() + " (versão "

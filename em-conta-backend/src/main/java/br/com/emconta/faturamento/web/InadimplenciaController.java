@@ -5,6 +5,7 @@ import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 import br.com.emconta.acesso.Autoria;
 import br.com.emconta.associados.MarcaNegativacao;
 import br.com.emconta.documentos.GeracaoDocumentos;
+import br.com.emconta.faturamento.inadimplencia.AvisosInadimplencia;
 import br.com.emconta.faturamento.inadimplencia.Coluna;
 import br.com.emconta.faturamento.inadimplencia.EmailInadimplencia;
 import br.com.emconta.faturamento.inadimplencia.Inadimplencia;
@@ -52,11 +53,14 @@ class InadimplenciaController {
 
     private final Inadimplencia inadimplencia;
     private final EmailInadimplencia email;
+    private final AvisosInadimplencia avisos;
     private final Autoria autoria;
 
-    InadimplenciaController(Inadimplencia inadimplencia, EmailInadimplencia email, Autoria autoria) {
+    InadimplenciaController(
+            Inadimplencia inadimplencia, EmailInadimplencia email, AvisosInadimplencia avisos, Autoria autoria) {
         this.inadimplencia = inadimplencia;
         this.email = email;
+        this.avisos = avisos;
         this.autoria = autoria;
     }
 
@@ -68,7 +72,10 @@ class InadimplenciaController {
             @Schema(requiredMode = REQUIRED) String nome,
 
             @Schema(requiredMode = REQUIRED, description = "Versão disponível usada no envio")
-            int versao) {}
+            int versao,
+
+            @Schema(description = "Aviso da régua do modelo (vira o tipo do contato); ausente = não informado")
+            TipoContato tipoAviso) {}
 
     @Schema(name = "ConfiguracaoEmailInadimplencia")
     record ConfiguracaoEmailResponse(
@@ -93,16 +100,15 @@ class InadimplenciaController {
 
     @Schema(name = "EnvioEmailInadimplenciaRequest")
     record EnvioEmailRequest(
-            @Schema(requiredMode = REQUIRED) @NotNull Long modeloId,
-
-            @Schema(requiredMode = REQUIRED, description = "Tipo do contato registrado no caso") @NotNull
-            TipoContato tipo,
+            @Schema(requiredMode = REQUIRED, description = "O tipo do contato vem do modelo") @NotNull
+            Long modeloId,
 
             @Schema(requiredMode = REQUIRED, description = "Um dos e-mails da prévia") @NotNull @Size(max = 254)
             String destinatario) {}
 
     private static ModeloAvisoResponse modelo(GeracaoDocumentos.Modelo m) {
-        return new ModeloAvisoResponse(m.id(), m.nome(), m.versao());
+        return new ModeloAvisoResponse(
+                m.id(), m.nome(), m.versao(), m.tipoAviso() == null ? null : TipoContato.valueOf(m.tipoAviso()));
     }
 
     @GetMapping("/email")
@@ -130,7 +136,7 @@ class InadimplenciaController {
             operationId = "enviarEmailInadimplencia",
             summary = "Envia o e-mail do modelo e registra o contato no caso (inadimplencia:tratar)")
     DetalheResponse enviarEmail(@PathVariable long id, @Valid @RequestBody EnvioEmailRequest corpo) {
-        email.enviar(autoria.usuarioAtual(), id, corpo.modeloId(), corpo.tipo(), corpo.destinatario());
+        email.enviar(autoria.usuarioAtual(), id, corpo.modeloId(), corpo.destinatario());
         return detalheResponse(id);
     }
 
@@ -559,6 +565,7 @@ class InadimplenciaController {
             summary = "Confere agora as entradas e as regularizações (roda também a cada 30 min; inadimplencia:tratar)")
     SincronizacaoResponse sincronizar() {
         Inadimplencia.Sincronizacao s = inadimplencia.sincronizar();
+        avisos.verificar();
         return new SincronizacaoResponse(s.abertos(), s.atualizados(), s.regularizados());
     }
 

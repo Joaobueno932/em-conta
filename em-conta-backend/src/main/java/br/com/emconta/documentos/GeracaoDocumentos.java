@@ -23,7 +23,8 @@ public class GeracaoDocumentos {
         AVISO_INADIMPLENCIA
     }
 
-    public record Modelo(long id, String nome, Tipo tipo, int versao) {}
+    /** {@code tipoAviso}: só no aviso de inadimplência (nome do aviso da régua, ex.: AVISO_PROTESTO); senão nulo. */
+    public record Modelo(long id, String nome, Tipo tipo, int versao, String tipoAviso) {}
 
     public record Gerado(Modelo modelo, byte[] pdf) {}
 
@@ -42,7 +43,12 @@ public class GeracaoDocumentos {
                         200)
                 .getContent()
                 .stream()
-                .map(r -> new Modelo(r.id(), r.nome(), tipo, r.versaoDisponivel()))
+                .map(r -> new Modelo(
+                        r.id(),
+                        r.nome(),
+                        tipo,
+                        r.versaoDisponivel(),
+                        r.tipoAviso() == null ? null : r.tipoAviso().name()))
                 .toList();
     }
 
@@ -75,7 +81,10 @@ public class GeracaoDocumentos {
                             m.resumo().id(),
                             m.resumo().nome(),
                             Tipo.valueOf(m.resumo().tipo().name()),
-                            m.resumo().versaoDisponivel()));
+                            m.resumo().versaoDisponivel(),
+                            m.resumo().tipoAviso() == null
+                                    ? null
+                                    : m.resumo().tipoAviso().name()));
         } catch (RuntimeException naoEncontrado) {
             return java.util.Optional.empty();
         }

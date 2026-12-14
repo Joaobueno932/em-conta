@@ -128,7 +128,8 @@ class NotificacoesIntegrationTests extends AtendimentoIntegracao {
         Navegador eu = logado(email);
 
         JsonNode preferencias = corpo(eu.get("/api/v1/notificacoes/preferencias"));
-        assertThat(preferencias).hasSize(7);
+        // 7 tipos + 4 avisos de inadimplência (14/12/2026).
+        assertThat(preferencias).hasSize(11);
         preferencias.forEach(p -> assertThat(p.get("ativa").asBoolean()).isTrue());
 
         assertThat(codigo(eu.put("/api/v1/notificacoes/preferencias/MENCAO_EM_NOTA", Map.of("ativa", false))))
