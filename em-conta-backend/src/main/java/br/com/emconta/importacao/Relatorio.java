@@ -23,7 +23,9 @@ final class Relatorio {
         RECUSADO,
         IGNORADO,
         AVISO,
-        INFO
+        INFO,
+        /** Reimportação mudou vencimento, valor, valor pago ou situação de uma cobrança (anterior → novo). */
+        MUDANCA
     }
 
     record Ocorrencia(String planilha, int linha, String gdashId, Resultado resultado, String motivo) {}
@@ -80,7 +82,8 @@ final class Relatorio {
         ocorrencias.stream()
                 .filter(o -> o.resultado() == Resultado.RECUSADO
                         || o.resultado() == Resultado.AVISO
-                        || o.resultado() == Resultado.IGNORADO)
+                        || o.resultado() == Resultado.IGNORADO
+                        || o.resultado() == Resultado.MUDANCA)
                 .forEach(o -> motivos.merge(
                         o.resultado() + " " + o.planilha() + ": " + tipoMotivo(o.motivo()), 1L, Long::sum));
         if (!motivos.isEmpty()) {

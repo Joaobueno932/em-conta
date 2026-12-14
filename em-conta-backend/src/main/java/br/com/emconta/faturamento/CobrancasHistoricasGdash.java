@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.List;
 
 /**
  * API pública para gravar cobranças históricas do GDASH (importação). Somente leitura no sistema: ficam fora da tabela
@@ -54,7 +55,38 @@ public interface CobrancasHistoricasGdash {
      * Resultado da gravação. {@code conflitoBaixaManual}: a cobrança tem baixa manual e a planilha diz que não está
      * paga; a baixa manual prevalece e o caso vai para o relatório.
      */
-    record Gravacao(Acao acao, long id, boolean conflitoBaixaManual) {}
+    record Gravacao(Acao acao, long id, boolean conflitoBaixaManual, List<Mudanca> mudancas) {}
+
+    /** Campo acompanhado na reimportação: o anterior e o novo ficam num evento da cobrança. */
+    enum Campo {
+        VENCIMENTO("Vencimento"),
+        VALOR_TOTAL("Valor total"),
+        VALOR_PAGO("Valor pago"),
+        SITUACAO("Situação");
+
+        private final String rotulo;
+
+        Campo(String rotulo) {
+            this.rotulo = rotulo;
+        }
+
+        public String rotulo() {
+            return rotulo;
+        }
+    }
+
+    /** Mudança de um campo acompanhado; valores em texto (data ISO, decimal sem formatação, vazio = sem valor). */
+    record Mudanca(Campo campo, String anterior, String novo) {
+
+        /** "Vencimento: 2026-10-01 → 2026-10-05" (sem valor: "(vazio)"). */
+        public String descricao() {
+            return campo.rotulo() + ": " + vazio(anterior) + " → " + vazio(novo);
+        }
+
+        private static String vazio(String v) {
+            return v == null || v.isEmpty() ? "(vazio)" : v;
+        }
+    }
 
     /** Cria ou atualiza pelo {@code gdashId}; {@code autor} vai para o evento da trilha. */
     Gravacao gravar(long autor, Historica cobranca);

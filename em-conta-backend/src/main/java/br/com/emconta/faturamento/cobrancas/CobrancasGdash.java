@@ -279,7 +279,7 @@ public class CobrancasGdash implements CobrancasHistoricasGdash {
                     .update(chave);
             long id = chave.getKey().longValue();
             evento(id, "IMPORTADA", "Importada do GDASH (" + h.situacaoGdash() + ")", autor, agora);
-            return new Gravacao(Acao.CRIADA, id, false);
+            return new Gravacao(Acao.CRIADA, id, false, List.of());
         }
         long id = ((Number) atual.get("id")).longValue();
         boolean baixaManual = atual.get("baixa_manual_em") != null;
@@ -289,8 +289,9 @@ public class CobrancasGdash implements CobrancasHistoricasGdash {
         Map<String, Object> novos = parametros(h);
         novos.put("situacao", situacao);
         if (!mudou(atual, novos)) {
-            return new Gravacao(Acao.SEM_MUDANCA, id, conflito);
+            return new Gravacao(Acao.SEM_MUDANCA, id, conflito, List.of());
         }
+        List<Mudanca> mudancas = mudancas(atual, novos);
         String antes = (String) atual.get("situacao");
         jdbc.sql("update cobranca_gdash set gdash_cliente_id = :cliente, associado_id = :associado, uc_id = :uc,"
                         + " competencia = :competencia, vencimento = :vencimento, pagamento = :pagamento,"
@@ -313,7 +314,53 @@ public class CobrancasGdash implements CobrancasHistoricasGdash {
                         : "Reimportação do GDASH: " + antes + " → " + situacao,
                 autor,
                 agora);
-        return new Gravacao(Acao.ATUALIZADA, id, conflito);
+        // Valor anterior e novo de cada campo acompanhado, com a data da importação.
+        for (Mudanca m : mudancas) {
+            jdbc.sql(
+                            "insert into cobranca_gdash_evento (cobranca_gdash_id, tipo, detalhe, autor_usuario_id, ocorrido_em,"
+                                    + " campo, valor_anterior, valor_novo) values (:id, 'ALTERACAO_IMPORTADA', :detalhe, :autor,"
+                                    + " :agora, :campo, :antes, :depois)")
+                    .param("id", id)
+                    .param("detalhe", limitar(m.descricao(), 500))
+                    .param("autor", autor)
+                    .param("agora", Timestamp.from(agora))
+                    .param("campo", m.campo().name())
+                    .param("antes", limitar(m.anterior(), 40))
+                    .param("depois", limitar(m.novo(), 40))
+                    .update();
+        }
+        return new Gravacao(Acao.ATUALIZADA, id, conflito, mudancas);
+    }
+
+    /** Vencimento, valor total, valor pago e situação que a reimportação muda (mesma comparação do update). */
+    private static List<Mudanca> mudancas(Map<String, Object> atual, Map<String, Object> novos) {
+        List<Mudanca> lista = new java.util.ArrayList<>();
+        Map<Campo, String[]> campos = new java.util.LinkedHashMap<>();
+        campos.put(Campo.VENCIMENTO, new String[] {"vencimento", "vencimento"});
+        campos.put(Campo.VALOR_TOTAL, new String[] {"total", "valor_total"});
+        campos.put(Campo.VALOR_PAGO, new String[] {"pago", "valor_pago"});
+        campos.put(Campo.SITUACAO, new String[] {"situacao", "situacao"});
+        campos.forEach((campo, chaves) -> {
+            Object novo = novos.get(chaves[0]);
+            Object gravado = atual.get(chaves[1]);
+            if (!igual(novo, gravado)) {
+                lista.add(new Mudanca(campo, texto(gravado), texto(novo)));
+            }
+        });
+        return lista;
+    }
+
+    private static String texto(Object v) {
+        if (v == null) {
+            return null;
+        }
+        if (v instanceof BigDecimal b) {
+            return b.toPlainString();
+        }
+        if (v instanceof java.sql.Date d) {
+            return d.toLocalDate().toString();
+        }
+        return v.toString();
     }
 
     private static Map<String, Object> parametros(Historica h) {

@@ -226,6 +226,66 @@ class ImportacaoGdashIntegrationTests extends ApiIntegracao {
     }
 
     @Test
+    void reimportacaoGuardaAnteriorENovoEListaNoRelatorio() throws Exception {
+        String id = "G-" + marca;
+        Path clientes = clientes(List.of(cliente(id, "ATIVO")));
+        String cobrancaId = "CM-" + marca;
+        importador.executar(opcoes(clientes, cobrancas(List.of(cobranca(cobrancaId, id, "Vencido"))), true));
+
+        // A planilha seguinte traz outro vencimento e valor, e a cobrança paga.
+        Map<String, String> mudada = cobranca(cobrancaId, id, "Pago");
+        mudada.put("Data de vencimento", "15/03/2026");
+        mudada.put("Valor total (R$)", "130.00");
+        mudada.put("Valor pago (R$)", "130.00");
+        ImportadorGdash.Execucao segunda = importador.executar(opcoes(clientes, cobrancas(List.of(mudada)), true));
+
+        assertThat(segunda.contagens())
+                .containsEntry("cobrancas.atualizada", 1L)
+                .containsEntry("cobrancas.mudancas.vencimento", 1L)
+                .containsEntry("cobrancas.mudancas.valor_total", 1L)
+                .containsEntry("cobrancas.mudancas.valor_pago", 1L)
+                .containsEntry("cobrancas.mudancas.situacao", 1L);
+        List<String> mudancas = segunda.relatorio().ocorrencias().stream()
+                .filter(o -> o.resultado() == Resultado.MUDANCA && cobrancaId.equals(o.gdashId()))
+                .map(Relatorio.Ocorrencia::motivo)
+                .toList();
+        assertThat(mudancas).hasSize(4);
+        assertThat(mudancas)
+                .contains("Vencimento: 2026-03-10 → 2026-03-15", "Situação: VENCIDA → PAGA")
+                .anyMatch(m -> m.startsWith("Valor total: 123.45 → 130"))
+                .anyMatch(m -> m.startsWith("Valor pago: (vazio) → 130"));
+        assertThat(Files.readString(segunda.csv(), StandardCharsets.UTF_8))
+                .contains("MUDANCA;Vencimento: 2026-03-10 → 2026-03-15");
+        assertThat(Files.readString(segunda.resumo(), StandardCharsets.UTF_8)).contains("MUDANCA");
+
+        // Evento da própria cobrança, com o campo, o anterior, o novo e a data da importação.
+        List<Map<String, Object>> eventos = jdbc.sql("select e.campo, e.valor_anterior, e.valor_novo, e.ocorrido_em"
+                        + " from cobranca_gdash_evento e join cobranca_gdash g on g.id = e.cobranca_gdash_id"
+                        + " where g.gdash_id = :g and e.tipo = 'ALTERACAO_IMPORTADA' order by e.campo")
+                .param("g", cobrancaId)
+                .query()
+                .listOfRows();
+        assertThat(eventos).hasSize(4);
+        Map<String, Object> vencimento = eventos.stream()
+                .filter(e -> "VENCIMENTO".equals(e.get("campo")))
+                .findFirst()
+                .orElseThrow();
+        assertThat(vencimento.get("valor_anterior")).isEqualTo("2026-03-10");
+        assertThat(vencimento.get("valor_novo")).isEqualTo("2026-03-15");
+        assertThat(vencimento.get("ocorrido_em")).isNotNull();
+
+        // Sem mudança na terceira: nenhum evento novo.
+        importador.executar(opcoes(clientes, cobrancas(List.of(mudada)), true));
+        assertThat(jdbc.sql(
+                                "select count(*) from cobranca_gdash_evento e join cobranca_gdash g"
+                                        + " on g.id = e.cobranca_gdash_id where g.gdash_id = :g and e.tipo = 'ALTERACAO_IMPORTADA'")
+                        .param("g", cobrancaId)
+                        .query(Long.class)
+                        .single())
+                .isEqualTo(4L);
+    }
+
+    @Test
     void mapeiaOsStatusDoGdash() throws Exception {
         List<Map<String, String>> linhas = new ArrayList<>();
         linhas.add(cliente("PA-" + marca, "PENDENTE ASSINATURA"));

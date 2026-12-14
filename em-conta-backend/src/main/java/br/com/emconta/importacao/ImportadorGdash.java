@@ -702,6 +702,11 @@ class ImportadorGdash {
             relatorio.registrar(COBRANCAS, l.numero(), gdashId, resultado, "Cobrança histórica " + situacao);
             relatorio.contar("cobrancas." + g.acao().name().toLowerCase());
             relatorio.contar("cobrancas.situacao." + situacao.name().toLowerCase());
+            // Mudanças de vencimento, valor, valor pago e situação: anterior → novo (também no evento da cobrança).
+            g.mudancas().forEach(m -> {
+                relatorio.registrar(COBRANCAS, l.numero(), gdashId, Resultado.MUDANCA, m.descricao());
+                relatorio.contar("cobrancas.mudancas." + m.campo().name().toLowerCase());
+            });
             if (g.conflitoBaixaManual()) {
                 avisos.add("Baixa manual no sistema e a planilha diz que não está paga: a baixa manual prevalece");
             }
