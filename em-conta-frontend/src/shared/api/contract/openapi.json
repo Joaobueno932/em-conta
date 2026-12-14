@@ -18925,7 +18925,11 @@
                 "CONTRATO_ASSINADO",
                 "CONTRATO_RECUSADO",
                 "IMPORTACAO_FATURA_COM_ERRO",
-                "COBRANCA_VENCIDA"
+                "COBRANCA_VENCIDA",
+                "INADIMPLENCIA_PROMESSA_VENCIDA",
+                "INADIMPLENCIA_PARCELA_VENCIDA",
+                "INADIMPLENCIA_ATRASADO_NA_REGUA",
+                "INADIMPLENCIA_RETIRADA_PRAZO"
               ]
             }
           }
@@ -24855,6 +24859,17 @@
           },
           "nome": {
             "type": "string"
+          },
+          "tipoAviso": {
+            "type": "string",
+            "description": "Só no aviso de inadimplência: troca o aviso da régua; ausente = mantém",
+            "enum": [
+              "COBRANCA_DIARIA",
+              "AVISO_PROTESTO",
+              "AVISO_NEGATIVACAO",
+              "AVISO_RESCISAO",
+              "AVISO_JUDICIALIZACAO"
+            ]
           }
         },
         "required": [
@@ -24942,6 +24957,17 @@
               "ADITIVO",
               "CANCELAMENTO",
               "AVISO_INADIMPLENCIA"
+            ]
+          },
+          "tipoAviso": {
+            "type": "string",
+            "description": "Só no aviso de inadimplência: qual aviso da régua; ausente = não informado",
+            "enum": [
+              "COBRANCA_DIARIA",
+              "AVISO_PROTESTO",
+              "AVISO_NEGATIVACAO",
+              "AVISO_RESCISAO",
+              "AVISO_JUDICIALIZACAO"
             ]
           },
           "versaoDisponivel": {
@@ -28043,7 +28069,8 @@
               "RECUSOU",
               "CONTATO_INVALIDO",
               "PAGOU",
-              "OUTRO"
+              "OUTRO",
+              "AVISO_ENVIADO"
             ]
           },
           "acao": {
@@ -28302,18 +28329,8 @@
         "properties": {
           "modeloId": {
             "type": "integer",
-            "format": "int64"
-          },
-          "tipo": {
-            "type": "string",
-            "description": "Tipo do contato registrado no caso",
-            "enum": [
-              "COBRANCA_DIARIA",
-              "AVISO_PROTESTO",
-              "AVISO_NEGATIVACAO",
-              "AVISO_RESCISAO",
-              "AVISO_JUDICIALIZACAO"
-            ]
+            "format": "int64",
+            "description": "O tipo do contato vem do modelo"
           },
           "destinatario": {
             "type": "string",
@@ -28324,8 +28341,7 @@
         },
         "required": [
           "destinatario",
-          "modeloId",
-          "tipo"
+          "modeloId"
         ]
       },
       "ContatoInadimplenciaRequest": {
@@ -28364,7 +28380,8 @@
               "RECUSOU",
               "CONTATO_INVALIDO",
               "PAGOU",
-              "OUTRO"
+              "OUTRO",
+              "AVISO_ENVIADO"
             ]
           },
           "promessaData": {
@@ -28908,6 +28925,17 @@
               "ADITIVO",
               "CANCELAMENTO",
               "AVISO_INADIMPLENCIA"
+            ]
+          },
+          "tipoAviso": {
+            "type": "string",
+            "description": "Obrigatório no aviso de inadimplência (qual aviso da régua); proibido nos demais",
+            "enum": [
+              "COBRANCA_DIARIA",
+              "AVISO_PROTESTO",
+              "AVISO_NEGATIVACAO",
+              "AVISO_RESCISAO",
+              "AVISO_JUDICIALIZACAO"
             ]
           }
         },
@@ -32071,7 +32099,11 @@
               "CONTRATO_ASSINADO",
               "CONTRATO_RECUSADO",
               "IMPORTACAO_FATURA_COM_ERRO",
-              "COBRANCA_VENCIDA"
+              "COBRANCA_VENCIDA",
+              "INADIMPLENCIA_PROMESSA_VENCIDA",
+              "INADIMPLENCIA_PARCELA_VENCIDA",
+              "INADIMPLENCIA_ATRASADO_NA_REGUA",
+              "INADIMPLENCIA_RETIRADA_PRAZO"
             ]
           },
           "rotulo": {
@@ -32522,6 +32554,17 @@
             "type": "integer",
             "format": "int32",
             "description": "Versão disponível usada no envio"
+          },
+          "tipoAviso": {
+            "type": "string",
+            "description": "Aviso da régua do modelo (vira o tipo do contato); ausente = não informado",
+            "enum": [
+              "COBRANCA_DIARIA",
+              "AVISO_PROTESTO",
+              "AVISO_NEGATIVACAO",
+              "AVISO_RESCISAO",
+              "AVISO_JUDICIALIZACAO"
+            ]
           }
         },
         "required": [

@@ -17,6 +17,7 @@ import { avisar } from '@/shared/components/use-avisos'
 
 import {
   ACAO_DA_COLUNA,
+  AVISOS_DA_COLUNA,
   ACOES_AVULSAS,
   atribuirCaso,
   chavesInadimplencia,
@@ -366,12 +367,20 @@ const pagamentoParcela = useMutation({
 })
 
 // E-mail
-const email = ref({ modeloId: '', tipo: 'COBRANCA_DIARIA' as TipoContato, destinatario: '' })
+const email = ref({ modeloId: '', destinatario: '' })
+/** Modelos com o aviso da coluna do caso primeiro (o tipo do contato vem do modelo). */
+const modelosEmail = computed(() => {
+  const avisos = c.value ? AVISOS_DA_COLUNA[c.value.coluna] : []
+  return [...(configEmail.data.value?.modelos ?? [])].sort(
+    (a, b) =>
+      Number(!!b.tipoAviso && avisos.includes(b.tipoAviso)) -
+      Number(!!a.tipoAviso && avisos.includes(a.tipoAviso)),
+  )
+})
 function abrirEmail() {
-  const primeiro = configEmail.data.value?.modelos[0]
+  const primeiro = modelosEmail.value.find((m) => m.tipoAviso)
   email.value = {
     modeloId: primeiro ? String(primeiro.id) : '',
-    tipo: 'COBRANCA_DIARIA',
     destinatario: '',
   }
   erro.value = null
@@ -392,10 +401,13 @@ watch(
   },
 )
 const opcoesModeloEmail = computed(() =>
-  (configEmail.data.value?.modelos ?? []).map((m) => ({
+  modelosEmail.value.map((m) => ({
     valor: String(m.id),
-    rotulo: `${m.nome} (v${m.versao})`,
+    rotulo: `${m.nome} (v${m.versao}) · ${m.tipoAviso ? ROTULO_TIPO_CONTATO[m.tipoAviso] : 'sem aviso da régua'}`,
   })),
+)
+const modeloEscolhido = computed(() =>
+  modelosEmail.value.find((m) => String(m.id) === email.value.modeloId),
 )
 const opcoesDestinatario = computed(() =>
   (previaEmail.data.value?.destinatarios ?? []).map((d) => ({ valor: d, rotulo: d })),
@@ -404,13 +416,14 @@ const mutEmail = useMutation({
   mutationFn: () =>
     enviarEmail(http, c.value!.id, {
       modeloId: Number(email.value.modeloId),
-      tipo: email.value.tipo,
       destinatario: email.value.destinatario,
     }),
   onSuccess: (d) => aplicarResultado(d, 'E-mail enviado e contato registrado'),
 })
 function confirmarEmail() {
   if (!email.value.modeloId) erro.value = 'Escolha o modelo do e-mail.'
+  else if (!modeloEscolhido.value?.tipoAviso)
+    erro.value = 'Informe em Documentos qual aviso da régua este modelo é antes de enviar.'
   else if (!email.value.destinatario)
     erro.value = 'O associado não tem e-mail nos contatos. Cadastre um contato com e-mail.'
   else {
@@ -662,11 +675,15 @@ const erroAvulso = computed(() =>
         </AlertaMensagem>
         <template v-else>
           <CampoSelecao v-model="email.modeloId" rotulo="Modelo" :opcoes="opcoesModeloEmail" />
-          <CampoSelecao
-            v-model="email.tipo"
-            rotulo="Tipo do contato registrado"
-            :opcoes="opcoesDe(ROTULO_TIPO_CONTATO)"
-          />
+          <p class="linha">
+            Registra o contato como
+            <strong>{{
+              modeloEscolhido?.tipoAviso
+                ? ROTULO_TIPO_CONTATO[modeloEscolhido.tipoAviso]
+                : 'aviso não informado no modelo'
+            }}</strong>
+            · resultado "{{ ROTULO_RESULTADO.AVISO_ENVIADO }}".
+          </p>
           <p v-if="previaEmail.isPending.value" role="status">Montando a prévia…</p>
           <AlertaMensagem v-else-if="previaEmail.isError.value" tipo="erro">{{
             describeApiError(previaEmail.error.value)

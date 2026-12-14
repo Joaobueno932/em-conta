@@ -75,10 +75,22 @@ export interface Versao {
   versao: number
 }
 
+/** Qual aviso da régua de inadimplência o modelo "Aviso de inadimplência" é. */
+export type TipoAviso = NonNullable<ResumoApi['tipoAviso']>
+export const ROTULO_TIPO_AVISO: Record<TipoAviso, string> = {
+  COBRANCA_DIARIA: 'Cobrança diária',
+  AVISO_PROTESTO: 'Aviso de protesto',
+  AVISO_NEGATIVACAO: 'Aviso de negativação',
+  AVISO_RESCISAO: 'Aviso de rescisão',
+  AVISO_JUDICIALIZACAO: 'Aviso de judicialização',
+}
+
 export interface Modelo {
   id: number
   nome: string
   tipo: TipoContrato
+  /** Só no aviso de inadimplência; ausente = não informado (o envio pede que se informe). */
+  tipoAviso?: TipoAviso
   atualizado: string
   autor: string
   versao: number
@@ -124,6 +136,7 @@ function resumo(r: ResumoApi, versoes: Versao[] = []): Modelo {
     id: r.id,
     nome: r.nome,
     tipo: TIPO_TELA[r.tipo],
+    tipoAviso: r.tipoAviso ?? undefined,
     atualizado: dataHora(r.atualizadoEm),
     autor: r.atualizadoPor.nome,
     versao: r.versao,
@@ -187,10 +200,15 @@ export async function obterModelo(http: HttpClient, id: number) {
   return modelo(await http.get<ModeloApi>(`/v1/documentos/modelos/${id}`))
 }
 
-export async function criarModelo(http: HttpClient, nome: string, tipo: TipoContrato) {
+export async function criarModelo(
+  http: HttpClient,
+  nome: string,
+  tipo: TipoContrato,
+  tipoAviso?: TipoAviso,
+) {
   return modelo(
     await http.request<ModeloApi>('POST', '/v1/documentos/modelos', {
-      body: { nome, tipo: TIPO_API[tipo] },
+      body: { nome, tipo: TIPO_API[tipo], tipoAviso },
     }),
   )
 }
@@ -200,10 +218,11 @@ export async function renomearModelo(
   id: number,
   versaoAtual: number,
   nome: string,
+  tipoAviso?: TipoAviso,
 ) {
   return modelo(
     await http.request<ModeloApi>('PUT', `/v1/documentos/modelos/${id}`, {
-      body: { nome, versao: versaoAtual },
+      body: { nome, versao: versaoAtual, tipoAviso },
     }),
   )
 }

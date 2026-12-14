@@ -5484,6 +5484,11 @@ export interface components {
             /** Format: int64 */
             versao: number;
             nome: string;
+            /**
+             * @description Só no aviso de inadimplência: troca o aviso da régua; ausente = mantém
+             * @enum {string}
+             */
+            tipoAviso?: "COBRANCA_DIARIA" | "AVISO_PROTESTO" | "AVISO_NEGATIVACAO" | "AVISO_RESCISAO" | "AVISO_JUDICIALIZACAO";
         };
         AutorDocumento: {
             /** Format: int64 */
@@ -5510,6 +5515,11 @@ export interface components {
             nome: string;
             /** @enum {string} */
             tipo: "ADESAO" | "ADITIVO" | "CANCELAMENTO" | "AVISO_INADIMPLENCIA";
+            /**
+             * @description Só no aviso de inadimplência: qual aviso da régua; ausente = não informado
+             * @enum {string}
+             */
+            tipoAviso?: "COBRANCA_DIARIA" | "AVISO_PROTESTO" | "AVISO_NEGATIVACAO" | "AVISO_RESCISAO" | "AVISO_JUDICIALIZACAO";
             /**
              * Format: int32
              * @description Número da versão disponível; ausente = nenhuma
@@ -6564,7 +6574,7 @@ export interface components {
             /** @enum {string} */
             tipoContato?: "COBRANCA_DIARIA" | "AVISO_PROTESTO" | "AVISO_NEGATIVACAO" | "AVISO_RESCISAO" | "AVISO_JUDICIALIZACAO";
             /** @enum {string} */
-            resultado?: "SEM_RESPOSTA" | "PROMESSA_PAGAMENTO" | "RECUSOU" | "CONTATO_INVALIDO" | "PAGOU" | "OUTRO";
+            resultado?: "SEM_RESPOSTA" | "PROMESSA_PAGAMENTO" | "RECUSOU" | "CONTATO_INVALIDO" | "PAGOU" | "OUTRO" | "AVISO_ENVIADO";
             /** @enum {string} */
             acao?: "PROTESTO" | "RETIRADA_PROTESTO" | "NEGATIVACAO_SCPC" | "RETIRADA_NEGATIVACAO" | "EXCLUSAO_USINA" | "RESCISAO_CONTRATO" | "AJUIZAMENTO" | "ACORDO" | "PRESCRICAO" | "OUTRO";
             /**
@@ -6660,13 +6670,11 @@ export interface components {
             valor: number;
         };
         EnvioEmailInadimplenciaRequest: {
-            /** Format: int64 */
-            modeloId: number;
             /**
-             * @description Tipo do contato registrado no caso
-             * @enum {string}
+             * Format: int64
+             * @description O tipo do contato vem do modelo
              */
-            tipo: "COBRANCA_DIARIA" | "AVISO_PROTESTO" | "AVISO_NEGATIVACAO" | "AVISO_RESCISAO" | "AVISO_JUDICIALIZACAO";
+            modeloId: number;
             /** @description Um dos e-mails da prévia */
             destinatario: string;
         };
@@ -6681,7 +6689,7 @@ export interface components {
             /** @enum {string} */
             tipo: "COBRANCA_DIARIA" | "AVISO_PROTESTO" | "AVISO_NEGATIVACAO" | "AVISO_RESCISAO" | "AVISO_JUDICIALIZACAO";
             /** @enum {string} */
-            resultado: "SEM_RESPOSTA" | "PROMESSA_PAGAMENTO" | "RECUSOU" | "CONTATO_INVALIDO" | "PAGOU" | "OUTRO";
+            resultado: "SEM_RESPOSTA" | "PROMESSA_PAGAMENTO" | "RECUSOU" | "CONTATO_INVALIDO" | "PAGOU" | "OUTRO" | "AVISO_ENVIADO";
             /**
              * Format: date
              * @description Data prometida (obrigatória na promessa de pagamento)
@@ -6873,6 +6881,11 @@ export interface components {
             nome: string;
             /** @enum {string} */
             tipo: "ADESAO" | "ADITIVO" | "CANCELAMENTO" | "AVISO_INADIMPLENCIA";
+            /**
+             * @description Obrigatório no aviso de inadimplência (qual aviso da régua); proibido nos demais
+             * @enum {string}
+             */
+            tipoAviso?: "COBRANCA_DIARIA" | "AVISO_PROTESTO" | "AVISO_NEGATIVACAO" | "AVISO_RESCISAO" | "AVISO_JUDICIALIZACAO";
         };
         /** @description versao: a do rascunho */
         DisponibilizacaoModeloDocumentoRequest: {
@@ -7923,7 +7936,7 @@ export interface components {
         };
         PreferenciaNotificacao: {
             /** @enum {string} */
-            tipo: "ATENDIMENTO_TRANSFERIDO" | "MENCAO_EM_NOTA" | "PENDENCIA_ATRIBUIDA" | "CONTRATO_ASSINADO" | "CONTRATO_RECUSADO" | "IMPORTACAO_FATURA_COM_ERRO" | "COBRANCA_VENCIDA";
+            tipo: "ATENDIMENTO_TRANSFERIDO" | "MENCAO_EM_NOTA" | "PENDENCIA_ATRIBUIDA" | "CONTRATO_ASSINADO" | "CONTRATO_RECUSADO" | "IMPORTACAO_FATURA_COM_ERRO" | "COBRANCA_VENCIDA" | "INADIMPLENCIA_PROMESSA_VENCIDA" | "INADIMPLENCIA_PARCELA_VENCIDA" | "INADIMPLENCIA_ATRASADO_NA_REGUA" | "INADIMPLENCIA_RETIRADA_PRAZO";
             rotulo: string;
             ativa: boolean;
             /** @description Menção e atribuição: não podem ser desligadas */
@@ -8062,6 +8075,11 @@ export interface components {
              * @description Versão disponível usada no envio
              */
             versao: number;
+            /**
+             * @description Aviso da régua do modelo (vira o tipo do contato); ausente = não informado
+             * @enum {string}
+             */
+            tipoAviso?: "COBRANCA_DIARIA" | "AVISO_PROTESTO" | "AVISO_NEGATIVACAO" | "AVISO_RESCISAO" | "AVISO_JUDICIALIZACAO";
         };
         PreviaEmailInadimplencia: {
             modelo: components["schemas"]["ModeloAvisoInadimplencia"];
@@ -20727,7 +20745,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                tipo: "ATENDIMENTO_TRANSFERIDO" | "MENCAO_EM_NOTA" | "PENDENCIA_ATRIBUIDA" | "CONTRATO_ASSINADO" | "CONTRATO_RECUSADO" | "IMPORTACAO_FATURA_COM_ERRO" | "COBRANCA_VENCIDA";
+                tipo: "ATENDIMENTO_TRANSFERIDO" | "MENCAO_EM_NOTA" | "PENDENCIA_ATRIBUIDA" | "CONTRATO_ASSINADO" | "CONTRATO_RECUSADO" | "IMPORTACAO_FATURA_COM_ERRO" | "COBRANCA_VENCIDA" | "INADIMPLENCIA_PROMESSA_VENCIDA" | "INADIMPLENCIA_PARCELA_VENCIDA" | "INADIMPLENCIA_ATRASADO_NA_REGUA" | "INADIMPLENCIA_RETIRADA_PRAZO";
             };
             cookie?: never;
         };

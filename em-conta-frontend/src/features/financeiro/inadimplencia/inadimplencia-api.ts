@@ -83,6 +83,20 @@ export const ROTULO_RESULTADO: Record<Resultado, string> = {
   CONTATO_INVALIDO: 'Contato inválido',
   PAGOU: 'Pagou',
   OUTRO: 'Outro',
+  AVISO_ENVIADO: 'Aviso enviado',
+}
+
+/** Avisos da régua que correspondem a cada coluna (o modal de e-mail sugere primeiro esses modelos). */
+export const AVISOS_DA_COLUNA: Record<Coluna, TipoContato[]> = {
+  EM_COBRANCA: ['COBRANCA_DIARIA'],
+  AVISO_PROTESTO: ['AVISO_PROTESTO'],
+  PROTESTADO: [],
+  AVISO_NEGATIVACAO: ['AVISO_NEGATIVACAO', 'AVISO_RESCISAO'],
+  NEGATIVADO: [],
+  AVISO_JUDICIAL: ['AVISO_JUDICIALIZACAO'],
+  COBRANCA_JUDICIAL: [],
+  EM_ACORDO: [],
+  PRESCRITO: [],
 }
 
 export const ROTULO_ACAO: Record<TipoAcao, string> = {
@@ -232,7 +246,7 @@ export const obterPreviaEmail = (http: HttpClient, casoId: number, modeloId: num
 export const enviarEmail = (
   http: HttpClient,
   casoId: number,
-  e: { modeloId: number; tipo: TipoContato; destinatario: string },
+  e: { modeloId: number; destinatario: string },
 ) => http.request<DetalheCaso>('POST', `/v1/inadimplencia/casos/${casoId}/email`, { body: e })
 
 export const sincronizarInadimplencia = (http: HttpClient) =>

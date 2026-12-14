@@ -8,7 +8,13 @@ import CampoEntrada from '@/shared/components/CampoEntrada.vue'
 import CampoEscolhaFiltro from '@/shared/components/CampoEscolhaFiltro.vue'
 import JanelaFigma from '@/shared/components/JanelaFigma.vue'
 
-import { TIPOS_DE_MODELO, type Modelo, type TipoContrato } from './documentos-api'
+import {
+  ROTULO_TIPO_AVISO,
+  TIPOS_DE_MODELO,
+  type Modelo,
+  type TipoAviso,
+  type TipoContrato,
+} from './documentos-api'
 
 /**
  * Janelas da listagem de modelos (OD-01 a OD-04, pelo PDF com as janelas já lidas): novo modelo
@@ -19,13 +25,14 @@ export type JanelaModelo = 'novo' | 'renomear' | 'historico'
 const props = defineProps<{ janela: JanelaModelo | null; modelo: Modelo | null }>()
 const emit = defineEmits<{
   fechar: []
-  criar: [nome: string, tipo: TipoContrato]
-  renomear: [nome: string]
+  criar: [nome: string, tipo: TipoContrato, tipoAviso?: TipoAviso]
+  renomear: [nome: string, tipoAviso?: TipoAviso]
   abrirVersao: [numero: number]
 }>()
 
 const nome = ref('')
 const tipo = ref<TipoContrato>('Adesão')
+const tipoAviso = ref<TipoAviso | ''>('')
 const tentou = ref(false)
 watch(
   () => props.janela,
@@ -33,14 +40,32 @@ watch(
     tentou.value = false
     nome.value = j === 'renomear' ? (props.modelo?.nome ?? '') : ''
     tipo.value = 'Adesão'
+    tipoAviso.value = j === 'renomear' ? (props.modelo?.tipoAviso ?? '') : ''
   },
 )
+/** O aviso de inadimplência diz qual aviso da régua é (o contato registrado no envio leva esse tipo). */
+const ehAviso = computed(() =>
+  props.janela === 'novo'
+    ? tipo.value === 'Aviso de inadimplência'
+    : props.modelo?.tipo === 'Aviso de inadimplência',
+)
+const OPCOES_AVISO = [
+  { valor: '', rotulo: 'Escolha o aviso' },
+  ...(Object.keys(ROTULO_TIPO_AVISO) as TipoAviso[]).map((t) => ({
+    valor: t,
+    rotulo: ROTULO_TIPO_AVISO[t],
+  })),
+]
 const erro = computed(() => (nome.value.trim().length >= 3 ? null : 'Informe o nome do modelo.'))
+const erroAviso = computed(() =>
+  ehAviso.value && !tipoAviso.value ? 'Escolha qual aviso da régua este modelo é.' : null,
+)
 function confirmar() {
   tentou.value = true
-  if (erro.value) return
-  if (props.janela === 'novo') emit('criar', nome.value.trim(), tipo.value)
-  else emit('renomear', nome.value.trim())
+  if (erro.value || erroAviso.value) return
+  const aviso = ehAviso.value && tipoAviso.value ? tipoAviso.value : undefined
+  if (props.janela === 'novo') emit('criar', nome.value.trim(), tipo.value, aviso)
+  else emit('renomear', nome.value.trim(), aviso)
 }
 const SITUACAO = { DISPONIVEL: 'Disponível', RASCUNHO: 'Rascunho', ANTERIOR: 'Anterior' }
 </script>
@@ -71,6 +96,15 @@ const SITUACAO = { DISPONIVEL: 'Disponível', RASCUNHO: 'Rascunho', ANTERIOR: 'A
       obrigatorio
       :opcoes="TIPOS_DE_MODELO.map((t) => ({ valor: t, rotulo: t }))"
     />
+    <CampoEscolhaFiltro
+      v-if="ehAviso"
+      v-model="tipoAviso"
+      rotulo="Aviso da régua"
+      formulario
+      obrigatorio
+      :opcoes="OPCOES_AVISO"
+    />
+    <AvisoCaixa v-if="tentou && erroAviso" tom="erro" compacto>{{ erroAviso }}</AvisoCaixa>
     <AvisoCaixa tom="info" suave :icone="informacao18">
       {{
         janela === 'novo'

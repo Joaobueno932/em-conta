@@ -170,6 +170,10 @@ export const AREA_NOTIFICACAO: Record<TipoNotificacao, string> = {
   CONTRATO_RECUSADO: 'Contratos e assinaturas',
   IMPORTACAO_FATURA_COM_ERRO: 'Faturas',
   COBRANCA_VENCIDA: 'Cobranças',
+  INADIMPLENCIA_PROMESSA_VENCIDA: 'Inadimplência',
+  INADIMPLENCIA_PARCELA_VENCIDA: 'Inadimplência',
+  INADIMPLENCIA_ATRASADO_NA_REGUA: 'Inadimplência',
+  INADIMPLENCIA_RETIRADA_PRAZO: 'Inadimplência',
 }
 
 export function obterMinhaConta(http: HttpClient) {

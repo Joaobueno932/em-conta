@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest'
 import { apiFalsa, csrf, montarApp, usuarioAtual } from '@/test/api-falsa'
 import { jsonResponse } from '@/test/render-with-providers'
 
+import { destino } from '@/features/notificacoes/notificacoes-api'
+
 import { dataHoraLocal, FILTRO_VAZIO, urlExportacaoInadimplencia } from '../inadimplencia-api'
 
 /** Dados sintéticos. O caso foi aberto há três dias. */
@@ -269,18 +271,26 @@ describe('Financeiro — Inadimplência: e-mail (etapa 5)', () => {
     expect(within(modal).queryByRole('button', { name: 'Enviar e-mail' })).not.toBeInTheDocument()
   })
 
-  it('com SMTP real mostra a prévia do modelo e envia ao contato escolhido', async () => {
+  it('com SMTP real sugere o modelo do aviso da coluna, mostra a prévia e envia ao contato escolhido', async () => {
     let corpo: Record<string, unknown> | undefined
     const falsa = api(TRATAR, {
       'GET /api/v1/inadimplencia/email': () =>
         jsonResponse({
           disponivel: true,
-          modelos: [{ id: 11, nome: 'Aviso de protesto', versao: 2 }],
+          modelos: [
+            { id: 11, nome: 'Modelo de protesto', versao: 2, tipoAviso: 'AVISO_PROTESTO' },
+            { id: 12, nome: 'Modelo de negativação', versao: 1, tipoAviso: 'AVISO_NEGATIVACAO' },
+          ],
         }),
       'GET /api/v1/inadimplencia/casos/5/email': () =>
         jsonResponse({
-          modelo: { id: 11, nome: 'Aviso de protesto', versao: 2 },
-          assunto: 'Aviso de protesto',
+          modelo: {
+            id: 12,
+            nome: 'Modelo de negativação',
+            versao: 1,
+            tipoAviso: 'AVISO_NEGATIVACAO',
+          },
+          assunto: 'Assunto sintético',
           corpo: 'Olá, Associado Sintético. Total de R$ 300,50.',
           destinatarios: ['contato@exemplo.com.br', 'outro@exemplo.com.br'],
         }),
@@ -297,17 +307,38 @@ describe('Financeiro — Inadimplência: e-mail (etapa 5)', () => {
     expect(
       await within(modal).findByText('Olá, Associado Sintético. Total de R$ 300,50.'),
     ).toBeInTheDocument()
-    expect(within(modal).getByText('Aviso de protesto', { selector: 'strong' })).toBeInTheDocument()
+    // Caso em "Aviso de negativação/rescisão": o modelo de negativação vem primeiro e já escolhido.
+    expect((within(modal).getByLabelText(/^Modelo/) as HTMLSelectElement).value).toBe('12')
+    expect(within(modal).getByText('Assunto sintético', { selector: 'strong' })).toBeInTheDocument()
+    expect(
+      within(modal).getByText('Aviso de negativação', { selector: 'strong' }),
+    ).toBeInTheDocument()
+    expect(within(modal).getByText(/Aviso enviado/)).toBeInTheDocument()
+    expect(within(modal).queryByLabelText(/Tipo do contato/)).not.toBeInTheDocument()
     await fireEvent.update(within(modal).getByLabelText(/^Para/), 'outro@exemplo.com.br')
-    await fireEvent.update(within(modal).getByLabelText(/Tipo do contato/), 'AVISO_PROTESTO')
     await fireEvent.click(within(modal).getByRole('button', { name: 'Enviar e-mail' }))
     await waitFor(() =>
-      expect(corpo).toEqual({
-        modeloId: 11,
-        tipo: 'AVISO_PROTESTO',
-        destinatario: 'outro@exemplo.com.br',
-      }),
+      expect(corpo).toEqual({ modeloId: 12, destinatario: 'outro@exemplo.com.br' }),
     )
+  })
+})
+
+describe('Financeiro — Inadimplência: avisos no sino', () => {
+  it('a notificação abre o caso no quadro', async () => {
+    expect(
+      destino({
+        id: 1,
+        tipo: 'INADIMPLENCIA_PROMESSA_VENCIDA',
+        titulo: 'Promessa de pagamento vencida',
+        referenciaTipo: 'CASO_INADIMPLENCIA',
+        referenciaId: 5,
+        criadaEm: '2026-12-14T12:00:00Z',
+      }),
+    ).toEqual({ name: 'inadimplencia', query: { caso: '5' } })
+
+    await montarApp(api(TRATAR).fetchFn, '/financeiro/inadimplencia?caso=5')
+    const modal = await screen.findByRole('dialog')
+    expect(await within(modal).findByText('COB-2609-0001')).toBeInTheDocument()
   })
 })
 

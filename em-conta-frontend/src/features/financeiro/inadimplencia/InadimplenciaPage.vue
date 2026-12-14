@@ -273,7 +273,20 @@ function abrir(id: number) {
 function fechar() {
   aberto.value = null
   destino.value = null
+  if (route.query.caso !== undefined) {
+    const resto = { ...route.query }
+    delete resto.caso
+    void router.replace({ query: resto })
+  }
 }
+// Aberto pela notificação do sino: /financeiro/inadimplencia?caso=ID.
+watch(
+  () => route.query.caso,
+  (v) => {
+    if (typeof v === 'string' && /^\d{1,18}$/.test(v)) abrir(Number(v))
+  },
+  { immediate: true },
+)
 
 // Arrastar e soltar (só com inadimplencia:tratar). O cartão não muda de coluna até o movimento ser gravado:
 // cancelar o modal deixa o cartão na coluna de origem.

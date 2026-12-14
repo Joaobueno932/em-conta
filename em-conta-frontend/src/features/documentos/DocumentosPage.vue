@@ -39,6 +39,7 @@ import {
   rascunho,
   renomearModelo,
   type Modelo,
+  type TipoAviso,
   type TipoContrato,
 } from './documentos-api'
 import JanelasModelo, { type JanelaModelo } from './JanelasModelo.vue'
@@ -128,8 +129,8 @@ async function abrirJanela(j: JanelaModelo, m: Modelo | null) {
   janela.value = j
 }
 const criar = useMutation({
-  mutationFn: (dados: { nome: string; tipo: TipoContrato }) =>
-    criarModelo(http, dados.nome, dados.tipo),
+  mutationFn: (dados: { nome: string; tipo: TipoContrato; tipoAviso?: TipoAviso }) =>
+    criarModelo(http, dados.nome, dados.tipo, dados.tipoAviso),
   onSuccess: async (m) => {
     janela.value = null
     await queryClient.invalidateQueries({ queryKey: chavesDocumentos.todas })
@@ -137,7 +138,8 @@ const criar = useMutation({
   },
 })
 const renomear = useMutation({
-  mutationFn: (nome: string) => renomearModelo(http, alvo.value!.id, alvo.value!.versao, nome),
+  mutationFn: (dados: { nome: string; tipoAviso?: TipoAviso }) =>
+    renomearModelo(http, alvo.value!.id, alvo.value!.versao, dados.nome, dados.tipoAviso),
   onSuccess: async (m) => {
     janela.value = null
     await queryClient.invalidateQueries({ queryKey: chavesDocumentos.todas })
@@ -151,8 +153,9 @@ const erroJanela = computed(() => {
     ? 'Já existe um modelo com esse nome.'
     : describeApiError(erro)
 })
-const aoCriar = (nome: string, tipo: TipoContrato) => criar.mutate({ nome, tipo })
-const aoRenomear = (nome: string) => renomear.mutate(nome)
+const aoCriar = (nome: string, tipo: TipoContrato, tipoAviso?: TipoAviso) =>
+  criar.mutate({ nome, tipo, tipoAviso })
+const aoRenomear = (nome: string, tipoAviso?: TipoAviso) => renomear.mutate({ nome, tipoAviso })
 function abrirVersao(numero: number) {
   if (!alvo.value) return
   janela.value = null

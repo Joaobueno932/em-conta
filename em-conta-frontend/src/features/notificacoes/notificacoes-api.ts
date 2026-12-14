@@ -33,6 +33,8 @@ export function lerTodas(http: HttpClient) {
 export function destino(n: Notificacao): RouteLocationRaw | undefined {
   if (n.referenciaTipo === 'ATENDIMENTO' && n.referenciaId)
     return { name: 'atendimento', query: { id: String(n.referenciaId) } }
+  if (n.referenciaTipo === 'CASO_INADIMPLENCIA' && n.referenciaId)
+    return { name: 'inadimplencia', query: { caso: String(n.referenciaId) } }
   return undefined
 }
 
