@@ -3492,6 +3492,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/inadimplencia/exportacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * CSV dos casos abertos do filtro do quadro
+         * @description Exporta em CSV (separador ";") os casos abertos com os mesmos filtros do quadro: associado, UCs, investidor, usinas, coluna e coluna sugerida, dias, totais, responsável, último contato, próximo lembrete, selos e marcas. Textos que começam com =, +, - ou @ vão com apóstrofo para não virarem fórmula.
+         *
+         *     **Permissão:** `inadimplencia:consultar`.
+         */
+        get: operations["exportarInadimplencia"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/inadimplencia/quadro": {
         parameters: {
             query?: never;
@@ -18979,6 +19001,68 @@ export interface operations {
             };
             /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    exportarInadimplencia: {
+        parameters: {
+            query?: {
+                busca?: string;
+                instituicaoId?: number;
+                usinaId?: number;
+                responsavelId?: number;
+                semResponsavel?: boolean;
+                diasMinimo?: number;
+                diasMaximo?: number;
+                valorMinimo?: number;
+                valorMaximo?: number;
+                contatarHoje?: boolean;
+                promessaVencida?: boolean;
+                atrasadosNaRegua?: boolean;
+                acordoEmAtraso?: boolean;
+                origem?: "EM_CONTA" | "GDASH";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

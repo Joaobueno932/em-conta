@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { apiFalsa, csrf, montarApp, usuarioAtual } from '@/test/api-falsa'
 import { jsonResponse } from '@/test/render-with-providers'
 
-import { dataHoraLocal } from '../inadimplencia-api'
+import { dataHoraLocal, FILTRO_VAZIO, urlExportacaoInadimplencia } from '../inadimplencia-api'
 
 /** Dados sintéticos. O caso foi aberto há três dias. */
 const ABERTO_EM = new Date(Date.now() - 3 * 86_400_000).toISOString()
@@ -77,11 +77,96 @@ function api(permissoes: string[], extras: Parameters<typeof apiFalsa>[0] = {}) 
 
 const TRATAR = ['inadimplencia:consultar', 'inadimplencia:tratar']
 
+describe('Financeiro — Inadimplência: quadro (etapa 4)', () => {
+  it('mostra as nove colunas com quantidade e valor e o cartão na coluna do caso', async () => {
+    const falsa = api(TRATAR, {
+      'GET /api/v1/inadimplencia/quadro': () =>
+        jsonResponse({
+          hoje: '2026-12-11',
+          diaUtil: true,
+          cartoes: [
+            cartao(),
+            cartao({
+              id: 6,
+              associadoNome: 'Outro Sintético',
+              coluna: 'EM_COBRANCA',
+              dias: 3,
+              atrasadoNaRegua: false,
+              contatarHoje: false,
+            }),
+          ],
+          totais: [
+            { coluna: 'EM_COBRANCA', rotulo: 'Em cobrança', quantidade: 1, valor: 300.5 },
+            { coluna: 'AVISO_NEGATIVACAO', rotulo: 'Aviso', quantidade: 1, valor: 300.5 },
+          ],
+        }),
+    })
+    await montarApp(falsa.fetchFn, '/financeiro/inadimplencia')
+
+    const coluna = await screen.findByRole('region', { name: 'Aviso de negativação/rescisão' })
+    expect(within(coluna).getByText('1 · R$ 300,50')).toBeInTheDocument()
+    expect(within(coluna).getByRole('button', { name: /^Associado Sintético/ })).toBeInTheDocument()
+    expect(within(coluna).getByText('Atrasado: Negativado e excluído da usina')).toBeInTheDocument()
+    expect(
+      within(screen.getByRole('region', { name: 'Em cobrança' })).getByRole('button', {
+        name: /^Outro Sintético/,
+      }),
+    ).toBeInTheDocument()
+    expect(
+      within(screen.getByRole('region', { name: 'Prescrito' })).getByText('Nenhum caso'),
+    ).toBeInTheDocument()
+    // Totais do filtro.
+    expect(screen.getByText('R$ 601,00')).toBeInTheDocument()
+  })
+
+  it('filtros da URL vão para a API e para a exportação', async () => {
+    const falsa = api(['inadimplencia:consultar'])
+    await montarApp(
+      falsa.fetchFn,
+      '/financeiro/inadimplencia?responsavel=sem&diasMin=40&recortes=contatarHoje,acordoEmAtraso&origem=GDASH',
+    )
+    await screen.findByRole('button', { name: /^Associado Sintético/ })
+    const chamada = falsa.chamadas.find((c) => c.includes('/api/v1/inadimplencia/quadro?'))!
+    const p = new URL(chamada.split(' ')[1]!, 'http://x').searchParams
+    expect(p.get('semResponsavel')).toBe('true')
+    expect(p.get('diasMinimo')).toBe('40')
+    expect(p.get('contatarHoje')).toBe('true')
+    expect(p.get('acordoEmAtraso')).toBe('true')
+    expect(p.get('origem')).toBe('GDASH')
+    expect(screen.getByText('Sem responsável', { selector: '.chip, .chip *' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Contatar hoje', pressed: true })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Conferir agora' })).not.toBeInTheDocument()
+
+    expect(
+      urlExportacaoInadimplencia({
+        ...FILTRO_VAZIO,
+        responsavel: '2',
+        valorMinimo: '1.000,50',
+        recortes: ['promessaVencida'],
+      }),
+    ).toBe(
+      '/api/v1/inadimplencia/exportacao?responsavelId=2&valorMinimo=1000.5&promessaVencida=true',
+    )
+  })
+
+  it('recorte rápido entra na URL', async () => {
+    const falsa = api(TRATAR)
+    const { router } = await montarApp(falsa.fetchFn, '/financeiro/inadimplencia')
+    await fireEvent.click(
+      await screen.findByRole('button', { name: 'Atrasado na régua', pressed: false }),
+    )
+    await waitFor(() => expect(router.currentRoute.value.query.recortes).toBe('atrasadosNaRegua'))
+    await waitFor(() =>
+      expect(falsa.chamadas.some((c) => c.includes('atrasadosNaRegua=true'))).toBe(true),
+    )
+  })
+})
+
 describe('Financeiro — Inadimplência (etapa 3)', () => {
   it('lista o caso e abre o modal com selos, cobranças e histórico', async () => {
     await montarApp(api(TRATAR).fetchFn, '/financeiro/inadimplencia')
 
-    await fireEvent.click(await screen.findByRole('button', { name: 'Associado Sintético' }))
+    await fireEvent.click(await screen.findByRole('button', { name: /^Associado Sintético/ }))
     const modal = await screen.findByRole('dialog')
     expect(
       await within(modal).findByText('Atrasado na régua: sugerida Negativado e excluído da usina'),
@@ -96,7 +181,7 @@ describe('Financeiro — Inadimplência (etapa 3)', () => {
   it('só consulta: sem botões de tratamento', async () => {
     await montarApp(api(['inadimplencia:consultar']).fetchFn, '/financeiro/inadimplencia')
 
-    await fireEvent.click(await screen.findByRole('button', { name: 'Associado Sintético' }))
+    await fireEvent.click(await screen.findByRole('button', { name: /^Associado Sintético/ }))
     const modal = await screen.findByRole('dialog')
     await within(modal).findByText('COB-2609-0001')
     expect(within(modal).queryByRole('button', { name: 'Mover' })).not.toBeInTheDocument()
@@ -114,7 +199,7 @@ describe('Financeiro — Inadimplência (etapa 3)', () => {
       },
     })
     await montarApp(falsa.fetchFn, '/financeiro/inadimplencia')
-    await fireEvent.click(await screen.findByRole('button', { name: 'Associado Sintético' }))
+    await fireEvent.click(await screen.findByRole('button', { name: /^Associado Sintético/ }))
     const modal = await screen.findByRole('dialog')
     await fireEvent.click(await within(modal).findByRole('button', { name: 'Mover' }))
 
@@ -148,7 +233,7 @@ describe('Financeiro — Inadimplência (etapa 3)', () => {
       },
     })
     await montarApp(falsa.fetchFn, '/financeiro/inadimplencia')
-    await fireEvent.click(await screen.findByRole('button', { name: 'Associado Sintético' }))
+    await fireEvent.click(await screen.findByRole('button', { name: /^Associado Sintético/ }))
     const modal = await screen.findByRole('dialog')
     await fireEvent.click(await within(modal).findByRole('button', { name: 'Mover' }))
 
@@ -169,7 +254,7 @@ describe('Financeiro — Inadimplência (etapa 3)', () => {
       },
     })
     await montarApp(falsa.fetchFn, '/financeiro/inadimplencia')
-    await fireEvent.click(await screen.findByRole('button', { name: 'Associado Sintético' }))
+    await fireEvent.click(await screen.findByRole('button', { name: /^Associado Sintético/ }))
     const modal = await screen.findByRole('dialog')
     await fireEvent.click(await within(modal).findByRole('button', { name: 'Registrar contato' }))
 
@@ -220,7 +305,7 @@ describe('Financeiro — Inadimplência (etapa 3)', () => {
       api(TRATAR, { 'GET /api/v1/inadimplencia/casos/5': () => jsonResponse(comContato) }).fetchFn,
       '/financeiro/inadimplencia',
     )
-    await fireEvent.click(await screen.findByRole('button', { name: 'Associado Sintético' }))
+    await fireEvent.click(await screen.findByRole('button', { name: /^Associado Sintético/ }))
     const modal = await screen.findByRole('dialog')
     expect(
       await within(modal).findByText(

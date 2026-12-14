@@ -1,83 +1,423 @@
 <script setup lang="ts">
-import { useQuery } from '@tanstack/vue-query'
-import { computed, ref } from 'vue'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter, type LocationQuery } from 'vue-router'
 
 import { useHttpClient } from '@/app/injection'
-import AlertaMensagem from '@/shared/components/AlertaMensagem.vue'
-import CabecalhoPagina from '@/shared/components/CabecalhoPagina.vue'
-import SeloEstado from '@/shared/components/SeloEstado.vue'
+import { listarEquipe } from '@/features/associados/cadastro/cadastro-api'
+import { temPermissao, useSessao } from '@/features/auth/auth-api'
+import { opcoesInstituicoes } from '@/features/usinas/usinas-api'
 import { describeApiError } from '@/shared/api/errors'
+import planilha19 from '@/shared/assets/figma/planilha-19-texto.svg'
+import AlertaMensagem from '@/shared/components/AlertaMensagem.vue'
+import BotaoAcao from '@/shared/components/BotaoAcao.vue'
+import CabecalhoPagina from '@/shared/components/CabecalhoPagina.vue'
+import CampoBuscaTabela from '@/shared/components/CampoBuscaTabela.vue'
+import CampoEntrada from '@/shared/components/CampoEntrada.vue'
+import CampoEscolhaFiltro from '@/shared/components/CampoEscolhaFiltro.vue'
+import CartaoValor from '@/shared/components/CartaoValor.vue'
+import ChipsFiltro from '@/shared/components/ChipsFiltro.vue'
+import FiltrosAplicados from '@/shared/components/FiltrosAplicados.vue'
+import PopoverFiltros from '@/shared/components/PopoverFiltros.vue'
+import SeloEstado from '@/shared/components/SeloEstado.vue'
+import { avisar } from '@/shared/components/use-avisos'
 
 import {
   chavesInadimplencia,
+  COLUNAS,
   dataTela,
+  FILTRO_VAZIO,
   moeda,
   obterQuadro,
   ordemColuna,
+  parametrosQuadro,
+  ROTULO_CANAL,
   ROTULO_COLUNA,
+  ROTULO_MARCA,
+  ROTULO_ORIGEM,
+  ROTULO_RECORTE,
+  sincronizarInadimplencia,
+  urlExportacaoInadimplencia,
+  type Cartao,
+  type FiltroQuadro,
+  type Origem,
+  type Recorte,
 } from './inadimplencia-api'
 import JanelaCasoInadimplencia from './JanelaCasoInadimplencia.vue'
 
 /**
- * Financeiro — Inadimplência: casos abertos na ordem da régua, com o modal do caso. Versão em lista (etapa 3);
- * o quadro em colunas, os filtros, os totais e a exportação vêm na etapa 4.
+ * Financeiro — Inadimplência: o quadro da régua, uma coluna por etapa (1 a 9) com a quantidade e o valor, e
+ * um cartão por caso aberto. Busca, filtros e recortes vivem na URL; a exportação usa o mesmo filtro. O cartão
+ * abre o caso (JanelaCasoInadimplencia). Regras em docs/inadimplencia.md do backend.
  */
+const route = useRoute()
+const router = useRouter()
 const http = useHttpClient()
-const quadro = useQuery({
-  queryKey: chavesInadimplencia.quadro({}),
-  queryFn: () => obterQuadro(http),
-})
-const cartoes = computed(() =>
-  [...(quadro.data.value?.cartoes ?? [])].sort(
-    (a, b) => ordemColuna(a.coluna) - ordemColuna(b.coluna) || b.dias - a.dias,
-  ),
+const cliente = useQueryClient()
+const { data: sessao } = useSessao()
+const podeTratar = computed(() => temPermissao(sessao.value, 'inadimplencia:tratar'))
+
+const RECORTES = (Object.keys(ROTULO_RECORTE) as Recorte[]).map((valor) => ({
+  valor,
+  rotulo: ROTULO_RECORTE[valor],
+}))
+const inteiro = (v: string) => (/^\d{1,5}$/.test(v) ? v : '')
+const decimal = (v: string) => (/^\d{1,9}([.,]\d{1,2})?$/.test(v) ? v : '')
+
+function filtroDaUrl(q: LocationQuery): FiltroQuadro {
+  const t = (v: unknown) => (typeof v === 'string' ? v : '')
+  const origem = t(q.origem)
+  return {
+    busca: t(q.busca).slice(0, 100),
+    instituicaoId: inteiro(t(q.investidor)),
+    usinaId: inteiro(t(q.usina)),
+    responsavel: t(q.responsavel) === 'sem' ? 'sem' : inteiro(t(q.responsavel)),
+    diasMinimo: inteiro(t(q.diasMin)),
+    diasMaximo: inteiro(t(q.diasMax)),
+    valorMinimo: decimal(t(q.valorMin)),
+    valorMaximo: decimal(t(q.valorMax)),
+    origem: origem in ROTULO_ORIGEM ? (origem as Origem) : '',
+    recortes: t(q.recortes)
+      .split(',')
+      .filter((r): r is Recorte => r in ROTULO_RECORTE),
+  }
+}
+const filtro = computed(() => filtroDaUrl(route.query))
+const busca = ref(filtro.value.busca)
+watch(
+  () => filtro.value.busca,
+  (v) => (busca.value = v),
 )
+
+function consulta(f: FiltroQuadro) {
+  const q: Record<string, string> = {
+    busca: f.busca,
+    investidor: f.instituicaoId,
+    usina: f.usinaId,
+    responsavel: f.responsavel,
+    diasMin: f.diasMinimo,
+    diasMax: f.diasMaximo,
+    valorMin: f.valorMinimo,
+    valorMax: f.valorMaximo,
+    origem: f.origem,
+    recortes: f.recortes.join(','),
+  }
+  return Object.fromEntries(Object.entries(q).filter(([, v]) => v))
+}
+const aplicar = (m: Partial<FiltroQuadro>) =>
+  void router.push({ query: consulta({ ...filtro.value, ...m }) })
+
+const quadro = useQuery({
+  queryKey: computed(() => chavesInadimplencia.quadro(filtro.value)),
+  queryFn: () => obterQuadro(http, parametrosQuadro(filtro.value)),
+  placeholderData: keepPreviousData,
+})
+const cartoes = computed(() => quadro.data.value?.cartoes ?? [])
+const porColuna = computed(() =>
+  COLUNAS.map((coluna) => ({
+    coluna,
+    total: quadro.data.value?.totais.find((t) => t.coluna === coluna),
+    cartoes: cartoes.value
+      .filter((k) => k.coluna === coluna)
+      .sort((a, b) => b.dias - a.dias || b.totalVencido - a.totalVencido),
+  })),
+)
+const resumo = computed(() => ({
+  casos: cartoes.value.length,
+  vencido: cartoes.value.reduce((s, k) => s + k.totalVencido, 0),
+  contatar: cartoes.value.filter((k) => k.contatarHoje).length,
+  atrasados: cartoes.value.filter((k) => k.atrasadoNaRegua).length,
+}))
+
+const instituicoes = useQuery({
+  queryKey: ['instituicoes', 'opcoes', true],
+  queryFn: () => opcoesInstituicoes(http, true),
+  retry: false,
+})
+const equipe = useQuery({ queryKey: ['equipe'], queryFn: () => listarEquipe(http), retry: false })
+const usinasConhecidas = computed(() => {
+  const mapa = new Map<number, string>()
+  cartoes.value.forEach((k) => k.usinas.forEach((u) => mapa.set(u.id, u.nome)))
+  return [...mapa].sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'))
+})
+const nomeDe = (lista: { id: number; nome: string }[] | undefined, id: string) =>
+  lista?.find((x) => String(x.id) === id)?.nome ?? `#${id}`
+
+const opcoesInvestidor = computed(() => [
+  { valor: '', rotulo: 'Todos' },
+  ...(instituicoes.data.value ?? []).map((i) => ({ valor: String(i.id), rotulo: i.nome })),
+])
+const opcoesUsina = computed(() => [
+  { valor: '', rotulo: 'Todas' },
+  ...usinasConhecidas.value.map(([id, nome]) => ({ valor: String(id), rotulo: nome })),
+])
+const opcoesResponsavel = computed(() => [
+  { valor: '', rotulo: 'Todos' },
+  { valor: 'sem', rotulo: 'Sem responsável' },
+  ...(equipe.data.value ?? []).map((m) => ({ valor: String(m.id), rotulo: m.nome })),
+])
+const opcoesOrigem = [
+  { valor: '', rotulo: 'Todas' },
+  ...(Object.keys(ROTULO_ORIGEM) as Origem[]).map((o) => ({ valor: o, rotulo: ROTULO_ORIGEM[o] })),
+]
+
+const filtrosAbertos = ref(false)
+const rascunho = ref<FiltroQuadro>({ ...FILTRO_VAZIO })
+function abrirFiltros() {
+  rascunho.value = { ...filtro.value, recortes: [...filtro.value.recortes] }
+}
+function aplicarFiltros() {
+  const r = rascunho.value
+  const limpo = {
+    ...r,
+    diasMinimo: inteiro(r.diasMinimo.trim()),
+    diasMaximo: inteiro(r.diasMaximo.trim()),
+    valorMinimo: decimal(r.valorMinimo.trim()),
+    valorMaximo: decimal(r.valorMaximo.trim()),
+  }
+  aplicar({ ...limpo, busca: filtro.value.busca })
+}
+const limparFiltros = () => aplicar({ ...FILTRO_VAZIO })
+
+const filtrosAtivos = computed(() => {
+  const f = filtro.value
+  const a: { chave: keyof FiltroQuadro | 'dias' | 'valor'; rotulo: string }[] = []
+  if (f.instituicaoId)
+    a.push({
+      chave: 'instituicaoId',
+      rotulo: `Investidor: ${nomeDe(instituicoes.data.value, f.instituicaoId)}`,
+    })
+  if (f.usinaId)
+    a.push({
+      chave: 'usinaId',
+      rotulo: `Usina: ${usinasConhecidas.value.find(([id]) => String(id) === f.usinaId)?.[1] ?? `#${f.usinaId}`}`,
+    })
+  if (f.responsavel)
+    a.push({
+      chave: 'responsavel',
+      rotulo:
+        f.responsavel === 'sem'
+          ? 'Sem responsável'
+          : `Responsável: ${nomeDe(equipe.data.value, f.responsavel)}`,
+    })
+  if (f.diasMinimo || f.diasMaximo)
+    a.push({
+      chave: 'dias',
+      rotulo: `Dias: ${f.diasMinimo || '0'} a ${f.diasMaximo || '…'}`,
+    })
+  if (f.valorMinimo || f.valorMaximo)
+    a.push({
+      chave: 'valor',
+      rotulo: `Valor: ${f.valorMinimo || '0'} a ${f.valorMaximo || '…'}`,
+    })
+  if (f.origem) a.push({ chave: 'origem', rotulo: `Origem: ${ROTULO_ORIGEM[f.origem]}` })
+  f.recortes.forEach((r) => a.push({ chave: 'recortes', rotulo: ROTULO_RECORTE[r] }))
+  return a.map((x, i) => ({ ...x, chave: `${x.chave}:${i}` }))
+})
+function removerFiltro(chave: string) {
+  const [campo, indice] = chave.split(':')
+  if (campo === 'dias') aplicar({ diasMinimo: '', diasMaximo: '' })
+  else if (campo === 'valor') aplicar({ valorMinimo: '', valorMaximo: '' })
+  else if (campo === 'recortes') {
+    const rotulo = filtrosAtivos.value[Number(indice)]?.rotulo
+    aplicar({ recortes: filtro.value.recortes.filter((r) => ROTULO_RECORTE[r] !== rotulo) })
+  } else aplicar({ [campo!]: '' } as Partial<FiltroQuadro>)
+}
+const alternarRecorte = (r: Recorte) =>
+  aplicar({
+    recortes: filtro.value.recortes.includes(r)
+      ? filtro.value.recortes.filter((x) => x !== r)
+      : [...filtro.value.recortes, r],
+  })
+
+function exportar() {
+  window.location.assign(urlExportacaoInadimplencia(filtro.value))
+}
+
+const sincronizacao = useMutation({
+  mutationFn: () => sincronizarInadimplencia(http),
+  onSuccess: (s) => {
+    void cliente.invalidateQueries({ queryKey: chavesInadimplencia.todas })
+    avisar(
+      'Quadro conferido',
+      `${s.abertos} caso(s) aberto(s), ${s.atualizados} atualizado(s), ${s.regularizados} regularizado(s).`,
+      undefined,
+      'info',
+    )
+  },
+})
+
 const aberto = ref<number | null>(null)
+const ultimoContato = (k: Cartao) =>
+  k.ultimoContatoEm
+    ? `${new Date(k.ultimoContatoEm).toLocaleDateString('pt-BR')}${k.ultimoContatoCanal ? ` · ${ROTULO_CANAL[k.ultimoContatoCanal]}` : ''}`
+    : 'sem contato'
 </script>
 
 <template>
   <main class="pagina-inadimplencia">
     <CabecalhoPagina
       titulo="Inadimplência"
-      subtitulo="Um caso por associado com cobrança vencida, na coluna da régua (D+n em dias corridos desde o vencimento mais antigo)."
-    />
-    <section class="cartao" aria-label="Casos de inadimplência">
-      <p v-if="quadro.isPending.value" role="status">Carregando…</p>
+      subtitulo="Um caso por associado com cobrança vencida, na coluna da régua (D+n em dias corridos desde o vencimento mais antigo). A coluna mostra o que foi feito; o selo, o que falta fazer."
+    >
+      <template #acoes>
+        <BotaoAcao
+          v-if="podeTratar"
+          :desabilitado="sincronizacao.isPending.value"
+          @click="sincronizacao.mutate()"
+        >
+          Conferir agora
+        </BotaoAcao>
+        <BotaoAcao :icone="planilha19" @click="exportar">Exportar</BotaoAcao>
+      </template>
+    </CabecalhoPagina>
+
+    <section class="indicadores" aria-label="Totais do filtro">
+      <CartaoValor rotulo="Casos abertos" :valor="resumo.casos" legenda="No filtro" />
+      <CartaoValor
+        rotulo="Total vencido"
+        :valor="moeda(resumo.vencido)"
+        legenda="Em Conta e GDASH"
+      />
+      <CartaoValor
+        rotulo="Contatar hoje"
+        :valor="resumo.contatar"
+        :legenda="
+          quadro.data.value && !quadro.data.value.diaUtil
+            ? 'Hoje não é dia útil'
+            : 'Colunas 1 a 6, sem contato hoje'
+        "
+      />
+      <CartaoValor
+        rotulo="Atrasados na régua"
+        tom="erro"
+        :valor="resumo.atrasados"
+        legenda="A coluna sugerida pelos dias está à frente"
+      />
+    </section>
+
+    <section class="cartao" aria-label="Quadro de inadimplência">
+      <div class="barra">
+        <CampoBuscaTabela
+          v-model="busca"
+          rotulo="Buscar casos"
+          placeholder="Buscar por associado ou UC…"
+          :largura="420"
+          @buscar="aplicar({ busca: $event })"
+        />
+        <div class="recortes" role="group" aria-label="Recortes rápidos">
+          <button
+            v-for="r in RECORTES"
+            :key="r.valor"
+            type="button"
+            class="recorte"
+            :aria-pressed="filtro.recortes.includes(r.valor)"
+            @click="alternarRecorte(r.valor)"
+          >
+            {{ r.rotulo }}
+          </button>
+        </div>
+        <span class="espaco" />
+        <PopoverFiltros
+          v-model:aberto="filtrosAbertos"
+          rotulo="Filtros do quadro de inadimplência"
+          :largura="380"
+          :contagem="filtrosAtivos.length"
+          dica="Filtrar por investidor, usina, responsável, dias, valor, origem e recortes"
+          @abrir="abrirFiltros"
+          @aplicar="aplicarFiltros"
+          @limpar="limparFiltros"
+        >
+          <CampoEscolhaFiltro
+            v-model="rascunho.instituicaoId"
+            rotulo="Investidor"
+            :opcoes="opcoesInvestidor"
+          />
+          <CampoEscolhaFiltro v-model="rascunho.usinaId" rotulo="Usina" :opcoes="opcoesUsina" />
+          <CampoEscolhaFiltro
+            v-model="rascunho.responsavel"
+            rotulo="Responsável"
+            :opcoes="opcoesResponsavel"
+          />
+          <div class="faixa">
+            <CampoEntrada v-model="rascunho.diasMinimo" rotulo="Dias de" placeholder="0" />
+            <CampoEntrada v-model="rascunho.diasMaximo" rotulo="até" placeholder="…" />
+          </div>
+          <div class="faixa">
+            <CampoEntrada
+              v-model="rascunho.valorMinimo"
+              rotulo="Valor de (R$)"
+              placeholder="0,00"
+            />
+            <CampoEntrada v-model="rascunho.valorMaximo" rotulo="até (R$)" placeholder="…" />
+          </div>
+          <CampoEscolhaFiltro v-model="rascunho.origem" rotulo="Origem" :opcoes="opcoesOrigem" />
+          <ChipsFiltro v-model="rascunho.recortes" rotulo="Recortes" :opcoes="RECORTES" />
+        </PopoverFiltros>
+      </div>
+
+      <FiltrosAplicados
+        v-if="filtrosAtivos.length"
+        :filtros="filtrosAtivos"
+        @remover="removerFiltro"
+        @limpar="limparFiltros"
+      />
+      <AlertaMensagem v-if="sincronizacao.isError.value" tipo="erro">{{
+        describeApiError(sincronizacao.error.value)
+      }}</AlertaMensagem>
+
+      <p v-if="quadro.isPending.value" role="status">Carregando o quadro…</p>
       <AlertaMensagem v-else-if="quadro.isError.value" tipo="erro">{{
         describeApiError(quadro.error.value)
       }}</AlertaMensagem>
-      <p v-else-if="!cartoes.length">Nenhum caso de inadimplência aberto.</p>
-      <table v-else class="tabela">
-        <thead>
-          <tr>
-            <th>Associado</th>
-            <th>Coluna</th>
-            <th>Vencimento mais antigo</th>
-            <th>Total vencido</th>
-            <th>Responsável</th>
-            <th>Alertas</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="k in cartoes" :key="k.id">
-            <td>
-              <button type="button" class="link" @click="aberto = k.id">
-                {{ k.associadoNome }}
-              </button>
-            </td>
-            <td>{{ ordemColuna(k.coluna) }}. {{ ROTULO_COLUNA[k.coluna] }}</td>
-            <td>{{ dataTela(k.vencimentoReferencia) }} (D+{{ k.dias }})</td>
-            <td>{{ moeda(k.totalVencido) }}</td>
-            <td>{{ k.responsavel?.nome ?? 'Sem responsável' }}</td>
-            <td class="selos">
-              <SeloEstado v-if="k.atrasadoNaRegua" tom="erro" rotulo="Atrasado na régua" />
+      <div v-else class="quadro">
+        <section
+          v-for="col in porColuna"
+          :key="col.coluna"
+          class="coluna"
+          :aria-label="ROTULO_COLUNA[col.coluna]"
+        >
+          <header class="cabeca-coluna">
+            <h2>{{ ordemColuna(col.coluna) }}. {{ ROTULO_COLUNA[col.coluna] }}</h2>
+            <span class="total-coluna">
+              {{ col.total?.quantidade ?? 0 }} · {{ moeda(col.total?.valor ?? 0) }}
+            </span>
+          </header>
+          <p v-if="!col.cartoes.length" class="vazia">Nenhum caso</p>
+          <button
+            v-for="k in col.cartoes"
+            :key="k.id"
+            type="button"
+            class="cartao-caso"
+            :aria-label="`${k.associadoNome}, D+${k.dias}, ${moeda(k.totalVencido)}`"
+            @click="aberto = k.id"
+          >
+            <strong class="nome">{{ k.associadoNome }}</strong>
+            <span class="linha-valor">
+              {{ moeda(k.totalVencido) }} · D+{{ k.dias }} desde
+              {{ dataTela(k.vencimentoReferencia) }}
+            </span>
+            <span class="detalhe">
+              {{ k.responsavel?.nome ?? 'Sem responsável' }} · {{ ultimoContato(k) }}
+            </span>
+            <span v-if="k.proximoLembrete" class="detalhe">
+              {{ k.proximoLembreteTipo === 'PARCELA' ? 'Parcela' : 'Promessa' }} em
+              {{ dataTela(k.proximoLembrete) }}
+            </span>
+            <span class="selos">
+              <SeloEstado
+                v-if="k.atrasadoNaRegua"
+                tom="erro"
+                :rotulo="`Atrasado: ${ROTULO_COLUNA[k.colunaSugerida]}`"
+              />
               <SeloEstado v-if="k.contatarHoje" tom="alerta" rotulo="Contatar hoje" />
               <SeloEstado v-if="k.promessaVencida" tom="erro" rotulo="Promessa vencida" />
               <SeloEstado v-if="k.acordoEmAtraso" tom="erro" rotulo="Acordo em atraso" />
-            </td>
-          </tr>
-        </tbody>
-      </table>
+              <SeloEstado v-for="m in k.marcas" :key="m" tom="neutro" :rotulo="ROTULO_MARCA[m]" />
+            </span>
+          </button>
+        </section>
+      </div>
     </section>
     <JanelaCasoInadimplencia :id="aberto" @fechar="aberto = null" />
   </main>
@@ -88,37 +428,118 @@ const aberto = ref<number | null>(null)
   display: flex;
   flex-direction: column;
   gap: 16px;
+  min-width: 0;
   padding: 22px 32px 20px;
 }
+.indicadores {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
 .cartao {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
   padding: 16px;
   border: 1px solid var(--cor-borda);
   border-radius: 14px;
   background: var(--cor-superficie);
 }
-.tabela {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 14px;
+.barra {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
 }
-.tabela th,
-.tabela td {
-  padding: 8px;
-  border-bottom: 1px solid var(--cor-borda);
-  text-align: left;
+.espaco {
+  flex: 1;
 }
-.selos {
+.recortes {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
 }
-.link {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--cor-destaque);
+.recorte {
+  padding: 6px 12px;
+  border: 1px solid var(--cor-borda);
+  border-radius: 999px;
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
   font: inherit;
-  text-decoration: underline;
+  font-size: 13px;
   cursor: pointer;
+}
+.recorte[aria-pressed='true'] {
+  border-color: var(--cor-destaque);
+  background: var(--cor-destaque);
+  color: #fff;
+}
+.faixa {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.quadro {
+  display: grid;
+  grid-auto-columns: minmax(250px, 1fr);
+  grid-auto-flow: column;
+  gap: 12px;
+  overflow-x: auto;
+  padding-bottom: 8px;
+}
+.coluna {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 200px;
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--cor-superficie-2);
+}
+.cabeca-coluna h2 {
+  margin: 0;
+  font-size: 14px;
+}
+.total-coluna {
+  color: var(--cor-texto-2);
+  font-size: 12px;
+}
+.vazia {
+  margin: 0;
+  color: var(--cor-texto-3);
+  font-size: 13px;
+}
+.cartao-caso {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px;
+  border: 1px solid var(--cor-borda);
+  border-radius: 8px;
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.cartao-caso:hover,
+.cartao-caso:focus-visible {
+  border-color: var(--cor-destaque);
+}
+.nome {
+  font-size: 14px;
+}
+.linha-valor {
+  font-size: 13px;
+}
+.detalhe {
+  color: var(--cor-texto-2);
+  font-size: 12px;
+}
+.selos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
 }
 </style>

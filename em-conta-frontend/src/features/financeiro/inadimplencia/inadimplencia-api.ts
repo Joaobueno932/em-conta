@@ -153,8 +153,76 @@ export const chavesInadimplencia = {
   caso: (id: number) => ['inadimplencia', 'caso', id] as const,
 }
 
+/** Filtro do quadro, como vive na URL (textos vazios: sem filtro). */
+export interface FiltroQuadro {
+  busca: string
+  instituicaoId: string
+  usinaId: string
+  /** Id do responsável, "sem" (sem responsável) ou vazio. */
+  responsavel: string
+  diasMinimo: string
+  diasMaximo: string
+  valorMinimo: string
+  valorMaximo: string
+  origem: '' | Origem
+  recortes: Recorte[]
+}
+
+export type Recorte = 'contatarHoje' | 'promessaVencida' | 'atrasadosNaRegua' | 'acordoEmAtraso'
+
+export const ROTULO_RECORTE: Record<Recorte, string> = {
+  contatarHoje: 'Contatar hoje',
+  promessaVencida: 'Promessa vencida',
+  atrasadosNaRegua: 'Atrasado na régua',
+  acordoEmAtraso: 'Acordo em atraso',
+}
+
+export const FILTRO_VAZIO: FiltroQuadro = {
+  busca: '',
+  instituicaoId: '',
+  usinaId: '',
+  responsavel: '',
+  diasMinimo: '',
+  diasMaximo: '',
+  valorMinimo: '',
+  valorMaximo: '',
+  origem: '',
+  recortes: [],
+}
+
+/** Parâmetros da API (quadro e exportação) a partir do filtro. */
+export function parametrosQuadro(f: FiltroQuadro): URLSearchParams {
+  const p = new URLSearchParams()
+  if (f.busca.trim()) p.set('busca', f.busca.trim())
+  if (f.instituicaoId) p.set('instituicaoId', f.instituicaoId)
+  if (f.usinaId) p.set('usinaId', f.usinaId)
+  if (f.responsavel === 'sem') p.set('semResponsavel', 'true')
+  else if (f.responsavel) p.set('responsavelId', f.responsavel)
+  if (f.diasMinimo) p.set('diasMinimo', f.diasMinimo)
+  if (f.diasMaximo) p.set('diasMaximo', f.diasMaximo)
+  const vMin = valorDigitado(f.valorMinimo)
+  const vMax = valorDigitado(f.valorMaximo)
+  if (vMin !== null) p.set('valorMinimo', String(vMin))
+  if (vMax !== null) p.set('valorMaximo', String(vMax))
+  if (f.origem) p.set('origem', f.origem)
+  for (const r of f.recortes) p.set(r, 'true')
+  return p
+}
+
 export const obterQuadro = (http: HttpClient, params = new URLSearchParams()) =>
   http.get<Quadro>(`/v1/inadimplencia/quadro${params.size ? `?${params}` : ''}`)
+
+export const urlExportacaoInadimplencia = (f: FiltroQuadro) => {
+  const p = parametrosQuadro(f)
+  return `/api/v1/inadimplencia/exportacao${p.size ? `?${p}` : ''}`
+}
+
+export const sincronizarInadimplencia = (http: HttpClient) =>
+  http.request<{ abertos: number; atualizados: number; regularizados: number }>(
+    'POST',
+    '/v1/inadimplencia/sincronizacao',
+    { body: {} },
+  )
 
 export const obterCaso = (http: HttpClient, id: number) =>
   http.get<DetalheCaso>(`/v1/inadimplencia/casos/${id}`)
