@@ -423,6 +423,50 @@ class InadimplenciaIntegrationTests extends ApiIntegracao {
         assertThat(corpo(hojeMesmo).at("/cartao/contatarHoje").asBoolean()).isFalse();
     }
 
+    // ------------------------------------------------------------------ exportação (etapa 4)
+
+    @Test
+    void exportaOsCasosDoFiltroEmCsvSemVirarFormula() throws Exception {
+        Navegador admin = administrador();
+        long associado = associadoComUc(admin)[0];
+        vencidaGdash(associado, hoje.minusDays(50), "80.00");
+        sincronizar(admin);
+        String nome = jdbc.sql("select nome from associado where id = :a")
+                .param("a", associado)
+                .query(String.class)
+                .single();
+
+        MockHttpServletResponse csv = admin.get("/api/v1/inadimplencia/exportacao?diasMinimo=45&diasMaximo=55");
+        assertThat(csv.getStatus()).isEqualTo(200);
+        assertThat(csv.getHeader("Content-Disposition")).contains("inadimplencia.csv");
+        String texto = csv.getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(texto).startsWith("associado;ucs;investidor;");
+        String linha = texto.lines().filter(l -> l.contains(nome)).findFirst().orElseThrow();
+        assertThat(linha).contains(";Aviso de protesto;Protestado;sim;").contains(";50;80.00;");
+
+        // Fora do filtro de dias: não sai.
+        assertThat(admin.get("/api/v1/inadimplencia/exportacao?diasMinimo=60")
+                        .getContentAsString(java.nio.charset.StandardCharsets.UTF_8))
+                .doesNotContain(nome);
+
+        // Nome que começa com "=" vai com apóstrofo.
+        jdbc.sql("update associado set nome = '=SOMA(1;2)' where id = :a")
+                .param("a", associado)
+                .update();
+        assertThat(admin.get("/api/v1/inadimplencia/exportacao?diasMinimo=45&diasMaximo=55")
+                        .getContentAsString(java.nio.charset.StandardCharsets.UTF_8))
+                .contains("\"'=SOMA(1;2)\"");
+
+        Navegador vendas = logado(criarAtivoEmail(Perfil.VENDAS));
+        assertThat(vendas.get("/api/v1/inadimplencia/exportacao").getStatus()).isEqualTo(403);
+    }
+
+    private String criarAtivoEmail(Perfil perfil) {
+        String email = emailUnico("csv");
+        criarAtivo(email, perfil);
+        return email;
+    }
+
     // ------------------------------------------------------------------ correção da entrada (11/12/2026)
 
     @Test

@@ -54,13 +54,35 @@ prescrições.
 
 ## API
 
-`GET /api/v1/inadimplencia/quadro`, `GET /api/v1/inadimplencia/casos/{id}`, e os `POST` em
+`GET /api/v1/inadimplencia/quadro`, `GET /api/v1/inadimplencia/exportacao` (CSV),
+`GET /api/v1/inadimplencia/casos/{id}`, e os `POST` em
 `/casos/{id}/movimento`, `/contatos`, `/acoes`, `/parcelas/{parcelaId}/pagamento` e `/responsavel`.
 
 ## Tela (frontend)
 
-Financeiro → Inadimplência (`/financeiro/inadimplencia`, item do submenu só com `inadimplencia:consultar`). Por ora é
-uma lista dos casos abertos na ordem da régua; o quadro em colunas, os filtros, os totais e a exportação vêm na etapa 4.
+Financeiro → Inadimplência (`/financeiro/inadimplencia`, item do submenu só com `inadimplencia:consultar`).
+
+### Quadro
+
+O quadro tem uma coluna por etapa da régua (1 a 9), cada uma com a quantidade e o valor dos casos. Dentro da coluna,
+os cartões vêm do mais antigo para o mais novo (D+n decrescente) e mostram:
+
+- o associado, o total vencido e D+n;
+- o responsável, o último contato e o próximo lembrete;
+- os selos: atrasado na régua (com a coluna sugerida), contatar hoje, promessa vencida, acordo em atraso e marcas.
+
+No topo ficam os totais do filtro: casos abertos, total vencido, contatar hoje e atrasados na régua.
+
+A busca procura por associado ou UC. Os recortes rápidos são contatar hoje, promessa vencida, atrasado na régua e
+acordo em atraso. O painel de filtros tem investidor, usina, responsável (inclusive "sem responsável"), faixa de dias,
+faixa de valor, origem (Em Conta ou GDASH) e os recortes. A busca e os filtros ficam na URL.
+
+"Exportar" baixa o CSV (`GET /api/v1/inadimplencia/exportacao`, mesmos filtros, separador `;`). Textos que começam
+com `=`, `+`, `-` ou `@` saem com apóstrofo, para não virarem fórmula. "Conferir agora" (`inadimplencia:tratar`) roda a
+sincronização sem esperar os 30 minutos.
+
+### Modal do caso
+
 O modal do caso mostra os selos (atrasado na régua com a coluna sugerida, contatar hoje, promessa, acordo em atraso,
 marcas do GDASH), as cobranças vencidas, as parcelas do acordo com o botão "Pagou", os lembretes e o histórico. Com
 `inadimplencia:tratar`, ele também permite:

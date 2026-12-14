@@ -614,6 +614,10 @@ exportarRevisaoFinanceira: >-
   CSV (UTF-8 com BOM, separador ";", protegido contra fórmula) do relatório de revisão no mesmo filtro, sem paginação.
 
 # ------------------------------------------------------------------ inadimplência
+exportarInadimplencia: >-
+  Exporta em CSV (separador ";") os casos abertos com os mesmos filtros do quadro: associado, UCs, investidor,
+  usinas, coluna e coluna sugerida, dias, totais, responsável, último contato, próximo lembrete, selos e marcas.
+  Textos que começam com =, +, - ou @ vão com apóstrofo para não virarem fórmula.
 obterQuadroInadimplencia: >-
   Quadro de inadimplência: um cartão por associado com cobrança vencida (Em Conta e GDASH), na coluna da régua, com o
   total vencido, os dias desde o vencimento mais antigo (D+n, corridos), a coluna sugerida pelos dias e o selo

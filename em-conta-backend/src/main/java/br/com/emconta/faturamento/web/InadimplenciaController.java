@@ -21,13 +21,16 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -359,13 +362,7 @@ class InadimplenciaController {
                 atrasadosNaRegua,
                 acordoEmAtraso,
                 origem));
-        Set<Long> ids = new HashSet<>();
-        q.cartoes().forEach(c -> {
-            if (c.responsavelId() != null) {
-                ids.add(c.responsavelId());
-            }
-        });
-        Map<Long, String> nomes = autoria.nomes(ids);
+        Map<Long, String> nomes = nomesResponsaveis(q);
         return new QuadroResponse(
                 q.hoje(),
                 q.diaUtil(),
@@ -373,6 +370,100 @@ class InadimplenciaController {
                 q.totais().stream()
                         .map(t -> new TotalResponse(t.coluna(), t.coluna().rotulo(), t.quantidade(), t.valor()))
                         .toList());
+    }
+
+    @GetMapping(path = "/exportacao", produces = "text/csv")
+    @Operation(
+            operationId = "exportarInadimplencia",
+            summary = "CSV dos casos abertos do filtro do quadro (inadimplencia:consultar)")
+    ResponseEntity<byte[]> exportar(
+            @RequestParam(required = false) @Size(max = 100) String busca,
+            @RequestParam(required = false) Long instituicaoId,
+            @RequestParam(required = false) Long usinaId,
+            @RequestParam(required = false) Long responsavelId,
+            @RequestParam(defaultValue = "false") boolean semResponsavel,
+            @RequestParam(required = false) Long diasMinimo,
+            @RequestParam(required = false) Long diasMaximo,
+            @RequestParam(required = false) BigDecimal valorMinimo,
+            @RequestParam(required = false) BigDecimal valorMaximo,
+            @RequestParam(defaultValue = "false") boolean contatarHoje,
+            @RequestParam(defaultValue = "false") boolean promessaVencida,
+            @RequestParam(defaultValue = "false") boolean atrasadosNaRegua,
+            @RequestParam(defaultValue = "false") boolean acordoEmAtraso,
+            @RequestParam(required = false) Origem origem) {
+        Inadimplencia.Quadro q = inadimplencia.quadro(new Inadimplencia.Filtro(
+                busca,
+                instituicaoId,
+                usinaId,
+                responsavelId,
+                semResponsavel,
+                diasMinimo,
+                diasMaximo,
+                valorMinimo,
+                valorMaximo,
+                contatarHoje,
+                promessaVencida,
+                atrasadosNaRegua,
+                acordoEmAtraso,
+                origem));
+        Map<Long, String> nomes = nomesResponsaveis(q);
+        StringBuilder csv = new StringBuilder("associado;ucs;investidor;usinas;coluna;coluna_sugerida;"
+                + "atrasado_na_regua;vencimento_mais_antigo;dias;total_vencido;total_em_conta;total_gdash;"
+                + "cobrancas;responsavel;ultimo_contato_em;proximo_lembrete;contatar_hoje;promessa_vencida;"
+                + "acordo_em_atraso;marcas\n");
+        for (Inadimplencia.Cartao c : q.cartoes()) {
+            List<String> linha = List.of(
+                    celula(c.associadoNome()),
+                    celula(String.join(", ", c.ucs())),
+                    celula(c.instituicaoNome()),
+                    celula(String.join(
+                            ", ",
+                            c.usinas().stream().map(Inadimplencia.Usina::nome).toList())),
+                    c.coluna().rotulo(),
+                    c.colunaSugerida().rotulo(),
+                    simNao(c.atrasadoNaRegua()),
+                    c.vencimentoReferencia().toString(),
+                    String.valueOf(c.dias()),
+                    c.totalVencido().toPlainString(),
+                    c.totalEmConta().toPlainString(),
+                    c.totalGdash().toPlainString(),
+                    String.valueOf(c.quantidadeCobrancas()),
+                    celula(c.responsavelId() == null ? null : nomes.get(c.responsavelId())),
+                    c.ultimoContatoEm() == null ? "" : c.ultimoContatoEm().toString(),
+                    c.proximoLembrete() == null ? "" : c.proximoLembrete().toString(),
+                    simNao(c.contatarHoje()),
+                    simNao(c.promessaVencida()),
+                    simNao(c.acordoEmAtraso()),
+                    String.join(", ", c.marcas().stream().map(Enum::name).toList()));
+            csv.append(String.join(";", linha)).append('\n');
+        }
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"inadimplencia.csv\"")
+                .contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))
+                .body(csv.toString().getBytes(StandardCharsets.UTF_8));
+    }
+
+    private Map<Long, String> nomesResponsaveis(Inadimplencia.Quadro q) {
+        Set<Long> ids = new HashSet<>();
+        q.cartoes().forEach(c -> {
+            if (c.responsavelId() != null) {
+                ids.add(c.responsavelId());
+            }
+        });
+        return autoria.nomes(ids);
+    }
+
+    private static String simNao(boolean v) {
+        return v ? "sim" : "não";
+    }
+
+    /** Texto no CSV: neutraliza fórmula (=, +, -, @) e põe entre aspas quando precisa. */
+    private static String celula(String texto) {
+        if (texto == null) {
+            return "";
+        }
+        String t = texto.matches("^[=+\\-@].*") ? "'" + texto : texto;
+        return t.contains(";") || t.contains("\"") || t.contains("\n") ? "\"" + t.replace("\"", "\"\"") + "\"" : t;
     }
 
     @GetMapping("/casos/{id}")

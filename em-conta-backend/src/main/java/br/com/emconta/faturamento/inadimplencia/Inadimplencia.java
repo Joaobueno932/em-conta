@@ -512,7 +512,8 @@ public class Inadimplencia {
         String termo = f.busca() == null ? "" : f.busca().strip().toLowerCase(java.util.Locale.ROOT);
         List<Cartao> cartoes = cartoes(null, hoje, util).stream()
                 .filter(c -> termo.isEmpty()
-                        || c.associadoNome().toLowerCase(java.util.Locale.ROOT).contains(termo))
+                        || c.associadoNome().toLowerCase(java.util.Locale.ROOT).contains(termo)
+                        || c.ucs().stream().anyMatch(uc -> uc.contains(termo)))
                 .filter(c -> f.instituicaoId() == null || f.instituicaoId().equals(c.instituicaoId()))
                 .filter(c -> f.usinaId() == null || c.usinas().stream().anyMatch(u -> u.id() == f.usinaId()))
                 .filter(c -> f.semResponsavel()
