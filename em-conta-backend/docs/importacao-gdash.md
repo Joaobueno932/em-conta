@@ -187,6 +187,14 @@ Mais de uma cobrança do mesmo cliente no mesmo mês é aceita (a chave é o id)
   administrador). A reimportação atualiza
   os dados, mas não desfaz a baixa manual; se a planilha disser "não paga" para uma cobrança baixada
   manualmente, a baixa prevalece e o caso aparece no relatório.
+- **Mudanças na reimportação** (14/12/2026): quando a reimportação muda o **vencimento**, o **valor total**, o
+  **valor pago** ou a **situação** de uma cobrança histórica:
+  - cada mudança vira um evento `ALTERACAO_IMPORTADA` da própria cobrança (`cobranca_gdash_evento`, V52). O evento
+    guarda o campo, o valor anterior, o novo e a data da importação, e aparece na trilha da cobrança na tela;
+  - o relatório da importação lista cada mudança com o resultado `MUDANCA` ("Vencimento: 2026-03-10 → 2026-03-15"),
+    no CSV e no resumo, com as contagens `cobrancas.mudancas.<campo>`;
+  - a simulação também lista as mudanças, sem gravar nada;
+  - os indicadores de inadimplência não mudam.
 - O sistema **não emite** nova cobrança para a mesma UC e competência de uma cobrança do GDASH.
 - **Comissão**: paga só na primeira fatura paga do cliente, pela data de pagamento. Se a primeira fatura paga foi
   do GDASH, o cliente nunca gera comissão.
