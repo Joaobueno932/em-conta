@@ -27,6 +27,7 @@ export const TOM_SITUACAO_GDASH: Record<SituacaoGdash, 'destaque' | 'erro' | 'al
 const ROTULO_EVENTO: Record<string, string> = {
   IMPORTADA: 'Importada do GDASH',
   ATUALIZADA: 'Atualizada pela reimportação',
+  ALTERACAO_IMPORTADA: 'Mudança na reimportação (anterior → novo)',
   BAIXA_MANUAL: 'Baixa manual registrada',
 }
 export const rotuloEventoGdash = (tipo: string) => ROTULO_EVENTO[tipo] ?? tipo
