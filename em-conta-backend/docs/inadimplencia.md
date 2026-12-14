@@ -73,8 +73,13 @@ os cartões vêm do mais antigo para o mais novo (D+n decrescente) e mostram:
 
 No topo ficam os totais do filtro: casos abertos, total vencido, contatar hoje e atrasados na régua.
 
+Com `inadimplencia:tratar`, o cartão pode ser arrastado para outra coluna. Ao soltar, abre o mesmo movimento do modal,
+já com a coluna de destino: justificativa ao voltar, ação ou parcelas nas colunas de ação, confirmação no Prescrito.
+O cartão só muda de coluna depois que o movimento é gravado. Se o movimento for cancelado, o cartão fica na coluna de
+origem. Sem a permissão, o cartão não arrasta. O botão "Mover" do modal continua como alternativa pelo teclado.
+
 A busca procura por associado ou UC. Os recortes rápidos são contatar hoje, promessa vencida, atrasado na régua e
-acordo em atraso. O painel de filtros tem investidor, usina, responsável (inclusive "sem responsável"), faixa de dias,
+acordo em atraso. O painel de filtros tem investidor, usina (a lista completa, da consulta de usinas), responsável (inclusive "sem responsável"), faixa de dias,
 faixa de valor, origem (Em Conta ou GDASH) e os recortes. A busca e os filtros ficam na URL.
 
 "Exportar" baixa o CSV (`GET /api/v1/inadimplencia/exportacao`, mesmos filtros, separador `;`). Textos que começam
