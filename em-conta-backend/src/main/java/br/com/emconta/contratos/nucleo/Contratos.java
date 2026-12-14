@@ -144,6 +144,10 @@ public class Contratos {
         GeracaoDocumentos.Modelo modelo = geracao.disponivel(modeloId)
                 .orElseThrow(() -> FalhaContrato.regra(
                         "MODELO_SEM_VERSAO_DISPONIVEL", "O modelo escolhido não tem versão disponível em Documentos."));
+        if (modelo.tipo() == GeracaoDocumentos.Tipo.AVISO_INADIMPLENCIA) {
+            throw FalhaContrato.regra(
+                    "MODELO_NAO_E_CONTRATO", "O modelo escolhido é um aviso de inadimplência, não um contrato.");
+        }
         if (contratante.email() == null) {
             throw FalhaContrato.regra(
                     "ASSOCIADO_SEM_EMAIL",

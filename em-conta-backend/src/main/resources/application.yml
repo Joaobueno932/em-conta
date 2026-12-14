@@ -47,6 +47,11 @@ emconta:
     url-publica: ${EMCONTA_URL_PUBLICA:}
     email:
       remetente: ${EMCONTA_EMAIL_REMETENTE:Em Conta <nao-responda@localhost>}
+  inadimplencia:
+    email:
+      # Botão de e-mail no caso de inadimplência. Ligue só onde há SMTP real (homologação e produção, depois de
+      # configurar o SMTP); desligado também com o Mailpit local.
+      habilitado: ${EMCONTA_INADIMPLENCIA_EMAIL_HABILITADO:false}
   whatsapp:
     # WhatsApp Cloud API (Meta), integração direta. Sem os quatro primeiros valores o canal fica
     # "não configurado": nada é enviado e o webhook recusa eventos. Nunca coloque valores reais aqui.

@@ -4,7 +4,9 @@ import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
 import br.com.emconta.acesso.Autoria;
 import br.com.emconta.associados.MarcaNegativacao;
+import br.com.emconta.documentos.GeracaoDocumentos;
 import br.com.emconta.faturamento.inadimplencia.Coluna;
+import br.com.emconta.faturamento.inadimplencia.EmailInadimplencia;
 import br.com.emconta.faturamento.inadimplencia.Inadimplencia;
 import br.com.emconta.faturamento.inadimplencia.Inadimplencia.Canal;
 import br.com.emconta.faturamento.inadimplencia.Inadimplencia.Origem;
@@ -49,11 +51,87 @@ import org.springframework.web.bind.annotation.RestController;
 class InadimplenciaController {
 
     private final Inadimplencia inadimplencia;
+    private final EmailInadimplencia email;
     private final Autoria autoria;
 
-    InadimplenciaController(Inadimplencia inadimplencia, Autoria autoria) {
+    InadimplenciaController(Inadimplencia inadimplencia, EmailInadimplencia email, Autoria autoria) {
         this.inadimplencia = inadimplencia;
+        this.email = email;
         this.autoria = autoria;
+    }
+
+    // ------------------------------------------------------------------ e-mail (etapa 5)
+
+    @Schema(name = "ModeloAvisoInadimplencia")
+    record ModeloAvisoResponse(
+            @Schema(requiredMode = REQUIRED) long id,
+            @Schema(requiredMode = REQUIRED) String nome,
+
+            @Schema(requiredMode = REQUIRED, description = "Versão disponível usada no envio")
+            int versao) {}
+
+    @Schema(name = "ConfiguracaoEmailInadimplencia")
+    record ConfiguracaoEmailResponse(
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "SMTP real configurado e envio habilitado no ambiente; falso: sem botão")
+            boolean disponivel,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "Modelos \"Aviso de inadimplência\" de Documentos com versão disponível")
+            List<ModeloAvisoResponse> modelos) {}
+
+    @Schema(name = "PreviaEmailInadimplencia")
+    record PreviaEmailResponse(
+            @Schema(requiredMode = REQUIRED) ModeloAvisoResponse modelo,
+            @Schema(requiredMode = REQUIRED) String assunto,
+            @Schema(requiredMode = REQUIRED) String corpo,
+
+            @Schema(requiredMode = REQUIRED, description = "E-mails dos contatos ativos do associado")
+            List<String> destinatarios) {}
+
+    @Schema(name = "EnvioEmailInadimplenciaRequest")
+    record EnvioEmailRequest(
+            @Schema(requiredMode = REQUIRED) @NotNull Long modeloId,
+
+            @Schema(requiredMode = REQUIRED, description = "Tipo do contato registrado no caso") @NotNull
+            TipoContato tipo,
+
+            @Schema(requiredMode = REQUIRED, description = "Um dos e-mails da prévia") @NotNull @Size(max = 254)
+            String destinatario) {}
+
+    private static ModeloAvisoResponse modelo(GeracaoDocumentos.Modelo m) {
+        return new ModeloAvisoResponse(m.id(), m.nome(), m.versao());
+    }
+
+    @GetMapping("/email")
+    @Operation(
+            operationId = "obterConfiguracaoEmailInadimplencia",
+            summary = "Se o envio de e-mail está disponível e os modelos de aviso (inadimplencia:consultar)")
+    ConfiguracaoEmailResponse configuracaoEmail() {
+        EmailInadimplencia.Configuracao c = email.configuracao();
+        return new ConfiguracaoEmailResponse(
+                c.disponivel(),
+                c.modelos().stream().map(InadimplenciaController::modelo).toList());
+    }
+
+    @GetMapping("/casos/{id}/email")
+    @Operation(
+            operationId = "obterPreviaEmailInadimplencia",
+            summary = "Assunto e corpo do modelo preenchidos com o caso e os destinatários (inadimplencia:consultar)")
+    PreviaEmailResponse previaEmail(@PathVariable long id, @RequestParam long modeloId) {
+        EmailInadimplencia.Previa p = email.previa(id, modeloId);
+        return new PreviaEmailResponse(modelo(p.modelo()), p.assunto(), p.corpo(), p.destinatarios());
+    }
+
+    @PostMapping("/casos/{id}/email")
+    @Operation(
+            operationId = "enviarEmailInadimplencia",
+            summary = "Envia o e-mail do modelo e registra o contato no caso (inadimplencia:tratar)")
+    DetalheResponse enviarEmail(@PathVariable long id, @Valid @RequestBody EnvioEmailRequest corpo) {
+        email.enviar(autoria.usuarioAtual(), id, corpo.modeloId(), corpo.tipo(), corpo.destinatario());
+        return detalheResponse(id);
     }
 
     // ------------------------------------------------------------------ respostas

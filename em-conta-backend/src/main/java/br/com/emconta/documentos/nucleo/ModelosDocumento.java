@@ -32,7 +32,9 @@ public class ModelosDocumento {
     public enum Tipo {
         ADESAO,
         ADITIVO,
-        CANCELAMENTO
+        CANCELAMENTO,
+        /** Texto do e-mail de aviso de inadimplência (o primeiro título vira o assunto). Não vira contrato. */
+        AVISO_INADIMPLENCIA
     }
 
     public enum Situacao {

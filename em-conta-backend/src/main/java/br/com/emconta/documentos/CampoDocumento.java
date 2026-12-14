@@ -37,14 +37,29 @@ public enum CampoDocumento {
             "Em Conta — Energia Renovável"),
     CNPJ_CONTRATADA(
             "cnpj_contratada", "CNPJ da contratada", "Configuração da empresa", Grupo.CONTRATO, "**.***.***/0001-**"),
-    CONTRATO_NUMERO("contrato_numero", "Número do contrato", "Gerado na emissão", Grupo.CONTRATO, "CT-2026-0188");
+    CONTRATO_NUMERO("contrato_numero", "Número do contrato", "Gerado na emissão", Grupo.CONTRATO, "CT-2026-0188"),
+    TOTAL_VENCIDO("total_vencido", "Total vencido", "Caso de inadimplência", Grupo.INADIMPLENCIA, "R$ 412,80"),
+    VENCIMENTO_MAIS_ANTIGO(
+            "vencimento_mais_antigo",
+            "Vencimento mais antigo em aberto",
+            "Caso de inadimplência",
+            Grupo.INADIMPLENCIA,
+            "10/09/2026"),
+    DIAS_ATRASO("dias_atraso", "Dias em atraso (D+n)", "Caso de inadimplência", Grupo.INADIMPLENCIA, "62"),
+    COBRANCAS_VENCIDAS(
+            "cobrancas_vencidas",
+            "Quantidade de cobranças vencidas",
+            "Caso de inadimplência",
+            Grupo.INADIMPLENCIA,
+            "2");
 
     public enum Grupo {
         PESSOA("Pessoa contratante"),
         ENDERECO("Endereço"),
         UCS("Unidades consumidoras"),
         CONDICOES("Condições comerciais aprovadas"),
-        CONTRATO("Dados do contrato");
+        CONTRATO("Dados do contrato"),
+        INADIMPLENCIA("Inadimplência (avisos por e-mail)");
 
         private final String rotulo;
 

@@ -614,6 +614,17 @@ exportarRevisaoFinanceira: >-
   CSV (UTF-8 com BOM, separador ";", protegido contra fórmula) do relatório de revisão no mesmo filtro, sem paginação.
 
 # ------------------------------------------------------------------ inadimplência
+obterConfiguracaoEmailInadimplencia: >-
+  Diz se o envio de e-mail está disponível (SMTP real configurado e emconta.inadimplencia.email.habilitado no
+  ambiente) e lista os modelos "Aviso de inadimplência" de Documentos com versão disponível. Indisponível: a tela não
+  mostra o botão de e-mail.
+obterPreviaEmailInadimplencia: >-
+  Assunto (o primeiro título do modelo) e corpo em texto simples, preenchidos com o caso (nome, total vencido,
+  vencimento mais antigo, dias em atraso, quantidade de cobranças e UCs), e os e-mails dos contatos ativos do
+  associado. 409 se o envio não estiver disponível; 400 se o modelo não for de aviso com versão disponível.
+enviarEmailInadimplencia: >-
+  Envia o e-mail do modelo a um dos destinatários da prévia e registra um contato no caso (canal e-mail, resultado
+  "sem resposta", com o modelo e a versão). Falha no servidor de e-mail: 502 e nada é registrado.
 exportarInadimplencia: >-
   Exporta em CSV (separador ";") os casos abertos com os mesmos filtros do quadro: associado, UCs, investidor,
   usinas, coluna e coluna sugerida, dias, totais, responsável, último contato, próximo lembrete, selos e marcas.
