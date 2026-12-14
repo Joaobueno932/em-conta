@@ -190,8 +190,19 @@ demais modelos (ou sem modelo), uma usina por vez. Decisões de implementação:
 
 | Tema | Decisão | Onde |
 |---|---|---|
-| "SMTP real" | Decidido por um sinalizador explícito do ambiente (`EMCONTA_INADIMPLENCIA_EMAIL_HABILITADO=true`) somado a um `JavaMailSender` configurado, e não adivinhado pelo nome do host. Desligado por padrão, inclusive com o Mailpit local. | `EmailInadimplencia.disponivel` |
+| "SMTP real" | **Aprovada em 14/12/2026.** Decidido por um sinalizador explícito do ambiente (`EMCONTA_INADIMPLENCIA_EMAIL_HABILITADO=true`) somado a um `JavaMailSender` configurado, e não adivinhado pelo nome do host. Desligado por padrão, inclusive com o Mailpit local. | `EmailInadimplencia.disponivel` |
 | Modelos | Novo tipo de modelo em Documentos: "Aviso de inadimplência". Usa a versão disponível; o primeiro título vira o assunto; o corpo sai em texto simples. Não vira contrato. Nenhum texto oficial vem pronto: a Em Conta cadastra os modelos. | `V49`, `TextoDocumento`, `Contratos.preparar` |
 | Campos | Grupo "Inadimplência" no catálogo: total vencido, vencimento mais antigo, dias em atraso (D+n) e quantidade de cobranças vencidas, além do nome e da tabela de UCs (número da UC). | `CampoDocumento`, `EmailInadimplencia.valores` |
-| Destinatário | Só os e-mails dos contatos ativos do associado, um por envio, escolhido na tela. | `EmailInadimplencia.enviar` |
-| Registro | O envio registra um contato: canal e-mail, tipo escolhido, resultado "sem resposta", detalhe com o modelo e a versão. Se o envio falhar, nada é registrado (502). | `EmailInadimplencia.enviar` |
+| Destinatário | **Aprovada em 14/12/2026.** Só os e-mails dos contatos ativos do associado, um por envio, escolhido na tela. | `EmailInadimplencia.enviar` |
+| Registro | **Regra do João (14/12/2026):** o envio registra um contato com resultado "Aviso enviado" e o tipo igual ao aviso da régua informado no modelo (cobrança diária, protesto, negativação, rescisão ou judicialização). Se o envio falhar, nada é registrado (502). | `EmailInadimplencia.enviar`, `V50` |
+
+## 14/12/2026 — Avisos no sistema da inadimplência (ajuste da etapa 5)
+
+| Tema | Decisão | Onde |
+|---|---|---|
+| Modelo sem aviso da régua | Os modelos "Aviso de inadimplência" criados antes do ajuste ficam sem aviso e não enviam até alguém informar o aviso (ao renomear). | `ModelosDocumento.renomear`, `EmailInadimplencia.enviar` |
+| Sugestão de modelo | Coluna → aviso: Em cobrança → cobrança diária; Aviso de protesto → protesto; Aviso de negativação/rescisão → negativação e rescisão; Aviso de judicialização → judicialização. Nas colunas de ação não há sugestão. | `AVISOS_DA_COLUNA` (frontend) |
+| Atrasado na régua | Avisa só quando a coluna sugerida é de ação (o caso passou do prazo daquela coluna), uma vez por coluna sugerida. | `AvisosInadimplencia` |
+| Prazo da retirada | Só a retirada aberta pela regularização tem prazo (5 dias úteis) e avisa. A aberta pela prescrição não tem prazo definido e não avisa. "A 1 dia útil" é quando falta 1 dia útil ou menos até o prazo. | `AvisosInadimplencia`, `V50` |
+| Quem recebe sem responsável | Todos os usuários ativos com `inadimplencia:tratar`. | `AvisosDeInadimplencia` |
+| Frequência | A conferência roda com a sincronização (30 min e o botão "Conferir agora"); cada evento avisa uma vez (`inad_aviso`). | `SincronizacaoInadimplencia` |

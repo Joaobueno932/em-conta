@@ -68,15 +68,45 @@ não vira contrato: a tela de novo contrato não o oferece, e o backend recusa c
 - `{{dias_atraso}}`;
 - `{{cobrancas_vencidas}}`.
 
+**Aviso da régua do modelo.** Ao cadastrar um modelo "Aviso de inadimplência", informa-se qual aviso da régua ele é:
+cobrança diária, aviso de protesto, aviso de negativação, aviso de rescisão ou aviso de judicialização. O aviso pode
+ser trocado ao renomear o modelo. Um modelo sem aviso informado (criado antes do ajuste de 14/12/2026) não envia até
+que alguém informe. No modal, os modelos do aviso que corresponde à coluna do caso vêm primeiro e já escolhidos:
+
+- Em cobrança → cobrança diária;
+- Aviso de protesto → aviso de protesto;
+- Aviso de negativação/rescisão → aviso de negativação e aviso de rescisão;
+- Aviso de judicialização → aviso de judicialização.
+
 **Envio.** O destinatário é escolhido entre os e-mails dos contatos ativos do associado; outro endereço é recusado. A
 prévia mostra o assunto e o corpo antes do envio. Um envio bem-sucedido registra um contato no caso: canal e-mail,
-tipo escolhido, resultado "sem resposta" e detalhe "E-mail enviado: modelo (versão n)". O contato vale para o
+tipo igual ao aviso da régua do modelo, resultado "Aviso enviado" e detalhe "E-mail enviado: modelo (versão n)". O contato vale para o
 "Contatar hoje". Se o servidor de e-mail falhar, a resposta é 502 e nada é registrado. Endereços e textos não vão
 para o log.
 
 **Pendência.** Configurar o SMTP real em homologação e em produção e, depois, ligar
 `EMCONTA_INADIMPLENCIA_EMAIL_HABILITADO`. A pendência também está registrada em `docs/seguranca.md`. Até lá, os avisos
 continuam registrados como contato (canal e-mail ou outro), sem envio pelo sistema.
+
+## Avisos no sistema (sino)
+
+Os avisos são conferidos a cada sincronização (a cada 30 minutos e no botão "Conferir agora"). Há quatro:
+
+| Aviso | Quando |
+|---|---|
+| Promessa de pagamento vencida | O lembrete da promessa continua pendente depois da data prometida (sem "Pagou"). |
+| Parcela do acordo vencida | O caso está "Em acordo" e a parcela passou do vencimento sem o registro "Pagou". |
+| Caso atrasado na régua | O caso ficou atrasado na régua e a coluna sugerida pelos dias é de ação (Protestado, Negativado, Cobrança judicial); um aviso por coluna sugerida. |
+| Retirada de protesto/negativação | A 1 dia útil do prazo e de novo quando o prazo vence, enquanto a pendência estiver aberta. Vale para o prazo de 5 dias úteis da regularização; a retirada aberta pela prescrição não tem prazo e não avisa. |
+
+**Destinatário.** O aviso vai ao responsável do caso. Sem responsável, vai a todos os usuários ativos com
+`inadimplencia:tratar`.
+
+**Sem repetição.** Cada evento avisa uma vez. A tabela `inad_aviso` tem chave única por caso, tipo e evento (a
+promessa, a parcela, a coluna sugerida ou a pendência), e a conferência do dia seguinte não repete.
+
+**Preferências e abertura.** Cada pessoa pode desligar os quatro tipos nas preferências de notificação, na área
+"Inadimplência". Clicar na notificação abre o caso no quadro (`/financeiro/inadimplencia?caso=ID`).
 
 ## Permissões e auditoria
 
