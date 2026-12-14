@@ -17,6 +17,7 @@ import br.com.emconta.faturamento.inadimplencia.Inadimplencia.TipoAcao;
 import br.com.emconta.faturamento.inadimplencia.Inadimplencia.TipoContato;
 import br.com.emconta.faturamento.inadimplencia.Inadimplencia.TipoEvento;
 import br.com.emconta.faturamento.inadimplencia.Inadimplencia.TipoLembrete;
+import br.com.emconta.faturamento.inadimplencia.IndicadoresInadimplencia;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -27,6 +28,7 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -54,13 +56,19 @@ class InadimplenciaController {
     private final Inadimplencia inadimplencia;
     private final EmailInadimplencia email;
     private final AvisosInadimplencia avisos;
+    private final IndicadoresInadimplencia indicadoresService;
     private final Autoria autoria;
 
     InadimplenciaController(
-            Inadimplencia inadimplencia, EmailInadimplencia email, AvisosInadimplencia avisos, Autoria autoria) {
+            Inadimplencia inadimplencia,
+            EmailInadimplencia email,
+            AvisosInadimplencia avisos,
+            IndicadoresInadimplencia indicadoresService,
+            Autoria autoria) {
         this.inadimplencia = inadimplencia;
         this.email = email;
         this.avisos = avisos;
+        this.indicadoresService = indicadoresService;
         this.autoria = autoria;
     }
 
@@ -525,6 +533,119 @@ class InadimplenciaController {
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"inadimplencia.csv\"")
                 .contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))
                 .body(csv.toString().getBytes(StandardCharsets.UTF_8));
+    }
+
+    // ------------------------------------------------------------------ indicadores (etapa 6)
+
+    @Schema(name = "NomeResponsavelIndicadorInadimplencia")
+    record NomeResponsavel(
+            @Schema(requiredMode = REQUIRED) long id,
+            @Schema(requiredMode = REQUIRED) String nome) {}
+
+    @Schema(name = "IndicadoresInadimplenciaResposta")
+    record IndicadoresResponse(
+            @Schema(requiredMode = REQUIRED) IndicadoresInadimplencia.Indicadores indicadores,
+
+            @Schema(requiredMode = REQUIRED, description = "Nomes dos responsáveis citados")
+            List<NomeResponsavel> responsaveis) {}
+
+    @GetMapping("/indicadores")
+    @Operation(
+            operationId = "obterIndicadoresInadimplencia",
+            summary = "Indicadores do período com fórmula, fonte e atualização (inadimplencia:consultar)")
+    IndicadoresResponse indicadores(
+            @RequestParam LocalDate de,
+            @RequestParam LocalDate ate,
+            @RequestParam(required = false) @Size(max = 100) String busca,
+            @RequestParam(required = false) Long instituicaoId,
+            @RequestParam(required = false) Long usinaId,
+            @RequestParam(required = false) Long responsavelId,
+            @RequestParam(defaultValue = "false") boolean semResponsavel,
+            @RequestParam(required = false) Long diasMinimo,
+            @RequestParam(required = false) Long diasMaximo,
+            @RequestParam(required = false) BigDecimal valorMinimo,
+            @RequestParam(required = false) BigDecimal valorMaximo,
+            @RequestParam(defaultValue = "false") boolean contatarHoje,
+            @RequestParam(defaultValue = "false") boolean promessaVencida,
+            @RequestParam(defaultValue = "false") boolean atrasadosNaRegua,
+            @RequestParam(defaultValue = "false") boolean acordoEmAtraso,
+            @RequestParam(required = false) Origem origem) {
+        IndicadoresInadimplencia.Indicadores i = indicadoresService.calcular(
+                de,
+                ate,
+                new Inadimplencia.Filtro(
+                        busca,
+                        instituicaoId,
+                        usinaId,
+                        responsavelId,
+                        semResponsavel,
+                        diasMinimo,
+                        diasMaximo,
+                        valorMinimo,
+                        valorMaximo,
+                        contatarHoje,
+                        promessaVencida,
+                        atrasadosNaRegua,
+                        acordoEmAtraso,
+                        origem));
+        Set<Long> ids = new HashSet<>();
+        i.responsaveis().linhas().forEach(l -> {
+            if (l.responsavelId() != null) {
+                ids.add(l.responsavelId());
+            }
+        });
+        Map<Long, String> nomes = autoria.nomes(ids);
+        return new IndicadoresResponse(
+                i,
+                ids.stream()
+                        .map(id -> new NomeResponsavel(id, nomes.getOrDefault(id, "Usuário removido")))
+                        .toList());
+    }
+
+    @GetMapping(path = "/indicadores/exportacao", produces = "text/csv")
+    @Operation(
+            operationId = "exportarIndicadoresInadimplencia",
+            summary = "CSV dos indicadores do período, uma linha por valor (inadimplencia:consultar)")
+    ResponseEntity<byte[]> exportarIndicadores(
+            @RequestParam LocalDate de,
+            @RequestParam LocalDate ate,
+            @RequestParam(required = false) @Size(max = 100) String busca,
+            @RequestParam(required = false) Long instituicaoId,
+            @RequestParam(required = false) Long usinaId,
+            @RequestParam(required = false) Long responsavelId,
+            @RequestParam(defaultValue = "false") boolean semResponsavel,
+            @RequestParam(required = false) Long diasMinimo,
+            @RequestParam(required = false) Long diasMaximo,
+            @RequestParam(required = false) BigDecimal valorMinimo,
+            @RequestParam(required = false) BigDecimal valorMaximo,
+            @RequestParam(defaultValue = "false") boolean contatarHoje,
+            @RequestParam(defaultValue = "false") boolean promessaVencida,
+            @RequestParam(defaultValue = "false") boolean atrasadosNaRegua,
+            @RequestParam(defaultValue = "false") boolean acordoEmAtraso,
+            @RequestParam(required = false) Origem origem) {
+        IndicadoresResponse r = indicadores(
+                de,
+                ate,
+                busca,
+                instituicaoId,
+                usinaId,
+                responsavelId,
+                semResponsavel,
+                diasMinimo,
+                diasMaximo,
+                valorMinimo,
+                valorMaximo,
+                contatarHoje,
+                promessaVencida,
+                atrasadosNaRegua,
+                acordoEmAtraso,
+                origem);
+        Map<Long, String> nomes = new HashMap<>();
+        r.responsaveis().forEach(n -> nomes.put(n.id(), n.nome()));
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"indicadores-inadimplencia.csv\"")
+                .contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))
+                .body(CsvIndicadores.csv(r.indicadores(), nomes).getBytes(StandardCharsets.UTF_8));
     }
 
     private Map<Long, String> nomesResponsaveis(Inadimplencia.Quadro q) {

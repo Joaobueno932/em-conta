@@ -14930,6 +14930,373 @@
         "x-permissao" : [ "inadimplencia:consultar" ]
       }
     },
+    "/api/v1/inadimplencia/indicadores" : {
+      "get" : {
+        "tags" : [ "Inadimplência" ],
+        "summary" : "Indicadores do período com fórmula, fonte e atualização",
+        "description" : "Indicadores do período (de/até, inclusive) com os filtros do quadro: carteira em atraso por coluna e faixa de dias, regularizados, promessas, acordos, ações, contatos (com a cobertura do \"Contatar hoje\"), por responsável, taxa de recuperação e evolução mensal. Cada indicador traz período, fórmula, fonte, filtros aplicados e data de atualização (RN-BI-02). A taxa e a evolução usam a foto diária da carteira, que começa na implantação: antes disso ficam sem dado.\n\n**Permissão:** `inadimplencia:consultar`.",
+        "operationId" : "obterIndicadoresInadimplencia",
+        "parameters" : [ {
+          "name" : "de",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "ate",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "busca",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          }
+        }, {
+          "name" : "instituicaoId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "usinaId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "responsavelId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "semResponsavel",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "name" : "diasMinimo",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "diasMaximo",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "valorMinimo",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "number"
+          }
+        }, {
+          "name" : "valorMaximo",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "number"
+          }
+        }, {
+          "name" : "contatarHoje",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "name" : "promessaVencida",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "name" : "atrasadosNaRegua",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "name" : "acordoEmAtraso",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "name" : "origem",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "EM_CONTA", "GDASH" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/IndicadoresInadimplenciaResposta"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "ACESSO_NEGADO: sem a permissão exigida",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "sessaoCookie" : [ ]
+        } ],
+        "x-acesso" : "PERMISSAO",
+        "x-permissao" : [ "inadimplencia:consultar" ]
+      }
+    },
+    "/api/v1/inadimplencia/indicadores/exportacao" : {
+      "get" : {
+        "tags" : [ "Inadimplência" ],
+        "summary" : "CSV dos indicadores do período, uma linha por valor",
+        "description" : "Os mesmos indicadores em CSV (separador \";\"), uma linha por valor, com período, fórmula, fonte, filtros e atualização.\n\n**Permissão:** `inadimplencia:consultar`.",
+        "operationId" : "exportarIndicadoresInadimplencia",
+        "parameters" : [ {
+          "name" : "de",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "ate",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "busca",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          }
+        }, {
+          "name" : "instituicaoId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "usinaId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "responsavelId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "semResponsavel",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "name" : "diasMinimo",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "diasMaximo",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "valorMinimo",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "number"
+          }
+        }, {
+          "name" : "valorMaximo",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "number"
+          }
+        }, {
+          "name" : "contatarHoje",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "name" : "promessaVencida",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "name" : "atrasadosNaRegua",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "name" : "acordoEmAtraso",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "name" : "origem",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "EM_CONTA", "GDASH" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "text/csv" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "ACESSO_NEGADO: sem a permissão exigida",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "sessaoCookie" : [ ]
+        } ],
+        "x-acesso" : "PERMISSAO",
+        "x-permissao" : [ "inadimplencia:consultar" ]
+      }
+    },
     "/api/v1/inadimplencia/quadro" : {
       "get" : {
         "tags" : [ "Inadimplência" ],
@@ -28326,6 +28693,370 @@
           }
         },
         "required" : [ "coluna", "quantidade", "rotulo", "valor" ]
+      },
+      "AcoesIndicadorInadimplencia" : {
+        "type" : "object",
+        "properties" : {
+          "meta" : {
+            "$ref" : "#/components/schemas/MetaIndicadorInadimplencia"
+          },
+          "porAcao" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ValorIndicadorInadimplencia"
+            }
+          },
+          "custoTotal" : {
+            "type" : "number"
+          }
+        }
+      },
+      "AcordosIndicadorInadimplencia" : {
+        "type" : "object",
+        "properties" : {
+          "meta" : {
+            "$ref" : "#/components/schemas/MetaIndicadorInadimplencia"
+          },
+          "feitos" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "valorAcordado" : {
+            "type" : "number"
+          },
+          "parcelasPagasNoPrazo" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "parcelasPagasComAtraso" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "parcelasEmAtraso" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "valorRecuperado" : {
+            "type" : "number"
+          }
+        }
+      },
+      "CarteiraIndicadorInadimplencia" : {
+        "type" : "object",
+        "properties" : {
+          "meta" : {
+            "$ref" : "#/components/schemas/MetaIndicadorInadimplencia"
+          },
+          "porColuna" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ValorIndicadorInadimplencia"
+            }
+          },
+          "porFaixa" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ValorIndicadorInadimplencia"
+            }
+          },
+          "casos" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "total" : {
+            "type" : "number"
+          }
+        }
+      },
+      "ContatosIndicadorInadimplencia" : {
+        "type" : "object",
+        "properties" : {
+          "meta" : {
+            "$ref" : "#/components/schemas/MetaIndicadorInadimplencia"
+          },
+          "porCanal" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ValorIndicadorInadimplencia"
+            }
+          },
+          "porResultado" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ValorIndicadorInadimplencia"
+            }
+          },
+          "contatarPrevistos" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "contatarFeitos" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "cobertura" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        }
+      },
+      "EvolucaoIndicadorInadimplencia" : {
+        "type" : "object",
+        "properties" : {
+          "meta" : {
+            "$ref" : "#/components/schemas/MetaIndicadorInadimplencia"
+          },
+          "inicioSerie" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "meses" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MesIndicadorInadimplencia"
+            }
+          }
+        }
+      },
+      "IndicadoresInadimplenciaResposta" : {
+        "type" : "object",
+        "properties" : {
+          "indicadores" : {
+            "$ref" : "#/components/schemas/IndicadoresIndicadorInadimplencia"
+          },
+          "responsaveis" : {
+            "type" : "array",
+            "description" : "Nomes dos responsáveis citados",
+            "items" : {
+              "$ref" : "#/components/schemas/NomeResponsavelIndicadorInadimplencia"
+            }
+          }
+        },
+        "required" : [ "indicadores", "responsaveis" ]
+      },
+      "IndicadoresIndicadorInadimplencia" : {
+        "type" : "object",
+        "properties" : {
+          "de" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "ate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "carteira" : {
+            "$ref" : "#/components/schemas/CarteiraIndicadorInadimplencia"
+          },
+          "regularizados" : {
+            "$ref" : "#/components/schemas/RegularizadosIndicadorInadimplencia"
+          },
+          "promessas" : {
+            "$ref" : "#/components/schemas/PromessasIndicadorInadimplencia"
+          },
+          "acordos" : {
+            "$ref" : "#/components/schemas/AcordosIndicadorInadimplencia"
+          },
+          "acoes" : {
+            "$ref" : "#/components/schemas/AcoesIndicadorInadimplencia"
+          },
+          "contatos" : {
+            "$ref" : "#/components/schemas/ContatosIndicadorInadimplencia"
+          },
+          "responsaveis" : {
+            "$ref" : "#/components/schemas/ResponsaveisIndicadorInadimplencia"
+          },
+          "recuperacao" : {
+            "$ref" : "#/components/schemas/RecuperacaoIndicadorInadimplencia"
+          },
+          "evolucao" : {
+            "$ref" : "#/components/schemas/EvolucaoIndicadorInadimplencia"
+          }
+        }
+      },
+      "MesIndicadorInadimplencia" : {
+        "type" : "object",
+        "properties" : {
+          "mes" : {
+            "type" : "string"
+          },
+          "totalVencido" : {
+            "type" : "number"
+          },
+          "casosAbertos" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "recebido" : {
+            "type" : "number"
+          },
+          "vencidoInicio" : {
+            "type" : "number"
+          },
+          "taxa" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        }
+      },
+      "MetaIndicadorInadimplencia" : {
+        "type" : "object",
+        "properties" : {
+          "titulo" : {
+            "type" : "string"
+          },
+          "de" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "ate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "formula" : {
+            "type" : "string"
+          },
+          "fonte" : {
+            "type" : "string"
+          },
+          "filtros" : {
+            "type" : "string"
+          },
+          "atualizadoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "NomeResponsavelIndicadorInadimplencia" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "nome" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "nome" ]
+      },
+      "PromessasIndicadorInadimplencia" : {
+        "type" : "object",
+        "properties" : {
+          "meta" : {
+            "$ref" : "#/components/schemas/MetaIndicadorInadimplencia"
+          },
+          "feitas" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "cumpridas" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "descumpridas" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "pendentes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "percentualCumpridas" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        }
+      },
+      "RecuperacaoIndicadorInadimplencia" : {
+        "type" : "object",
+        "properties" : {
+          "meta" : {
+            "$ref" : "#/components/schemas/MetaIndicadorInadimplencia"
+          },
+          "recebido" : {
+            "type" : "number"
+          },
+          "vencidoInicio" : {
+            "type" : "number"
+          },
+          "taxa" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "observacao" : {
+            "type" : "string"
+          }
+        }
+      },
+      "RegularizadosIndicadorInadimplencia" : {
+        "type" : "object",
+        "properties" : {
+          "meta" : {
+            "$ref" : "#/components/schemas/MetaIndicadorInadimplencia"
+          },
+          "casos" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "valor" : {
+            "type" : "number"
+          },
+          "diasMedios" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        }
+      },
+      "ResponsaveisIndicadorInadimplencia" : {
+        "type" : "object",
+        "properties" : {
+          "meta" : {
+            "$ref" : "#/components/schemas/MetaIndicadorInadimplencia"
+          },
+          "linhas" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ResponsavelIndicadorInadimplencia"
+            }
+          }
+        }
+      },
+      "ResponsavelIndicadorInadimplencia" : {
+        "type" : "object",
+        "properties" : {
+          "responsavelId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "casos" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "valor" : {
+            "type" : "number"
+          },
+          "regularizados" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "ValorIndicadorInadimplencia" : {
+        "type" : "object",
+        "properties" : {
+          "rotulo" : {
+            "type" : "string"
+          },
+          "quantidade" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "valor" : {
+            "type" : "number"
+          }
+        }
       },
       "ConfiguracaoEmailInadimplencia" : {
         "type" : "object",

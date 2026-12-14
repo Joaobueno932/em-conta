@@ -614,6 +614,14 @@ exportarRevisaoFinanceira: >-
   CSV (UTF-8 com BOM, separador ";", protegido contra fórmula) do relatório de revisão no mesmo filtro, sem paginação.
 
 # ------------------------------------------------------------------ inadimplência
+obterIndicadoresInadimplencia: >-
+  Indicadores do período (de/até, inclusive) com os filtros do quadro: carteira em atraso por coluna e faixa de dias,
+  regularizados, promessas, acordos, ações, contatos (com a cobertura do "Contatar hoje"), por responsável, taxa de
+  recuperação e evolução mensal. Cada indicador traz período, fórmula, fonte, filtros aplicados e data de atualização
+  (RN-BI-02). A taxa e a evolução usam a foto diária da carteira, que começa na implantação: antes disso ficam sem dado.
+exportarIndicadoresInadimplencia: >-
+  Os mesmos indicadores em CSV (separador ";"), uma linha por valor, com período, fórmula, fonte, filtros e
+  atualização.
 obterConfiguracaoEmailInadimplencia: >-
   Diz se o envio de e-mail está disponível (SMTP real configurado e emconta.inadimplencia.email.habilitado no
   ambiente) e lista os modelos "Aviso de inadimplência" de Documentos com versão disponível. Indisponível: a tela não

@@ -450,13 +450,17 @@ public class Inadimplencia {
                     caso,
                     "Retirar protesto/negativação até " + DATA.format(prazo) + " (" + PRAZO_RETIRADA_DIAS_UTEIS
                             + " dias úteis depois do pagamento): o caso de inadimplência foi regularizado.");
-            // Prazo e pendência guardados para os avisos (1 dia útil antes e vencida).
-            jdbc.sql("update inad_caso set retirada_prazo = :prazo, retirada_pendencia_id = :p where id = :id")
-                    .param("prazo", prazo)
-                    .param("p", pendencia > 0 ? pendencia : null)
-                    .param("id", caso)
-                    .update();
+            guardarPrazoRetirada(caso, prazo, pendencia);
         }
+    }
+
+    /** Prazo e pendência da retirada, para os avisos no sino (1 dia útil antes e vencida). */
+    private void guardarPrazoRetirada(long caso, LocalDate prazo, long pendencia) {
+        jdbc.sql("update inad_caso set retirada_prazo = :prazo, retirada_pendencia_id = :p where id = :id")
+                .param("prazo", prazo)
+                .param("p", pendencia > 0 ? pendencia : null)
+                .param("id", caso)
+                .update();
     }
 
     private boolean protestadoOuNegativado(long associado) {
@@ -881,10 +885,14 @@ public class Inadimplencia {
                     autor,
                     agora);
             if (protestadoOuNegativado(caso.associadoId())) {
-                associados.retirarProtestoNegativacao(
+                // Mesmo prazo da regularização (5 dias úteis), com os mesmos avisos no sino (14/12/2026).
+                LocalDate prazo = calendario.somarDiasUteis(hoje, PRAZO_RETIRADA_DIAS_UTEIS);
+                long pendencia = associados.retirarProtestoNegativacao(
                         caso.associadoId(),
                         casoId,
-                        "Retirar protesto/negativação: o caso prescreveu (a negativação não pode passar de 5 anos).");
+                        "Retirar protesto/negativação até " + DATA.format(prazo) + " (" + PRAZO_RETIRADA_DIAS_UTEIS
+                                + " dias úteis): o caso prescreveu (a negativação não pode passar de 5 anos).");
+                guardarPrazoRetirada(casoId, prazo, pendencia);
             }
         }
     }
