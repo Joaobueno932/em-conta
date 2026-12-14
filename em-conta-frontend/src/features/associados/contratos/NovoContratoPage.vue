@@ -5,7 +5,7 @@ import { RouterLink, useRouter } from 'vue-router'
 
 import { useHttpClient } from '@/app/injection'
 import { useSessao } from '@/features/auth/auth-api'
-import { listarModelos } from '@/features/documentos/documentos-api'
+import { listarModelos, TIPOS_DE_CONTRATO } from '@/features/documentos/documentos-api'
 import { describeApiError } from '@/shared/api/errors'
 import CampoEntrada from '@/shared/components/CampoEntrada.vue'
 import AlertaMensagem from '@/shared/components/AlertaMensagem.vue'
@@ -108,7 +108,9 @@ watch(associado, (a) => {
 })
 const modelosDisponiveis = useQuery({
   queryKey: ['documentos', 'lista', { disponiveis: true }],
-  queryFn: () => listarModelos(http, { busca: '', tipos: [], situacao: 'DISPONIVEL' }),
+  // Só modelos de contrato: o aviso de inadimplência é texto de e-mail.
+  queryFn: () =>
+    listarModelos(http, { busca: '', tipos: TIPOS_DE_CONTRATO, situacao: 'DISPONIVEL' }),
 })
 const internos = computed(() => modelosInternos(modelosDisponiveis.data.value ?? []))
 const modelo = computed(() => internos.value.find((m) => m.valor === valorModelo.value))

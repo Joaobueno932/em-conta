@@ -18,17 +18,24 @@ type ResumoApi = components['schemas']['ModeloDocumentoResumo']
 type BlocoApi = components['schemas']['BlocoDocumento']
 type TipoApi = ResumoApi['tipo']
 
-export type TipoContrato = 'Adesão' | 'Aditivo' | 'Cancelamento'
+/** Tipo do modelo. "Aviso de inadimplência" é o texto do e-mail do caso de inadimplência: não vira contrato. */
+export type TipoContrato = 'Adesão' | 'Aditivo' | 'Cancelamento' | 'Aviso de inadimplência'
+
+/** Tipos que viram contrato (a tela de novo contrato só oferece estes). */
+export const TIPOS_DE_CONTRATO: TipoContrato[] = ['Adesão', 'Aditivo', 'Cancelamento']
+export const TIPOS_DE_MODELO: TipoContrato[] = [...TIPOS_DE_CONTRATO, 'Aviso de inadimplência']
 
 const TIPO_API: Record<TipoContrato, TipoApi> = {
   Adesão: 'ADESAO',
   Aditivo: 'ADITIVO',
   Cancelamento: 'CANCELAMENTO',
+  'Aviso de inadimplência': 'AVISO_INADIMPLENCIA',
 }
 const TIPO_TELA: Record<TipoApi, TipoContrato> = {
   ADESAO: 'Adesão',
   ADITIVO: 'Aditivo',
   CANCELAMENTO: 'Cancelamento',
+  AVISO_INADIMPLENCIA: 'Aviso de inadimplência',
 }
 
 export interface Campo {

@@ -8,7 +8,7 @@ import CampoEntrada from '@/shared/components/CampoEntrada.vue'
 import CampoEscolhaFiltro from '@/shared/components/CampoEscolhaFiltro.vue'
 import JanelaFigma from '@/shared/components/JanelaFigma.vue'
 
-import type { Modelo, TipoContrato } from './documentos-api'
+import { TIPOS_DE_MODELO, type Modelo, type TipoContrato } from './documentos-api'
 
 /**
  * Janelas da listagem de modelos (OD-01 a OD-04, pelo PDF com as janelas já lidas): novo modelo
@@ -66,10 +66,10 @@ const SITUACAO = { DISPONIVEL: 'Disponível', RASCUNHO: 'Rascunho', ANTERIOR: 'A
     <CampoEscolhaFiltro
       v-if="janela === 'novo'"
       v-model="tipo"
-      rotulo="Tipo de contrato"
+      rotulo="Tipo de documento"
       formulario
       obrigatorio
-      :opcoes="['Adesão', 'Aditivo', 'Cancelamento'].map((t) => ({ valor: t, rotulo: t }))"
+      :opcoes="TIPOS_DE_MODELO.map((t) => ({ valor: t, rotulo: t }))"
     />
     <AvisoCaixa tom="info" suave :icone="informacao18">
       {{

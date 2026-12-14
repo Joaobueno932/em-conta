@@ -60,6 +60,7 @@ const TIPOS: { valor: TipoContrato; rotulo: string }[] = [
   { valor: 'Adesão', rotulo: 'Adesão' },
   { valor: 'Aditivo', rotulo: 'Aditivo' },
   { valor: 'Cancelamento', rotulo: 'Cancelamento' },
+  { valor: 'Aviso de inadimplência', rotulo: 'Aviso de inadimplência' },
 ]
 const SITUACOES = [
   { valor: 'DISPONIVEL', rotulo: 'Com versão disponível' },

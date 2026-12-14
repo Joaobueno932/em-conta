@@ -217,6 +217,24 @@ export const urlExportacaoInadimplencia = (f: FiltroQuadro) => {
   return `/api/v1/inadimplencia/exportacao${p.size ? `?${p}` : ''}`
 }
 
+// ------------------------------------------------------------------ e-mail (etapa 5)
+
+export type ConfiguracaoEmail = components['schemas']['ConfiguracaoEmailInadimplencia']
+export type PreviaEmail = components['schemas']['PreviaEmailInadimplencia']
+
+/** Envio disponível (SMTP real) e modelos "Aviso de inadimplência" de Documentos. */
+export const obterConfiguracaoEmail = (http: HttpClient) =>
+  http.get<ConfiguracaoEmail>('/v1/inadimplencia/email')
+
+export const obterPreviaEmail = (http: HttpClient, casoId: number, modeloId: number) =>
+  http.get<PreviaEmail>(`/v1/inadimplencia/casos/${casoId}/email?modeloId=${modeloId}`)
+
+export const enviarEmail = (
+  http: HttpClient,
+  casoId: number,
+  e: { modeloId: number; tipo: TipoContato; destinatario: string },
+) => http.request<DetalheCaso>('POST', `/v1/inadimplencia/casos/${casoId}/email`, { body: e })
+
 export const sincronizarInadimplencia = (http: HttpClient) =>
   http.request<{ abertos: number; atualizados: number; regularizados: number }>(
     'POST',

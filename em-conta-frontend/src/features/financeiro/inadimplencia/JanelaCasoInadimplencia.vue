@@ -25,7 +25,10 @@ import {
   dataTela,
   descreverEvento,
   dataHoraLocal,
+  enviarEmail,
   erroQuandoContato,
+  obterConfiguracaoEmail,
+  obterPreviaEmail,
   hojeIso,
   moeda,
   moverCaso,
@@ -84,7 +87,17 @@ const equipe = useQuery({
   retry: false,
 })
 
-type Modo = 'resumo' | 'contato' | 'acao' | 'mover'
+// E-mail: só aparece com SMTP real (configuração do backend) e com inadimplencia:tratar.
+const configEmail = useQuery({
+  queryKey: ['inadimplencia', 'email'],
+  queryFn: () => obterConfiguracaoEmail(http),
+  enabled: computed(() => props.id !== null && podeTratar.value),
+  retry: false,
+  staleTime: 60_000,
+})
+const emailDisponivel = computed(() => !!configEmail.data.value?.disponivel)
+
+type Modo = 'resumo' | 'contato' | 'acao' | 'mover' | 'email'
 const modo = ref<Modo>('resumo')
 const erro = ref<string | null>(null)
 watch(
@@ -352,12 +365,73 @@ const pagamentoParcela = useMutation({
   onSuccess: (d) => aplicarResultado(d, 'Parcela registrada como paga'),
 })
 
+// E-mail
+const email = ref({ modeloId: '', tipo: 'COBRANCA_DIARIA' as TipoContato, destinatario: '' })
+function abrirEmail() {
+  const primeiro = configEmail.data.value?.modelos[0]
+  email.value = {
+    modeloId: primeiro ? String(primeiro.id) : '',
+    tipo: 'COBRANCA_DIARIA',
+    destinatario: '',
+  }
+  erro.value = null
+  mutEmail.reset()
+  modo.value = 'email'
+}
+const previaEmail = useQuery({
+  queryKey: computed(() => ['inadimplencia', 'email', props.id, email.value.modeloId]),
+  queryFn: () => obterPreviaEmail(http, c.value!.id, Number(email.value.modeloId)),
+  enabled: computed(() => modo.value === 'email' && !!email.value.modeloId && !!c.value),
+  retry: false,
+})
+watch(
+  () => previaEmail.data.value?.destinatarios,
+  (lista) => {
+    if (lista && !lista.includes(email.value.destinatario))
+      email.value.destinatario = lista[0] ?? ''
+  },
+)
+const opcoesModeloEmail = computed(() =>
+  (configEmail.data.value?.modelos ?? []).map((m) => ({
+    valor: String(m.id),
+    rotulo: `${m.nome} (v${m.versao})`,
+  })),
+)
+const opcoesDestinatario = computed(() =>
+  (previaEmail.data.value?.destinatarios ?? []).map((d) => ({ valor: d, rotulo: d })),
+)
+const mutEmail = useMutation({
+  mutationFn: () =>
+    enviarEmail(http, c.value!.id, {
+      modeloId: Number(email.value.modeloId),
+      tipo: email.value.tipo,
+      destinatario: email.value.destinatario,
+    }),
+  onSuccess: (d) => aplicarResultado(d, 'E-mail enviado e contato registrado'),
+})
+function confirmarEmail() {
+  if (!email.value.modeloId) erro.value = 'Escolha o modelo do e-mail.'
+  else if (!email.value.destinatario)
+    erro.value = 'O associado não tem e-mail nos contatos. Cadastre um contato com e-mail.'
+  else {
+    erro.value = null
+    mutEmail.mutate()
+  }
+}
+
 const mutacaoAtual = computed(() =>
-  modo.value === 'contato' ? mutContato : modo.value === 'acao' ? mutAcao : mutMover,
+  modo.value === 'contato'
+    ? mutContato
+    : modo.value === 'acao'
+      ? mutAcao
+      : modo.value === 'email'
+        ? mutEmail
+        : mutMover,
 )
 function confirmar() {
   if (modo.value === 'contato') confirmarContato()
   else if (modo.value === 'acao') confirmarAcao()
+  else if (modo.value === 'email') confirmarEmail()
   else confirmarMover()
 }
 // Arraste: quando o caso carrega, abre o movimento com a coluna de destino (uma vez por abertura).
@@ -391,6 +465,7 @@ const TITULO_MODO: Record<Exclude<Modo, 'resumo'>, string> = {
   contato: 'Registrar contato',
   acao: 'Registrar ação',
   mover: 'Mover caso',
+  email: 'Enviar e-mail',
 }
 const erroAvulso = computed(() =>
   atribuicao.isError.value
@@ -580,6 +655,40 @@ const erroAvulso = computed(() =>
         />
       </section>
 
+      <section v-else-if="modo === 'email'" class="formulario" aria-label="Enviar e-mail">
+        <AlertaMensagem v-if="!opcoesModeloEmail.length" tipo="info">
+          Nenhum modelo "Aviso de inadimplência" disponível em Documentos. Cadastre e disponibilize
+          um modelo para enviar e-mails.
+        </AlertaMensagem>
+        <template v-else>
+          <CampoSelecao v-model="email.modeloId" rotulo="Modelo" :opcoes="opcoesModeloEmail" />
+          <CampoSelecao
+            v-model="email.tipo"
+            rotulo="Tipo do contato registrado"
+            :opcoes="opcoesDe(ROTULO_TIPO_CONTATO)"
+          />
+          <p v-if="previaEmail.isPending.value" role="status">Montando a prévia…</p>
+          <AlertaMensagem v-else-if="previaEmail.isError.value" tipo="erro">{{
+            describeApiError(previaEmail.error.value)
+          }}</AlertaMensagem>
+          <template v-else-if="previaEmail.data.value">
+            <CampoSelecao
+              v-if="opcoesDestinatario.length"
+              v-model="email.destinatario"
+              rotulo="Para"
+              :opcoes="opcoesDestinatario"
+            />
+            <AlertaMensagem v-else tipo="erro">
+              O associado não tem e-mail nos contatos. Cadastre um contato com e-mail.
+            </AlertaMensagem>
+            <div class="previa-email" aria-label="Prévia do e-mail">
+              <strong>{{ previaEmail.data.value.assunto }}</strong>
+              <pre>{{ previaEmail.data.value.corpo }}</pre>
+            </div>
+          </template>
+        </template>
+      </section>
+
       <section v-else class="formulario" aria-label="Mover caso">
         <CampoSelecao
           v-model="movimento.destino"
@@ -665,6 +774,7 @@ const erroAvulso = computed(() =>
         <template v-if="c && podeTratar">
           <BotaoAcao @click="abrirAcao">Registrar ação</BotaoAcao>
           <template v-if="aberto">
+            <BotaoAcao v-if="emailDisponivel" @click="abrirEmail">Enviar e-mail</BotaoAcao>
             <BotaoAcao @click="abrirContato">Registrar contato</BotaoAcao>
             <BotaoAcao variante="primario" @click="abrirMover()">Mover</BotaoAcao>
           </template>
@@ -720,6 +830,21 @@ h3 {
   grid-template-columns: 1fr 1fr auto;
   gap: 8px;
   align-items: end;
+}
+.previa-email {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--cor-borda);
+  border-radius: 8px;
+  background: var(--cor-superficie-2);
+  font-size: 14px;
+}
+.previa-email pre {
+  margin: 0;
+  font: inherit;
+  white-space: pre-wrap;
 }
 .confirmacao {
   display: flex;

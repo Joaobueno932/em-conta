@@ -3426,6 +3426,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/inadimplencia/casos/{id}/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Assunto e corpo do modelo preenchidos com o caso e os destinatários
+         * @description Assunto (o primeiro título do modelo) e corpo em texto simples, preenchidos com o caso (nome, total vencido, vencimento mais antigo, dias em atraso, quantidade de cobranças e UCs), e os e-mails dos contatos ativos do associado. 409 se o envio não estiver disponível; 400 se o modelo não for de aviso com versão disponível.
+         *
+         *     **Permissão:** `inadimplencia:consultar`.
+         */
+        get: operations["obterPreviaEmailInadimplencia"];
+        put?: never;
+        /**
+         * Envia o e-mail do modelo e registra o contato no caso
+         * @description Envia o e-mail do modelo a um dos destinatários da prévia e registra um contato no caso (canal e-mail, resultado "sem resposta", com o modelo e a versão). Falha no servidor de e-mail: 502 e nada é registrado.
+         *
+         *     **Permissão:** `inadimplencia:tratar`.
+         */
+        post: operations["enviarEmailInadimplencia"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/inadimplencia/casos/{id}/movimento": {
         parameters: {
             query?: never;
@@ -3486,6 +3514,28 @@ export interface paths {
          *     **Permissão:** `inadimplencia:tratar`.
          */
         post: operations["atribuirCasoInadimplencia"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inadimplencia/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Se o envio de e-mail está disponível e os modelos de aviso
+         * @description Diz se o envio de e-mail está disponível (SMTP real configurado e emconta.inadimplencia.email.habilitado no ambiente) e lista os modelos "Aviso de inadimplência" de Documentos com versão disponível. Indisponível: a tela não mostra o botão de e-mail.
+         *
+         *     **Permissão:** `inadimplencia:consultar`.
+         */
+        get: operations["obterConfiguracaoEmailInadimplencia"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5459,7 +5509,7 @@ export interface components {
             id: number;
             nome: string;
             /** @enum {string} */
-            tipo: "ADESAO" | "ADITIVO" | "CANCELAMENTO";
+            tipo: "ADESAO" | "ADITIVO" | "CANCELAMENTO" | "AVISO_INADIMPLENCIA";
             /**
              * Format: int32
              * @description Número da versão disponível; ausente = nenhuma
@@ -6609,6 +6659,17 @@ export interface components {
             vencimento: string;
             valor: number;
         };
+        EnvioEmailInadimplenciaRequest: {
+            /** Format: int64 */
+            modeloId: number;
+            /**
+             * @description Tipo do contato registrado no caso
+             * @enum {string}
+             */
+            tipo: "COBRANCA_DIARIA" | "AVISO_PROTESTO" | "AVISO_NEGATIVACAO" | "AVISO_RESCISAO" | "AVISO_JUDICIALIZACAO";
+            /** @description Um dos e-mails da prévia */
+            destinatario: string;
+        };
         ContatoInadimplenciaRequest: {
             /**
              * Format: date-time
@@ -6811,7 +6872,7 @@ export interface components {
         NovoModeloDocumentoRequest: {
             nome: string;
             /** @enum {string} */
-            tipo: "ADESAO" | "ADITIVO" | "CANCELAMENTO";
+            tipo: "ADESAO" | "ADITIVO" | "CANCELAMENTO" | "AVISO_INADIMPLENCIA";
         };
         /** @description versao: a do rascunho */
         DisponibilizacaoModeloDocumentoRequest: {
@@ -7985,6 +8046,29 @@ export interface components {
             /** Format: int64 */
             quantidade: number;
             valor: number;
+        };
+        ConfiguracaoEmailInadimplencia: {
+            /** @description SMTP real configurado e envio habilitado no ambiente; falso: sem botão */
+            disponivel: boolean;
+            /** @description Modelos "Aviso de inadimplência" de Documentos com versão disponível */
+            modelos: components["schemas"]["ModeloAvisoInadimplencia"][];
+        };
+        ModeloAvisoInadimplencia: {
+            /** Format: int64 */
+            id: number;
+            nome: string;
+            /**
+             * Format: int32
+             * @description Versão disponível usada no envio
+             */
+            versao: number;
+        };
+        PreviaEmailInadimplencia: {
+            modelo: components["schemas"]["ModeloAvisoInadimplencia"];
+            assunto: string;
+            corpo: string;
+            /** @description E-mails dos contatos ativos do associado */
+            destinatarios: string[];
         };
         /** @description Valores nulos: vazio ou não exibido (dado pessoal) */
         AlteracaoHistorico: {
@@ -16775,7 +16859,7 @@ export interface operations {
         parameters: {
             query?: {
                 busca?: string;
-                tipo?: "ADESAO" | "ADITIVO" | "CANCELAMENTO";
+                tipo?: "ADESAO" | "ADITIVO" | "CANCELAMENTO" | "AVISO_INADIMPLENCIA";
                 situacao?: "DISPONIVEL" | "RASCUNHO" | "SEM_DISPONIVEL";
                 pagina?: number;
                 tamanho?: number;
@@ -18823,6 +18907,128 @@ export interface operations {
             };
         };
     };
+    obterPreviaEmailInadimplencia: {
+        parameters: {
+            query: {
+                modeloId: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreviaEmailInadimplencia"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    enviarEmailInadimplencia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnvioEmailInadimplenciaRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetalheCasoInadimplencia"];
+                };
+            };
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
     moverCasoInadimplencia: {
         parameters: {
             query?: never;
@@ -19001,6 +19207,44 @@ export interface operations {
             };
             /** @description Recurso do caminho inexistente (o `codigo` diz qual) */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    obterConfiguracaoEmailInadimplencia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfiguracaoEmailInadimplencia"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

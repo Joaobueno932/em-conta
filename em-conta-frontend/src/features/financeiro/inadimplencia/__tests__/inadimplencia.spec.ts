@@ -71,6 +71,7 @@ function api(permissoes: string[], extras: Parameters<typeof apiFalsa>[0] = {}) 
       jsonResponse({ hoje: '2026-12-11', diaUtil: true, cartoes: [cartao()], totais: [] }),
     'GET /api/v1/inadimplencia/casos/5': () => jsonResponse(detalhe()),
     'GET /api/v1/equipe': () => jsonResponse([{ id: 2, nome: 'Pessoa Financeiro', perfis: [] }]),
+    'GET /api/v1/inadimplencia/email': () => jsonResponse({ disponivel: false, modelos: [] }),
     'GET /api/v1/usinas': () =>
       jsonResponse({
         itens: [
@@ -256,6 +257,57 @@ describe('Financeiro — Inadimplência: ajustes da etapa 4', () => {
     expect(cartaoCaso.getAttribute('draggable')).toBe('false')
     await arrastarPara('Em cobrança')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+})
+
+describe('Financeiro — Inadimplência: e-mail (etapa 5)', () => {
+  it('sem SMTP real não há botão de e-mail', async () => {
+    await montarApp(api(TRATAR).fetchFn, '/financeiro/inadimplencia')
+    await fireEvent.click(await screen.findByRole('button', { name: /^Associado Sintético/ }))
+    const modal = await screen.findByRole('dialog')
+    await within(modal).findByRole('button', { name: 'Registrar contato' })
+    expect(within(modal).queryByRole('button', { name: 'Enviar e-mail' })).not.toBeInTheDocument()
+  })
+
+  it('com SMTP real mostra a prévia do modelo e envia ao contato escolhido', async () => {
+    let corpo: Record<string, unknown> | undefined
+    const falsa = api(TRATAR, {
+      'GET /api/v1/inadimplencia/email': () =>
+        jsonResponse({
+          disponivel: true,
+          modelos: [{ id: 11, nome: 'Aviso de protesto', versao: 2 }],
+        }),
+      'GET /api/v1/inadimplencia/casos/5/email': () =>
+        jsonResponse({
+          modelo: { id: 11, nome: 'Aviso de protesto', versao: 2 },
+          assunto: 'Aviso de protesto',
+          corpo: 'Olá, Associado Sintético. Total de R$ 300,50.',
+          destinatarios: ['contato@exemplo.com.br', 'outro@exemplo.com.br'],
+        }),
+      'POST /api/v1/inadimplencia/casos/5/email': (init) => {
+        corpo = JSON.parse(String(init?.body))
+        return jsonResponse(detalhe())
+      },
+    })
+    await montarApp(falsa.fetchFn, '/financeiro/inadimplencia')
+    await fireEvent.click(await screen.findByRole('button', { name: /^Associado Sintético/ }))
+    const modal = await screen.findByRole('dialog')
+    await fireEvent.click(await within(modal).findByRole('button', { name: 'Enviar e-mail' }))
+
+    expect(
+      await within(modal).findByText('Olá, Associado Sintético. Total de R$ 300,50.'),
+    ).toBeInTheDocument()
+    expect(within(modal).getByText('Aviso de protesto', { selector: 'strong' })).toBeInTheDocument()
+    await fireEvent.update(within(modal).getByLabelText(/^Para/), 'outro@exemplo.com.br')
+    await fireEvent.update(within(modal).getByLabelText(/Tipo do contato/), 'AVISO_PROTESTO')
+    await fireEvent.click(within(modal).getByRole('button', { name: 'Enviar e-mail' }))
+    await waitFor(() =>
+      expect(corpo).toEqual({
+        modeloId: 11,
+        tipo: 'AVISO_PROTESTO',
+        destinatario: 'outro@exemplo.com.br',
+      }),
+    )
   })
 })
 
