@@ -743,7 +743,7 @@ export interface paths {
          */
         get: operations["obterUc"];
         /**
-         * Edita denominação e endereço; concessionária, número e titular não mudam
+         * Edita denominação, endereço e classificação tarifária; concessionária, número e titular não mudam
          * @description Edita denominação e endereço da UC com controle de versão; concessionária, número e titular não mudam.
          *
          *     **Permissão:** `ucs:editar`.
@@ -2118,6 +2118,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cobrancas/diferencas-tarifa/exportacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * CSV das cobranças emitidas com a tarifa da fatura ou informada, recalculadas com a tarifa sem tributos da configuração do simulador vigente na competência; só relatório, nada muda
+         * @description CSV das cobranças não canceladas emitidas com a tarifa da fatura ou informada: valor emitido, valor pela tarifa sem tributos da configuração do simulador vigente na competência (pela classificação da UC), a versão usada e a diferença. Só relatório: nenhuma cobrança muda.
+         *
+         *     **Permissão:** `cobrancas:consultar`.
+         */
+        get: operations["exportarDiferencasTarifa"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cobrancas/exportacao": {
         parameters: {
             query?: never;
@@ -2530,6 +2552,78 @@ export interface paths {
          *     **Permissão:** `comissoes:pagar`.
          */
         post: operations["registrarPagamentoComissao"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/configuracoes/simulador": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Configuração vigente hoje
+         * @description Configuração do simulador vigente hoje (tarifas, impostos, bandeiras, COSIP, consumo mínimo, usina, projeção e textos da proposta), com a versão, o autor e a justificativa. A tarifa sem tributos é a usada pela cobrança.
+         *
+         *     **Permissão:** `simulador:usar` ou `simulador:configurar`.
+         */
+        get: operations["obterConfiguracaoSimulador"];
+        /**
+         * Grava uma versão nova com justificativa; cada campo alterado entra na auditoria (simulador:configurar). Sem mudança, devolve a vigente
+         * @description Grava uma versão nova da configuração, com a data de início da vigência, justificativa e auditoria por campo alterado. Exige a versão vigente (409 se outra pessoa alterou antes); sem mudança, devolve a vigente.
+         *
+         *     **Permissão:** `simulador:configurar`.
+         */
+        put: operations["alterarConfiguracaoSimulador"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/configuracoes/simulador/versoes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Versões da configuração, da mais recente à mais antiga
+         * @description Versões da configuração do simulador, da mais recente, com autor e justificativa.
+         *
+         *     **Permissão:** `simulador:configurar`.
+         */
+        get: operations["listarVersoesConfiguracaoSimulador"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/configuracoes/simulador/versoes/{versao}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Uma versão da configuração, com o conteúdo
+         * @description Uma versão da configuração do simulador, para consulta.
+         *
+         *     **Permissão:** `simulador:configurar`.
+         */
+        get: operations["obterVersaoConfiguracaoSimulador"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5604,6 +5698,123 @@ export interface components {
             versao: number;
             blocos: components["schemas"]["BlocoDocumento"][];
         };
+        AlteracaoConfiguracaoSimuladorRequest: {
+            /**
+             * Format: int32
+             * @description Versão mais recente lida; outra pessoa gravou antes = 409
+             */
+            versao: number;
+            /**
+             * Format: date
+             * @description Início da vigência: o simulador usa a versão a partir desta data e a cobrança, nas competências cujo último dia já está nela
+             */
+            vigenteDesde: string;
+            configuracao: components["schemas"]["ConfiguracaoSimulador"];
+            justificativa: string;
+        };
+        Bandeiras: {
+            /** Format: double */
+            VERDE?: number;
+            /** Format: double */
+            AMARELA?: number;
+            /** Format: double */
+            VERMELHA_P1?: number;
+            /** Format: double */
+            VERMELHA_P2?: number;
+        };
+        ConfiguracaoSimulador: {
+            vigenciaTarifas?: string;
+            impostos?: components["schemas"]["Impostos"];
+            tarifas?: components["schemas"]["Tarifas"];
+            bandeiras?: components["schemas"]["Bandeiras"];
+            cosipResidencial?: components["schemas"]["FaixaCosip"][];
+            cosipDemais?: components["schemas"]["FaixaCosip"][];
+            consumoMinimo?: components["schemas"]["ConsumoMinimo"];
+            usina?: components["schemas"]["Usina"];
+            projecao?: components["schemas"]["Projecao"];
+            /** Format: double */
+            descontoPadrao?: number;
+            /** Format: int32 */
+            validadePropostaDias?: number;
+            institucional?: components["schemas"]["Institucional"];
+            observacoesProposta?: string[];
+        };
+        ConsumoMinimo: {
+            /** Format: double */
+            MONOFASICO?: number;
+            /** Format: double */
+            BIFASICO?: number;
+            /** Format: double */
+            TRIFASICO?: number;
+            /** Format: double */
+            MEDIA_TENSAO?: number;
+        };
+        FaixaCosip: {
+            /** Format: double */
+            minimo?: number;
+            /** Format: double */
+            maximo?: number;
+            /** Format: double */
+            valor?: number;
+        };
+        Impostos: {
+            /** Format: double */
+            icms?: number;
+            /** Format: double */
+            pis?: number;
+            /** Format: double */
+            cofins?: number;
+            /** Format: double */
+            pisCofinsDemanda?: number;
+        };
+        Institucional: {
+            nomeEmpresa?: string;
+            distribuidora?: string;
+            whatsapp?: string;
+            whatsappLink?: string;
+            site?: string;
+        };
+        Projecao: {
+            /** Format: double */
+            reajusteAnual?: number;
+            /** Format: int32 */
+            anos?: number;
+        };
+        Tarifa: {
+            /** Format: double */
+            semImposto?: number;
+            /** Format: double */
+            pisCofins?: number;
+        };
+        TarifaDemanda: {
+            /** Format: double */
+            semImposto?: number;
+        };
+        Tarifas: {
+            baixaTensao?: components["schemas"]["Tarifa"];
+            baixaTensaoB4?: components["schemas"]["Tarifa"];
+            foraPonta?: components["schemas"]["Tarifa"];
+            ponta?: components["schemas"]["Tarifa"];
+            demanda?: components["schemas"]["TarifaDemanda"];
+        };
+        /** @description Uma versão da configuração do simulador */
+        VersaoConfiguracaoSimulador: {
+            /** Format: int32 */
+            versao: number;
+            /**
+             * Format: date
+             * @description Início da vigência
+             */
+            vigenteDesde: string;
+            configuracao: components["schemas"]["ConfiguracaoSimulador"];
+            /** Format: date-time */
+            criadaEm: string;
+            /** @description Vazio na versão inicial (sistema) */
+            criadaPor?: components["schemas"]["AutorConfiguracao"];
+            justificativa: string;
+            /** @description Verdadeiro na versão vigente hoje (a do simulador) */
+            vigente: boolean;
+        };
         ConfiguracaoTriagemRequest: {
             /**
              * Format: int64
@@ -5984,6 +6195,11 @@ export interface components {
             versao: number;
             denominacao?: string;
             endereco?: string;
+            /**
+             * @description B1 a B4 ou MT; vazia impede a emissão da cobrança
+             * @enum {string}
+             */
+            classificacaoTarifaria?: "B1" | "B2" | "B3" | "B4" | "MT";
         };
         UnidadeConsumidora: {
             /** Format: int64 */
@@ -6009,6 +6225,11 @@ export interface components {
             consumoMedioKwh?: number;
             /** @description Tipo de ligação (monofásica, bifásica, trifásica...) */
             tipoLigacao?: string;
+            /**
+             * @description B1 a B4 ou MT; vazia impede a emissão da cobrança
+             * @enum {string}
+             */
+            classificacaoTarifaria?: "B1" | "B2" | "B3" | "B4" | "MT";
         };
         /** @description Troca manual da situação do associado */
         SituacaoAssociadoRequest: {
@@ -7131,8 +7352,6 @@ export interface components {
             ucId: number;
             /** @example 2026-09 */
             competencia: string;
-            /** @description Só quando a fatura não traz a tarifa (R$/kWh, até 6 casas) */
-            tarifaKwh?: number;
             /**
              * Format: date
              * @description Ausente: o sugerido pelo dia de vencimento configurado
@@ -7147,9 +7366,22 @@ export interface components {
             faturaIdentificador?: string;
             modeloComercial: string;
             energiaKwh: number;
+            /** @description Tarifa usada no cálculo (R$/kWh) */
             tarifaKwh: number;
-            /** @enum {string} */
-            tarifaOrigem: "FATURA" | "INFORMADA";
+            /**
+             * @description SIMULADOR: tarifa sem tributos da configuração do simulador (desde 15/12/2026); FATURA e INFORMADA: cobranças anteriores
+             * @enum {string}
+             */
+            tarifaOrigem: "FATURA" | "INFORMADA" | "SIMULADOR";
+            /** @description Classificação tarifária da UC usada (origem SIMULADOR) */
+            classificacaoTarifaria?: string;
+            /**
+             * Format: int32
+             * @description Versão da configuração do simulador usada (origem SIMULADOR)
+             */
+            configuracaoSimuladorVersao?: number;
+            /** @description Tarifa lida da fatura, só como referência (origem SIMULADOR) */
+            tarifaFaturaKwh?: number;
             /** @description Desconto aplicado (%), até duas casas decimais */
             descontoPercentual: number;
             linhaDigitavel?: string;
@@ -7240,7 +7472,6 @@ export interface components {
         ItemLoteRequest: {
             /** Format: int64 */
             ucId: number;
-            tarifaKwh?: number;
         };
         LoteCobrancasRequest: {
             competencia: string;
@@ -7276,11 +7507,19 @@ export interface components {
             /** Format: int64 */
             faturaId?: number;
             energiaKwh?: number;
+            /** @description Tarifa sem tributos da configuração do simulador para a classificação da UC */
             tarifaKwh?: number;
             /** @enum {string} */
-            tarifaOrigem?: "FATURA" | "INFORMADA";
-            /** @description Última tarifa usada na UC, para pré-preencher */
-            tarifaSugerida?: number;
+            tarifaOrigem?: "SIMULADOR";
+            /** @description Classificação tarifária da UC; vazia impede a emissão */
+            classificacaoTarifaria?: string;
+            /**
+             * Format: int32
+             * @description Versão vigente da configuração do simulador
+             */
+            configuracaoSimuladorVersao?: number;
+            /** @description Tarifa lida da fatura, só como referência */
+            tarifaFaturaKwh?: number;
             /** @description Desconto do associado ou, sem ele, o parâmetro geral (%) */
             descontoPercentual?: number;
             valor?: number;
@@ -7506,6 +7745,11 @@ export interface components {
             numero: string;
             denominacao?: string;
             endereco?: string;
+            /**
+             * @description B1 a B4 ou MT; vazia impede a emissão da cobrança
+             * @enum {string}
+             */
+            classificacaoTarifaria?: "B1" | "B2" | "B3" | "B4" | "MT";
         };
         NovaNotaRequest: {
             /** @description Até 2000 caracteres; quebras de linha mantidas */
@@ -7927,7 +8171,7 @@ export interface components {
             /** Format: date-time */
             ocorridoEm: string;
             autor?: components["schemas"]["AutorConfiguracao"];
-            /** @description CONFIGURACOES: EMPRESA ou PARAMETROS; CADASTRO: a categoria do histórico (CADASTRO, CONTATOS, UNIDADES_CONSUMIDORAS, DOCUMENTOS); SEGURANCA: SEGURANCA */
+            /** @description CONFIGURACOES: EMPRESA, PARAMETROS, FERIADOS ou SIMULADOR; CADASTRO: a categoria do histórico (CADASTRO, CONTATOS, UNIDADES_CONSUMIDORAS, DOCUMENTOS); SEGURANCA: SEGURANCA */
             area: string;
             /** @description CONFIGURACOES: VALOR_INICIAL ou ALTERACAO; SEGURANCA: o tipo do evento (LOGIN_FALHA…); CADASTRO: a ação do histórico (ASSOCIADO_ALTERADO…) */
             acao: string;
@@ -8512,6 +8756,18 @@ export interface components {
             /** @description Já está num contrato assinado */
             contratada: boolean;
         };
+        /** @description Versão no histórico, sem o conteúdo */
+        ResumoVersaoConfiguracaoSimulador: {
+            /** Format: int32 */
+            versao: number;
+            /** Format: date */
+            vigenteDesde: string;
+            /** Format: date-time */
+            criadaEm: string;
+            criadaPor?: components["schemas"]["AutorConfiguracao"];
+            justificativa: string;
+            vigente: boolean;
+        };
         ListaComissoes: {
             itens: components["schemas"]["Comissao"][];
             /** @description Soma dos valores apurados, aprovados e pagos da lista */
@@ -8572,6 +8828,8 @@ export interface components {
             associadoNome: string;
             /** Format: int64 */
             faturaId: number;
+            /** @description B1 a B4 ou MT; vazia impede a emissão */
+            classificacaoTarifaria?: string;
         };
         PaginaCobrancasGdash: {
             itens: components["schemas"]["CobrancaGdash"][];
@@ -15333,7 +15591,6 @@ export interface operations {
             query: {
                 ucId: number;
                 competencia: string;
-                tarifaKwh?: number;
                 vencimento?: string;
             };
             header?: never;
@@ -15369,6 +15626,44 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    exportarDiferencasTarifa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
                 };
             };
             /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
@@ -15551,6 +15846,7 @@ export interface operations {
         parameters: {
             query: {
                 competencia: string;
+                semClassificacao?: boolean;
             };
             header?: never;
             path?: never;
@@ -16456,6 +16752,182 @@ export interface operations {
             };
             /** @description PAGAMENTO_INVALIDO ou CONFLITO_CONCORRENTE */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    obterConfiguracaoSimulador: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersaoConfiguracaoSimulador"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    alterarConfiguracaoSimulador: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlteracaoConfiguracaoSimuladorRequest"];
+            };
+        };
+        responses: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description CONFLITO_CONCORRENTE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    listarVersoesConfiguracaoSimulador: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResumoVersaoConfiguracaoSimulador"][];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    obterVersaoConfiguracaoSimulador: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                versao: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description ACESSO_NEGADO: sem a permissão exigida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Versão inexistente */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

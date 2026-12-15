@@ -37,6 +37,7 @@ import {
   ROTULOS_SITUACAO,
   saldo,
   TAMANHOS_COBRANCAS,
+  urlDiferencaTarifa,
   urlExportacao,
   urlPdf,
   type Cobranca,
@@ -281,6 +282,9 @@ function baixarEscopoPdfs() {
   const marcadas = itens.value.filter((c) => selecionadas.value.includes(c.id))
   baixarPdfs(marcadas.length ? marcadas : itens.value)
 }
+function baixarDiferencaTarifa() {
+  window.location.assign(urlDiferencaTarifa)
+}
 function exportado() {
   const f = filtro.value
   const base =
@@ -469,6 +473,13 @@ const LARGURAS_ESQUELETO = [90, 180, 60, 80, 80, 80, 80, 140]
           />
         </PopoverFiltros>
         <BotaoAcao :icone="planilha19" @click="exportarAberta = true">Exportar</BotaoAcao>
+        <BotaoAcao
+          :icone="planilha19"
+          title="Cobranças já emitidas com tarifa diferente da tarifa sem tributos do simulador"
+          @click="baixarDiferencaTarifa"
+        >
+          Relatório de diferença de tarifa
+        </BotaoAcao>
       </div>
 
       <FiltrosAplicados

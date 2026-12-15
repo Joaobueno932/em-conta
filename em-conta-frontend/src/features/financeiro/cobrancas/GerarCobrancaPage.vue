@@ -31,7 +31,6 @@ import AvisoCaixa from '@/shared/components/AvisoCaixa.vue'
 import BotaoAcao from '@/shared/components/BotaoAcao.vue'
 import CampoEscolhaFiltro from '@/shared/components/CampoEscolhaFiltro.vue'
 import CampoSelecao from '@/shared/components/CampoSelecao.vue'
-import CampoTexto from '@/shared/components/CampoTexto.vue'
 import IndicadorEtapas from '@/shared/components/IndicadorEtapas.vue'
 import TrilhaNavegacao from '@/shared/components/TrilhaNavegacao.vue'
 import { avisar } from '@/shared/components/use-avisos'
@@ -53,8 +52,8 @@ import JanelaDisponibilizar from './JanelaDisponibilizar.vue'
 /**
  * Gerar cobrança (GC-01 a GC-08), lido da API (/cobrancas/contexto e POST /cobrancas, M12): UC e competência →
  * base de cálculo e impeditivos (conferidos no backend) → revisão → emissão na Solução 360. Uma cobrança por
- * associado, UC e competência. Cálculo só no modelo Associação (DP-11); sem tarifa na fatura, a tarifa é
- * informada aqui, pré-preenchida com a última usada na UC. A emissão é assíncrona: a tela consulta a cobrança
+ * associado, UC e competência. Cálculo só no modelo Associação (DP-11) com a tarifa sem tributos da configuração
+ * do simulador, pela classificação da UC; a tarifa da fatura aparece só como referência. A emissão é assíncrona: a tela consulta a cobrança
  * até o boleto e o Pix voltarem. Aberto de uma fatura (`?uc=&competencia=`), já vem com ela escolhida.
  */
 const route = useRoute()
@@ -72,7 +71,6 @@ const competencia = ref(
     : COMPETENCIAS[1]!,
 )
 const ucId = ref(typeof route.query.uc === 'string' ? route.query.uc : '')
-const tarifa = ref('')
 const vencimento = ref('')
 const conferido = ref(false)
 
@@ -89,33 +87,24 @@ const opcoesUc = computed(() => [
 ])
 watch(competencia, () => {
   ucId.value = ''
-  tarifa.value = ''
   vencimento.value = ''
 })
 watch(ucId, () => {
-  tarifa.value = ''
   vencimento.value = ''
 })
 
 const contexto = useQuery({
   queryKey: computed(() =>
-    chavesCobrancas.contexto(Number(ucId.value), competencia.value, tarifa.value, vencimento.value),
+    chavesCobrancas.contexto(Number(ucId.value), competencia.value, vencimento.value),
   ),
-  queryFn: () =>
-    contextoCobranca(http, Number(ucId.value), competencia.value, tarifa.value, vencimento.value),
+  queryFn: () => contextoCobranca(http, Number(ucId.value), competencia.value, vencimento.value),
   enabled: computed(() => !!ucId.value),
   placeholderData: (anterior) => anterior,
 })
 const ctx = computed(() => (ucId.value ? contexto.data.value : undefined))
-// Sem tarifa na fatura: pré-preenche com a última usada na UC.
 watch(ctx, (c) => {
-  if (c && !c.tarifaKwh && !tarifa.value && c.tarifaSugerida)
-    tarifa.value = String(c.tarifaSugerida).replace('.', ',')
   if (c?.vencimento && !vencimento.value) vencimento.value = c.vencimento
 })
-const pedeTarifa = computed(
-  () => !!ctx.value && (!ctx.value.tarifaKwh || ctx.value.tarifaOrigem === 'INFORMADA'),
-)
 const podeContinuar1 = computed(() => !!ctx.value && ctx.value.aptidao !== 'EMITIDA')
 const impeditivos = computed(() => (ctx.value?.aptidao === 'IMPEDITIVA' ? ctx.value.motivos : []))
 const alertas = computed(() => (ctx.value?.aptidao === 'ALERTA' ? ctx.value.motivos : []))
@@ -148,7 +137,6 @@ async function gerar() {
     const nova = await emitirCobranca(http, {
       ucId: ctx.value.ucId,
       competencia: competencia.value,
-      tarifaKwh: pedeTarifa.value ? tarifa.value : undefined,
       vencimento: vencimento.value || undefined,
     })
     queryClient.setQueryData(chavesCobrancas.detalhe(nova.id), nova)
@@ -279,12 +267,26 @@ const SUBTITULO_EMISSAO: Record<string, string> = {
             <dd>{{ numeroBr(ctx?.energiaKwh, 3) }} kWh (conforme fatura)</dd>
           </div>
           <div>
+            <dt>Classificação da UC</dt>
+            <dd>{{ ctx?.classificacaoTarifaria ?? 'Sem classificação' }}</dd>
+          </div>
+          <div>
             <dt>Tarifa</dt>
             <dd>
               {{
-                ctx?.tarifaOrigem === 'FATURA'
-                  ? `R$ ${numeroBr(ctx.tarifaKwh)} /kWh (preço com tributos da fatura)`
-                  : 'Não consta na fatura — informe abaixo'
+                ctx?.tarifaKwh
+                  ? `R$ ${numeroBr(ctx.tarifaKwh)} /kWh (sem tributos, configuração do simulador v${ctx.configuracaoSimuladorVersao})`
+                  : '—'
+              }}
+            </dd>
+          </div>
+          <div>
+            <dt>Tarifa na fatura</dt>
+            <dd>
+              {{
+                ctx?.tarifaFaturaKwh
+                  ? `R$ ${numeroBr(ctx.tarifaFaturaKwh)} /kWh (com tributos — só referência)`
+                  : 'Não consta'
               }}
             </dd>
           </div>
@@ -301,13 +303,6 @@ const SUBTITULO_EMISSAO: Record<string, string> = {
             <dd>Boleto e Pix · emitidos pela Solução 360 (cartão: fora do escopo atual)</dd>
           </div>
         </dl>
-        <CampoTexto
-          v-if="pedeTarifa"
-          id="tarifa-cobranca"
-          v-model="tarifa"
-          rotulo="Tarifa (R$/kWh, até 6 casas)"
-          ajuda="Pré-preenchida com a última tarifa usada nesta UC. Fica gravada na cobrança."
-        />
         <p class="subtitulo">Impeditivos para emissão</p>
         <ul class="checklist">
           <li v-if="!impeditivos.length">

@@ -36,8 +36,11 @@ const detalhe = (r: Record<string, unknown> = {}, s: Record<string, unknown> = {
   faturaIdentificador: 'FAT-2610-0009',
   modeloComercial: 'ASSOCIACAO',
   energiaKwh: 229,
-  tarifaKwh: 1.30983,
-  tarifaOrigem: 'FATURA',
+  tarifaKwh: 0.9866,
+  tarifaOrigem: 'SIMULADOR',
+  classificacaoTarifaria: 'B1',
+  configuracaoSimuladorVersao: 1,
+  tarifaFaturaKwh: 1.30983,
   descontoPercentual: 15,
   linhaDigitavel: '00190.00009 01234.567890 12345.678901 1 00000000025493',
   pixCopiaCola: '00020126580014BR.GOV.BCB.PIX',
@@ -107,7 +110,9 @@ describe('Financeiro — Cobranças (FN, FD)', () => {
 
     expect(await screen.findByText('COB-2610-0001 · Fernanda Oliveira Costa')).toBeInTheDocument()
     expect(
-      screen.getByText(/229 kWh × R\$ 1,30983 \(tarifa da fatura\) × \(1 − 15%\)/),
+      screen.getByText(
+        /229 kWh × R\$ 0,9866 \(tarifa sem tributos B1, configuração do simulador v1\) × \(1 − 15%\)/,
+      ),
     ).toBeInTheDocument()
     expect(screen.getByText(/00190\.00009/)).toBeInTheDocument()
     expect(screen.getByText('Fatura de origem: FAT-2610-0009 →').closest('a')).toHaveAttribute(
@@ -158,10 +163,13 @@ describe('Gerar cobrança (GC-01 a GC-08)', () => {
     motivos: [],
     faturaId: 9,
     energiaKwh: 229,
-    tarifaKwh: 1.30983,
-    tarifaOrigem: 'FATURA',
+    tarifaKwh: 0.9866,
+    tarifaOrigem: 'SIMULADOR',
+    classificacaoTarifaria: 'B1',
+    configuracaoSimuladorVersao: 1,
+    tarifaFaturaKwh: 1.30983,
     descontoPercentual: 15,
-    valor: 254.93,
+    valor: 192.04,
     vencimento: '2026-11-10',
     modeloComercial: 'ASSOCIACAO',
     ...s,
@@ -174,6 +182,7 @@ describe('Gerar cobrança (GC-01 a GC-08)', () => {
         associadoId: 7,
         associadoNome: 'Fernanda Oliveira Costa',
         faturaId: 9,
+        classificacaoTarifaria: 'B1',
       },
     ])
 
@@ -189,6 +198,11 @@ describe('Gerar cobrança (GC-01 a GC-08)', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Continuar' })).toBeEnabled())
     await fireEvent.click(screen.getByRole('button', { name: 'Continuar' }))
     expect(await screen.findByText('229 kWh (conforme fatura)')).toBeInTheDocument()
+    expect(
+      screen.getByText('R$ 0,9866 /kWh (sem tributos, configuração do simulador v1)'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('R$ 1,30983 /kWh (com tributos — só referência)')).toBeInTheDocument()
+    expect(screen.queryByLabelText(/Tarifa \(R\$\/kWh/)).not.toBeInTheDocument()
     await fireEvent.click(screen.getByRole('button', { name: 'Continuar' }))
     await fireEvent.click(screen.getByText('Conferi associado, UC, competência e composição.'))
     await fireEvent.click(screen.getByRole('button', { name: 'Gerar cobrança' }))
@@ -358,5 +372,38 @@ describe('Links e renegociação (LK, LD, RN)', () => {
     ).toBeInTheDocument()
     expect(screen.getByText(/Pagamento confirmado no link/)).toBeInTheDocument()
     expect(screen.getByText('COB-2608-0001')).toBeInTheDocument()
+  })
+})
+
+describe('Tarifa do simulador e classificação da UC', () => {
+  it('lote filtra as UCs sem classificação e marca cada uma', async () => {
+    const falsa = api({
+      'GET /api/v1/cobrancas/lotes/ucs': () =>
+        jsonResponse([
+          {
+            ucId: 3,
+            ucNumero: '6000004471',
+            associadoId: 7,
+            associadoNome: 'Fernanda Oliveira Costa',
+            faturaId: 9,
+            classificacaoTarifaria: null,
+          },
+        ]),
+    })
+    await montarApp(falsa.fetchFn, '/financeiro/cobrancas/lote?competencia=10/2026')
+
+    expect(await screen.findByRole('link', { name: 'Sem classificação' })).toBeInTheDocument()
+    await fireEvent.click(screen.getByLabelText('Só UCs sem classificação tarifária'))
+    await waitFor(() =>
+      expect(falsa.chamadas.some((c) => c.includes('semClassificacao=true'))).toBe(true),
+    )
+  })
+
+  it('oferece o relatório de diferença de tarifa das cobranças já emitidas', async () => {
+    await montarApp(api().fetchFn, '/financeiro/cobrancas')
+
+    expect(
+      await screen.findByRole('button', { name: /Relatório de diferença de tarifa/ }),
+    ).toBeInTheDocument()
   })
 })

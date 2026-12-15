@@ -84,6 +84,16 @@ export const CONCESSIONARIAS: { valor: Concessionaria; rotulo: string }[] = [
   { valor: 'ENERGISA_MS', rotulo: 'Energisa MS' },
 ]
 
+export type ClassificacaoTarifaria = NonNullable<UnidadeConsumidora['classificacaoTarifaria']>
+/** Mesmos rótulos do backend (ClassificacaoTarifaria). */
+export const CLASSIFICACOES_TARIFARIAS: { valor: ClassificacaoTarifaria; rotulo: string }[] = [
+  { valor: 'B1', rotulo: 'B1 — Residencial' },
+  { valor: 'B2', rotulo: 'B2 — Rural' },
+  { valor: 'B3', rotulo: 'B3 — Demais classes' },
+  { valor: 'B4', rotulo: 'B4 — Iluminação pública' },
+  { valor: 'MT', rotulo: 'MT — Média tensão' },
+]
+
 export const ROTULO_ACAO: Record<RegistroHistorico['acao'], string> = {
   ASSOCIADO_CADASTRADO: 'Cadastro criado',
   ASSOCIADO_ALTERADO: 'Dados cadastrais atualizados',

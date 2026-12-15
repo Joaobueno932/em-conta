@@ -12,10 +12,12 @@ import { useAlteracoesPendentes } from '@/shared/components/use-alteracoes-pende
 import {
   cadastrarUc,
   chaves,
+  CLASSIFICACOES_TARIFARIAS,
   CONCESSIONARIAS,
   editarUc,
   obterAssociado,
   obterUc,
+  type ClassificacaoTarifaria,
   type Concessionaria,
 } from './associados-api'
 import CampoTexto from '@/shared/components/CampoTexto.vue'
@@ -44,6 +46,7 @@ const formulario = reactive({
   numero: '',
   denominacao: '',
   endereco: '',
+  classificacaoTarifaria: '' as ClassificacaoTarifaria | '',
 })
 const original = ref('')
 const versao = ref<number | null>(null)
@@ -60,6 +63,7 @@ function carregar() {
     numero: uc.numero,
     denominacao: uc.denominacao ?? '',
     endereco: uc.endereco ?? '',
+    classificacaoTarifaria: uc.classificacaoTarifaria ?? '',
   })
   versao.value = uc.versao
   original.value = JSON.stringify(formulario)
@@ -71,6 +75,11 @@ const salvo = ref(false)
 const alterado = computed(() => !salvo.value && JSON.stringify(formulario) !== original.value)
 useAlteracoesPendentes(alterado)
 
+const classificacao = () =>
+  formulario.classificacaoTarifaria
+    ? { classificacaoTarifaria: formulario.classificacaoTarifaria as ClassificacaoTarifaria }
+    : {}
+
 const salvar = useMutation({
   mutationFn: () =>
     ucId.value === null
@@ -79,11 +88,13 @@ const salvar = useMutation({
           numero: formulario.numero,
           ...(formulario.denominacao.trim() ? { denominacao: formulario.denominacao } : {}),
           ...(formulario.endereco.trim() ? { endereco: formulario.endereco } : {}),
+          ...classificacao(),
         })
       : editarUc(http, associadoId.value, ucId.value, {
           versao: versao.value as number,
           ...(formulario.denominacao.trim() ? { denominacao: formulario.denominacao } : {}),
           ...(formulario.endereco.trim() ? { endereco: formulario.endereco } : {}),
+          ...classificacao(),
         }),
   onSuccess: async () => {
     salvo.value = true
@@ -203,6 +214,26 @@ async function recarregar() {
           :maximo="300"
           :erro="erros.endereco"
         />
+        <div class="campo">
+          <label for="uc-classificacao">Classificação tarifária</label>
+          <select
+            id="uc-classificacao"
+            v-model="formulario.classificacaoTarifaria"
+            aria-describedby="uc-classificacao-ajuda"
+            :aria-invalid="erros.classificacaoTarifaria ? 'true' : undefined"
+          >
+            <option value="">Sem classificação</option>
+            <option v-for="c in CLASSIFICACOES_TARIFARIAS" :key="c.valor" :value="c.valor">
+              {{ c.rotulo }}
+            </option>
+          </select>
+          <p id="uc-classificacao-ajuda" class="ajuda">
+            Define a tarifa sem tributos usada na cobrança. Sem ela, a cobrança da UC não é emitida.
+          </p>
+          <p v-if="erros.classificacaoTarifaria" class="ajuda ajuda--erro">
+            {{ erros.classificacaoTarifaria }}
+          </p>
+        </div>
       </div>
       <div class="acoes acoes--fim">
         <RouterLink

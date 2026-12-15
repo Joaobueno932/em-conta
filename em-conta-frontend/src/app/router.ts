@@ -32,6 +32,7 @@ import MinhaContaPage from '@/features/configuracoes/MinhaContaPage.vue'
 import ParametrosPage from '@/features/configuracoes/ParametrosPage.vue'
 import PerfisPermissoesPage from '@/features/configuracoes/PerfisPermissoesPage.vue'
 import PreferenciasNotificacoesPage from '@/features/configuracoes/PreferenciasNotificacoesPage.vue'
+import SimuladorConfiguracaoPage from '@/features/configuracoes/SimuladorConfiguracaoPage.vue'
 import AcessoNegadoPage from '@/features/auth/AcessoNegadoPage.vue'
 import FazendaFormPage from '@/features/usinas/FazendaFormPage.vue'
 import FazendasPage from '@/features/usinas/FazendasPage.vue'
@@ -123,6 +124,12 @@ export const routes: RouteRecordRaw[] = [
             name: 'parametros',
             component: ParametrosPage,
             meta: { permissao: 'configuracoes:consultar' },
+          },
+          {
+            path: 'simulador',
+            name: 'configuracao-simulador',
+            component: SimuladorConfiguracaoPage,
+            meta: { permissao: 'simulador:configurar' },
           },
           {
             path: 'feriados',

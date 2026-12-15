@@ -56,9 +56,11 @@ const competencia = ref(
     : COMPETENCIAS[1]!,
 )
 const marcadas = ref<number[]>([])
+// UCs sem classificação tarifária ficam impeditivas; o filtro ajuda a achá-las para corrigir o cadastro.
+const semClassificacao = ref(false)
 const ucs = useQuery({
-  queryKey: computed(() => chavesCobrancas.lote(competencia.value)),
-  queryFn: () => ucsDoLote(http, competencia.value),
+  queryKey: computed(() => chavesCobrancas.lote(competencia.value, semClassificacao.value)),
+  queryFn: () => ucsDoLote(http, competencia.value, semClassificacao.value),
 })
 const visiveis = computed(() => ucs.data.value ?? [])
 watch(visiveis, (lista) => {
@@ -92,7 +94,8 @@ async function conferir() {
       uc: c.ucNumero,
       associado: c.associadoNome,
       aptidao: c.aptidao,
-      motivo: c.motivos.join('; ') || 'Fatura conferida, tarifa, desconto e pagador completos',
+      motivo:
+        c.motivos.join('; ') || 'Fatura conferida, classificação, desconto e pagador completos',
       valor: Number(c.valor ?? 0),
       vencimento: c.vencimento ? c.vencimento.split('-').reverse().join('/') : '—',
     }))
@@ -246,6 +249,10 @@ function cancelar() {
           :icone="calendario19"
           :opcoes="COMPETENCIAS.map((c) => ({ valor: c, rotulo: c }))"
         />
+        <label class="filtro-classificacao">
+          <input v-model="semClassificacao" type="checkbox" class="caixa" />
+          Só UCs sem classificação tarifária
+        </label>
       </div>
       <div class="contagem">
         <strong>
@@ -261,6 +268,7 @@ function cancelar() {
           <col style="width: 44px" />
           <col style="width: 130px" />
           <col style="width: 260px" />
+          <col style="width: 150px" />
           <col />
         </colgroup>
         <thead>
@@ -268,6 +276,7 @@ function cancelar() {
             <th scope="col"><span class="visualmente-oculto">Selecionar</span></th>
             <th scope="col">UC</th>
             <th scope="col">Associado</th>
+            <th scope="col">Classificação</th>
             <th scope="col">Fatura da concessionária {{ competencia }}</th>
           </tr>
         </thead>
@@ -284,6 +293,16 @@ function cancelar() {
             </td>
             <td>{{ u.ucNumero }}</td>
             <td>{{ u.associadoNome }}</td>
+            <td>
+              <RouterLink
+                v-if="!u.classificacaoTarifaria"
+                :to="{ name: 'associado', params: { id: u.associadoId } }"
+                class="selo selo--erro"
+              >
+                Sem classificação
+              </RouterLink>
+              <template v-else>{{ u.classificacaoTarifaria }}</template>
+            </td>
             <td>
               <span class="selo selo--destaque">
                 <img :src="check14" alt="" width="14.4" height="14.4" />
@@ -657,6 +676,14 @@ function cancelar() {
 .filtros > * {
   flex: 1 0 0;
   min-width: 0;
+}
+
+.filtro-classificacao {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  cursor: pointer;
 }
 
 .contagem {

@@ -63,6 +63,13 @@ const SECOES: Secao[] = [
     permissao: 'configuracoes:consultar',
   },
   {
+    nome: 'configuracao-simulador',
+    rotulo: 'Simulador e tarifas',
+    icone: 'engrenagem',
+    rotas: ['configuracao-simulador'],
+    permissao: 'simulador:configurar',
+  },
+  {
     nome: 'feriados',
     rotulo: 'Feriados',
     icone: 'engrenagem',

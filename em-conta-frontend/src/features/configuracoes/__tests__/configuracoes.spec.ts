@@ -463,3 +463,100 @@ describe('Sino, notificações e tema (NT, REV-NT, UM)', () => {
     expect(document.documentElement.dataset.tema).toBe('claro')
   })
 })
+
+describe('Configuração do simulador (simulador:configurar)', () => {
+  const tarifa = (semImposto: number) => ({ semImposto, pisCofins: 0.0925 })
+  const configuracao = {
+    vigenciaTarifas: '2026-04-08',
+    impostos: { icms: 0.17, pis: 0.0165, cofins: 0.076, pisCofinsDemanda: 0.0608 },
+    tarifas: {
+      baixaTensao: tarifa(0.9866),
+      baixaTensaoB4: tarifa(0.7204),
+      foraPonta: tarifa(0.48504),
+      ponta: tarifa(2.38151),
+      demanda: { semImposto: 35.79 },
+    },
+    bandeiras: { VERDE: 0, AMARELA: 0.01885, VERMELHA_P1: 0.04463, VERMELHA_P2: 0.07877 },
+    cosipResidencial: [{ minimo: 0, maximo: 100, valor: 0 }],
+    cosipDemais: [{ minimo: 0, maximo: 100, valor: 3.07 }],
+    consumoMinimo: { MONOFASICO: 30, BIFASICO: 50, TRIFASICO: 100, MEDIA_TENSAO: 0 },
+    usina: { capacidadeReferenciaKwhMes: 24000, potenciaReferenciaKwp: 198 },
+    projecao: { reajusteAnual: 1.05, anos: 5 },
+    descontoPadrao: 0.2,
+    validadePropostaDias: 30,
+    institucional: {
+      nomeEmpresa: 'Em Conta',
+      distribuidora: 'Energisa MS',
+      whatsapp: '(67) 0000-0000',
+      whatsappLink: 'https://wa.me/550000000000',
+      site: 'exemplo.com.br',
+    },
+    observacoesProposta: ['Valores estimados.'],
+  }
+  const versao1 = {
+    versao: 1,
+    vigenteDesde: '2026-04-08',
+    configuracao,
+    criadaEm: '2026-12-15T10:00:00Z',
+    justificativa: 'Valores da planilha do simulador',
+    vigente: true,
+  }
+
+  it('salva uma versão nova com a tarifa editada e a justificativa', async () => {
+    const corpos: Record<string, unknown>[] = []
+    const { fetchFn } = api([...ADMIN, 'simulador:usar', 'simulador:configurar'], {
+      'GET /api/v1/configuracoes/simulador': () => jsonResponse(versao1),
+      'GET /api/v1/configuracoes/simulador/versoes': () =>
+        jsonResponse([
+          {
+            versao: 1,
+            vigenteDesde: '2026-04-08',
+            criadaEm: '2026-12-15T10:00:00Z',
+            justificativa: 'Valores da planilha do simulador',
+            vigente: true,
+          },
+        ]),
+      'GET /api/v1/configuracoes/simulador/versoes/1': () => jsonResponse(versao1),
+      'PUT /api/v1/configuracoes/simulador': (init) => {
+        const corpo = JSON.parse(String(init?.body))
+        corpos.push(corpo)
+        return jsonResponse({
+          ...versao1,
+          versao: 2,
+          vigenteDesde: corpo.vigenteDesde,
+          configuracao: corpo.configuracao,
+          criadaPor: { id: 1, nome: 'Pessoa adm@x.br' },
+          vigente: false,
+          justificativa: corpo.justificativa,
+        })
+      },
+    })
+    await montarApp(fetchFn, '/configuracoes/simulador')
+
+    const campo = await screen.findByLabelText(/^Baixa tensão \(B1, B2, B3, MT\)/)
+    expect(campo).toHaveValue('0,9866')
+    const salvar = screen.getByRole('button', { name: 'Salvar nova versão' })
+    await fireEvent.update(campo, 'abc')
+    await fireEvent.update(screen.getByLabelText(/^Justificativa/), 'Reajuste da Aneel 2027')
+    expect(screen.getByText('Informe um número.')).toBeInTheDocument()
+    expect(salvar).toBeDisabled()
+
+    await fireEvent.update(campo, '1,0123')
+    await fireEvent.update(screen.getByLabelText(/^Vigente a partir de/), '2027-04-08')
+    await fireEvent.click(salvar)
+    await waitFor(() => expect(corpos).toHaveLength(1))
+    expect(corpos[0]).toMatchObject({
+      versao: 1,
+      vigenteDesde: '2027-04-08',
+      justificativa: 'Reajuste da Aneel 2027',
+      configuracao: { tarifas: { baixaTensao: { semImposto: 1.0123, pisCofins: 0.0925 } } },
+    })
+    expect(await screen.findByText('Versão 2 gravada')).toBeInTheDocument()
+  })
+
+  it('não aparece no menu sem simulador:configurar', async () => {
+    await montarApp(api().fetchFn, '/configuracoes/conta')
+    const nav = await screen.findByRole('navigation', { name: 'Seções de configurações' })
+    expect(within(nav).queryByRole('link', { name: /Simulador e tarifas/ })).toBeNull()
+  })
+})

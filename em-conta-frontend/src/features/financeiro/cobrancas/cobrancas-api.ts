@@ -4,8 +4,8 @@ import type { HttpClient } from '@/shared/api/http-client'
 /**
  * Financeiro — Cobranças lido da API (/cobrancas, M12). A cobrança nasce de uma fatura conferida, é emitida na
  * Solução 360 (Devex) e só é disponibilizada ao associado depois do registro do boleto (e do Pix, quando o boleto
- * é híbrido). Cálculo só no modelo Associação: kWh compensado × tarifa × (1 − desconto) (DP-11, decisão
- * provisória). As telas usam as formas abaixo (datas dd/mm/aaaa, competência MM/AAAA); este arquivo converte.
+ * é híbrido). Cálculo só no modelo Associação: kWh compensado × tarifa sem tributos da configuração do simulador
+ * (pela classificação da UC) × (1 − desconto). A tarifa da fatura fica só como referência. As telas usam as formas abaixo (datas dd/mm/aaaa, competência MM/AAAA); este arquivo converte.
  */
 type ResumoApi = components['schemas']['CobrancaResumo']
 type DetalheApi = components['schemas']['Cobranca']
@@ -77,7 +77,10 @@ export interface Cobranca {
   composicao?: {
     energiaKwh: number
     tarifaKwh: number
-    tarifaOrigem: 'FATURA' | 'INFORMADA'
+    tarifaOrigem: 'FATURA' | 'INFORMADA' | 'SIMULADOR'
+    classificacaoTarifaria: string | null
+    configuracaoSimuladorVersao: number | null
+    tarifaFaturaKwh: number | null
     descontoPercentual: number
     juros: number | null
     multa: number | null
@@ -114,9 +117,10 @@ export const chavesCobrancas = {
   todas: ['cobrancas'] as const,
   lista: (f: FiltroCobrancas) => ['cobrancas', 'lista', f] as const,
   detalhe: (id: number) => ['cobrancas', 'detalhe', id] as const,
-  contexto: (ucId: number, competencia: string, tarifa: string, vencimento: string) =>
-    ['cobrancas', 'contexto', ucId, competencia, tarifa, vencimento] as const,
-  lote: (competencia: string) => ['cobrancas', 'lote', competencia] as const,
+  contexto: (ucId: number, competencia: string, vencimento: string) =>
+    ['cobrancas', 'contexto', ucId, competencia, vencimento] as const,
+  lote: (competencia: string, semClassificacao = false) =>
+    ['cobrancas', 'lote', competencia, semClassificacao] as const,
   devedores: (busca: string) => ['cobrancas', 'devedores', busca] as const,
   debitos: (associadoId: number) => ['cobrancas', 'debitos', associadoId] as const,
 }
@@ -247,6 +251,21 @@ function aviso(d: DetalheApi): Cobranca['aviso'] {
   return undefined
 }
 
+/** Texto da origem da tarifa: cobranças novas usam a configuração do simulador; as antigas, fatura ou informada. */
+export function origemTarifa(
+  origem: string,
+  classificacao?: string | null,
+  versao?: number | null,
+): string {
+  if (origem === 'SIMULADOR')
+    return [
+      'tarifa sem tributos',
+      classificacao ? ` ${classificacao}` : '',
+      `, configuração do simulador v${versao ?? '?'}`,
+    ].join('')
+  return origem === 'FATURA' ? 'tarifa da fatura' : 'tarifa informada'
+}
+
 export function deDetalhe(d: DetalheApi): Cobranca {
   const base = deResumo(d.resumo)
   const registrada = !!d.linhaDigitavel
@@ -292,9 +311,11 @@ export function deDetalhe(d: DetalheApi): Cobranca {
     disponibilizacao: d.disponibilizadaEm ? dataTela(d.disponibilizadaEm) : null,
     faturaOrigem: d.faturaIdentificador ?? null,
     faturaId: d.faturaId,
-    base: `Base: ${Number(d.energiaKwh).toLocaleString('pt-BR')} kWh × R$ ${tarifa} (tarifa ${
-      d.tarifaOrigem === 'FATURA' ? 'da fatura' : 'informada'
-    }) × (1 − ${d.descontoPercentual}%)`,
+    base: `Base: ${Number(d.energiaKwh).toLocaleString('pt-BR')} kWh × R$ ${tarifa} (${origemTarifa(
+      d.tarifaOrigem,
+      d.classificacaoTarifaria,
+      d.configuracaoSimuladorVersao,
+    )}) × (1 − ${d.descontoPercentual}%)`,
     pagamentos,
     meios,
     historico,
@@ -304,6 +325,9 @@ export function deDetalhe(d: DetalheApi): Cobranca {
       energiaKwh: Number(d.energiaKwh),
       tarifaKwh: Number(d.tarifaKwh),
       tarifaOrigem: d.tarifaOrigem,
+      classificacaoTarifaria: d.classificacaoTarifaria ?? null,
+      configuracaoSimuladorVersao: d.configuracaoSimuladorVersao ?? null,
+      tarifaFaturaKwh: numero(d.tarifaFaturaKwh),
       descontoPercentual: d.descontoPercentual,
       juros: numero(p.juros),
       multa: numero(p.multa),
@@ -374,14 +398,12 @@ export function contextoCobranca(
   http: HttpClient,
   ucId: number,
   competencia: string,
-  tarifa?: string,
   vencimento?: string,
 ): Promise<Conferencia> {
   const params = new URLSearchParams({
     ucId: String(ucId),
     competencia: competenciaApi(competencia),
   })
-  if (tarifa) params.set('tarifaKwh', tarifa.replace(',', '.'))
   if (vencimento) params.set('vencimento', vencimento)
   return http.get<Conferencia>(`/v1/cobrancas/contexto?${params}`)
 }
@@ -390,7 +412,6 @@ export interface NovaCobranca {
   ucId: number
   /** MM/AAAA */
   competencia: string
-  tarifaKwh?: string
   /** aaaa-mm-dd */
   vencimento?: string
 }
@@ -400,7 +421,6 @@ export async function emitirCobranca(http: HttpClient, n: NovaCobranca): Promise
     body: {
       ucId: n.ucId,
       competencia: competenciaApi(n.competencia),
-      tarifaKwh: n.tarifaKwh ? Number(n.tarifaKwh.replace(',', '.')) : undefined,
       vencimento: n.vencimento || undefined,
     },
   })
@@ -438,8 +458,15 @@ export async function disponibilizar(http: HttpClient, id: number, canais: strin
 
 // ------------------------------------------------------------------ lote
 
-export const ucsDoLote = (http: HttpClient, competencia: string) =>
-  http.get<UcComFatura[]>(`/v1/cobrancas/lotes/ucs?competencia=${competenciaApi(competencia)}`)
+export const ucsDoLote = (http: HttpClient, competencia: string, semClassificacao = false) =>
+  http.get<UcComFatura[]>(
+    `/v1/cobrancas/lotes/ucs?competencia=${competenciaApi(competencia)}${
+      semClassificacao ? '&semClassificacao=true' : ''
+    }`,
+  )
+
+/** Relatório das cobranças já emitidas com tarifa diferente da do simulador (CSV). */
+export const urlDiferencaTarifa = '/api/v1/cobrancas/diferencas-tarifa/exportacao'
 
 export const conferirLote = (http: HttpClient, competencia: string, ucIds: number[]) =>
   http.request<Conferencia[]>('POST', '/v1/cobrancas/lotes/conferencia', {
