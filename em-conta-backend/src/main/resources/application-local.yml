@@ -23,6 +23,13 @@ emconta:
     jwt-chave: ${EMCONTA_CLIENTE_JWT_CHAVE:chave-local-de-desenvolvimento-nao-usar-fora-daqui}
   security:
     openapi-public: true
+  # Dados de demonstração SINTÉTICOS (só no profile local). Rodam na subida da API quando
+  # EMCONTA_DEMO_HABILITADO=true; podem rodar de novo (nada é duplicado). Ver docs/demo-local.md.
+  demo:
+    habilitado: ${EMCONTA_DEMO_HABILITADO:false}
+    # Senha de teste dos usuários de demonstração: só para o banco local.
+    senha: Demo-EmConta-2026
+    dominio: demo.emconta.local
 
 springdoc:
   api-docs:
