@@ -560,6 +560,20 @@ pdfCobranca: >-
   PDF do boleto obtido na Solução 360, só depois do registro.
 exportarCobrancas: >-
   CSV das cobranças do filtro.
+exportarDiferencasTarifa: >-
+  CSV das cobranças não canceladas emitidas com a tarifa da fatura ou informada: valor emitido, valor pela tarifa sem
+  tributos da configuração do simulador vigente na competência (pela classificação da UC), a versão usada e a diferença. Só relatório: nenhuma
+  cobrança muda.
+obterConfiguracaoSimulador: >-
+  Configuração do simulador vigente hoje (tarifas, impostos, bandeiras, COSIP, consumo mínimo, usina, projeção e textos
+  da proposta), com a versão, o autor e a justificativa. A tarifa sem tributos é a usada pela cobrança.
+alterarConfiguracaoSimulador: >-
+  Grava uma versão nova da configuração, com a data de início da vigência, justificativa e auditoria por campo alterado. Exige a versão vigente
+  (409 se outra pessoa alterou antes); sem mudança, devolve a vigente.
+listarVersoesConfiguracaoSimulador: >-
+  Versões da configuração do simulador, da mais recente, com autor e justificativa.
+obterVersaoConfiguracaoSimulador: >-
+  Uma versão da configuração do simulador, para consulta.
 novaTentativaCobranca: >-
   Nova tentativa da emissão com falha ou incerta, na mesma cobrança e com o mesmo código.
 cancelarCobranca: >-

@@ -6,6 +6,9 @@ import br.com.emconta.ApiIntegracao;
 import br.com.emconta.acesso.Navegador;
 import br.com.emconta.acesso.usuarios.Perfil;
 import br.com.emconta.acesso.usuarios.Permissao;
+import br.com.emconta.configuracoes.ConfiguracaoSimulador;
+import br.com.emconta.configuracoes.ConfiguracoesSimulador;
+import br.com.emconta.configuracoes.nucleo.SimuladorConfiguracoes;
 import br.com.emconta.faturamento.cobrancas.ConsultaPeriodicaCobrancas;
 import br.com.emconta.integracoes.PagamentosS360.SituacaoTitulo;
 import br.com.emconta.integracoes.s360.Solucao360Falsa;
@@ -38,7 +41,11 @@ import tools.jackson.databind.JsonNode;
 class CobrancasIntegrationTests extends ApiIntegracao {
 
     private static final String BASE = "/api/v1/cobrancas";
+    /** Tarifa lida da fatura: só referência na conferência. */
     private static final BigDecimal TARIFA = new BigDecimal("1.309830");
+    /** Tarifa sem tributos de baixa tensão da planilha do simulador (configuração inicial). */
+    private static final BigDecimal TARIFA_SIMULADOR = new BigDecimal("0.9866");
+
     private static final BigDecimal KWH = new BigDecimal("229");
     /** Cada cenário usa uma competência própria (a UC é nova; a competência só precisa ser válida). */
     private static final AtomicInteger MES = new AtomicInteger();
@@ -52,6 +59,12 @@ class CobrancasIntegrationTests extends ApiIntegracao {
     @Autowired
     ApplicationEventPublisher eventos;
 
+    @Autowired
+    ConfiguracoesSimulador simulador;
+
+    @Autowired
+    SimuladorConfiguracoes simuladorEdicao;
+
     private Navegador admin;
 
     @BeforeEach
@@ -62,6 +75,31 @@ class CobrancasIntegrationTests extends ApiIntegracao {
                 .update();
         s360.indisponivel(false);
         admin = administrador();
+        garantirTarifasDaPlanilha();
+    }
+
+    /**
+     * Outros testes gravam versões novas, às vezes com outra data de início. Em cada data de início usada, a versão
+     * que vale volta às tarifas da planilha (no empate de data vale a de número maior), e assim em qualquer data.
+     */
+    private void garantirTarifasDaPlanilha() {
+        ConfiguracaoSimulador padrao = ConfiguracaoSimulador.padrao();
+        List<LocalDate> inicios = jdbc.sql("select distinct vigente_desde from configuracao_simulador")
+                .query(LocalDate.class)
+                .list();
+        for (LocalDate inicio : inicios) {
+            ConfiguracoesSimulador.Versao valendo = simulador.vigenteEm(inicio).orElseThrow();
+            if (!valendo.configuracao().campos().equals(padrao.campos())) {
+                simuladorEdicao.alterar(
+                        autorQualquer(), ultimaVersao(), inicio, padrao, "Volta às tarifas da planilha (teste).");
+            }
+        }
+    }
+
+    private int ultimaVersao() {
+        return jdbc.sql("select max(versao) from configuracao_simulador")
+                .query(Integer.class)
+                .single();
     }
 
     @Test
@@ -69,10 +107,16 @@ class CobrancasIntegrationTests extends ApiIntegracao {
         Cenario c = cenario("ASSOCIACAO", true, TARIFA);
         JsonNode contexto = corpo(admin.get(BASE + "/contexto?ucId=" + c.ucId() + "&competencia=" + c.competencia()));
         assertThat(contexto.get("aptidao").asString()).isEqualTo("APTA");
+        // Fonte única: tarifa sem tributos da configuração do simulador (B1); a da fatura é só referência.
         BigDecimal esperado =
-                KWH.multiply(TARIFA).multiply(new BigDecimal("0.85")).setScale(2, RoundingMode.HALF_UP);
+                KWH.multiply(TARIFA_SIMULADOR).multiply(new BigDecimal("0.85")).setScale(2, RoundingMode.HALF_UP);
         assertThat(contexto.get("valor").decimalValue()).isEqualByComparingTo(esperado);
-        assertThat(contexto.get("tarifaOrigem").asString()).isEqualTo("FATURA");
+        assertThat(contexto.get("tarifaOrigem").asString()).isEqualTo("SIMULADOR");
+        assertThat(contexto.get("tarifaKwh").decimalValue()).isEqualByComparingTo(TARIFA_SIMULADOR);
+        assertThat(contexto.get("classificacaoTarifaria").asString()).isEqualTo("B1");
+        assertThat(contexto.get("tarifaFaturaKwh").decimalValue()).isEqualByComparingTo(TARIFA);
+        assertThat(contexto.get("configuracaoSimuladorVersao").asInt())
+                .isEqualTo(simulador.vigente().numero());
         assertThat(contexto.get("vencimento").asString())
                 .isEqualTo(c.competencia().plusMonths(1).atDay(10).toString());
 
@@ -87,6 +131,9 @@ class CobrancasIntegrationTests extends ApiIntegracao {
         assertThat(cobranca.get("linhaDigitavel").isNull()).isFalse();
         assertThat(cobranca.get("pixCopiaCola").isNull()).isFalse();
         assertThat(cobranca.at("/resumo/valor").decimalValue()).isEqualByComparingTo(esperado);
+        assertThat(cobranca.get("tarifaOrigem").asString()).isEqualTo("SIMULADOR");
+        assertThat(cobranca.get("classificacaoTarifaria").asString()).isEqualTo("B1");
+        assertThat(cobranca.get("tarifaFaturaKwh").decimalValue()).isEqualByComparingTo(TARIFA);
         assertThat(tipos(cobranca))
                 .contains("GERADA", "PAGADOR_VINCULADO", "TITULO_CRIADO", "BOLETO_SOLICITADO", "BOLETO_REGISTRADO");
 
@@ -218,7 +265,7 @@ class CobrancasIntegrationTests extends ApiIntegracao {
     }
 
     @Test
-    void bloqueiaModeloSemRegraTarifaAusenteEPagadorIncompleto() {
+    void bloqueiaModeloSemRegraTarifaAusenteEPagadorIncompleto() throws Exception {
         Cenario locacao = cenario("LOCACAO", true, TARIFA);
         MockHttpServletResponse r = admin.post(
                 BASE,
@@ -238,22 +285,32 @@ class CobrancasIntegrationTests extends ApiIntegracao {
                         .toString())
                 .contains("Modelo comercial não informado");
 
-        // Fatura sem tarifa: impeditiva; informada na geração, vira alerta e fica gravada como INFORMADA.
+        // Fatura sem tarifa já não impede: a tarifa vem da configuração do simulador.
         Cenario semTarifa = cenario("ASSOCIACAO", true, null);
         String ctx = BASE + "/contexto?ucId=" + semTarifa.ucId() + "&competencia=" + semTarifa.competencia();
-        assertThat(corpo(admin.get(ctx)).get("aptidao").asString()).isEqualTo("IMPEDITIVA");
-        assertThat(corpo(admin.get(ctx + "&tarifaKwh=1.2")).get("aptidao").asString())
-                .isEqualTo("ALERTA");
-        JsonNode informada = corpo(admin.post(
+        JsonNode semTarifaNaFatura = corpo(admin.get(ctx));
+        assertThat(semTarifaNaFatura.get("aptidao").asString()).isEqualTo("APTA");
+        assertThat(semTarifaNaFatura.get("tarifaFaturaKwh").isNull()).isTrue();
+        assertThat(emitir(semTarifa).get("tarifaOrigem").asString()).isEqualTo("SIMULADOR");
+
+        // UC sem classificação tarifária: impeditiva.
+        Cenario semClassificacao = cenario("ASSOCIACAO", true, TARIFA);
+        jdbc.sql("update unidade_consumidora set classificacao_tarifaria = null where id = :id")
+                .param("id", semClassificacao.ucId())
+                .update();
+        MockHttpServletResponse semClasse = admin.post(
                 BASE,
                 Map.of(
                         "ucId",
-                        semTarifa.ucId(),
+                        semClassificacao.ucId(),
                         "competencia",
-                        semTarifa.competencia().toString(),
-                        "tarifaKwh",
-                        1.2)));
-        assertThat(informada.get("tarifaOrigem").asString()).isEqualTo("INFORMADA");
+                        semClassificacao.competencia().toString()));
+        assertThat(semClasse.getStatus()).isEqualTo(422);
+        assertThat(corpo(semClasse).get("motivos").toString()).contains("UC sem classificação tarifária");
+        assertThat(admin.get(BASE + "/lotes/ucs?competencia=" + semClassificacao.competencia()
+                                + "&semClassificacao=true")
+                        .getContentAsString(StandardCharsets.UTF_8))
+                .contains("\"ucId\":" + semClassificacao.ucId());
 
         // DP-12: sem endereço completo, bloqueia e abre pendência no associado.
         Cenario semEndereco = cenario("ASSOCIACAO", false, TARIFA);
@@ -281,7 +338,7 @@ class CobrancasIntegrationTests extends ApiIntegracao {
                 .update();
         JsonNode contexto = corpo(admin.get(BASE + "/contexto?ucId=" + c.ucId() + "&competencia=" + c.competencia()));
         BigDecimal esperado =
-                KWH.multiply(TARIFA).multiply(new BigDecimal("0.795")).setScale(2, RoundingMode.HALF_UP);
+                KWH.multiply(TARIFA_SIMULADOR).multiply(new BigDecimal("0.795")).setScale(2, RoundingMode.HALF_UP);
         assertThat(contexto.get("valor").decimalValue()).isEqualByComparingTo(esperado);
         emitir(c);
         assertThat(situacao(c.associadoId())).isEqualTo("ATIVO");
@@ -531,12 +588,198 @@ class CobrancasIntegrationTests extends ApiIntegracao {
                 .isEqualTo(403);
     }
 
+    /**
+     * Fonte única da tarifa (15/12/2026): kWh compensado × tarifa sem tributos da configuração do simulador, pela
+     * classificação da UC, × (1 − desconto). 109 kWh com 20% em B1: 109 × 0,9866 × 0,8 = R$ 86,03. B4 usa a sua tarifa;
+     * uma versão nova da configuração vale para a próxima emissão, e a emitida guarda a versão que usou.
+     */
+    @Test
+    void cobraPelaTarifaSemTributosDaConfiguracaoDoSimuladorPelaClassificacaoDaUc() {
+        Cenario b1 = cenario("ASSOCIACAO", true, TARIFA, new BigDecimal("109"));
+        jdbc.sql("update associado set desconto_percentual = 20 where id = :id")
+                .param("id", b1.associadoId())
+                .update();
+        JsonNode emitida = emitir(b1);
+        assertThat(emitida.at("/resumo/valor").decimalValue()).isEqualByComparingTo("86.03");
+        assertThat(emitida.get("tarifaKwh").decimalValue()).isEqualByComparingTo("0.9866");
+        int versaoUsada = emitida.get("configuracaoSimuladorVersao").asInt();
+        assertThat(tipos(emitida)).contains("GERADA");
+
+        Cenario b4 = cenario("ASSOCIACAO", true, TARIFA, new BigDecimal("109"));
+        jdbc.sql("update unidade_consumidora set classificacao_tarifaria = 'B4' where id = :id")
+                .param("id", b4.ucId())
+                .update();
+        jdbc.sql("update associado set desconto_percentual = 20 where id = :id")
+                .param("id", b4.associadoId())
+                .update();
+        JsonNode emitidaB4 = emitir(b4);
+        // 109 × 0,7204 × 0,8 = 62,81888 → 62,82
+        assertThat(emitidaB4.at("/resumo/valor").decimalValue()).isEqualByComparingTo("62.82");
+        assertThat(emitidaB4.get("classificacaoTarifaria").asString()).isEqualTo("B4");
+
+        // Nova versão da configuração: a próxima emissão usa a tarifa nova; a anterior não muda.
+        ConfiguracaoSimulador nova = comTarifaB1(1.0);
+        try {
+            ConfiguracoesSimulador.Versao gravada = simuladorEdicao.alterar(
+                    autorQualquer(), ultimaVersao(), LocalDate.of(2026, 4, 8), nova, "Reajuste (teste).");
+            Cenario depois = cenario("ASSOCIACAO", true, TARIFA, new BigDecimal("109"));
+            jdbc.sql("update associado set desconto_percentual = 20 where id = :id")
+                    .param("id", depois.associadoId())
+                    .update();
+            JsonNode reajustada = emitir(depois);
+            assertThat(reajustada.at("/resumo/valor").decimalValue()).isEqualByComparingTo("87.20");
+            assertThat(reajustada.get("configuracaoSimuladorVersao").asInt()).isEqualTo(gravada.numero());
+            assertThat(detalhe(emitida).at("/resumo/valor").decimalValue()).isEqualByComparingTo("86.03");
+            assertThat(detalhe(emitida).get("configuracaoSimuladorVersao").asInt())
+                    .isEqualTo(versaoUsada);
+        } finally {
+            garantirTarifasDaPlanilha();
+        }
+    }
+
+    /**
+     * Vigência: a cobrança usa a versão vigente no último dia do mês da competência e grava qual usou; o simulador
+     * (GET /configuracoes/simulador) usa a vigente hoje. Duas versões com datas de início diferentes.
+     */
+    @Test
+    void usaAVersaoVigenteNaCompetenciaENaoAMaisRecente() {
+        YearMonth antes = YearMonth.now().plusMonths(40);
+        YearMonth depois = antes.plusMonths(6);
+        LocalDate inicioA = antes.minusMonths(1).atDay(1);
+        LocalDate inicioB = antes.plusMonths(3).atDay(15);
+        try {
+            ConfiguracoesSimulador.Versao a = simuladorEdicao.alterar(
+                    autorQualquer(), ultimaVersao(), inicioA, comTarifaB1(0.9), "Tarifa A (teste).");
+            ConfiguracoesSimulador.Versao b = simuladorEdicao.alterar(
+                    autorQualquer(), ultimaVersao(), inicioB, comTarifaB1(1.2), "Tarifa B (teste).");
+
+            // Competência antes do início de B: usa A, mesmo B sendo a mais recente. 100 × 0,9 × 0,8 = 72,00.
+            JsonNode naA = emitir(cenarioCom(antes, new BigDecimal("100"), 20));
+            assertThat(naA.at("/resumo/valor").decimalValue()).isEqualByComparingTo("72.00");
+            assertThat(naA.get("configuracaoSimuladorVersao").asInt()).isEqualTo(a.numero());
+            // Competência depois do início de B: 100 × 1,2 × 0,8 = 96,00.
+            JsonNode naB = emitir(cenarioCom(depois, new BigDecimal("100"), 20));
+            assertThat(naB.at("/resumo/valor").decimalValue()).isEqualByComparingTo("96.00");
+            assertThat(naB.get("configuracaoSimuladorVersao").asInt()).isEqualTo(b.numero());
+            // O mês em que B começa (dia 15) já usa B: vale a vigente no último dia da competência.
+            assertThat(simulador
+                            .vigenteNaCompetencia(YearMonth.from(inicioB))
+                            .orElseThrow()
+                            .numero())
+                    .isEqualTo(b.numero());
+
+            // O simulador usa a vigente hoje: nenhuma das duas, que começam no futuro.
+            assertThat(corpo(admin.get("/api/v1/configuracoes/simulador"))
+                            .at("/configuracao/tarifas/baixaTensao/semImposto")
+                            .asDouble())
+                    .isEqualTo(0.9866);
+            // Antes do início da primeira versão não há configuração: a emissão fica impedida.
+            assertThat(simulador.vigenteEm(LocalDate.of(2026, 4, 7))).isEmpty();
+        } finally {
+            garantirTarifasDaPlanilha();
+        }
+    }
+
+    /**
+     * Três cobranças do GDASH que seguem a regra (só os números, sem dados do cliente): kWh compensado, desconto e o
+     * total cobrado no GDASH. O valor Em Conta fica a até R$ 0,05 do total do GDASH.
+     */
+    @Test
+    void bateComCobrancasDoGdashEmAteCincoCentavos() {
+        record Caso(String kwh, int desconto, String esperado, String gdash) {}
+        List<Caso> casos = List.of(
+                new Caso("194", 20, "153.12", "153.12"),
+                new Caso("460", 25, "340.38", "340.37"),
+                new Caso("135", 23, "102.56", "102.55"));
+        for (Caso caso : casos) {
+            Cenario c = cenario("ASSOCIACAO", true, TARIFA, new BigDecimal(caso.kwh()));
+            jdbc.sql("update associado set desconto_percentual = :d where id = :id")
+                    .param("d", caso.desconto())
+                    .param("id", c.associadoId())
+                    .update();
+            BigDecimal valor = emitir(c).at("/resumo/valor").decimalValue();
+            assertThat(valor).isEqualByComparingTo(caso.esperado());
+            assertThat(valor.subtract(new BigDecimal(caso.gdash())).abs()).isLessThanOrEqualTo(new BigDecimal("0.05"));
+        }
+    }
+
+    /** Cobranças emitidas antes da fonte única: só o relatório da diferença, nada muda. */
+    @Test
+    void relatorioDaDiferencaDeTarifaNaoAlteraAsCobrancasAntigas() throws Exception {
+        JsonNode antiga = emitir(cenario("ASSOCIACAO", true, TARIFA));
+        // Simula a cobrança emitida antes: tarifa da fatura (229 × 1,30983 × 0,85 = 254,98).
+        jdbc.sql("update cobranca set tarifa_origem = 'FATURA', tarifa_kwh = 1.30983, valor = 254.98,"
+                        + " classificacao_tarifaria = null, configuracao_simulador_versao = null,"
+                        + " tarifa_fatura_kwh = null where id = :id")
+                .param("id", id(antiga))
+                .update();
+        String csv = admin.get(BASE + "/diferencas-tarifa/exportacao").getContentAsString(StandardCharsets.UTF_8);
+        String codigo = antiga.at("/resumo/codigo").asString();
+        String linha = csv.lines().filter(l -> l.startsWith(codigo)).findFirst().orElseThrow();
+        // 229 × 0,9866 × 0,85 = 192,04; diferença −62,94.
+        assertThat(linha).contains(";FATURA;B1;0,9866;").endsWith(";254,98;192,04;-62,94");
+        assertThat(detalhe(antiga).at("/resumo/valor").decimalValue()).isEqualByComparingTo("254.98");
+        assertThat(comPermissoes(Permissao.FUNIL_CONSULTAR)
+                        .get(BASE + "/diferencas-tarifa/exportacao")
+                        .getStatus())
+                .isEqualTo(403);
+    }
+
     // ------------------------------------------------------------------ apoio
+
+    private long autorQualquer() {
+        return jdbc.sql("select min(id) from usuario").query(Long.class).single();
+    }
 
     private record Cenario(long associadoId, long ucId, YearMonth competencia) {}
 
+    /** A configuração da planilha com outra tarifa de baixa tensão (B1). */
+    private static ConfiguracaoSimulador comTarifaB1(double tarifa) {
+        ConfiguracaoSimulador p = ConfiguracaoSimulador.padrao();
+        return new ConfiguracaoSimulador(
+                p.vigenciaTarifas(),
+                p.impostos(),
+                new ConfiguracaoSimulador.Tarifas(
+                        new ConfiguracaoSimulador.Tarifa(
+                                tarifa, p.tarifas().baixaTensao().pisCofins()),
+                        p.tarifas().baixaTensaoB4(),
+                        p.tarifas().foraPonta(),
+                        p.tarifas().ponta(),
+                        p.tarifas().demanda()),
+                p.bandeiras(),
+                p.cosipResidencial(),
+                p.cosipDemais(),
+                p.consumoMinimo(),
+                p.usina(),
+                p.projecao(),
+                p.descontoPadrao(),
+                p.validadePropostaDias(),
+                p.institucional(),
+                p.observacoesProposta());
+    }
+
+    /** Cenário B1 com competência, kWh e desconto escolhidos. */
+    private Cenario cenarioCom(YearMonth competencia, BigDecimal kwh, int desconto) {
+        Cenario c = cenario("ASSOCIACAO", true, TARIFA, kwh, competencia);
+        jdbc.sql("update associado set desconto_percentual = :d where id = :id")
+                .param("d", desconto)
+                .param("id", c.associadoId())
+                .update();
+        return c;
+    }
+
     /** Associado PJ com UC e fatura conferida (229 kWh compensados) numa competência futura própria. */
     private Cenario cenario(String modelo, boolean enderecoCompleto, BigDecimal tarifa) {
+        return cenario(modelo, enderecoCompleto, tarifa, KWH);
+    }
+
+    private Cenario cenario(String modelo, boolean enderecoCompleto, BigDecimal tarifa, BigDecimal kwh) {
+        return cenario(
+                modelo, enderecoCompleto, tarifa, kwh, YearMonth.now().plusMonths(1 + MES.getAndIncrement() % 12));
+    }
+
+    private Cenario cenario(
+            String modelo, boolean enderecoCompleto, BigDecimal tarifa, BigDecimal kwh, YearMonth competencia) {
         long[] au = associadoComUc(admin);
         jdbc.sql("update associado set endereco_cep = '79000000', endereco_logradouro = 'Rua A',"
                         + " endereco_numero = :n, endereco_bairro = 'Centro', endereco_cidade = 'Campo Grande',"
@@ -552,12 +795,11 @@ class CobrancasIntegrationTests extends ApiIntegracao {
                     "/api/v1/associados/" + au[0] + "/modelo-comercial", Map.of("versao", versao, "modelo", modelo));
             assertThat(r.getStatus()).isEqualTo(200);
         }
-        YearMonth competencia = YearMonth.now().plusMonths(1 + MES.getAndIncrement() % 12);
         Map<String, Object> fatura = new HashMap<>();
         fatura.put("ucId", au[1]);
         fatura.put("competencia", competencia.toString());
         fatura.put("valorConta", 191.93);
-        fatura.put("energiaCompensadaKwh", KWH);
+        fatura.put("energiaCompensadaKwh", kwh);
         if (tarifa != null) {
             fatura.put("tarifaKwh", tarifa);
         }

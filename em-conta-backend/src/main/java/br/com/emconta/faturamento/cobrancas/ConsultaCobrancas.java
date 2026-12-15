@@ -160,17 +160,27 @@ public class ConsultaCobrancas {
         }
     }
 
-    /** UC com fatura vigente na competência (candidata ao lote). */
-    public record UcComFatura(long ucId, String ucNumero, long associadoId, String associadoNome, long faturaId) {}
+    /** UC com fatura vigente na competência (candidata ao lote); classificação vazia impede a emissão. */
+    public record UcComFatura(
+            long ucId,
+            String ucNumero,
+            long associadoId,
+            String associadoNome,
+            long faturaId,
+            String classificacaoTarifaria) {}
 
+    /** {@code semClassificacao}: só as UCs sem classificação tarifária. */
     @Transactional(readOnly = true)
-    public List<UcComFatura> ucsComFatura(YearMonth competencia) {
-        return jdbc.sql("select u.id, u.numero, a.id, a.nome, f.id from fatura_concessionaria f"
+    public List<UcComFatura> ucsComFatura(YearMonth competencia, boolean semClassificacao) {
+        return jdbc.sql("select u.id, u.numero, a.id, a.nome, f.id, u.classificacao_tarifaria"
+                        + " from fatura_concessionaria f"
                         + " join unidade_consumidora u on u.id = f.uc_id join associado a on a.id = f.associado_id"
-                        + " where f.vigente and f.competencia = :c order by a.nome, u.numero limit 1000")
+                        + " where f.vigente and f.competencia = :c"
+                        + (semClassificacao ? " and u.classificacao_tarifaria is null" : "")
+                        + " order by a.nome, u.numero limit 1000")
                 .param("c", competencia.toString())
-                .query((rs, n) ->
-                        new UcComFatura(rs.getLong(1), rs.getString(2), rs.getLong(3), rs.getString(4), rs.getLong(5)))
+                .query((rs, n) -> new UcComFatura(
+                        rs.getLong(1), rs.getString(2), rs.getLong(3), rs.getString(4), rs.getLong(5), rs.getString(6)))
                 .list();
     }
 
@@ -253,5 +263,95 @@ public class ConsultaCobrancas {
         }
         String t = texto.matches("^[=+\\-@].*") ? "'" + texto : texto;
         return "\"" + t.replace("\"", "\"\"") + "\"";
+    }
+
+    /**
+     * Origem da tarifa de uma cobrança emitida pela configuração do simulador: classificação, versão e a tarifa da
+     * fatura (referência). Vazios nas cobranças anteriores (tarifa da fatura ou informada).
+     */
+    public record BaseTarifa(String classificacao, Integer versaoConfiguracao, BigDecimal tarifaFaturaKwh) {}
+
+    /**
+     * Relatório da diferença de tarifa (decisão de 15/12/2026: só o relatório, nada é cancelado nem reemitido): as
+     * cobranças emitidas antes da fonte única (tarifa da fatura ou informada), fora as canceladas, recalculadas com a
+     * tarifa sem tributos da configuração vigente na competência de cada uma, para a classificação atual da UC. UC sem
+     * classificação ou competência sem configuração vigente fica sem recálculo. CSV com ";" e decimal com vírgula.
+     */
+    @Transactional(readOnly = true)
+    public String csvDiferencaTarifa(
+            java.util.function.Function<
+                            java.time.YearMonth,
+                            java.util.Optional<br.com.emconta.configuracoes.ConfiguracoesSimulador.Versao>>
+                    vigenteNaCompetencia) {
+        StringBuilder csv = new StringBuilder("codigo;associado;uc;competencia;situacao;kwh;tarifa_usada;origem;"
+                + "classificacao_uc;tarifa_simulador;versao_simulador;desconto_percentual;valor_emitido;"
+                + "valor_pela_tarifa_do_simulador;diferenca\n");
+        jdbc.sql("select c.codigo, a.nome, u.numero, c.competencia, c.situacao, c.energia_kwh, c.tarifa_kwh,"
+                        + " c.tarifa_origem, u.classificacao_tarifaria, c.desconto_percentual, c.valor"
+                        + " from cobranca c join associado a on a.id = c.associado_id"
+                        + " join unidade_consumidora u on u.id = c.uc_id"
+                        + " where c.tarifa_origem in ('FATURA', 'INFORMADA') and c.situacao <> 'CANCELADA'"
+                        + " order by c.competencia, c.id limit 5000")
+                .query(rs -> {
+                    String classificacao = rs.getString(9);
+                    var vigente = vigenteNaCompetencia
+                            .apply(java.time.YearMonth.parse(rs.getString(4)))
+                            .orElse(null);
+                    BigDecimal tarifa = classificacao == null || vigente == null
+                            ? null
+                            : BigDecimal.valueOf(vigente.configuracao()
+                                    .tarifaBaixaTensao(
+                                            br.com.emconta.configuracoes.ClassificacaoTarifaria.valueOf(classificacao))
+                                    .semImposto());
+                    BigDecimal energia = rs.getBigDecimal(6);
+                    BigDecimal desconto = rs.getBigDecimal(10);
+                    BigDecimal valor = rs.getBigDecimal(11);
+                    BigDecimal recalculado = tarifa == null
+                            ? null
+                            : energia.multiply(tarifa)
+                                    .multiply(BigDecimal.valueOf(100).subtract(desconto))
+                                    .divide(BigDecimal.valueOf(100), 2, java.math.RoundingMode.HALF_UP);
+                    csv.append(rs.getString(1))
+                            .append(';')
+                            .append(celula(rs.getString(2)))
+                            .append(';')
+                            .append(celula(rs.getString(3)))
+                            .append(';')
+                            .append(rs.getString(4))
+                            .append(';')
+                            .append(rs.getString(5))
+                            .append(';')
+                            .append(decimal(energia))
+                            .append(';')
+                            .append(decimal(rs.getBigDecimal(7)))
+                            .append(';')
+                            .append(rs.getString(8))
+                            .append(';')
+                            .append(classificacao == null ? "sem classificação" : classificacao)
+                            .append(';')
+                            .append(decimal(tarifa))
+                            .append(';')
+                            .append(tarifa == null ? "" : String.valueOf(vigente.numero()))
+                            .append(';')
+                            .append(decimal(desconto))
+                            .append(';')
+                            .append(decimal(valor))
+                            .append(';')
+                            .append(decimal(recalculado))
+                            .append(';')
+                            .append(decimal(recalculado == null ? null : recalculado.subtract(valor)))
+                            .append('\n');
+                });
+        return csv.toString();
+    }
+
+    public BaseTarifa baseTarifa(long id) {
+        return jdbc.sql("select classificacao_tarifaria, configuracao_simulador_versao, tarifa_fatura_kwh from cobranca"
+                        + " where id = :id")
+                .param("id", id)
+                .query((rs, n) ->
+                        new BaseTarifa(rs.getString(1), (Integer) rs.getObject(2, Integer.class), rs.getBigDecimal(3)))
+                .optional()
+                .orElse(new BaseTarifa(null, null, null));
     }
 }

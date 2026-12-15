@@ -274,6 +274,9 @@ envia autoridades: o `Ator` de cada operação é montado das permissões calcul
 | `cobrancas:cancelar` | `POST /api/v1/cobrancas/{id}/cancelamento` e `/{id}/vencimento` |
 | `cobrancas:disponibilizar` | `POST /api/v1/cobrancas/{id}/disponibilizacao` |
 | `cobrancas:consultar` | também `GET /api/v1/cobrancas-gdash`, `/exportacao` e `/{id}` (cobranças históricas do GDASH, somente leitura) |
+| `cobrancas:consultar` | também `GET /api/v1/cobrancas/diferencas-tarifa/exportacao` (CSV das cobranças emitidas com tarifa diferente da do simulador) |
+| `simulador:usar` | `GET /api/v1/configuracoes/simulador` (configuração vigente) |
+| `simulador:configurar` | `GET`/`PUT /api/v1/configuracoes/simulador`, `GET …/versoes` e `…/versoes/{versao}` |
 | `cobrancas-gdash:baixar` | `POST /api/v1/cobrancas-gdash/{id}/baixa-manual` (exige `versao`; Financeiro e Administrador) — ver [importacao-gdash.md](importacao-gdash.md) |
 | `inadimplencia:consultar` | `GET /api/v1/inadimplencia/**` (quadro e casos) — ver [inadimplencia.md](inadimplencia.md) |
 | `inadimplencia:tratar` | `POST /api/v1/inadimplencia/**` (sincronizar, mover, contato, ação, parcela paga, responsável) |
@@ -371,6 +374,8 @@ já era do financeiro, menos as comissões (decisão da gerência).
 | `atendimento:reprocessar`, `atendimento:consultar-indicadores`, `atendimento:gerenciar-respostas` | ✓ | — | — | — |
 | `setores:*`, `etiquetas:*`, `triagem:configurar` | ✓ | — | — | — |
 | `configuracoes:consultar`, `configuracoes:editar` | ✓ | — | — | — |
+| `simulador:usar` | ✓ | — | ✓ | — |
+| `simulador:configurar` | ✓ | — | — | — |
 | `auditoria:consultar`, `auditoria:consultar-financeiro` | ✓ | — | — | — |
 | `documentos:consultar`, `documentos:editar`, `documentos:disponibilizar` | ✓ | — | — | — |
 

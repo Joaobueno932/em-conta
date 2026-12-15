@@ -288,18 +288,26 @@ class AssociadosController {
                         corpo.concessionaria(),
                         corpo.numero(),
                         corpo.denominacao(),
-                        corpo.endereco())));
+                        corpo.endereco(),
+                        corpo.classificacaoTarifaria())));
     }
 
     @PutMapping(path = "/{id}/ucs/{ucId}", consumes = MediaType.APPLICATION_JSON_VALUE)
     @Operation(
             operationId = "editarUc",
-            summary = "Edita denominação e endereço; concessionária, número e titular não mudam (ucs:editar)")
+            summary = "Edita denominação, endereço e classificação tarifária; concessionária, número e titular não"
+                    + " mudam (ucs:editar)")
     @ApiResponse(responseCode = "200", description = "Dados atualizados, com a nova versão")
     @ApiResponse(responseCode = "409", description = "CONFLITO_CONCORRENTE: versão desatualizada")
     UcResponse editarUc(@PathVariable long id, @PathVariable long ucId, @Valid @RequestBody EdicaoUcRequest corpo) {
         return UcResponse.de(cadastro.alterarUc(
-                autoria.usuarioAtual(), id, ucId, corpo.versao(), corpo.denominacao(), corpo.endereco()));
+                autoria.usuarioAtual(),
+                id,
+                ucId,
+                corpo.versao(),
+                corpo.denominacao(),
+                corpo.endereco(),
+                corpo.classificacaoTarifaria()));
     }
 
     @GetMapping("/{id}/historico")

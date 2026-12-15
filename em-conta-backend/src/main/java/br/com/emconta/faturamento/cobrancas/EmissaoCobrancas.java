@@ -7,6 +7,8 @@ import br.com.emconta.associados.PendenciasAssociados;
 import br.com.emconta.associados.SituacaoAssociado;
 import br.com.emconta.associados.UnidadesConsumidoras;
 import br.com.emconta.associados.UnidadesConsumidoras.ResumoUc;
+import br.com.emconta.configuracoes.ClassificacaoTarifaria;
+import br.com.emconta.configuracoes.ConfiguracoesSimulador;
 import br.com.emconta.configuracoes.ParametroSistema;
 import br.com.emconta.configuracoes.ParametrosSistema;
 import br.com.emconta.faturamento.FaturaSubstituida;
@@ -47,9 +49,11 @@ import org.springframework.transaction.support.TransactionTemplate;
  * <ul>
  *   <li>A cobrança nasce de uma fatura vigente e conferida da UC e competência; uma ativa por associado, UC e
  *       competência.
- *   <li>Cálculo (DP-11) só no modelo Associação: kWh compensado × tarifa × (1 − desconto). Os demais modelos
- *       ficam bloqueados ("regra de cálculo não definida para o modelo comercial"). A tarifa vem da fatura ou,
- *       sem ela, é informada na geração; a usada fica gravada.
+ *   <li>Cálculo (DP-11) só no modelo Associação: kWh compensado × tarifa sem tributos × (1 − desconto). Os demais
+ *       modelos ficam bloqueados ("regra de cálculo não definida para o modelo comercial"). A tarifa é a da
+ *       configuração vigente do simulador, escolhida pela classificação tarifária da UC (B4 tem a sua; as demais
+ *       usam a de baixa tensão); UC sem classificação não emite. A tarifa lida da fatura fica só como referência. A
+ *       tarifa, a classificação e a versão da configuração usadas ficam gravadas.
  *   <li>DP-12: sem endereço completo do pagador, a emissão é bloqueada e abre pendência no associado.
  *   <li>O título leva o código da cobrança no {@code historico}. Sem resposta na criação, a cobrança fica
  *       PROCESSANDO com "emissão incerta"; antes de qualquer nova tentativa, o título é procurado pelo código e
@@ -73,6 +77,7 @@ public class EmissaoCobrancas {
     private final TransactionTemplate transacao;
     private final Clock clock;
     private final CicloAssociados ciclo;
+    private final ConfiguracoesSimulador simulador;
 
     EmissaoCobrancas(
             JdbcClient jdbc,
@@ -85,8 +90,10 @@ public class EmissaoCobrancas {
             ParametrosSistema parametros,
             TransactionTemplate transacao,
             Clock clock,
-            CicloAssociados ciclo) {
+            CicloAssociados ciclo,
+            ConfiguracoesSimulador simulador) {
         this.ciclo = ciclo;
+        this.simulador = simulador;
         this.jdbc = jdbc;
         this.registro = registro;
         this.conciliacao = conciliacao;
@@ -102,8 +109,9 @@ public class EmissaoCobrancas {
     // ------------------------------------------------------------------ conferência (GC e lote)
 
     /**
-     * Base de cálculo e aptidão de uma UC na competência. {@code tarifaInformada} só vale quando a fatura não traz
-     * tarifa; sem ela, sugere a última tarifa usada na UC. {@code vencimentoInformado} substitui o sugerido.
+     * Base de cálculo e aptidão de uma UC na competência. A tarifa é a sem tributos da configuração vigente do
+     * simulador para a classificação da UC; {@code tarifaFaturaKwh} é a lida da fatura, só como referência.
+     * {@code vencimentoInformado} substitui o sugerido.
      */
     public record Conferencia(
             long ucId,
@@ -117,7 +125,9 @@ public class EmissaoCobrancas {
             BigDecimal energiaKwh,
             BigDecimal tarifaKwh,
             OrigemTarifa tarifaOrigem,
-            BigDecimal tarifaSugerida,
+            ClassificacaoTarifaria classificacaoTarifaria,
+            Integer configuracaoSimuladorVersao,
+            BigDecimal tarifaFaturaKwh,
             BigDecimal descontoPercentual,
             BigDecimal valor,
             LocalDate vencimento,
@@ -126,8 +136,7 @@ public class EmissaoCobrancas {
 
     private record Fatura(long id, String conferencia, BigDecimal energia, BigDecimal tarifa) {}
 
-    public Conferencia conferir(
-            long ucId, YearMonth competencia, BigDecimal tarifaInformada, LocalDate vencimentoInformado) {
+    public Conferencia conferir(long ucId, YearMonth competencia, LocalDate vencimentoInformado) {
         ResumoUc uc = ucs.obter(ucId)
                 .orElseThrow(
                         () -> FalhaFaturas.naoEncontrado("UC_NAO_ENCONTRADA", "Unidade consumidora não encontrada."));
@@ -157,20 +166,31 @@ public class EmissaoCobrancas {
             impeditivos.add("Regra de cálculo não definida para o modelo comercial "
                     + modelo.get().rotulo());
         }
-        BigDecimal sugerida = ultimaTarifa(ucId).orElse(null);
-        BigDecimal tarifa = fatura == null ? null : fatura.tarifa();
-        OrigemTarifa origem = tarifa == null ? null : OrigemTarifa.FATURA;
-        if (tarifa == null && tarifaInformada != null) {
-            if (tarifaInformada.signum() <= 0
-                    || tarifaInformada.stripTrailingZeros().scale() > 6) {
-                impeditivos.add("Tarifa inválida: use um valor positivo com até 6 casas decimais");
+        // Fonte única: a tarifa sem tributos da configuração do simulador vigente na competência, pela classificação
+        // da UC. A versão usada fica gravada na cobrança.
+        ClassificacaoTarifaria classificacao = uc.classificacaoTarifaria();
+        BigDecimal tarifa = null;
+        OrigemTarifa origem = null;
+        Integer versaoConfiguracao = null;
+        Optional<ConfiguracoesSimulador.Versao> naCompetencia = simulador.vigenteNaCompetencia(competencia);
+        if (classificacao == null) {
+            impeditivos.add("UC sem classificação tarifária (informe B1, B2, B3, B4 ou MT na UC)");
+        } else if (naCompetencia.isEmpty()) {
+            impeditivos.add("Nenhuma configuração do simulador vigente na competência " + competencia
+                    + " (cadastre uma versão com início até o fim do mês)");
+        } else {
+            ConfiguracoesSimulador.Versao vigente = naCompetencia.get();
+            double semTributos =
+                    vigente.configuracao().tarifaBaixaTensao(classificacao).semImposto();
+            tarifa = BigDecimal.valueOf(semTributos);
+            if (tarifa.signum() <= 0 || tarifa.stripTrailingZeros().scale() > 6) {
+                impeditivos.add("Tarifa sem tributos da configuração do simulador inválida para a classificação "
+                        + classificacao.name() + " (use um valor positivo com até 6 casas decimais)");
+                tarifa = null;
             } else {
-                tarifa = tarifaInformada;
-                origem = OrigemTarifa.INFORMADA;
-                alertas.add("Tarifa informada na geração (a fatura não traz a tarifa)");
+                origem = OrigemTarifa.SIMULADOR;
+                versaoConfiguracao = vigente.numero();
             }
-        } else if (tarifa == null) {
-            impeditivos.add("Tarifa não informada: a fatura não traz a tarifa");
         }
         if (ciclo.situacao(uc.associadoId()).orElse(null) == SituacaoAssociado.BENEMERITO) {
             impeditivos.add("Associado benemérito não recebe cobrança");
@@ -234,7 +254,9 @@ public class EmissaoCobrancas {
                 energia,
                 tarifa,
                 origem,
-                sugerida,
+                classificacao,
+                versaoConfiguracao,
+                fatura == null ? null : fatura.tarifa(),
                 desconto,
                 valor,
                 vencimento,
@@ -252,20 +274,13 @@ public class EmissaoCobrancas {
                 > 0;
     }
 
-    private Optional<BigDecimal> ultimaTarifa(long ucId) {
-        return jdbc.sql("select tarifa_kwh from cobranca where uc_id = :uc order by competencia desc, id desc limit 1")
-                .param("uc", ucId)
-                .query(BigDecimal.class)
-                .optional();
-    }
-
     // ------------------------------------------------------------------ emissão
 
     /** Gera a cobrança (se apta) e a envia à Solução 360. Devolve o id. */
-    public long emitir(long ator, long ucId, YearMonth competencia, BigDecimal tarifaInformada, LocalDate vencimento) {
+    public long emitir(long ator, long ucId, YearMonth competencia, LocalDate vencimento) {
         long id;
         try {
-            id = transacao.execute(status -> gerar(ator, ucId, competencia, tarifaInformada, vencimento));
+            id = transacao.execute(status -> gerar(ator, ucId, competencia, vencimento));
         } catch (FalhaFaturas f) {
             // A pendência DP-12 fica mesmo com a emissão recusada (transação própria, depois do rollback).
             if ("COBRANCA_IMPEDIDA".equals(f.codigo())
@@ -281,9 +296,9 @@ public class EmissaoCobrancas {
         return id;
     }
 
-    private long gerar(long ator, long ucId, YearMonth competencia, BigDecimal tarifaInformada, LocalDate vencimento) {
+    private long gerar(long ator, long ucId, YearMonth competencia, LocalDate vencimento) {
         ucs.travar(ucId);
-        Conferencia c = conferir(ucId, competencia, tarifaInformada, vencimento);
+        Conferencia c = conferir(ucId, competencia, vencimento);
         if (c.aptidao() == Aptidao.EMITIDA) {
             throw FalhaFaturas.conflito(
                     "COBRANCA_JA_EMITIDA", c.motivos().getFirst() + ".", Map.of("cobrancaId", c.cobrancaExistenteId()));
@@ -299,9 +314,10 @@ public class EmissaoCobrancas {
         GeneratedKeyHolder chave = new GeneratedKeyHolder();
         try {
             jdbc.sql("insert into cobranca (associado_id, uc_id, fatura_id, competencia, situacao, modelo_comercial,"
-                            + " energia_kwh, tarifa_kwh, tarifa_origem, desconto_percentual, valor, vencimento,"
+                            + " energia_kwh, tarifa_kwh, tarifa_origem, classificacao_tarifaria,"
+                            + " configuracao_simulador_versao, tarifa_fatura_kwh, desconto_percentual, valor, vencimento,"
                             + " criada_em, criada_por, atualizada_em) values (:a, :uc, :f, :c, 'PROCESSANDO', :m, :e, :t,"
-                            + " :to, :d, :v, :venc, :agora, :ator, :agora)")
+                            + " :to, :cl, :cv, :tf, :d, :v, :venc, :agora, :ator, :agora)")
                     .param("a", c.associadoId())
                     .param("uc", ucId)
                     .param("f", c.faturaId())
@@ -310,6 +326,9 @@ public class EmissaoCobrancas {
                     .param("e", c.energiaKwh())
                     .param("t", c.tarifaKwh())
                     .param("to", c.tarifaOrigem().name())
+                    .param("cl", c.classificacaoTarifaria().name())
+                    .param("cv", c.configuracaoSimuladorVersao())
+                    .param("tf", c.tarifaFaturaKwh())
                     .param("d", c.descontoPercentual())
                     .param("v", c.valor())
                     .param("venc", c.vencimento())
@@ -328,8 +347,9 @@ public class EmissaoCobrancas {
                 id,
                 TipoEvento.GERADA,
                 "Base: " + c.energiaKwh().stripTrailingZeros().toPlainString() + " kWh × R$ "
-                        + c.tarifaKwh().stripTrailingZeros().toPlainString() + " (tarifa "
-                        + (c.tarifaOrigem() == OrigemTarifa.FATURA ? "da fatura" : "informada") + ") × (1 − "
+                        + c.tarifaKwh().stripTrailingZeros().toPlainString() + " (tarifa sem tributos "
+                        + c.classificacaoTarifaria().name() + ", configuração do simulador v"
+                        + c.configuracaoSimuladorVersao() + ") × (1 − "
                         + c.descontoPercentual().stripTrailingZeros().toPlainString() + "%)",
                 ator,
                 agora);
@@ -541,26 +561,24 @@ public class EmissaoCobrancas {
 
     // ------------------------------------------------------------------ lote
 
-    public record ItemLote(long ucId, BigDecimal tarifaKwh) {}
-
     /** Resultado por UC: cobrança gerada (com a situação após o envio) ou o motivo de não gerar. */
     public record ResultadoLote(long ucId, Long cobrancaId, String codigo, Situacao situacao, String erro) {}
 
     /** Limite técnico do lote (RN-FAT-15 não dá número; decisão provisória). */
     public static final int MAXIMO_LOTE = 200;
 
-    public List<ResultadoLote> gerarLote(long ator, YearMonth competencia, List<ItemLote> itens, LocalDate vencimento) {
-        if (itens == null || itens.isEmpty() || itens.size() > MAXIMO_LOTE) {
+    public List<ResultadoLote> gerarLote(long ator, YearMonth competencia, List<Long> ucIds, LocalDate vencimento) {
+        if (ucIds == null || ucIds.isEmpty() || ucIds.size() > MAXIMO_LOTE) {
             throw FalhaFaturas.camposInvalidos(Map.of("itens", "Selecione de 1 a " + MAXIMO_LOTE + " UCs."));
         }
         List<ResultadoLote> resultado = new ArrayList<>();
-        for (ItemLote item : itens) {
+        for (long ucId : ucIds) {
             try {
-                long id = emitir(ator, item.ucId(), competencia, item.tarifaKwh(), vencimento);
+                long id = emitir(ator, ucId, competencia, vencimento);
                 Cobranca c = registro.exigir(id);
-                resultado.add(new ResultadoLote(item.ucId(), id, c.codigo(), c.situacao(), c.falhaMotivo()));
+                resultado.add(new ResultadoLote(ucId, id, c.codigo(), c.situacao(), c.falhaMotivo()));
             } catch (FalhaFaturas f) {
-                resultado.add(new ResultadoLote(item.ucId(), null, null, null, f.getMessage()));
+                resultado.add(new ResultadoLote(ucId, null, null, null, f.getMessage()));
             }
         }
         return resultado;

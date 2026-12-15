@@ -219,3 +219,17 @@ demais modelos (ou sem modelo), uma usina por vez. Decisões de implementação:
 
 | Quem recebe sem responsável | Todos os usuários ativos com `inadimplencia:tratar`. | `AvisosDeInadimplencia` |
 | Frequência | A conferência roda com a sincronização (30 min e o botão "Conferir agora"); cada evento avisa uma vez (`inad_aviso`). | `SincronizacaoInadimplencia` |
+
+## 15/12/2026 — Configuração do simulador e tarifa da cobrança (frente 4)
+
+| Tema | Decisão | Onde |
+|---|---|---|
+| Tarifa da cobrança | **Decisão do João (15/12/2026):** a cobrança usa a tarifa sem tributos da configuração do simulador, pela classificação da UC, e não a tarifa com tributos da fatura. A tarifa da fatura fica só como referência na cobrança. | `EmissaoCobrancas.conferir` |
+| Vigência | **Decisão do João (15/12/2026):** cada versão tem "vigente a partir de"; a cobrança usa a vigente na competência e grava qual usou; o simulador, a vigente hoje. Provisório (implementação): "vigente na competência" = valendo no último dia do mês, então um reajuste no meio do mês vale para a competência inteira; empate de data, a de número maior; a versão 1 começa em 08/04/2026 (data das tarifas da planilha), e competência anterior fica impedida. | `ConfiguracoesSimulador.vigenteNaCompetencia` |
+| MT | Média tensão usa a tarifa de baixa tensão (`tarifas.baixaTensao`), como B1, B2 e B3; só B4 tem tarifa própria. É a regra do simulador para a parcela compensável; não há outra definida para a cobrança. | `ConfiguracaoSimulador.tarifaBaixaTensao` |
+| UC sem classificação | **Decisão do João:** impeditivo para emitir. Preenchimento pela tela da UC, pelo comando em lote `classificacao-uc` ou pela fatura lida (só a vazia; divergência abre pendência). | `EmissaoCobrancas`, `ClassificacaoUcCadastro` |
+| Cobranças já emitidas | **Decisão do João:** não são recalculadas; só o relatório de diferença (CSV). | `ConsultaCobrancas.csvDiferencaTarifa` |
+| Configuração inicial | **Decisão do João:** começa do zero, com os valores da planilha (versão 1), sem migrar usuários nem propostas do simulador original. | `V53` |
+| GDASH | A exportação de clientes do GDASH não tem coluna de classificação (só a lista de opções). A importação lê a coluna se vier ("Classificação", "Classificação tarifária", "Classificação da UC" ou "Classe tarifária"), preenche só a vazia e avisa a divergência sem sobrescrever. | `ImportadorGdash`, `ImportacaoGdashCadastro` |
+| Fatura | A conferência da classificação pela fatura lida (`ClassificacoesUc.conferirPelaFatura`) está pronta, mas só é chamada quando o leitor extrair a classificação (frente 3). | `ClassificacoesUc` |
+| Comparação com o GDASH | Nas cobranças GDASH de 07 a 12/2026, cerca de 85% a 90% por mês batem em até R$ 0,05 com a tarifa sem tributos B1 (0,9866). As demais têm tarifa implícita diferente (≈1,3098, a com tributos; ≈1,2455; ≈0,7856), o que indica cobranças antigas com outra tarifa ou outra classificação: a 0,8781 domina de 10/2025 a 04/2026, provavelmente a tarifa anterior ao reajuste de 08/04/2026. O relatório detalhado ficou fora do repositório para o time conferir. | — |

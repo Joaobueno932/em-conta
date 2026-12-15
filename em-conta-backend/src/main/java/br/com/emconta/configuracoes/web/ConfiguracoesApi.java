@@ -106,8 +106,9 @@ final class ConfiguracoesApi {
 
             @Schema(
                     requiredMode = REQUIRED,
-                    description = "CONFIGURACOES: EMPRESA ou PARAMETROS; CADASTRO: a categoria do histórico (CADASTRO,"
-                            + " CONTATOS, UNIDADES_CONSUMIDORAS, DOCUMENTOS); SEGURANCA: SEGURANCA")
+                    description =
+                            "CONFIGURACOES: EMPRESA, PARAMETROS, FERIADOS ou SIMULADOR; CADASTRO: a categoria do histórico (CADASTRO,"
+                                    + " CONTATOS, UNIDADES_CONSUMIDORAS, DOCUMENTOS); SEGURANCA: SEGURANCA")
             String area,
 
             @Schema(

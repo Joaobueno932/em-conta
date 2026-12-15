@@ -25,7 +25,9 @@ public class AuditoriaConfiguracao implements FonteAuditoria {
     public enum Area {
         EMPRESA,
         PARAMETROS,
-        FERIADOS
+        FERIADOS,
+        /** Configuração do simulador de economia; a referência é a versão criada (VERSAO_n). */
+        SIMULADOR
     }
 
     public enum Acao {
@@ -134,7 +136,8 @@ public class AuditoriaConfiguracao implements FonteAuditoria {
         return f.area() == null
                 || f.area().equals("EMPRESA")
                 || f.area().equals("PARAMETROS")
-                || f.area().equals("FERIADOS");
+                || f.area().equals("FERIADOS")
+                || f.area().equals("SIMULADOR");
     }
 
     private static Filtro comum(FonteAuditoria.Filtro f) {

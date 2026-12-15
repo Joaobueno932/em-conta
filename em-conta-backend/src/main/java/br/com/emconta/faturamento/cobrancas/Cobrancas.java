@@ -64,7 +64,12 @@ public final class Cobrancas {
         /** Extraída ou conferida na fatura registrada. */
         FATURA,
         /** Informada na geração (fatura sem tarifa). */
-        INFORMADA
+        INFORMADA,
+        /**
+         * Tarifa sem tributos da configuração do simulador, pela classificação da UC (fonte única desde 15/12/2026). A
+         * tarifa lida da fatura fica só como referência.
+         */
+        SIMULADOR
     }
 
     public record Evento(TipoEvento tipo, String detalhe, Long autorId, Instant ocorridoEm) {}

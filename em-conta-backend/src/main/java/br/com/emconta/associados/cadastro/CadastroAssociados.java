@@ -2,6 +2,7 @@ package br.com.emconta.associados.cadastro;
 
 import br.com.emconta.associados.cadastro.EquipeAssociado.Equipe;
 import br.com.emconta.associados.cadastro.HistoricoCadastro.Diferencas;
+import br.com.emconta.configuracoes.ClassificacaoTarifaria;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -294,10 +295,11 @@ public class CadastroAssociados {
             Concessionaria concessionaria,
             String numero,
             String denominacao,
-            String endereco) {
+            String endereco,
+            ClassificacaoTarifaria classificacao) {
         associados.travar(associadoId).orElseThrow(CadastroAssociados::associadoNaoEncontrado);
         UnidadeConsumidora uc = UnidadeConsumidora.nova(
-                associadoId, concessionaria, numero, denominacao, endereco, autor, clock.instant());
+                associadoId, concessionaria, numero, denominacao, endereco, classificacao, autor, clock.instant());
         try {
             ucs.saveAndFlush(uc);
         } catch (DataIntegrityViolationException e) {
@@ -314,23 +316,32 @@ public class CadastroAssociados {
                         .comparar("concessionaria", null, uc.getConcessionaria().nome())
                         .comparar("numero", null, uc.getNumero())
                         .comparar("denominacao", null, uc.getDenominacao())
-                        .compararSemValores("endereco", null, uc.getEndereco()));
+                        .compararSemValores("endereco", null, uc.getEndereco())
+                        .comparar("classificacaoTarifaria", null, rotulo(uc.getClassificacaoTarifaria())));
         return uc;
     }
 
     @Transactional
     public UnidadeConsumidora alterarUc(
-            long autor, long associadoId, long ucId, long versao, String denominacao, String endereco) {
+            long autor,
+            long associadoId,
+            long ucId,
+            long versao,
+            String denominacao,
+            String endereco,
+            ClassificacaoTarifaria classificacao) {
         UnidadeConsumidora uc = ucs.findById(ucId)
                 .filter(encontrada -> encontrada.getAssociadoId() == associadoId)
                 .orElseThrow(CadastroAssociados::ucNaoEncontrada);
         conferirVersao(uc.getVersao(), versao);
         String denominacaoAntes = uc.getDenominacao();
         String enderecoAntes = uc.getEndereco();
-        uc.alterar(denominacao, endereco, autor, clock.instant());
+        ClassificacaoTarifaria classificacaoAntes = uc.getClassificacaoTarifaria();
+        uc.alterar(denominacao, endereco, classificacao, autor, clock.instant());
         Diferencas diferencas = new Diferencas()
                 .comparar("denominacao", denominacaoAntes, uc.getDenominacao())
-                .compararSemValores("endereco", enderecoAntes, uc.getEndereco());
+                .compararSemValores("endereco", enderecoAntes, uc.getEndereco())
+                .comparar("classificacaoTarifaria", rotulo(classificacaoAntes), rotulo(uc.getClassificacaoTarifaria()));
         ucs.flush();
         if (!diferencas.vazia()) {
             historico.registrar(
@@ -395,6 +406,10 @@ public class CadastroAssociados {
         return contatos.findById(contatoId)
                 .filter(contato -> contato.getAssociadoId() == associadoId && !contato.removido())
                 .orElseThrow(() -> FalhaCadastro.naoEncontrado("CONTATO_NAO_ENCONTRADO", "Contato não encontrado."));
+    }
+
+    private static String rotulo(ClassificacaoTarifaria c) {
+        return c == null ? null : c.rotulo();
     }
 
     private static String referenciaUc(UnidadeConsumidora uc) {

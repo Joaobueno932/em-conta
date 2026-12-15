@@ -3612,7 +3612,7 @@
       },
       "put" : {
         "tags" : [ "Associados" ],
-        "summary" : "Edita denominação e endereço; concessionária, número e titular não mudam",
+        "summary" : "Edita denominação, endereço e classificação tarifária; concessionária, número e titular não mudam",
         "description" : "Edita denominação e endereço da UC com controle de versão; concessionária, número e titular não mudam.\n\n**Permissão:** `ucs:editar`.",
         "operationId" : "editarUc",
         "parameters" : [ {
@@ -8980,13 +8980,6 @@
             "minLength" : 0
           }
         }, {
-          "name" : "tarifaKwh",
-          "in" : "query",
-          "required" : false,
-          "schema" : {
-            "type" : "number"
-          }
-        }, {
           "name" : "vencimento",
           "in" : "query",
           "required" : false,
@@ -9051,6 +9044,52 @@
         } ],
         "x-acesso" : "PERMISSAO",
         "x-permissao" : [ "cobrancas:emitir" ]
+      }
+    },
+    "/api/v1/cobrancas/diferencas-tarifa/exportacao" : {
+      "get" : {
+        "tags" : [ "Cobranças" ],
+        "summary" : "CSV das cobranças emitidas com a tarifa da fatura ou informada, recalculadas com a tarifa sem tributos da configuração do simulador vigente na competência; só relatório, nada muda",
+        "description" : "CSV das cobranças não canceladas emitidas com a tarifa da fatura ou informada: valor emitido, valor pela tarifa sem tributos da configuração do simulador vigente na competência (pela classificação da UC), a versão usada e a diferença. Só relatório: nenhuma cobrança muda.\n\n**Permissão:** `cobrancas:consultar`.",
+        "operationId" : "exportarDiferencasTarifa",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "text/csv" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "ACESSO_NEGADO: sem a permissão exigida",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "sessaoCookie" : [ ]
+        } ],
+        "x-acesso" : "PERMISSAO",
+        "x-permissao" : [ "cobrancas:consultar" ]
       }
     },
     "/api/v1/cobrancas/exportacao" : {
@@ -9315,6 +9354,14 @@
             "type" : "string",
             "maxLength" : 7,
             "minLength" : 0
+          }
+        }, {
+          "name" : "semClassificacao",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
           }
         } ],
         "responses" : {
@@ -10554,6 +10601,227 @@
         } ],
         "x-acesso" : "PERMISSAO",
         "x-permissao" : [ "comissoes:pagar" ]
+      }
+    },
+    "/api/v1/configuracoes/simulador" : {
+      "get" : {
+        "tags" : [ "Configurações" ],
+        "summary" : "Configuração vigente hoje",
+        "description" : "Configuração do simulador vigente hoje (tarifas, impostos, bandeiras, COSIP, consumo mínimo, usina, projeção e textos da proposta), com a versão, o autor e a justificativa. A tarifa sem tributos é a usada pela cobrança.\n\n**Permissão:** `simulador:usar` ou `simulador:configurar`.",
+        "operationId" : "obterConfiguracaoSimulador",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/VersaoConfiguracaoSimulador"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "ACESSO_NEGADO: sem a permissão exigida",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "sessaoCookie" : [ ]
+        } ],
+        "x-acesso" : "PERMISSAO",
+        "x-permissao" : [ "simulador:usar", "simulador:configurar" ]
+      },
+      "put" : {
+        "tags" : [ "Configurações" ],
+        "summary" : "Grava uma versão nova com justificativa; cada campo alterado entra na auditoria (simulador:configurar). Sem mudança, devolve a vigente",
+        "description" : "Grava uma versão nova da configuração, com a data de início da vigência, justificativa e auditoria por campo alterado. Exige a versão vigente (409 se outra pessoa alterou antes); sem mudança, devolve a vigente.\n\n**Permissão:** `simulador:configurar`.",
+        "operationId" : "alterarConfiguracaoSimulador",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AlteracaoConfiguracaoSimuladorRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "409" : {
+            "description" : "CONFLITO_CONCORRENTE",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "ACESSO_NEGADO (sem a permissão exigida) ou CSRF_INVALIDO",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "sessaoCookie" : [ ],
+          "csrf" : [ ]
+        } ],
+        "x-acesso" : "PERMISSAO",
+        "x-permissao" : [ "simulador:configurar" ]
+      }
+    },
+    "/api/v1/configuracoes/simulador/versoes" : {
+      "get" : {
+        "tags" : [ "Configurações" ],
+        "summary" : "Versões da configuração, da mais recente à mais antiga",
+        "description" : "Versões da configuração do simulador, da mais recente, com autor e justificativa.\n\n**Permissão:** `simulador:configurar`.",
+        "operationId" : "listarVersoesConfiguracaoSimulador",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ResumoVersaoConfiguracaoSimulador"
+                  }
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "ACESSO_NEGADO: sem a permissão exigida",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "sessaoCookie" : [ ]
+        } ],
+        "x-acesso" : "PERMISSAO",
+        "x-permissao" : [ "simulador:configurar" ]
+      }
+    },
+    "/api/v1/configuracoes/simulador/versoes/{versao}" : {
+      "get" : {
+        "tags" : [ "Configurações" ],
+        "summary" : "Uma versão da configuração, com o conteúdo",
+        "description" : "Uma versão da configuração do simulador, para consulta.\n\n**Permissão:** `simulador:configurar`.",
+        "operationId" : "obterVersaoConfiguracaoSimulador",
+        "parameters" : [ {
+          "name" : "versao",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "404" : {
+            "description" : "Versão inexistente",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "DADOS_INVALIDOS: corpo, parâmetro ou campo inválido (`campos` lista os campos)",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "NAO_AUTENTICADO, SESSAO_EXPIRADA ou SESSAO_ENCERRADA",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "ACESSO_NEGADO: sem a permissão exigida",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "sessaoCookie" : [ ]
+        } ],
+        "x-acesso" : "PERMISSAO",
+        "x-permissao" : [ "simulador:configurar" ]
       }
     },
     "/api/v1/contratos" : {
@@ -22760,6 +23028,272 @@
         },
         "required" : [ "blocos", "versao" ]
       },
+      "AlteracaoConfiguracaoSimuladorRequest" : {
+        "type" : "object",
+        "properties" : {
+          "versao" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Versão mais recente lida; outra pessoa gravou antes = 409"
+          },
+          "vigenteDesde" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "Início da vigência: o simulador usa a versão a partir desta data e a cobrança, nas competências cujo último dia já está nela"
+          },
+          "configuracao" : {
+            "$ref" : "#/components/schemas/ConfiguracaoSimulador"
+          },
+          "justificativa" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "configuracao", "justificativa", "versao", "vigenteDesde" ]
+      },
+      "Bandeiras" : {
+        "type" : "object",
+        "properties" : {
+          "VERDE" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "AMARELA" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "VERMELHA_P1" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "VERMELHA_P2" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        }
+      },
+      "ConfiguracaoSimulador" : {
+        "type" : "object",
+        "properties" : {
+          "vigenciaTarifas" : {
+            "type" : "string"
+          },
+          "impostos" : {
+            "$ref" : "#/components/schemas/Impostos"
+          },
+          "tarifas" : {
+            "$ref" : "#/components/schemas/Tarifas"
+          },
+          "bandeiras" : {
+            "$ref" : "#/components/schemas/Bandeiras"
+          },
+          "cosipResidencial" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FaixaCosip"
+            }
+          },
+          "cosipDemais" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FaixaCosip"
+            }
+          },
+          "consumoMinimo" : {
+            "$ref" : "#/components/schemas/ConsumoMinimo"
+          },
+          "usina" : {
+            "$ref" : "#/components/schemas/Usina"
+          },
+          "projecao" : {
+            "$ref" : "#/components/schemas/Projecao"
+          },
+          "descontoPadrao" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "validadePropostaDias" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "institucional" : {
+            "$ref" : "#/components/schemas/Institucional"
+          },
+          "observacoesProposta" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
+      "ConsumoMinimo" : {
+        "type" : "object",
+        "properties" : {
+          "MONOFASICO" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "BIFASICO" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "TRIFASICO" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "MEDIA_TENSAO" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        }
+      },
+      "FaixaCosip" : {
+        "type" : "object",
+        "properties" : {
+          "minimo" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "maximo" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "valor" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        }
+      },
+      "Impostos" : {
+        "type" : "object",
+        "properties" : {
+          "icms" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "pis" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "cofins" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "pisCofinsDemanda" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        }
+      },
+      "Institucional" : {
+        "type" : "object",
+        "properties" : {
+          "nomeEmpresa" : {
+            "type" : "string"
+          },
+          "distribuidora" : {
+            "type" : "string"
+          },
+          "whatsapp" : {
+            "type" : "string"
+          },
+          "whatsappLink" : {
+            "type" : "string"
+          },
+          "site" : {
+            "type" : "string"
+          }
+        }
+      },
+      "Projecao" : {
+        "type" : "object",
+        "properties" : {
+          "reajusteAnual" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "anos" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "Tarifa" : {
+        "type" : "object",
+        "properties" : {
+          "semImposto" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "pisCofins" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        }
+      },
+      "TarifaDemanda" : {
+        "type" : "object",
+        "properties" : {
+          "semImposto" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        }
+      },
+      "Tarifas" : {
+        "type" : "object",
+        "properties" : {
+          "baixaTensao" : {
+            "$ref" : "#/components/schemas/Tarifa"
+          },
+          "baixaTensaoB4" : {
+            "$ref" : "#/components/schemas/Tarifa"
+          },
+          "foraPonta" : {
+            "$ref" : "#/components/schemas/Tarifa"
+          },
+          "ponta" : {
+            "$ref" : "#/components/schemas/Tarifa"
+          },
+          "demanda" : {
+            "$ref" : "#/components/schemas/TarifaDemanda"
+          }
+        }
+      },
+      "VersaoConfiguracaoSimulador" : {
+        "type" : "object",
+        "description" : "Uma versão da configuração do simulador",
+        "properties" : {
+          "versao" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "vigenteDesde" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "Início da vigência"
+          },
+          "configuracao" : {
+            "$ref" : "#/components/schemas/ConfiguracaoSimulador"
+          },
+          "criadaEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "criadaPor" : {
+            "$ref" : "#/components/schemas/AutorConfiguracao",
+            "description" : "Vazio na versão inicial (sistema)"
+          },
+          "justificativa" : {
+            "type" : "string"
+          },
+          "vigente" : {
+            "type" : "boolean",
+            "description" : "Verdadeiro na versão vigente hoje (a do simulador)"
+          }
+        },
+        "required" : [ "configuracao", "criadaEm", "justificativa", "versao", "vigente", "vigenteDesde" ]
+      },
       "ConfiguracaoTriagemRequest" : {
         "type" : "object",
         "properties" : {
@@ -23620,6 +24154,11 @@
             "type" : "string",
             "maxLength" : 1000,
             "minLength" : 0
+          },
+          "classificacaoTarifaria" : {
+            "type" : "string",
+            "description" : "B1 a B4 ou MT; vazia impede a emissão da cobrança",
+            "enum" : [ "B1", "B2", "B3", "B4", "MT" ]
           }
         },
         "required" : [ "versao" ]
@@ -23675,6 +24214,11 @@
           "tipoLigacao" : {
             "type" : "string",
             "description" : "Tipo de ligação (monofásica, bifásica, trifásica...)"
+          },
+          "classificacaoTarifaria" : {
+            "type" : "string",
+            "description" : "B1 a B4 ou MT; vazia impede a emissão da cobrança",
+            "enum" : [ "B1", "B2", "B3", "B4", "MT" ]
           }
         },
         "required" : [ "associadoId", "atualizadoEm", "concessionaria", "concessionariaNome", "criadoEm", "id", "numero", "versao" ]
@@ -26300,10 +26844,6 @@
             "maxLength" : 7,
             "minLength" : 0
           },
-          "tarifaKwh" : {
-            "type" : "number",
-            "description" : "Só quando a fatura não traz a tarifa (R$/kWh, até 6 casas)"
-          },
           "vencimento" : {
             "type" : "string",
             "format" : "date",
@@ -26333,11 +26873,26 @@
             "type" : "number"
           },
           "tarifaKwh" : {
-            "type" : "number"
+            "type" : "number",
+            "description" : "Tarifa usada no cálculo (R$/kWh)"
           },
           "tarifaOrigem" : {
             "type" : "string",
-            "enum" : [ "FATURA", "INFORMADA" ]
+            "description" : "SIMULADOR: tarifa sem tributos da configuração do simulador (desde 15/12/2026); FATURA e INFORMADA: cobranças anteriores",
+            "enum" : [ "FATURA", "INFORMADA", "SIMULADOR" ]
+          },
+          "classificacaoTarifaria" : {
+            "type" : "string",
+            "description" : "Classificação tarifária da UC usada (origem SIMULADOR)"
+          },
+          "configuracaoSimuladorVersao" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Versão da configuração do simulador usada (origem SIMULADOR)"
+          },
+          "tarifaFaturaKwh" : {
+            "type" : "number",
+            "description" : "Tarifa lida da fatura, só como referência (origem SIMULADOR)"
           },
           "descontoPercentual" : {
             "type" : "number",
@@ -26565,9 +27120,6 @@
           "ucId" : {
             "type" : "integer",
             "format" : "int64"
-          },
-          "tarifaKwh" : {
-            "type" : "number"
           }
         },
         "required" : [ "ucId" ]
@@ -26677,15 +27229,25 @@
             "type" : "number"
           },
           "tarifaKwh" : {
-            "type" : "number"
+            "type" : "number",
+            "description" : "Tarifa sem tributos da configuração do simulador para a classificação da UC"
           },
           "tarifaOrigem" : {
             "type" : "string",
-            "enum" : [ "FATURA", "INFORMADA" ]
+            "enum" : [ "SIMULADOR" ]
           },
-          "tarifaSugerida" : {
+          "classificacaoTarifaria" : {
+            "type" : "string",
+            "description" : "Classificação tarifária da UC; vazia impede a emissão"
+          },
+          "configuracaoSimuladorVersao" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Versão vigente da configuração do simulador"
+          },
+          "tarifaFaturaKwh" : {
             "type" : "number",
-            "description" : "Última tarifa usada na UC, para pré-preencher"
+            "description" : "Tarifa lida da fatura, só como referência"
           },
           "descontoPercentual" : {
             "type" : "number",
@@ -27301,6 +27863,11 @@
             "type" : "string",
             "maxLength" : 1000,
             "minLength" : 0
+          },
+          "classificacaoTarifaria" : {
+            "type" : "string",
+            "description" : "B1 a B4 ou MT; vazia impede a emissão da cobrança",
+            "enum" : [ "B1", "B2", "B3", "B4", "MT" ]
           }
         },
         "required" : [ "concessionaria", "numero" ]
@@ -28279,7 +28846,7 @@
           },
           "area" : {
             "type" : "string",
-            "description" : "CONFIGURACOES: EMPRESA ou PARAMETROS; CADASTRO: a categoria do histórico (CADASTRO, CONTATOS, UNIDADES_CONSUMIDORAS, DOCUMENTOS); SEGURANCA: SEGURANCA"
+            "description" : "CONFIGURACOES: EMPRESA, PARAMETROS, FERIADOS ou SIMULADOR; CADASTRO: a categoria do histórico (CADASTRO, CONTATOS, UNIDADES_CONSUMIDORAS, DOCUMENTOS); SEGURANCA: SEGURANCA"
           },
           "acao" : {
             "type" : "string",
@@ -29697,6 +30264,34 @@
         },
         "required" : [ "contratada", "id", "numero" ]
       },
+      "ResumoVersaoConfiguracaoSimulador" : {
+        "type" : "object",
+        "description" : "Versão no histórico, sem o conteúdo",
+        "properties" : {
+          "versao" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "vigenteDesde" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "criadaEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "criadaPor" : {
+            "$ref" : "#/components/schemas/AutorConfiguracao"
+          },
+          "justificativa" : {
+            "type" : "string"
+          },
+          "vigente" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "criadaEm", "justificativa", "versao", "vigente", "vigenteDesde" ]
+      },
       "ListaComissoes" : {
         "type" : "object",
         "properties" : {
@@ -29860,6 +30455,10 @@
           "faturaId" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "classificacaoTarifaria" : {
+            "type" : "string",
+            "description" : "B1 a B4 ou MT; vazia impede a emissão"
           }
         },
         "required" : [ "associadoId", "associadoNome", "faturaId", "ucId", "ucNumero" ]

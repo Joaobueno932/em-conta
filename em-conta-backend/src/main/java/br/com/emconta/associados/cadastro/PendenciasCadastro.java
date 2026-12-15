@@ -84,7 +84,12 @@ public class PendenciasCadastro {
          * Retirar o protesto e a negativação do associado: abre quando o caso de inadimplência é regularizado (prazo de 5
          * dias úteis) ou prescreve. Resolvida por uma pessoa, com o registro da retirada.
          */
-        RETIRAR_PROTESTO_NEGATIVACAO
+        RETIRAR_PROTESTO_NEGATIVACAO,
+        /**
+         * A fatura lida traz classificação tarifária diferente da informada na UC: a UC não muda. Resolvida por uma
+         * pessoa, que confere e corrige a UC se for o caso.
+         */
+        CLASSIFICACAO_DIVERGENTE
     }
 
     /** Regras conferidas a cada mudança do cadastro; as da cobrança só abrem pela cobrança. */
@@ -450,7 +455,8 @@ public class PendenciasCadastro {
                 && p.regra() != Regra.DOCUMENTO_DUPLICADO
                 && p.regra() != Regra.REVISAO_COBRANCA
                 && p.regra() != Regra.ALTERACAO_CLIENTE
-                && p.regra() != Regra.RETIRAR_PROTESTO_NEGATIVACAO) {
+                && p.regra() != Regra.RETIRAR_PROTESTO_NEGATIVACAO
+                && p.regra() != Regra.CLASSIFICACAO_DIVERGENTE) {
             throw FalhaCadastro.conflito(
                     "PENDENCIA_AUTOMATICA",
                     null,

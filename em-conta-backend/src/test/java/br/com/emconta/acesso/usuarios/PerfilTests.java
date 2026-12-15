@@ -84,7 +84,8 @@ class PerfilTests {
                         "contratos:cancelar",
                         "funil:consultar",
                         "funil:editar",
-                        "metas:consultar"));
+                        "metas:consultar",
+                        "simulador:usar"));
     }
 
     @Test

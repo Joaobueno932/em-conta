@@ -14,9 +14,20 @@ valor = energia compensada (kWh) × tarifa (R$/kWh) × (1 − desconto/100)   (2
 ```
 
 - **Energia compensada**: da fatura.
-- **Tarifa**: preço unitário com tributos do item de consumo, extraído do DANF3E da Energisa MS e gravado na
-  fatura (`tarifa_kwh`). Sem tarifa na fatura, a geração pede a tarifa, pré-preenchida com a última usada na UC.
-  A tarifa usada e a origem (`FATURA`/`INFORMADA`) ficam na cobrança.
+- **Tarifa**: a tarifa **sem tributos** da configuração do simulador vigente na competência (a versão valendo no
+  último dia do mês; ver a vigência em configuracoes.md)
+  ([configuracoes.md](configuracoes.md#simulador)), pela classificação tarifária da UC: B4 usa
+  `tarifas.baixaTensaoB4`; B1, B2, B3 e MT usam `tarifas.baixaTensao`. A cobrança grava a tarifa, a origem
+  `SIMULADOR`, a classificação e a versão da configuração. A tarifa com tributos da fatura (`tarifa_kwh`) fica
+  só como referência (`tarifaFaturaKwh`). Não há mais tarifa informada na geração. Exemplo: 109 kWh × 0,9866 ×
+  (1 − 20%) = R$ 86,03.
+- **Classificação da UC**: B1, B2, B3, B4 ou MT (`unidade_consumidora.classificacao_tarifaria`). Sem ela, a
+  emissão fica impeditiva. Preenchimento: na tela da UC, pelo comando em lote `classificacao-uc`
+  ([importacao-gdash.md](importacao-gdash.md#classificacao-tarifaria-das-ucs)) ou pela fatura lida (só preenche a
+  vazia; divergência abre pendência `CLASSIFICACAO_DIVERGENTE` e não sobrescreve).
+- **Cobranças antigas**: as emitidas com a tarifa da fatura ou informada (`FATURA`/`INFORMADA`) não mudam.
+  `GET /api/v1/cobrancas/diferencas-tarifa/exportacao` (cobrancas:consultar) devolve o CSV com o valor emitido,
+  o valor pela tarifa do simulador vigente na competência de cada uma, a versão usada e a diferença de cada uma que não está cancelada.
 - **Desconto**: o do associado (`desconto_percentual`, duas casas, editável em
   `PUT /api/v1/associados/{id}/dados-comerciais` e importado do GDASH); vazio usa o parâmetro
   `COBRANCA_DESCONTO_PERCENTUAL` (sem valor inicial).
@@ -29,13 +40,13 @@ valor = energia compensada (kWh) × tarifa (R$/kWh) × (1 − desconto/100)   (2
 
 ## Aptidão (GC e lote)
 
-`GET /api/v1/cobrancas/contexto?ucId&competencia[&tarifaKwh][&vencimento]` devolve a base e a aptidão:
+`GET /api/v1/cobrancas/contexto?ucId&competencia[&vencimento]` devolve a base e a aptidão:
 
 | Aptidão | Quando |
 | --- | --- |
 | `EMITIDA` | já existe cobrança ativa da UC e competência |
-| `IMPEDITIVA` | fatura ausente ou com conferência pendente, sem energia compensada, sem modelo ou modelo sem regra, sem tarifa, sem desconto configurado, sem vencimento, vencimento no passado, endereço do pagador incompleto (DP-12) |
-| `ALERTA` | tarifa informada na geração |
+| `IMPEDITIVA` | fatura ausente ou com conferência pendente, sem energia compensada, sem modelo ou modelo sem regra, UC sem classificação tarifária, sem configuração do simulador vigente na competência, sem desconto configurado, sem vencimento, vencimento no passado, endereço do pagador incompleto (DP-12) |
+| `ALERTA` | (sem caso nesta etapa) |
 | `APTA` | o restante |
 
 Vencimento sugerido: dia `COBRANCA_DIA_VENCIMENTO` do mês seguinte à competência (editável).

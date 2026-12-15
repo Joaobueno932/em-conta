@@ -110,10 +110,11 @@ public abstract class ApiIntegracao {
         return corpo(resposta).get("id").asLong();
     }
 
+    /** UC residencial (B1): a classificação tarifária escolhe a tarifa da cobrança. */
     protected long novaUc(Navegador admin, long associadoId) {
         MockHttpServletResponse uc = admin.post(
                 "/api/v1/associados/" + associadoId + "/ucs",
-                Map.of("concessionaria", "ENERGISA_MS", "numero", numeroUc()));
+                Map.of("concessionaria", "ENERGISA_MS", "numero", numeroUc(), "classificacaoTarifaria", "B1"));
         assertThat(uc.getStatus()).isEqualTo(201);
         return corpo(uc).get("id").asLong();
     }

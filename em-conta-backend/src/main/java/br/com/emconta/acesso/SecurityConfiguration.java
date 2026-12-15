@@ -125,6 +125,17 @@ class SecurityConfiguration {
                     .hasAuthority(Permissao.CONFIGURACOES_EDITAR.autoridade());
             regras.requestMatchers(HttpMethod.POST, "/api/v1/feriados", "/api/v1/feriados/*/exclusao")
                     .hasAuthority(Permissao.CONFIGURACOES_EDITAR.autoridade());
+            // Configuração do simulador: a vigente serve ao simulador; versões e edição, a quem configura.
+            regras.requestMatchers(HttpMethod.GET, "/api/v1/configuracoes/simulador")
+                    .hasAnyAuthority(
+                            Permissao.SIMULADOR_USAR.autoridade(), Permissao.SIMULADOR_CONFIGURAR.autoridade());
+            regras.requestMatchers(
+                            HttpMethod.GET,
+                            "/api/v1/configuracoes/simulador/versoes",
+                            "/api/v1/configuracoes/simulador/versoes/*")
+                    .hasAuthority(Permissao.SIMULADOR_CONFIGURAR.autoridade());
+            regras.requestMatchers(HttpMethod.PUT, "/api/v1/configuracoes/simulador")
+                    .hasAuthority(Permissao.SIMULADOR_CONFIGURAR.autoridade());
             regras.requestMatchers(HttpMethod.GET, "/api/v1/auditoria")
                     .hasAuthority(Permissao.AUDITORIA_CONSULTAR.autoridade());
             // Relatório de revisão do administrador (cancelamentos, vencimentos e baixas manuais do GDASH).
@@ -296,6 +307,7 @@ class SecurityConfiguration {
                             HttpMethod.GET,
                             "/api/v1/cobrancas",
                             "/api/v1/cobrancas/exportacao",
+                            "/api/v1/cobrancas/diferencas-tarifa/exportacao",
                             "/api/v1/cobrancas/*",
                             "/api/v1/cobrancas/*/pdf",
                             "/api/v1/links",

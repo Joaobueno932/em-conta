@@ -4,6 +4,7 @@ import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
 import br.com.emconta.acesso.Autoria;
 import br.com.emconta.associados.UnidadesConsumidoras;
+import br.com.emconta.configuracoes.ConfiguracoesSimulador;
 import br.com.emconta.faturamento.cobrancas.Cobrancas;
 import br.com.emconta.faturamento.cobrancas.Cobrancas.Cobranca;
 import br.com.emconta.faturamento.cobrancas.Cobrancas.Situacao;
@@ -53,13 +54,19 @@ class CobrancasController {
     private final EmissaoCobrancas emissao;
     private final UnidadesConsumidoras ucs;
     private final Autoria autoria;
+    private final ConfiguracoesSimulador simulador;
 
     CobrancasController(
-            ConsultaCobrancas consulta, EmissaoCobrancas emissao, UnidadesConsumidoras ucs, Autoria autoria) {
+            ConsultaCobrancas consulta,
+            EmissaoCobrancas emissao,
+            UnidadesConsumidoras ucs,
+            Autoria autoria,
+            ConfiguracoesSimulador simulador) {
         this.consulta = consulta;
         this.emissao = emissao;
         this.ucs = ucs;
         this.autoria = autoria;
+        this.simulador = simulador;
     }
 
     // ------------------------------------------------------------------ DTOs
@@ -141,12 +148,25 @@ class CobrancasController {
             String faturaIdentificador,
             @Schema(requiredMode = REQUIRED) String modeloComercial,
             @Schema(requiredMode = REQUIRED) BigDecimal energiaKwh,
-            @Schema(requiredMode = REQUIRED) BigDecimal tarifaKwh,
+
+            @Schema(requiredMode = REQUIRED, description = "Tarifa usada no cálculo (R$/kWh)")
+            BigDecimal tarifaKwh,
 
             @Schema(
                     requiredMode = REQUIRED,
-                    allowableValues = {"FATURA", "INFORMADA"})
+                    description = "SIMULADOR: tarifa sem tributos da configuração do simulador (desde 15/12/2026);"
+                            + " FATURA e INFORMADA: cobranças anteriores",
+                    allowableValues = {"FATURA", "INFORMADA", "SIMULADOR"})
             String tarifaOrigem,
+
+            @Schema(description = "Classificação tarifária da UC usada (origem SIMULADOR)")
+            String classificacaoTarifaria,
+
+            @Schema(description = "Versão da configuração do simulador usada (origem SIMULADOR)")
+            Integer configuracaoSimuladorVersao,
+
+            @Schema(description = "Tarifa lida da fatura, só como referência (origem SIMULADOR)")
+            BigDecimal tarifaFaturaKwh,
 
             @Schema(requiredMode = REQUIRED, description = "Desconto aplicado (%), até duas casas decimais")
             BigDecimal descontoPercentual,
@@ -186,13 +206,20 @@ class CobrancasController {
             @Schema(requiredMode = REQUIRED) List<String> motivos,
             Long faturaId,
             BigDecimal energiaKwh,
+
+            @Schema(description = "Tarifa sem tributos da configuração do simulador para a classificação da UC")
             BigDecimal tarifaKwh,
 
-            @Schema(allowableValues = {"FATURA", "INFORMADA"})
-            String tarifaOrigem,
+            @Schema(allowableValues = {"SIMULADOR"}) String tarifaOrigem,
 
-            @Schema(description = "Última tarifa usada na UC, para pré-preencher")
-            BigDecimal tarifaSugerida,
+            @Schema(description = "Classificação tarifária da UC; vazia impede a emissão")
+            String classificacaoTarifaria,
+
+            @Schema(description = "Versão vigente da configuração do simulador")
+            Integer configuracaoSimuladorVersao,
+
+            @Schema(description = "Tarifa lida da fatura, só como referência")
+            BigDecimal tarifaFaturaKwh,
 
             @Schema(description = "Desconto do associado ou, sem ele, o parâmetro geral (%)")
             BigDecimal descontoPercentual,
@@ -215,7 +242,11 @@ class CobrancasController {
                     c.energiaKwh(),
                     c.tarifaKwh(),
                     c.tarifaOrigem() == null ? null : c.tarifaOrigem().name(),
-                    c.tarifaSugerida(),
+                    c.classificacaoTarifaria() == null
+                            ? null
+                            : c.classificacaoTarifaria().name(),
+                    c.configuracaoSimuladorVersao(),
+                    c.tarifaFaturaKwh(),
                     c.descontoPercentual(),
                     c.valor(),
                     c.vencimento(),
@@ -231,9 +262,6 @@ class CobrancasController {
             @Schema(requiredMode = REQUIRED, example = "2026-09") @NotNull @Size(max = 7)
             String competencia,
 
-            @Schema(description = "Só quando a fatura não traz a tarifa (R$/kWh, até 6 casas)")
-            BigDecimal tarifaKwh,
-
             @Schema(description = "Ausente: o sugerido pelo dia de vencimento configurado")
             LocalDate vencimento) {}
 
@@ -247,7 +275,7 @@ class CobrancasController {
 
     @Schema(name = "ItemLoteRequest")
     record ItemLoteRequest(
-            @Schema(requiredMode = REQUIRED) @NotNull Long ucId, BigDecimal tarifaKwh) {}
+            @Schema(requiredMode = REQUIRED) @NotNull Long ucId) {}
 
     @Schema(name = "LoteCobrancasRequest")
     record LoteRequest(
@@ -269,7 +297,10 @@ class CobrancasController {
             @Schema(requiredMode = REQUIRED) String ucNumero,
             @Schema(requiredMode = REQUIRED) long associadoId,
             @Schema(requiredMode = REQUIRED) String associadoNome,
-            @Schema(requiredMode = REQUIRED) long faturaId) {}
+            @Schema(requiredMode = REQUIRED) long faturaId,
+
+            @Schema(description = "B1 a B4 ou MT; vazia impede a emissão")
+            String classificacaoTarifaria) {}
 
     @Schema(name = "CancelamentoCobrancaRequest")
     record CancelamentoRequest(
@@ -342,6 +373,20 @@ class CobrancasController {
                 .body(csv.getBytes(StandardCharsets.UTF_8));
     }
 
+    @GetMapping(path = "/diferencas-tarifa/exportacao", produces = "text/csv")
+    @Operation(
+            operationId = "exportarDiferencasTarifa",
+            summary =
+                    "CSV das cobranças emitidas com a tarifa da fatura ou informada, recalculadas com a tarifa sem"
+                            + " tributos da configuração do simulador vigente na competência; só relatório, nada muda (cobrancas:consultar)")
+    ResponseEntity<byte[]> exportarDiferencasTarifa() {
+        String csv = consulta.csvDiferencaTarifa(simulador::vigenteNaCompetencia);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"diferencas-tarifa.csv\"")
+                .contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))
+                .body(csv.getBytes(StandardCharsets.UTF_8));
+    }
+
     @GetMapping("/{id}")
     @Operation(
             operationId = "obterCobranca",
@@ -366,17 +411,23 @@ class CobrancasController {
     ConferenciaResponse contexto(
             @RequestParam long ucId,
             @RequestParam @Size(max = 7) String competencia,
-            @RequestParam(required = false) BigDecimal tarifaKwh,
             @RequestParam(required = false) LocalDate vencimento) {
-        return ConferenciaResponse.de(emissao.conferir(ucId, competencia(competencia, true), tarifaKwh, vencimento));
+        return ConferenciaResponse.de(emissao.conferir(ucId, competencia(competencia, true), vencimento));
     }
 
     @GetMapping("/lotes/ucs")
     @Operation(operationId = "ucsDoLote", summary = "UCs com fatura vigente na competência (cobrancas:emitir)")
-    List<UcComFaturaResponse> ucsDoLote(@RequestParam @Size(max = 7) String competencia) {
-        return consulta.ucsComFatura(competencia(competencia, true)).stream()
+    List<UcComFaturaResponse> ucsDoLote(
+            @RequestParam @Size(max = 7) String competencia,
+            @RequestParam(defaultValue = "false") boolean semClassificacao) {
+        return consulta.ucsComFatura(competencia(competencia, true), semClassificacao).stream()
                 .map(u -> new UcComFaturaResponse(
-                        u.ucId(), u.ucNumero(), u.associadoId(), u.associadoNome(), u.faturaId()))
+                        u.ucId(),
+                        u.ucNumero(),
+                        u.associadoId(),
+                        u.associadoNome(),
+                        u.faturaId(),
+                        u.classificacaoTarifaria()))
                 .toList();
     }
 
@@ -388,11 +439,7 @@ class CobrancasController {
             summary = "Gera a cobrança e envia à Solução 360; o registro do boleto é assíncrono (cobrancas:emitir)")
     ResponseEntity<DetalheResponse> emitir(@Valid @RequestBody NovaRequest corpo) {
         long id = emissao.emitir(
-                autoria.usuarioAtual(),
-                corpo.ucId(),
-                competencia(corpo.competencia(), true),
-                corpo.tarifaKwh(),
-                corpo.vencimento());
+                autoria.usuarioAtual(), corpo.ucId(), competencia(corpo.competencia(), true), corpo.vencimento());
         return ResponseEntity.status(HttpStatus.CREATED).body(detalhe(id));
     }
 
@@ -402,7 +449,7 @@ class CobrancasController {
         YearMonth c = competencia(corpo.competencia(), true);
         return corpo.ucIds().stream()
                 .distinct()
-                .map(uc -> ConferenciaResponse.de(emissao.conferir(uc, c, null, null)))
+                .map(uc -> ConferenciaResponse.de(emissao.conferir(uc, c, null)))
                 .toList();
     }
 
@@ -416,9 +463,7 @@ class CobrancasController {
                 .gerarLote(
                         autoria.usuarioAtual(),
                         competencia(corpo.competencia(), true),
-                        corpo.itens().stream()
-                                .map(i -> new EmissaoCobrancas.ItemLote(i.ucId(), i.tarifaKwh()))
-                                .toList(),
+                        corpo.itens().stream().map(ItemLoteRequest::ucId).toList(),
                         corpo.vencimento())
                 .stream()
                 .map(r -> new ResultadoLoteResponse(
@@ -480,6 +525,7 @@ class CobrancasController {
         autores.add(c.criadaPor());
         Map<Long, String> nomes = autoria.nomes(autores);
         var p = c.pagamento();
+        var base = consulta.baseTarifa(id);
         return new DetalheResponse(
                 resumos(List.of(c)).getFirst(),
                 c.faturaId(),
@@ -488,6 +534,9 @@ class CobrancasController {
                 c.energiaKwh(),
                 c.tarifaKwh(),
                 c.tarifaOrigem().name(),
+                base.classificacao(),
+                base.versaoConfiguracao(),
+                base.tarifaFaturaKwh(),
                 c.descontoPercentual(),
                 c.linhaDigitavel(),
                 c.codigoBarras(),

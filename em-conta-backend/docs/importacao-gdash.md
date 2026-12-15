@@ -116,6 +116,30 @@ docker run --rm --network em-conta_default `
 # + --emconta.importacao.gravar=true para gravar
 ```
 
+## Classificação tarifária das UCs
+
+A exportação de clientes do GDASH não traz a classificação tarifária, e a cobrança não é emitida para UC sem ela.
+Planilha `.xlsx` (primeira aba) ou `.csv` com `;` ou `,`, com as colunas `Número da UC` e `Classificação` (`B1`,
+`B2`, `B3`, `B4` ou `MT`; aceita o código seguido da descrição, como "B1 — Residencial", e "Média tensão").
+Simula por padrão; grava com `gravar=true`. Cada alteração entra no histórico do associado. UC desconhecida,
+repetida no arquivo ou com classificação inválida vai para o relatório (`classificacao-uc-*`). Contadores:
+`classificacoes.atualizado`, `classificacoes.sem_mudanca`, `classificacoes.recusadas`.
+
+```powershell
+docker run --rm --network em-conta_default `
+  -v "C:\gdash:/dados:ro" -v "C:\gdash\relatorios:/saida" `
+  -e SPRING_PROFILES_ACTIVE=local,importar-classificacao-uc -e DB_HOST=mysql -e DB_PORT=3306 `
+  em-conta-backend `
+  --emconta.importacao.classificacoes="/dados/classificacoes.csv" `
+  --emconta.importacao.saida=/saida `
+  --emconta.importacao.autor=voce@exemplo.com.br
+# + --emconta.importacao.gravar=true para gravar
+```
+
+Se a importação do GDASH trouxer uma coluna de classificação (`Classificação`, `Classificação tarifária`,
+`Classificação da UC` ou `Classe tarifária`), ela preenche só a UC vazia; diferente da cadastrada vira aviso e não
+sobrescreve. Na tela, Cobranças › Gerar em lote tem o filtro "Só UCs sem classificação tarifária".
+
 ## Mapeamento
 
 ### STATUS DO CLIENTE (decisão de 10/12/2026)

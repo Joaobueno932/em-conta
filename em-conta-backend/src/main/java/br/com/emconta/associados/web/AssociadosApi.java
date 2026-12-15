@@ -27,6 +27,7 @@ import br.com.emconta.associados.cadastro.TagsAssociado;
 import br.com.emconta.associados.cadastro.TipoDocumento;
 import br.com.emconta.associados.cadastro.TipoPessoa;
 import br.com.emconta.associados.cadastro.UnidadeConsumidora;
+import br.com.emconta.configuracoes.ClassificacaoTarifaria;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -450,13 +451,19 @@ final class AssociadosApi {
             String numero,
 
             @Size(max = BRUTO) String denominacao,
-            @Size(max = BRUTO) String endereco) {}
+            @Size(max = BRUTO) String endereco,
+
+            @Schema(description = "B1 a B4 ou MT; vazia impede a emissão da cobrança")
+            ClassificacaoTarifaria classificacaoTarifaria) {}
 
     @Schema(name = "EdicaoUcRequest")
     record EdicaoUcRequest(
             @Schema(requiredMode = REQUIRED) @NotNull Long versao,
             @Size(max = BRUTO) String denominacao,
-            @Size(max = BRUTO) String endereco) {}
+            @Size(max = BRUTO) String endereco,
+
+            @Schema(description = "B1 a B4 ou MT; vazia impede a emissão da cobrança")
+            ClassificacaoTarifaria classificacaoTarifaria) {}
 
     @Schema(name = "Autor", description = "Usuário interno que realizou a operação")
     record AutorResponse(
@@ -726,7 +733,10 @@ final class AssociadosApi {
             java.math.BigDecimal consumoMedioKwh,
 
             @Schema(description = "Tipo de ligação (monofásica, bifásica, trifásica...)")
-            String tipoLigacao) {
+            String tipoLigacao,
+
+            @Schema(description = "B1 a B4 ou MT; vazia impede a emissão da cobrança")
+            ClassificacaoTarifaria classificacaoTarifaria) {
 
         static UcResponse de(UnidadeConsumidora uc) {
             return new UcResponse(
@@ -742,7 +752,8 @@ final class AssociadosApi {
                     uc.getVersao(),
                     uc.getNumeroInstalacao(),
                     uc.getConsumoMedioKwh(),
-                    uc.getTipoLigacao());
+                    uc.getTipoLigacao(),
+                    uc.getClassificacaoTarifaria());
         }
     }
 

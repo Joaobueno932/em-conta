@@ -12,6 +12,7 @@ import br.com.emconta.associados.MarcaNegativacao;
 import br.com.emconta.associados.ModeloComercial;
 import br.com.emconta.associados.SituacaoAssociado;
 import br.com.emconta.comercial.OportunidadesGdash;
+import br.com.emconta.configuracoes.ClassificacaoTarifaria;
 import br.com.emconta.faturamento.CobrancasHistoricasGdash;
 import br.com.emconta.faturamento.CobrancasHistoricasGdash.Historica;
 import br.com.emconta.importacao.Planilha.Conteudo;
@@ -462,11 +463,19 @@ class ImportadorGdash {
                 if (ucs.getOrDefault(Normalizacao.chaveUc(numeroUc), 0) > 1) {
                     avisos.add("UC repetida na planilha: não cadastrada neste cliente");
                 } else {
+                    String classificacao = l.get(
+                            "Classificação", "Classificação tarifária", "Classificação da UC", "Classe tarifária");
+                    Optional<ClassificacaoTarifaria> lida = ClassificacaoTarifaria.ler(classificacao);
+                    if (classificacao != null && !classificacao.isBlank() && lida.isEmpty()) {
+                        avisos.add("Classificação tarifária desconhecida (use B1, B2, B3, B4 ou MT): UC sem"
+                                + " classificação");
+                    }
                     uc = new Uc(
                             numeroUc,
                             l.get("Nº da Instalação"),
                             numero(l, "Consumo médio (kWh)", avisos),
-                            l.get("Ligação"));
+                            l.get("Ligação"),
+                            lida.orElse(null));
                 }
             } else {
                 avisos.add("Sem Número do Cliente (UC): associado sem UC");

@@ -1,5 +1,6 @@
 package br.com.emconta.associados;
 
+import br.com.emconta.configuracoes.ClassificacaoTarifaria;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -32,7 +33,16 @@ public interface ImportacaoAssociados {
     record DadosPessoais(
             LocalDate nascimento, String genero, String estadoCivil, String nacionalidade, String naturalidade) {}
 
-    record Uc(String numero, String numeroInstalacao, BigDecimal consumoMedioKwh, String tipoLigacao) {}
+    /**
+     * UC da planilha. {@code classificacao} vem da coluna de classificação, quando a planilha tiver uma (a exportação
+     * atual do GDASH não tem): preenche a UC sem classificação e nunca substitui a já informada.
+     */
+    record Uc(
+            String numero,
+            String numeroInstalacao,
+            BigDecimal consumoMedioKwh,
+            String tipoLigacao,
+            ClassificacaoTarifaria classificacao) {}
 
     record Cliente(
             String gdashId,

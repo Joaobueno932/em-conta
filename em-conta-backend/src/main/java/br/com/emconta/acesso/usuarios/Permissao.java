@@ -148,6 +148,13 @@ public enum Permissao {
      * GDASH, com autor, data, valor e motivo, filtrável por período e usuário, com exportação CSV (10/12/2026).
      */
     AUDITORIA_CONSULTAR_FINANCEIRO("auditoria:consultar-financeiro"),
+    /** Simulador de economia: usar o simulador e ler a configuração vigente (15/12/2026). */
+    SIMULADOR_USAR("simulador:usar"),
+    /**
+     * Configuração do simulador (tarifas, impostos, bandeiras, COSIP, usina e reajuste), com versões e auditoria. A
+     * tarifa sem tributos dela é a da cobrança.
+     */
+    SIMULADOR_CONFIGURAR("simulador:configurar"),
     /** Modelos de documento: lista, versões, campos disponíveis e prévia. */
     DOCUMENTOS_CONSULTAR("documentos:consultar"),
     /** Criar e renomear modelos e editar o rascunho. */

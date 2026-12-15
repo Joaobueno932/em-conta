@@ -3,6 +3,7 @@ package br.com.emconta.associados;
 import br.com.emconta.associados.cadastro.Concessionaria;
 import br.com.emconta.associados.cadastro.Documentos;
 import br.com.emconta.associados.cadastro.TipoPessoa;
+import br.com.emconta.configuracoes.ClassificacaoTarifaria;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Collection;
@@ -27,7 +28,8 @@ public class UnidadesConsumidoras {
     private static final int MINIMO_PARA_BUSCAR = 2;
     private static final Pattern DOCUMENTO_PARCIAL = Pattern.compile("[0-9A-Z]{3,}");
     private static final String SELECT = "select u.id, u.associado_id, a.nome, a.tipo, a.documento, u.concessionaria,"
-            + " u.numero, u.denominacao, u.endereco from unidade_consumidora u join associado a on a.id = u.associado_id";
+            + " u.numero, u.denominacao, u.endereco, u.classificacao_tarifaria from unidade_consumidora u"
+            + " join associado a on a.id = u.associado_id";
 
     private final JdbcClient jdbc;
 
@@ -38,7 +40,7 @@ public class UnidadesConsumidoras {
     /**
      * UC com dados suficientes para identificá-la sem ambiguidade (titular, concessionária, número).
      * {@code concessionaria} é o código estável (ex.: {@code ENERGISA_MS}); {@code concessionariaNome}, o nome
-     * para exibição.
+     * para exibição. {@code classificacaoTarifaria} vazia impede a emissão da cobrança.
      */
     public record ResumoUc(
             long id,
@@ -50,7 +52,8 @@ public class UnidadesConsumidoras {
             String concessionariaNome,
             String numero,
             String denominacao,
-            String endereco) {}
+            String endereco,
+            ClassificacaoTarifaria classificacaoTarifaria) {}
 
     @Transactional(readOnly = true)
     public Optional<ResumoUc> obter(long ucId) {
@@ -188,6 +191,9 @@ public class UnidadesConsumidoras {
                 Concessionaria.valueOf(rs.getString("concessionaria")).nome(),
                 rs.getString("numero"),
                 rs.getString("denominacao"),
-                rs.getString("endereco"));
+                rs.getString("endereco"),
+                rs.getString("classificacao_tarifaria") == null
+                        ? null
+                        : ClassificacaoTarifaria.valueOf(rs.getString("classificacao_tarifaria")));
     }
 }

@@ -146,7 +146,11 @@ class ConfiguracoesController {
             @RequestParam(required = false) Instant ate,
             @RequestParam(defaultValue = "0") @Min(0) @Max(100_000) int pagina,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int tamanho) {
-        Tipo efetivo = tipo == null && ("EMPRESA".equals(area) || "PARAMETROS".equals(area) || "FERIADOS".equals(area))
+        Tipo efetivo = tipo == null
+                        && ("EMPRESA".equals(area)
+                                || "PARAMETROS".equals(area)
+                                || "FERIADOS".equals(area)
+                                || "SIMULADOR".equals(area))
                 ? Tipo.CONFIGURACOES
                 : tipo;
         Page<FonteAuditoria.Registro> page =

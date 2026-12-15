@@ -1,5 +1,6 @@
 package br.com.emconta.associados.cadastro;
 
+import br.com.emconta.configuracoes.ClassificacaoTarifaria;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -80,6 +81,15 @@ public class UnidadeConsumidora {
     @Column(name = "tipo_ligacao", insertable = false, updatable = false)
     private String tipoLigacao;
 
+    /**
+     * Classificação tarifária (B1 a B4, MT): escolhe a tarifa sem tributos da cobrança. Vazia impede a emissão. Editada
+     * na tela da UC; o lote por planilha e a fatura lida (só quando vazia) gravam direto no banco.
+     */
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(name = "classificacao_tarifaria", length = 2)
+    private ClassificacaoTarifaria classificacaoTarifaria;
+
     protected UnidadeConsumidora() {}
 
     public String getNumeroInstalacao() {
@@ -94,12 +104,17 @@ public class UnidadeConsumidora {
         return tipoLigacao;
     }
 
+    public ClassificacaoTarifaria getClassificacaoTarifaria() {
+        return classificacaoTarifaria;
+    }
+
     static UnidadeConsumidora nova(
             long associadoId,
             Concessionaria concessionaria,
             String numero,
             String denominacao,
             String endereco,
+            ClassificacaoTarifaria classificacao,
             long autor,
             Instant agora) {
         if (concessionaria == null) {
@@ -110,6 +125,7 @@ public class UnidadeConsumidora {
         uc.concessionaria = concessionaria;
         uc.numero = normalizarNumero(numero);
         uc.aplicar(denominacao, endereco);
+        uc.classificacaoTarifaria = classificacao;
         uc.criadoEm = agora;
         uc.criadoPor = autor;
         uc.atualizadoEm = agora;
@@ -131,8 +147,9 @@ public class UnidadeConsumidora {
         return limpo;
     }
 
-    void alterar(String denominacao, String endereco, long autor, Instant agora) {
+    void alterar(String denominacao, String endereco, ClassificacaoTarifaria classificacao, long autor, Instant agora) {
         aplicar(denominacao, endereco);
+        classificacaoTarifaria = classificacao;
         atualizadoEm = agora;
         atualizadoPor = autor;
     }

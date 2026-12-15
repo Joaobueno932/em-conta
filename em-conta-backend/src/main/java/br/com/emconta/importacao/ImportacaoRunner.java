@@ -14,7 +14,8 @@ import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.stereotype.Component;
 
 /**
- * Comandos de execução única (perfis {@code importar-gdash} e {@code importar-modelo-comercial}). Executam as
+ * Comandos de execução única (perfis {@code importar-gdash}, {@code importar-modelo-comercial} e
+ * {@code importar-classificacao-uc}). Executam as
  * migrations, importam, escrevem o relatório e encerram, sem servidor HTTP e sem agendamentos. Simulação é o padrão;
  * gravar só com {@code --emconta.importacao.gravar=true}. No console saem só contagens e o caminho do relatório, nunca
  * dados das planilhas.
@@ -27,12 +28,14 @@ class ImportacaoRunner implements ApplicationRunner {
 
     private final ImportadorGdash gdash;
     private final ModeloComercialLote modelos;
+    private final ClassificacaoUcLote classificacoes;
     private final UsuariosImportados usuarios;
     private final ConfigurableApplicationContext contexto;
     private final String comando;
     private final String clientes;
     private final String cobrancas;
     private final String arquivoModelos;
+    private final String arquivoClassificacoes;
     private final String saida;
     private final String autor;
     private final boolean gravar;
@@ -40,23 +43,27 @@ class ImportacaoRunner implements ApplicationRunner {
     ImportacaoRunner(
             ImportadorGdash gdash,
             ModeloComercialLote modelos,
+            ClassificacaoUcLote classificacoes,
             UsuariosImportados usuarios,
             ConfigurableApplicationContext contexto,
             @Value("${emconta.importacao.comando}") String comando,
             @Value("${emconta.importacao.clientes:}") String clientes,
             @Value("${emconta.importacao.cobrancas:}") String cobrancas,
             @Value("${emconta.importacao.modelos:}") String arquivoModelos,
+            @Value("${emconta.importacao.classificacoes:}") String arquivoClassificacoes,
             @Value("${emconta.importacao.saida:}") String saida,
             @Value("${emconta.importacao.autor:}") String autor,
             @Value("${emconta.importacao.gravar:false}") boolean gravar) {
         this.gdash = gdash;
         this.modelos = modelos;
+        this.classificacoes = classificacoes;
         this.usuarios = usuarios;
         this.contexto = contexto;
         this.comando = comando;
         this.clientes = clientes;
         this.cobrancas = cobrancas;
         this.arquivoModelos = arquivoModelos;
+        this.arquivoClassificacoes = arquivoClassificacoes;
         this.saida = saida;
         this.autor = autor;
         this.gravar = gravar;
@@ -92,7 +99,16 @@ class ImportacaoRunner implements ApplicationRunner {
                 yield modelos.executar(
                         new ModeloComercialLote.Opcoes(arquivo(arquivoModelos), Path.of(saida), autorId, gravar));
             }
-            default -> throw new IllegalStateException("Comando desconhecido: use gdash ou modelo-comercial.");
+            case "classificacao-uc" -> {
+                if (arquivoClassificacoes.isBlank()) {
+                    throw new IllegalStateException("Informe --emconta.importacao.classificacoes=<xlsx ou csv>.");
+                }
+                yield classificacoes.executar(new ClassificacaoUcLote.Opcoes(
+                        arquivo(arquivoClassificacoes), Path.of(saida), autorId, gravar));
+            }
+            default ->
+                throw new IllegalStateException(
+                        "Comando desconhecido: use gdash, modelo-comercial ou classificacao-uc.");
         };
         execucao.contagens().entrySet().stream()
                 .sorted(java.util.Map.Entry.comparingByKey())

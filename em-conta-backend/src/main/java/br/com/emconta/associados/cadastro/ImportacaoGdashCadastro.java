@@ -426,9 +426,9 @@ class ImportacaoGdashCadastro implements ImportacaoAssociados {
     private Long gravarUc(long autor, long associadoId, Uc uc, List<String> avisos) {
         String numero = UnidadeConsumidora.normalizarNumero(uc.numero());
         Optional<Map<String, Object>> existente = jdbc
-                .sql(
-                        "select id, associado_id, numero_instalacao, consumo_medio_kwh, tipo_ligacao from unidade_consumidora"
-                                + " where concessionaria = 'ENERGISA_MS' and numero = :n")
+                .sql("select id, associado_id, numero_instalacao, consumo_medio_kwh, tipo_ligacao,"
+                        + " classificacao_tarifaria from unidade_consumidora"
+                        + " where concessionaria = 'ENERGISA_MS' and numero = :n")
                 .param("n", numero)
                 .query()
                 .listOfRows()
@@ -444,7 +444,7 @@ class ImportacaoGdashCadastro implements ImportacaoAssociados {
             ucId = ((Number) existente.get().get("id")).longValue();
         } else {
             try {
-                ucId = cadastro.cadastrarUc(autor, associadoId, Concessionaria.ENERGISA_MS, numero, null, null)
+                ucId = cadastro.cadastrarUc(autor, associadoId, Concessionaria.ENERGISA_MS, numero, null, null, null)
                         .getId();
             } catch (FalhaCadastro f) {
                 throw new Recusa("UC não cadastrada: " + f.getMessage());
@@ -467,6 +467,36 @@ class ImportacaoGdashCadastro implements ImportacaoAssociados {
                     .param("autor", autor)
                     .param("id", ucId)
                     .update();
+        }
+        if (uc.classificacao() != null) {
+            Object atualClassificacao = atual.get("classificacao_tarifaria");
+            if (atualClassificacao == null) {
+                // Só preenche a vazia; a já informada nunca é substituída pela planilha.
+                int preenchidas = jdbc.sql("update unidade_consumidora set classificacao_tarifaria = :c,"
+                                + " atualizado_em = :agora, atualizado_por = :autor, versao = versao + 1"
+                                + " where id = :id and classificacao_tarifaria is null")
+                        .param("c", uc.classificacao().name())
+                        .param("agora", Timestamp.from(clock.instant()))
+                        .param("autor", autor)
+                        .param("id", ucId)
+                        .update();
+                if (preenchidas > 0) {
+                    historico.registrar(
+                            associadoId,
+                            ucId,
+                            null,
+                            "UC " + numero,
+                            AcaoHistorico.UC_ALTERADA,
+                            autor,
+                            new HistoricoCadastro.Diferencas()
+                                    .comparar(
+                                            "classificacaoTarifaria",
+                                            null,
+                                            uc.classificacao().rotulo()));
+                }
+            } else if (!uc.classificacao().name().equals(atualClassificacao.toString())) {
+                avisos.add("Classificação tarifária da planilha diferente da UC: mantida a da UC");
+            }
         }
         return ucId;
     }
