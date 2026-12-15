@@ -65,7 +65,8 @@ import {
  * destino; cancelar fecha o modal (o cartão fica na coluna de origem) e o sucesso também fecha.
  */
 const props = defineProps<{ id: number | null; destino?: Coluna | null }>()
-const emit = defineEmits<{ fechar: [] }>()
+/** `movido`: o movimento vindo do arraste foi gravado (o quadro mantém o cartão no destino). */
+const emit = defineEmits<{ fechar: []; movido: [] }>()
 
 const http = useHttpClient()
 const cliente = useQueryClient()
@@ -147,7 +148,10 @@ function aplicarResultado(d: DetalheCaso, titulo: string) {
   modo.value = 'resumo'
   erro.value = null
   avisar(titulo, d.cartao.associadoNome, undefined, 'info')
-  if (veioDoArraste.value) emit('fechar')
+  if (veioDoArraste.value) {
+    if (d.cartao.coluna === props.destino) emit('movido')
+    emit('fechar')
+  }
 }
 
 // Responsável

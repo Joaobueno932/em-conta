@@ -20,23 +20,21 @@ import CartaoValor from '@/shared/components/CartaoValor.vue'
 import ChipsFiltro from '@/shared/components/ChipsFiltro.vue'
 import FiltrosAplicados from '@/shared/components/FiltrosAplicados.vue'
 import PopoverFiltros from '@/shared/components/PopoverFiltros.vue'
-import SeloEstado from '@/shared/components/SeloEstado.vue'
 import { avisar } from '@/shared/components/use-avisos'
 
+import { useArrasteQuadro } from './arraste-quadro'
+import CartaoCasoConteudo from './CartaoCasoConteudo.vue'
 import {
   chavesInadimplencia,
   COLUNAS,
   consultaDoFiltro,
   filtroDaUrl,
-  dataTela,
   FILTRO_VAZIO,
   moeda,
   obterQuadro,
   ordemColuna,
   parametrosQuadro,
-  ROTULO_CANAL,
   ROTULO_COLUNA,
-  ROTULO_MARCA,
   ROTULO_ORIGEM,
   ROTULO_RECORTE,
   sincronizarInadimplencia,
@@ -259,41 +257,56 @@ watch(
   { immediate: true },
 )
 
-// Arrastar e soltar (só com inadimplencia:tratar). O cartão não muda de coluna até o movimento ser gravado:
-// cancelar o modal deixa o cartão na coluna de origem.
-const arrastado = ref<Cartao | null>(null)
-const colunaSobre = ref<Coluna | null>(null)
-function iniciarArraste(e: DragEvent, k: Cartao) {
-  if (!podeTratar.value) return
-  arrastado.value = k
-  e.dataTransfer?.setData('text/plain', String(k.id))
-  if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move'
+// Arrastar e soltar (só com inadimplencia:tratar), por ponteiro: o cartão levanta e acompanha o ponteiro, um espaço
+// reservado marca o destino e os outros cartões abrem espaço. Solto noutra coluna, o cartão fica lá enquanto o modal
+// do movimento está aberto; cancelar o devolve à origem, animado. Pelo teclado, o "Mover" do modal continua valendo.
+const arraste = useArrasteQuadro({
+  podeTratar,
+  aoSoltar: (k, coluna) => {
+    destino.value = coluna
+    aberto.value = k.id
+  },
+})
+function clicar(id: number) {
+  if (!arraste.deveIgnorarClique()) abrir(id)
 }
-function terminarArraste() {
-  arrastado.value = null
-  colunaSobre.value = null
+function aoFecharModal() {
+  void arraste.desfazer()
+  fechar()
 }
-const aceita = (coluna: Coluna) =>
-  podeTratar.value && !!arrastado.value && arrastado.value.coluna !== coluna
-function sobre(e: DragEvent, coluna: Coluna) {
-  if (!aceita(coluna)) return
-  e.preventDefault()
-  if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'
-  colunaSobre.value = coluna
-}
-function soltar(e: DragEvent, coluna: Coluna) {
-  const k = arrastado.value
-  terminarArraste()
-  if (!k || !podeTratar.value || k.coluna === coluna) return
-  e.preventDefault()
-  destino.value = coluna
-  aberto.value = k.id
-}
+// Depois do movimento gravado, o cartão pendente sai quando o quadro recarrega.
+watch(
+  () => quadro.dataUpdatedAt.value,
+  () => arraste.concluir(),
+)
 
-const ultimoContato = (k: Cartao) =>
-  k.ultimoContatoEm
-    ? `${new Date(k.ultimoContatoEm).toLocaleDateString('pt-BR')}${k.ultimoContatoCanal ? ` · ${ROTULO_CANAL[k.ultimoContatoCanal]}` : ''}`
-    : 'sem contato'
+type ItemColuna = { tipo: 'cartao'; k: Cartao } | { tipo: 'vaga' }
+/** Cartões de cada coluna com o arraste em curso (espaço reservado) e o cartão solto aguardando o modal. */
+const listas = computed(() => {
+  const p = arraste.pendente.value
+  const emArraste = arraste.estado.ativo ? arraste.estado.cartao : null
+  const vaga = arraste.vaga.value
+  const mapa = new Map<Coluna, ItemColuna[]>()
+  for (const col of porColuna.value) {
+    const itens: ItemColuna[] = col.cartoes
+      .filter((k) => k.id !== emArraste?.id && !(p && k.id === p.id && p.destino !== col.coluna))
+      .map((k) => ({ tipo: 'cartao', k }))
+    if (p && p.destino === col.coluna) {
+      const k = cartoes.value.find((c) => c.id === p.id)
+      if (k && !itens.some((i) => i.tipo === 'cartao' && i.k.id === k.id))
+        itens.splice(Math.min(p.indice, itens.length), 0, { tipo: 'cartao', k })
+    }
+    if (vaga && vaga.coluna === col.coluna)
+      itens.splice(Math.min(vaga.indice, itens.length), 0, { tipo: 'vaga' })
+    mapa.set(col.coluna, itens)
+  }
+  return mapa
+})
+const estiloFlutuante = computed(() => ({
+  left: `${arraste.estado.x}px`,
+  top: `${arraste.estado.y}px`,
+  width: `${arraste.estado.largura}px`,
+}))
 </script>
 
 <template>
@@ -429,11 +442,9 @@ const ultimoContato = (k: Cartao) =>
           v-for="col in porColuna"
           :key="col.coluna"
           class="coluna"
-          :class="{ 'coluna--alvo': colunaSobre === col.coluna }"
+          :class="{ 'coluna--alvo': arraste.estado.ativo && arraste.estado.alvo === col.coluna }"
           :aria-label="ROTULO_COLUNA[col.coluna]"
-          @dragover="sobre($event, col.coluna)"
-          @dragleave="colunaSobre === col.coluna && (colunaSobre = null)"
-          @drop="soltar($event, col.coluna)"
+          :data-coluna="col.coluna"
         >
           <header class="cabeca-coluna">
             <h2>{{ ordemColuna(col.coluna) }}. {{ ROTULO_COLUNA[col.coluna] }}</h2>
@@ -441,47 +452,53 @@ const ultimoContato = (k: Cartao) =>
               {{ col.total?.quantidade ?? 0 }} · {{ moeda(col.total?.valor ?? 0) }}
             </span>
           </header>
-          <p v-if="!col.cartoes.length" class="vazia">Nenhum caso</p>
-          <button
-            v-for="k in col.cartoes"
-            :key="k.id"
-            type="button"
-            class="cartao-caso"
-            :aria-label="`${k.associadoNome}, D+${k.dias}, ${moeda(k.totalVencido)}`"
-            :draggable="podeTratar ? 'true' : 'false'"
-            :class="{ 'cartao-caso--arrastado': arrastado?.id === k.id }"
-            @click="abrir(k.id)"
-            @dragstart="iniciarArraste($event, k)"
-            @dragend="terminarArraste"
-          >
-            <strong class="nome">{{ k.associadoNome }}</strong>
-            <span class="linha-valor">
-              {{ moeda(k.totalVencido) }} · D+{{ k.dias }} desde
-              {{ dataTela(k.vencimentoReferencia) }}
-            </span>
-            <span class="detalhe">
-              {{ k.responsavel?.nome ?? 'Sem responsável' }} · {{ ultimoContato(k) }}
-            </span>
-            <span v-if="k.proximoLembrete" class="detalhe">
-              {{ k.proximoLembreteTipo === 'PARCELA' ? 'Parcela' : 'Promessa' }} em
-              {{ dataTela(k.proximoLembrete) }}
-            </span>
-            <span class="selos">
-              <SeloEstado
-                v-if="k.atrasadoNaRegua"
-                tom="erro"
-                :rotulo="`Atrasado: ${ROTULO_COLUNA[k.colunaSugerida]}`"
+          <p v-if="!listas.get(col.coluna)?.length" class="vazia">Nenhum caso</p>
+          <TransitionGroup tag="div" name="cartao" class="lista-cartoes">
+            <template
+              v-for="(item, i) in listas.get(col.coluna)"
+              :key="item.tipo === 'vaga' ? 'vaga' : item.k.id"
+            >
+              <div
+                v-if="item.tipo === 'vaga'"
+                class="vaga"
+                data-vaga
+                aria-hidden="true"
+                :style="{ height: `${arraste.estado.altura}px` }"
               />
-              <SeloEstado v-if="k.contatarHoje" tom="alerta" rotulo="Contatar hoje" />
-              <SeloEstado v-if="k.promessaVencida" tom="erro" rotulo="Promessa vencida" />
-              <SeloEstado v-if="k.acordoEmAtraso" tom="erro" rotulo="Acordo em atraso" />
-              <SeloEstado v-for="m in k.marcas" :key="m" tom="neutro" :rotulo="ROTULO_MARCA[m]" />
-            </span>
-          </button>
+              <button
+                v-else
+                type="button"
+                class="cartao-caso"
+                :class="{ 'cartao-caso--pendente': arraste.pendente.value?.id === item.k.id }"
+                :data-cartao="item.k.id"
+                :aria-label="`${item.k.associadoNome}, D+${item.k.dias}, ${moeda(item.k.totalVencido)}`"
+                @click="clicar(item.k.id)"
+                @pointerdown="arraste.aoPressionar($event, item.k, i)"
+              >
+                <CartaoCasoConteudo :k="item.k" />
+              </button>
+            </template>
+          </TransitionGroup>
         </section>
       </div>
     </section>
-    <JanelaCasoInadimplencia :id="aberto" :destino @fechar="fechar" />
+    <Teleport to="body">
+      <div
+        v-if="arraste.estado.ativo && arraste.estado.cartao"
+        class="cartao-caso cartao-flutuante"
+        data-cartao-flutuante
+        aria-hidden="true"
+        :style="estiloFlutuante"
+      >
+        <CartaoCasoConteudo :k="arraste.estado.cartao" />
+      </div>
+    </Teleport>
+    <JanelaCasoInadimplencia
+      :id="aberto"
+      :destino
+      @movido="arraste.confirmar()"
+      @fechar="aoFecharModal"
+    />
   </main>
 </template>
 
@@ -559,12 +576,73 @@ const ultimoContato = (k: Cartao) =>
   border-radius: 10px;
   background: var(--cor-superficie-2);
 }
-.coluna--alvo {
-  outline: 2px dashed var(--cor-destaque);
-  outline-offset: -2px;
+.coluna {
+  transition:
+    background-color 160ms ease,
+    box-shadow 160ms ease;
 }
-.cartao-caso--arrastado {
-  opacity: 0.5;
+.coluna--alvo {
+  background: color-mix(in srgb, var(--cor-destaque) 12%, var(--cor-superficie-2));
+  box-shadow: inset 0 0 0 2px var(--cor-destaque);
+}
+.lista-cartoes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+/* Os outros cartões abrem espaço e fecham a lacuna com transição. */
+.cartao-move {
+  transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.cartao-enter-active,
+.cartao-leave-active {
+  transition:
+    opacity 160ms ease,
+    transform 160ms ease;
+}
+.cartao-enter-from,
+.cartao-leave-to {
+  opacity: 0;
+  transform: scale(0.97);
+}
+.vaga {
+  box-sizing: border-box;
+  border: 2px dashed var(--cor-destaque);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--cor-destaque) 8%, transparent);
+}
+.cartao-caso--pendente {
+  border-color: var(--cor-destaque);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--cor-destaque) 35%, transparent);
+}
+/* O cartão levantado acompanha o ponteiro. */
+.cartao-flutuante {
+  position: fixed;
+  z-index: 1000;
+  box-sizing: border-box;
+  margin: 0;
+  pointer-events: none;
+  box-shadow:
+    0 14px 28px rgb(0 0 0 / 18%),
+    0 4px 10px rgb(0 0 0 / 12%);
+  cursor: grabbing;
+  transform: rotate(2deg) scale(1.03);
+  transform-origin: center;
+}
+.cartao-caso {
+  touch-action: none;
+  user-select: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .coluna,
+  .cartao-move,
+  .cartao-enter-active,
+  .cartao-leave-active {
+    transition: none;
+  }
+  .cartao-flutuante {
+    transform: none;
+  }
 }
 .cabeca-coluna h2 {
   margin: 0;

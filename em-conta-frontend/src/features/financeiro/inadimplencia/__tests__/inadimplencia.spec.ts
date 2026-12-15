@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/vue'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { apiFalsa, csrf, montarApp, usuarioAtual } from '@/test/api-falsa'
 import { jsonResponse } from '@/test/render-with-providers'
@@ -176,21 +176,31 @@ describe('Financeiro — Inadimplência: quadro (etapa 4)', () => {
   })
 })
 
-/** DataTransfer mínimo: o jsdom não tem um. */
-const transferencia = () => ({
-  setData: () => {},
-  getData: () => '',
-  effectAllowed: '',
-  dropEffect: '',
+// O jsdom não tem PointerEvent nem elementFromPoint: um PointerEvent mínimo (com clientX/Y e button) e o ponto
+// apontando para a coluna de destino bastam para o arraste por ponteiro.
+if (typeof window.PointerEvent === 'undefined') {
+  class PointerEventFalso extends MouseEvent {}
+  ;(window as unknown as { PointerEvent: typeof MouseEvent }).PointerEvent = PointerEventFalso
+}
+let elementoNoPonto: Element | null = null
+Object.defineProperty(document, 'elementFromPoint', {
+  configurable: true,
+  value: () => elementoNoPonto,
 })
 
-async function arrastarPara(nomeColuna: string) {
+/** Pressiona o cartão, move sobre a coluna (passa do limiar de arraste) e mostra o estado no meio do arraste. */
+async function levantarSobre(nomeColuna: string) {
   const cartaoCaso = await screen.findByRole('button', { name: /^Associado Sintético/ })
   const coluna = screen.getByRole('region', { name: nomeColuna })
-  await fireEvent.dragStart(cartaoCaso, { dataTransfer: transferencia() })
-  await fireEvent.dragOver(coluna, { dataTransfer: transferencia() })
-  await fireEvent.drop(coluna, { dataTransfer: transferencia() })
-  await fireEvent.dragEnd(cartaoCaso, { dataTransfer: transferencia() })
+  elementoNoPonto = coluna
+  await fireEvent.pointerDown(cartaoCaso, { button: 0, clientX: 10, clientY: 10 })
+  await fireEvent.pointerMove(window, { clientX: 200, clientY: 40 })
+  return { cartaoCaso, coluna }
+}
+
+async function arrastarPara(nomeColuna: string) {
+  await levantarSobre(nomeColuna)
+  await fireEvent.pointerUp(window, { clientX: 200, clientY: 40 })
 }
 
 describe('Financeiro — Inadimplência: ajustes da etapa 4', () => {
@@ -203,12 +213,77 @@ describe('Financeiro — Inadimplência: ajustes da etapa 4', () => {
     ).toBe(true)
   })
 
+  it('durante o arraste: cartão levantado, coluna de destino destacada e espaço reservado', async () => {
+    await montarApp(api(TRATAR).fetchFn, '/financeiro/inadimplencia')
+    const { coluna } = await levantarSobre('Em cobrança')
+
+    expect(document.querySelector('[data-cartao-flutuante]')).toHaveTextContent(
+      'Associado Sintético',
+    )
+    expect(coluna).toHaveClass('coluna--alvo')
+    expect(coluna.querySelector('[data-vaga]')).not.toBeNull()
+    // O cartão sai da origem enquanto está levantado.
+    const origem = screen.getByRole('region', { name: 'Aviso de negativação/rescisão' })
+    expect(within(origem).queryByRole('button', { name: /^Associado Sintético/ })).toBeNull()
+
+    // Esc cancela: o cartão volta à origem, sem modal.
+    await fireEvent.keyDown(window, { key: 'Escape' })
+    expect(document.querySelector('[data-cartao-flutuante]')).toBeNull()
+    expect(within(origem).getByRole('button', { name: /^Associado Sintético/ })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    [false, true],
+    [true, false],
+  ])('prefers-reduced-motion=%s: encaixe e volta animados = %s', async (reduzido, anima) => {
+    const animate = vi.fn<() => { finished: Promise<void> }>(() => ({
+      finished: Promise.resolve(),
+    }))
+    const original = Element.prototype.animate
+    const matchMediaOriginal = window.matchMedia
+    Element.prototype.animate = animate as unknown as typeof Element.prototype.animate
+    window.matchMedia = ((q: string) => ({
+      matches: reduzido && q.includes('reduce'),
+      media: q,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia
+    try {
+      await montarApp(api(TRATAR).fetchFn, '/financeiro/inadimplencia')
+      await arrastarPara('Em cobrança')
+      const modal = await screen.findByRole('dialog')
+      await fireEvent.click(await within(modal).findByRole('button', { name: 'Cancelar' }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      expect(animate.mock.calls.length > 0).toBe(anima)
+    } finally {
+      Element.prototype.animate = original
+      window.matchMedia = matchMediaOriginal
+    }
+  })
+
+  it('soltar fora de outra coluna devolve o cartão à origem sem abrir o modal', async () => {
+    await montarApp(api(TRATAR).fetchFn, '/financeiro/inadimplencia')
+    const origem = await screen.findByRole('region', { name: 'Aviso de negativação/rescisão' })
+    await levantarSobre('Aviso de negativação/rescisão')
+    await fireEvent.pointerUp(window, { clientX: 200, clientY: 40 })
+    await waitFor(() => expect(document.querySelector('[data-cartao-flutuante]')).toBeNull())
+    expect(within(origem).getByRole('button', { name: /^Associado Sintético/ })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
   it('arrastar para trás abre o movimento com o destino e a justificativa; cancelar não move', async () => {
     const falsa = api(TRATAR)
     await montarApp(falsa.fetchFn, '/financeiro/inadimplencia')
     await arrastarPara('Em cobrança')
 
     const modal = await screen.findByRole('dialog')
+    // Enquanto o modal está aberto, o cartão fica na coluna de destino.
+    expect(
+      within(screen.getByRole('region', { name: 'Em cobrança' })).getByRole('button', {
+        name: /^Associado Sintético/,
+      }),
+    ).toHaveClass('cartao-caso--pendente')
     expect(await within(modal).findByRole('button', { name: 'Mover caso' })).toBeInTheDocument()
     expect((within(modal).getByLabelText(/Destino/) as HTMLSelectElement).value).toBe('EM_COBRANCA')
     expect(within(modal).getByLabelText(/Justificativa/)).toBeInTheDocument()
@@ -255,9 +330,8 @@ describe('Financeiro — Inadimplência: ajustes da etapa 4', () => {
 
   it('sem inadimplencia:tratar o cartão não arrasta', async () => {
     await montarApp(api(['inadimplencia:consultar']).fetchFn, '/financeiro/inadimplencia')
-    const cartaoCaso = await screen.findByRole('button', { name: /^Associado Sintético/ })
-    expect(cartaoCaso.getAttribute('draggable')).toBe('false')
     await arrastarPara('Em cobrança')
+    expect(document.querySelector('[data-cartao-flutuante]')).toBeNull()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })

@@ -184,10 +184,26 @@ os cartões vêm do mais antigo para o mais novo (D+n decrescente) e mostram:
 
 No topo ficam os totais do filtro: casos abertos, total vencido, contatar hoje e atrasados na régua.
 
-Com `inadimplencia:tratar`, o cartão pode ser arrastado para outra coluna. Ao soltar, abre o mesmo movimento do modal,
-já com a coluna de destino: justificativa ao voltar, ação ou parcelas nas colunas de ação, confirmação no Prescrito.
-O cartão só muda de coluna depois que o movimento é gravado. Se o movimento for cancelado, o cartão fica na coluna de
-origem. Sem a permissão, o cartão não arrasta. O botão "Mover" do modal continua como alternativa pelo teclado.
+Com `inadimplencia:tratar`, o cartão pode ser arrastado para outra coluna, com mouse, toque ou caneta (eventos de
+ponteiro).
+
+**Durante o arraste:**
+
+- o cartão "levanta", com sombra e leve escala e rotação, e acompanha o ponteiro;
+- a coluna de destino fica destacada e um espaço reservado marca a posição;
+- os outros cartões abrem espaço com transição;
+- Esc cancela o arraste.
+
+**Ao soltar noutra coluna:**
+
+- o cartão encaixa no espaço reservado e abre o mesmo movimento do modal, já com a coluna de destino: justificativa ao
+  voltar, ação ou parcelas nas colunas de ação, confirmação no Prescrito;
+- enquanto o modal está aberto, o cartão fica no destino, destacado;
+- se o movimento for gravado, o cartão fica lá. Se for cancelado, volta animado para a coluna de origem;
+- solto na própria coluna ou fora do quadro, o cartão volta para onde estava, sem modal.
+
+Com `prefers-reduced-motion: reduce`, nada é animado. Sem a permissão, o cartão não arrasta. O botão "Mover" do modal
+continua como alternativa pelo teclado.
 
 A busca procura por associado ou UC. Os recortes rápidos são contatar hoje, promessa vencida, atrasado na régua e
 acordo em atraso. O painel de filtros tem investidor, usina (a lista completa, da consulta de usinas), responsável (inclusive "sem responsável"), faixa de dias,
